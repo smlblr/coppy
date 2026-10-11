@@ -15,6 +15,9 @@ fn user_version(connection: &Connection) -> Result<i64, rusqlite::Error> {
 pub fn ensure_supported(connection: &Connection) -> Result<(), StoreError> {
     let found = user_version(connection)?;
     let supported = MIGRATIONS.len() as i64;
+    if found < 0 {
+        return Err(StoreError::InvalidSchema(found));
+    }
     if found > supported {
         return Err(StoreError::NewerSchema { found, supported });
     }

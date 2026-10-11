@@ -29,6 +29,10 @@ pub enum StoreError {
     NotWal(String),
     #[error("database schema version {found} is newer than this build supports ({supported})")]
     NewerSchema { found: i64, supported: i64 },
+    #[error("database schema version {0} is negative — not a Linuxxy database")]
+    InvalidSchema(i64),
+    #[error("neither XDG_DATA_HOME nor HOME is an absolute path")]
+    NoDataDir,
 }
 
 /// An open history database, already migrated to a schema version this build understands.
@@ -40,7 +44,7 @@ pub struct Store {
 impl Store {
     /// Opens the store under `$XDG_DATA_HOME/linuxxy` (default `$HOME/.local/share/linuxxy`).
     pub fn open_default() -> Result<Self, StoreError> {
-        Self::open_in(&data_dir())
+        Self::open_in(&data_dir().ok_or(StoreError::NoDataDir)?)
     }
 
     /// Opens the store in an explicit data directory — the one holding `history.sqlite3`.
@@ -68,14 +72,17 @@ impl Store {
 }
 
 /// `$XDG_DATA_HOME` when it is absolute, else `$HOME/.local/share` (a relative XDG value is
-/// ignored per the spec), with `linuxxy` appended (PROJECT-PLAN §4.1).
-fn data_dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
-        .unwrap_or_else(|| PathBuf::from(".local/share"));
-    base.join("linuxxy")
+/// ignored per the spec), with `linuxxy` appended (PROJECT-PLAN §4.1). A relative or missing
+/// `HOME` yields `None`: falling back to the working directory would write history anywhere.
+fn data_dir() -> Option<PathBuf> {
+    let absolute = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let base = absolute("XDG_DATA_HOME")
+        .or_else(|| absolute("HOME").map(|home| home.join(".local/share")))?;
+    Some(base.join("linuxxy"))
 }
 
 fn io_err(path: &Path, source: std::io::Error) -> StoreError {
@@ -104,7 +111,23 @@ fn prepare_db_file(path: &Path) -> Result<(), StoreError> {
         .write(true)
         .mode(FILE_MODE)
         .open(path)
-        .map(|_| ())
+        .map_err(|source| io_err(path, source))?;
+    // `mode` applies only on creation; a restored or SQLite-created file keeps its old mode.
+    tighten(path)?;
+    for suffix in ["-wal", "-shm"] {
+        let mut sidecar = path.as_os_str().to_owned();
+        sidecar.push(suffix);
+        match tighten(Path::new(&sidecar)) {
+            Err(StoreError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+            }
+            other => other?,
+        }
+    }
+    Ok(())
+}
+
+fn tighten(path: &Path) -> Result<(), StoreError> {
+    fs::set_permissions(path, fs::Permissions::from_mode(FILE_MODE))
         .map_err(|source| io_err(path, source))
 }
 

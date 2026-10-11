@@ -57,6 +57,9 @@ fn version_is_served_and_no_methods_are_exported() {
 
         // A second serve() while the name is owned fails: ownership is the single-instance guard.
         let third = zbus::Connection::session().await.unwrap();
-        assert!(linuxxy_core::app1::serve(&third).await.is_err());
+        assert!(matches!(
+            linuxxy_core::app1::serve(&third).await,
+            Err(zbus::Error::NameTaken)
+        ));
     });
 }
