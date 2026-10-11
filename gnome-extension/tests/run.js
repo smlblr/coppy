@@ -4,11 +4,13 @@ import protocolTests from './protocol.test.js';
 
 const suites = [protocolTests];
 let failures = 0;
+let ran = 0;
 
 for (const suite of suites) {
     for (const {name, fn} of suite) {
         try {
-            fn();
+            ran += 1;
+            await fn();
             print(`ok ${name}`);
         } catch (err) {
             failures += 1;
@@ -17,5 +19,7 @@ for (const suite of suites) {
     }
 }
 
-if (failures > 0)
+if (ran === 0)
+    print('FAIL no tests ran');
+if (failures > 0 || ran === 0)
     System.exit(1);

@@ -119,5 +119,17 @@ mod tests {
         let history_size_key = schema.key("history-size");
         assert!(history_size_key.range_check(&200i32.to_variant()));
         assert!(!history_size_key.range_check(&1000i32.to_variant()));
+
+        let (kind, choices) = schema
+            .key("search-mode")
+            .range()
+            .get::<(String, gtk4::glib::Variant)>()
+            .expect("range is (sv)");
+        assert_eq!(kind, "enum");
+        let choices = choices.as_variant().unwrap_or(choices);
+        assert_eq!(
+            choices.get::<Vec<String>>().expect("choices are as"),
+            vec!["exact", "fuzzy", "regexp", "mixed"]
+        );
     }
 }

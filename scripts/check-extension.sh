@@ -54,4 +54,25 @@ if (iface.methods.length !== 0 || iface.signals.length !== 0) {
 }
 print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion verified, 0 methods, 0 signals");
 '\'' "$xml"
+
+# Screen lock disables and re-enables the extension; disable() must release the name and object.
+has_owner() {
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner "$DEST"
+}
+gnome-extensions disable linuxxy@smlblr.github.io
+for _ in $(seq 1 50); do [[ "$(has_owner)" == "(false,)" ]] && break; sleep 0.1; done
+if [[ "$(has_owner)" != "(false,)" ]]; then
+    echo "GnomeBridge name still owned after disable" >&2
+    exit 1
+fi
+gnome-extensions enable linuxxy@smlblr.github.io
+for _ in $(seq 1 50); do [[ "$(has_owner)" == "(true,)" ]] && break; sleep 0.1; done
+proto="$(gdbus call --session --dest "$DEST" --object-path "$OBJ_PATH" \
+    --method org.freedesktop.DBus.Properties.Get "$IFACE" ProtocolVersion)"
+if [[ "$proto" != "(<uint32 1>,)" ]]; then
+    echo "unexpected ProtocolVersion after re-enable: $proto" >&2
+    exit 1
+fi
+echo "GnomeBridge1 ok after disable/enable"
 '

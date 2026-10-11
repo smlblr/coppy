@@ -33,6 +33,7 @@ async fn serve_bus() -> zbus::Result<zbus::Connection> {
     Ok(connection)
 }
 
+// setlocale reads the environment unsynchronised (RUSTSEC-2026-0244): call it before any thread starts.
 fn init_gettext() {
     setlocale(LocaleCategory::LcAll, "");
     let _ = textdomain("linuxxy");
@@ -83,6 +84,16 @@ mod tests {
             startup_outcome::<()>(Err(zbus::Error::NameTaken)),
             StartupOutcome::AlreadyRunning(ALREADY_RUNNING_MSG)
         );
+    }
+
+    #[test]
+    fn stylesheets_are_bundled_under_the_app_id_base_path() {
+        gtk4::gio::resources_register_include!("linuxxy.gresource").expect("register gresource");
+        for file in ["style.css", "style-dark.css"] {
+            let path = format!("/io/github/smlblr/Linuxxy/{file}");
+            gtk4::gio::resources_lookup_data(&path, gtk4::gio::ResourceLookupFlags::NONE)
+                .unwrap_or_else(|err| panic!("{path} missing from the bundle: {err}"));
+        }
     }
 
     #[test]

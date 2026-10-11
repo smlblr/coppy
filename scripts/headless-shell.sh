@@ -72,14 +72,27 @@ stop_pid() {
 stop_isolated_bus_children() {
     local marker="XDG_RUNTIME_DIR=$ROOT/run"
     local pid
+    local -a pids=()
     for env_file in /proc/[0-9]*/environ; do
         [[ -r "$env_file" ]] || continue
         pid="${env_file#/proc/}"
         pid="${pid%/environ}"
         [[ "$pid" == "$$" ]] && continue
         if { tr '\0' '\n' <"$env_file"; } 2>/dev/null | grep -Fxq "$marker"; then
+            pids+=("$pid")
             kill -TERM "$pid" 2>/dev/null || true
         fi
+    done
+    for _ in $(seq 1 20); do
+        local alive=0
+        for pid in "${pids[@]}"; do
+            kill -0 "$pid" 2>/dev/null && alive=1
+        done
+        [[ "$alive" -eq 0 ]] && return 0
+        sleep 0.1
+    done
+    for pid in "${pids[@]}"; do
+        kill -KILL "$pid" 2>/dev/null || true
     done
 }
 
@@ -99,12 +112,15 @@ cleanup() {
     for _ in $(seq 1 30); do
         fusermount3 -uz "$ROOT/run/doc" 2>/dev/null || true
         fusermount3 -uz "$ROOT/run/gvfs" 2>/dev/null || true
-        rm -rf "$ROOT" 2>/dev/null || true
+        rm -rf --one-file-system "$ROOT" 2>/dev/null || true
         if [[ ! -e "$ROOT" ]]; then
             break
         fi
         sleep 0.1
     done
+    if [[ -e "$ROOT" ]]; then
+        echo "headless-shell: teardown left $ROOT behind" >&2
+    fi
     exit "$code"
 }
 
@@ -155,6 +171,7 @@ stop_inner_shell() {
 trap stop_inner_shell EXIT
 trap "stop_inner_shell; exit 130" INT
 trap "stop_inner_shell; exit 143" TERM
+trap "echo \"headless-shell: setup failed at line \$LINENO; last 40 log lines:\" >&4; tail -n 40 \"\$LINUXXY_SHELL_LOG\" >&4 || true; exit 125" ERR
 
 if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]]; then
     "$LINUXXY_REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
@@ -166,7 +183,7 @@ if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]]; then
 fi
 gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
 
-gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 &
+gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
 SHELL_PID=$!
 echo "$SHELL_PID" > "$LINUXXY_PID_FILE"
 
@@ -204,6 +221,7 @@ if [[ "$READY" -ne 1 ]]; then
 fi
 
 export WAYLAND_DISPLAY="$LINUXXY_WAYLAND_SOCKET"
+trap - ERR
 set +e
 "$@" >&3 2>&4 3>&- 4>&-
 CMD_CODE=$?
