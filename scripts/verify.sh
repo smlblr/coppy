@@ -12,3 +12,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 echo "== cargo test"
 dbus-run-session -- cargo test --workspace
+
+echo "== gjs"
+gjs -m gnome-extension/tests/run.js

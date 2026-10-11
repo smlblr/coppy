@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="linuxxy">
+  <schema id="org.gnome.shell.extensions.linuxxy" path="/org/gnome/shell/extensions/linuxxy/">
+    <key name="popup-shortcut" type="as">
+      <default>['&lt;Alt&gt;v']</default>
+      <summary>Keyboard shortcut to open the Linuxxy popup</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,7 @@
+{
+  "uuid": "linuxxy@smlblr.github.io",
+  "name": "Linuxxy",
+  "description": "Forwards clipboard changes and popup actions to the Linuxxy app on this computer. Nothing leaves the machine.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.linuxxy"
+}
