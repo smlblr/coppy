@@ -5,6 +5,8 @@
 /// so `App1.Version` and the binary always report the same string (API-CONTRACT.md).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+pub mod store;
+
 #[cfg(test)]
 mod tests {
     use super::VERSION;
