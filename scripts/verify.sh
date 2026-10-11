@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The core verification sequence (AGENTS.md → Project parameters → Core verification).
+# Stop at the first failure with its exit code; never pipe a step through tail/grep.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== cargo fmt"
+cargo fmt --all --check
+
+echo "== cargo clippy"
+cargo clippy --workspace --all-targets -- -D warnings
+
+echo "== cargo test"
+dbus-run-session -- cargo test --workspace
