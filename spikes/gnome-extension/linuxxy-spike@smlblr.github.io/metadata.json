@@ -1,0 +1,6 @@
+{
+  "uuid": "linuxxy-spike@smlblr.github.io",
+  "name": "Linuxxy Spike",
+  "description": "Throwaway spike extension for the Linuxxy Phase-0 experiments (S1-S4). Not part of the product; nothing under spikes/ ships.",
+  "shell-version": ["50"]
+}

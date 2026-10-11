@@ -9,17 +9,36 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="linuxxy@smlblr.github.io"
 WAYLAND_SOCKET="linuxxy-test"
 
+USAGE="usage: $0 [--log FILE] [--no-extension] [--extension UUID]... [--virtual-monitor WxH]... -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
+EXTENSIONS=()
+VIRTUAL_MONITORS=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --log)
             if [[ $# -lt 2 || -z "$2" ]]; then
-                echo "usage: $0 [--log FILE] [--no-extension] -- <command> [args...]" >&2
+                echo "$USAGE" >&2
                 exit 125
             fi
             LOG_DEST="$2"
+            shift 2
+            ;;
+        --extension)
+            if [[ $# -lt 2 || -z "$2" ]]; then
+                echo "$USAGE" >&2
+                exit 125
+            fi
+            EXTENSIONS+=("$2")
+            shift 2
+            ;;
+        --virtual-monitor)
+            if [[ $# -lt 2 || -z "$2" ]]; then
+                echo "$USAGE" >&2
+                exit 125
+            fi
+            VIRTUAL_MONITORS+=("$2")
             shift 2
             ;;
         --no-extension)
@@ -31,15 +50,19 @@ while [[ $# -gt 0 ]]; do
             break
             ;;
         *)
-            echo "usage: $0 [--log FILE] [--no-extension] -- <command> [args...]" >&2
+            echo "$USAGE" >&2
             exit 125
             ;;
     esac
 done
 
 if [[ $# -eq 0 ]]; then
-    echo "usage: $0 [--log FILE] [--no-extension] -- <command> [args...]" >&2
+    echo "$USAGE" >&2
     exit 125
+fi
+
+if [[ ${#VIRTUAL_MONITORS[@]} -eq 0 ]]; then
+    VIRTUAL_MONITORS=("1920x1080")
 fi
 
 if [[ -n "$LOG_DEST" ]]; then
@@ -146,6 +169,30 @@ export LINUXXY_NO_EXTENSION="$NO_EXTENSION"
 export LINUXXY_SHELL_LOG="$SHELL_LOG"
 export LINUXXY_PID_FILE="$PID_FILE"
 
+# Install every enabled extension here, outside the session: no bus is needed, and doing it in the
+# outer script keeps the inner script free of `--source` plumbing (TASK-0.3.2).
+ENABLED_UUIDS=()
+if [[ "$NO_EXTENSION" -eq 0 ]]; then
+    "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
+    ENABLED_UUIDS+=("$UUID")
+fi
+for uuid in "${EXTENSIONS[@]}"; do
+    source_dir="$REPO_ROOT/gnome-extension/$uuid"
+    [[ -d "$source_dir" ]] || source_dir="$REPO_ROOT/spikes/gnome-extension/$uuid"
+    if [[ ! -f "$source_dir/metadata.json" ]]; then
+        echo "headless-shell: no extension source for $uuid" >&2
+        exit 125
+    fi
+    "$REPO_ROOT/scripts/install-extension.sh" --source "$source_dir" --data-dir "$XDG_DATA_HOME" >/dev/null
+    ENABLED_UUIDS+=("$uuid")
+done
+enabled_extensions=""
+for uuid in "${ENABLED_UUIDS[@]}"; do
+    enabled_extensions="${enabled_extensions:+$enabled_extensions, }'$uuid'"
+done
+export LINUXXY_ENABLED_EXTENSIONS="[$enabled_extensions]"
+export LINUXXY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
+
 exec 3>&1 4>&2
 set +e
 # The inner session starts from an environment allow-list (TASK-0.3.1, Phase-0.2 carry-over):
@@ -167,6 +214,8 @@ env -i \
     LINUXXY_NO_EXTENSION="$LINUXXY_NO_EXTENSION" \
     LINUXXY_SHELL_LOG="$LINUXXY_SHELL_LOG" \
     LINUXXY_PID_FILE="$LINUXXY_PID_FILE" \
+    LINUXXY_ENABLED_EXTENSIONS="$LINUXXY_ENABLED_EXTENSIONS" \
+    LINUXXY_VIRTUAL_MONITORS="$LINUXXY_VIRTUAL_MONITORS" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 
@@ -192,17 +241,16 @@ trap "stop_inner_shell; exit 130" INT
 trap "stop_inner_shell; exit 143" TERM
 trap "echo \"headless-shell: setup failed at line \$LINENO; last 40 log lines:\" >&4; tail -n 40 \"\$LINUXXY_SHELL_LOG\" >&4 || true; exit 125" ERR
 
-if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]]; then
-    "$LINUXXY_REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
-fi
-
 gsettings set org.gnome.shell disable-user-extensions false
-if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]]; then
-    gsettings set org.gnome.shell enabled-extensions "['\''$LINUXXY_UUID'\'']"
-fi
+gsettings set org.gnome.shell enabled-extensions "$LINUXXY_ENABLED_EXTENSIONS"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
 
-gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
+monitor_args=()
+for monitor in $LINUXXY_VIRTUAL_MONITORS; do
+    monitor_args+=(--virtual-monitor "$monitor")
+done
+
+gnome-shell --headless --wayland --no-x11 "${monitor_args[@]}" --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
 SHELL_PID=$!
 echo "$SHELL_PID" > "$LINUXXY_PID_FILE"
 

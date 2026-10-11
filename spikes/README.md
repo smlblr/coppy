@@ -1,0 +1,29 @@
+# `spikes/` — Phase-0 experiments
+
+Everything under `spikes/` is a throwaway experiment that answers one of the four questions in PROJECT-PLAN §2.5 (S1 popup placement, S2 multi-type clipboard without focus, S3 paste keys, S4 a 50 MB image through the shell). **Nothing here ships, and nothing here may become a workspace member or a dependency of a product crate** (PHASE-0.3-PLAN §4, TASK-0.3.2).
+
+- `spikes/gnome-extension/linuxxy-spike@smlblr.github.io/` is one shared spike extension: extension UUID `linuxxy-spike@smlblr.github.io`, one module per spike (`s1-placement.js`), controlled through the spike-only bus interface `io.github.smlblr.LinuxxySpike` at `/io/github/smlblr/LinuxxySpike` — never part of the product contract. A separate UUID keeps experiment code out of the product extension and lets both be installed at once.
+- `spikes/<sN>-<slug>/` holds the spike's own runner and notes, e.g. `spikes/s1-placement/run.sh`.
+- Spike Rust programs, when a later spike needs them, get their own `Cargo.toml` here and are excluded from the workspace's default members (`[workspace] exclude`); today none exist, so `cargo metadata --no-deps` lists no package under `spikes/`.
+
+## Install the spike extension
+
+The spike extension installs with the product script, pointed at its own source tree:
+
+```sh
+project-code/linuxxy/scripts/install-extension.sh --source project-code/linuxxy/spikes/gnome-extension/linuxxy-spike@smlblr.github.io --data-dir "${XDG_DATA_HOME:-$HOME/.local/share}"
+gnome-extensions enable linuxxy-spike@smlblr.github.io      # takes effect only after a login
+```
+
+In the headless harness the runner asks for it directly — `scripts/headless-shell.sh --extension linuxxy-spike@smlblr.github.io -- <command>` installs and enables it alongside the product extension in the isolated session.
+
+## Driving a spike
+
+The spike interface is a bus surface, so a runner arms the experiment and then starts the app:
+
+```sh
+gdbus call --session --dest io.github.smlblr.LinuxxySpike --object-path /io/github/smlblr/LinuxxySpike \
+    --method io.github.smlblr.LinuxxySpike.S1Arm window-created 960 540
+```
+
+Results land in `verification-archive/<date>_<task>/`; the outcome is written back into PROJECT-PLAN §2.5 by TASK-0.3.6.
