@@ -6,6 +6,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import S1Placement from './s1-placement.js';
 import S2Selection from './s2-selection.js';
+import S3Paste from './s3-paste.js';
 
 const BUS_NAME = 'io.github.smlblr.LinuxxySpike';
 const OBJECT_PATH = '/io/github/smlblr/LinuxxySpike';
@@ -56,12 +57,26 @@ const INTERFACE_XML = `<node>
       <arg name="path" type="s" direction="in"/>
       <arg name="result" type="s" direction="out"/>
     </method>
+    <method name="S3Send">
+      <arg name="combo" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S3Focused">
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S3Windows">
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S3Screenshot">
+      <arg name="path" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
 export default class LinuxxySpikeExtension extends Extension {
     enable() {
-        this._modules = [new S1Placement(), new S2Selection()];
+        this._modules = [new S1Placement(), new S2Selection(), new S3Paste()];
         const implementation = {};
         for (const module of this._modules)
             Object.assign(implementation, module.interface);

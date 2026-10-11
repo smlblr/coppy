@@ -9,9 +9,10 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="linuxxy@smlblr.github.io"
 WAYLAND_SOCKET="linuxxy-test"
 
-USAGE="usage: $0 [--log FILE] [--no-extension] [--extension UUID]... [--virtual-monitor WxH]... -- <command> [args...]"
+USAGE="usage: $0 [--log FILE] [--no-extension] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
+X11=0
 EXTENSIONS=()
 VIRTUAL_MONITORS=()
 
@@ -40,6 +41,11 @@ while [[ $# -gt 0 ]]; do
             fi
             VIRTUAL_MONITORS+=("$2")
             shift 2
+            ;;
+        --x11)
+            # Keep the XWayland server: the only way to open an X11 client (TASK-0.3.4's xterm row).
+            X11=1
+            shift
             ;;
         --no-extension)
             NO_EXTENSION=1
@@ -192,6 +198,7 @@ for uuid in "${ENABLED_UUIDS[@]}"; do
 done
 export LINUXXY_ENABLED_EXTENSIONS="[$enabled_extensions]"
 export LINUXXY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
+export LINUXXY_X11="$X11"
 
 exec 3>&1 4>&2
 set +e
@@ -216,6 +223,7 @@ env -i \
     LINUXXY_PID_FILE="$LINUXXY_PID_FILE" \
     LINUXXY_ENABLED_EXTENSIONS="$LINUXXY_ENABLED_EXTENSIONS" \
     LINUXXY_VIRTUAL_MONITORS="$LINUXXY_VIRTUAL_MONITORS" \
+    LINUXXY_X11="$LINUXXY_X11" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 
@@ -244,13 +252,21 @@ trap "echo \"headless-shell: setup failed at line \$LINENO; last 40 log lines:\"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "$LINUXXY_ENABLED_EXTENSIONS"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
+# A headless shell has no pointer, so the default click-to-focus mode leaves every window
+# unfocused; sloppy focus is what makes a scripted check (S3) able to address a window at all.
+gsettings set org.gnome.desktop.wm.preferences focus-mode "sloppy"
 
 monitor_args=()
 for monitor in $LINUXXY_VIRTUAL_MONITORS; do
     monitor_args+=(--virtual-monitor "$monitor")
 done
 
-gnome-shell --headless --wayland --no-x11 "${monitor_args[@]}" --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
+x11_args=(--no-x11)
+if [[ "$LINUXXY_X11" -eq 1 ]]; then
+    x11_args=()
+fi
+
+gnome-shell --headless --wayland "${x11_args[@]}" "${monitor_args[@]}" --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
 SHELL_PID=$!
 echo "$SHELL_PID" > "$LINUXXY_PID_FILE"
 
