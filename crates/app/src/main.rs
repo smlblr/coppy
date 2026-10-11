@@ -1,4 +1,5 @@
 mod application;
+mod settings;
 #[cfg(test)]
 mod stylesheet_rules;
 

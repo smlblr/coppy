@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="linuxxy">
+  <schema id="io.github.smlblr.Linuxxy" path="/io/github/smlblr/Linuxxy/">
+    <key name="history-size" type="i">
+      <range min="1" max="999"/>
+      <default>200</default>
+      <summary>Maximum number of history items</summary>
+    </key>
+    <key name="sort-by" type="s">
+      <choices>
+        <choice value="last-copied-at"/>
+        <choice value="first-copied-at"/>
+        <choice value="number-of-copies"/>
+      </choices>
+      <default>'last-copied-at'</default>
+      <summary>History sort order</summary>
+    </key>
+    <key name="enabled-types" type="as">
+      <default>['text', 'images', 'files']</default>
+      <summary>Enabled clipboard item type groups</summary>
+      <description>Allowed values: text, images, files.</description>
+    </key>
+    <key name="search-mode" type="s">
+      <choices>
+        <choice value="exact"/>
+        <choice value="fuzzy"/>
+        <choice value="regexp"/>
+        <choice value="mixed"/>
+      </choices>
+      <default>'exact'</default>
+      <summary>Search matching mode</summary>
+    </key>
+    <key name="paste-by-default" type="b">
+      <default>false</default>
+      <summary>Paste automatically on selection</summary>
+    </key>
+    <key name="remove-formatting-by-default" type="b">
+      <default>false</default>
+      <summary>Remove formatting by default on selection</summary>
+    </key>
+    <key name="popup-position" type="s">
+      <choices>
+        <choice value="cursor"/>
+        <choice value="panel-icon"/>
+        <choice value="window"/>
+        <choice value="center"/>
+        <choice value="last-position"/>
+      </choices>
+      <default>'cursor'</default>
+      <summary>Popup placement anchor</summary>
+    </key>
+    <key name="popup-screen" type="i">
+      <default>0</default>
+      <summary>Monitor index for the popup (0 = pointer monitor)</summary>
+    </key>
+    <key name="window-size" type="(ii)">
+      <default>(450, 800)</default>
+      <summary>Popup window width and height in logical pixels</summary>
+    </key>
+    <key name="window-position" type="(dd)">
+      <default>(0.5, 0.8)</default>
+      <summary>Popup position as fractions of monitor work area</summary>
+    </key>
+    <key name="pin-to" type="s">
+      <choices>
+        <choice value="top"/>
+        <choice value="bottom"/>
+      </choices>
+      <default>'top'</default>
+      <summary>Position of pinned items in the list</summary>
+    </key>
+    <key name="image-max-height" type="i">
+      <range min="1" max="200"/>
+      <default>40</default>
+      <summary>Maximum thumbnail height in list rows</summary>
+    </key>
+    <key name="open-preview-automatically" type="b">
+      <default>true</default>
+      <summary>Open item preview popover automatically after delay</summary>
+    </key>
+    <key name="preview-delay" type="i">
+      <range min="200" max="100000"/>
+      <default>1500</default>
+      <summary>Delay in milliseconds before opening preview</summary>
+    </key>
+    <key name="preview-width" type="i">
+      <default>400</default>
+      <summary>Preview popover width in logical pixels</summary>
+    </key>
+    <key name="highlight-match" type="s">
+      <choices>
+        <choice value="color"/>
+        <choice value="bold"/>
+        <choice value="italic"/>
+        <choice value="underline"/>
+      </choices>
+      <default>'bold'</default>
+      <summary>Search match highlight style</summary>
+    </key>
+    <key name="show-special-symbols" type="b">
+      <default>true</default>
+      <summary>Show whitespace symbols in text items</summary>
+    </key>
+    <key name="show-in-panel" type="b">
+      <default>true</default>
+      <summary>Show indicator icon in the desktop panel</summary>
+    </key>
+    <key name="menu-icon" type="s">
+      <choices>
+        <choice value="linuxxy"/>
+        <choice value="clipboard"/>
+        <choice value="scissors"/>
+        <choice value="paperclip"/>
+      </choices>
+      <default>'linuxxy'</default>
+      <summary>Panel indicator icon variant</summary>
+    </key>
+    <key name="show-recent-copy-in-panel" type="b">
+      <default>false</default>
+      <summary>Show recent copy text next to the panel icon</summary>
+    </key>
+    <key name="show-search" type="b">
+      <default>true</default>
+      <summary>Show search field in popup</summary>
+    </key>
+    <key name="search-visibility" type="s">
+      <choices>
+        <choice value="always"/>
+        <choice value="during-search"/>
+      </choices>
+      <default>'always'</default>
+      <summary>When the search bar is visible</summary>
+    </key>
+    <key name="show-title" type="b">
+      <default>true</default>
+      <summary>Show title header in popup</summary>
+    </key>
+    <key name="show-footer" type="b">
+      <default>true</default>
+      <summary>Show action footer in popup</summary>
+    </key>
+    <key name="show-application-icons" type="b">
+      <default>false</default>
+      <summary>Show source application icon on history rows</summary>
+    </key>
+    <key name="show-hex-color-swatch" type="b">
+      <default>true</default>
+      <summary>Show color swatch for hex color items</summary>
+    </key>
+    <key name="ignore-events" type="b">
+      <default>false</default>
+      <summary>Pause clipboard capture</summary>
+    </key>
+    <key name="ignore-only-next-event" type="b">
+      <default>false</default>
+      <summary>Ignore only the next clipboard event</summary>
+    </key>
+    <key name="ignored-apps" type="as">
+      <default>[]</default>
+      <summary>Application IDs excluded from clipboard capture</summary>
+    </key>
+    <key name="ignore-all-apps-except-listed" type="b">
+      <default>false</default>
+      <summary>Invert ignored-apps into an allowlist</summary>
+    </key>
+    <key name="ignored-types" type="as">
+      <default>[]</default>
+      <summary>MIME types excluded from clipboard capture</summary>
+    </key>
+    <key name="ignore-regexp" type="as">
+      <default>[]</default>
+      <summary>Regular expressions excluded from clipboard capture</summary>
+    </key>
+    <key name="clear-on-quit" type="b">
+      <default>false</default>
+      <summary>Clear unpinned history when quitting</summary>
+    </key>
+    <key name="clear-system-clipboard" type="b">
+      <default>false</default>
+      <summary>Also clear the system clipboard when clearing history</summary>
+    </key>
+    <key name="suppress-clear-alert" type="b">
+      <default>false</default>
+      <summary>Skip confirmation dialog when clearing history</summary>
+    </key>
+    <key name="launch-at-login" type="b">
+      <default>true</default>
+      <summary>Start Linuxxy automatically at login</summary>
+    </key>
+    <key name="notifications" type="b">
+      <default>false</default>
+      <summary>Show desktop notifications on clipboard capture</summary>
+    </key>
+    <key name="pin-shortcut" type="s">
+      <default>'&lt;Alt&gt;p'</default>
+      <summary>Keyboard accelerator to pin or unpin an item</summary>
+    </key>
+    <key name="delete-shortcut" type="s">
+      <default>'&lt;Alt&gt;BackSpace'</default>
+      <summary>Keyboard accelerator to delete an item</summary>
+    </key>
+    <key name="toggle-preview-shortcut" type="s">
+      <default>'&lt;Control&gt;space'</default>
+      <summary>Keyboard accelerator to toggle the preview popover</summary>
+    </key>
+    <key name="paste-key-overrides" type="a{ss}">
+      <default>@a{ss} {}</default>
+      <summary>Per-application paste key chord overrides</summary>
+      <description>Map from application ID to one of: shift-insert, ctrl-shift-insert, ctrl-v, ctrl-shift-v, none.</description>
+    </key>
+  </schema>
+</schemalist>
