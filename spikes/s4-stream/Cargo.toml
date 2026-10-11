@@ -1,0 +1,17 @@
+[package]
+name = "s4-stream-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Its own workspace root: inside the product repo tree, never a member of its workspace
+# (`exclude = ["spikes/*"]` in the root manifest; TASK-0.3.5).
+[workspace]
+
+[[bin]]
+name = "s4-stream-spike"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+zbus = "5"
