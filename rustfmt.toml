@@ -1,0 +1,2 @@
+# Defaults are the project style; the file pins the edition so `cargo fmt` and a bare `rustfmt` agree (TASK-0.1.1).
+edition = "2024"
