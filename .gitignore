@@ -1,4 +1,6 @@
-/target
+target/
 *.profraw
 /lcov.info
 gnome-extension/**/gschemas.compiled
+# Generated on demand by spikes/s2-selection/run.sh, never committed (TASK-0.3.3).
+spikes/s2-selection/fixtures/image-5mb.png

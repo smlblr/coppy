@@ -1,0 +1,19 @@
+[package]
+name = "s2-selection-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Its own workspace root: the spike is inside the product repo tree but never a member of its
+# workspace (`exclude = ["spikes/*"]` in the root manifest; TASK-0.3.3).
+[workspace]
+
+[[bin]]
+name = "s2-selection-spike"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+# The spike is its own workspace, so it takes the newest zbus; only the D-Bus wire behaviour (an
+# `h` fd reply) matters here, and the product keeps its own pinned 5.13.2 (TASK-0.3.3).
+zbus = "5"

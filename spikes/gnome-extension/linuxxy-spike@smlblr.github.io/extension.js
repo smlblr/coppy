@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import S1Placement from './s1-placement.js';
+import S2Selection from './s2-selection.js';
 
 const BUS_NAME = 'io.github.smlblr.LinuxxySpike';
 const OBJECT_PATH = '/io/github/smlblr/LinuxxySpike';
@@ -24,12 +25,43 @@ const INTERFACE_XML = `<node>
     <method name="S1State">
       <arg name="state" type="s" direction="out"/>
     </method>
+    <method name="S2SetSubclass">
+      <arg name="mimes" type="as" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S2SetMemory">
+      <arg name="mime" type="s" direction="in"/>
+      <arg name="text" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S2Release"/>
+    <method name="S2Status">
+      <arg name="status" type="s" direction="out"/>
+    </method>
+    <method name="S2Mimetypes">
+      <arg name="mimetypes" type="s" direction="out"/>
+    </method>
+    <method name="S2Keyboard">
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S2Read">
+      <arg name="mime" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S2ReadResult">
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="S2SetMemoryFile">
+      <arg name="mime" type="s" direction="in"/>
+      <arg name="path" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
 export default class LinuxxySpikeExtension extends Extension {
     enable() {
-        this._modules = [new S1Placement()];
+        this._modules = [new S1Placement(), new S2Selection()];
         const implementation = {};
         for (const module of this._modules)
             Object.assign(implementation, module.interface);
