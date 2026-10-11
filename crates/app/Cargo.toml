@@ -13,4 +13,11 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
+gtk4 = { version = "0.10.3", features = ["v4_14"] }
+libadwaita = { version = "0.8.1", features = ["v1_5"] }
 linuxxy-core = { path = "../core" }
+zbus = "5.13.2"
+
+[build-dependencies]
+glib-build-tools = "0.21.0"

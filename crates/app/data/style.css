@@ -1,0 +1,10 @@
+/* field and divider use currentColor and are written inline at use sites (DESIGN-TOKENS.md). */
+@define-color linuxxy_surface @popover_bg_color;
+@define-color linuxxy_on_surface @popover_fg_color;
+@define-color linuxxy_on_surface_dim alpha(@popover_fg_color, 0.7);
+@define-color linuxxy_on_surface_placeholder alpha(@popover_fg_color, 0.8);
+@define-color linuxxy_selected @accent_color;
+@define-color linuxxy_on_selected #ffffff;
+@define-color linuxxy_match_highlight #f6d32d;
+@define-color linuxxy_on_match_highlight #000000;
+@define-color linuxxy_accent_bg @accent_bg_color;
