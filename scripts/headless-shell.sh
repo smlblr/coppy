@@ -148,7 +148,26 @@ export LINUXXY_PID_FILE="$PID_FILE"
 
 exec 3>&1 4>&2
 set +e
-dbus-run-session -- bash -c '
+# The inner session starts from an environment allow-list (TASK-0.3.1, Phase-0.2 carry-over):
+# SSH_AUTH_SOCK, GNOME_KEYRING_CONTROL, AT_SPI_BUS_ADDRESS and the like must not reach the
+# isolated shell or the test command. Only PATH, HOME, LANG, XDG_* and the harness' own
+# LINUXXY_* contract cross the boundary.
+env -i \
+    PATH="$PATH" \
+    HOME="$HOME" \
+    LANG="${LANG:-C.UTF-8}" \
+    XDG_DATA_HOME="$XDG_DATA_HOME" \
+    XDG_CONFIG_HOME="$XDG_CONFIG_HOME" \
+    XDG_CACHE_HOME="$XDG_CACHE_HOME" \
+    XDG_STATE_HOME="$XDG_STATE_HOME" \
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+    LINUXXY_REPO_ROOT="$LINUXXY_REPO_ROOT" \
+    LINUXXY_UUID="$LINUXXY_UUID" \
+    LINUXXY_WAYLAND_SOCKET="$LINUXXY_WAYLAND_SOCKET" \
+    LINUXXY_NO_EXTENSION="$LINUXXY_NO_EXTENSION" \
+    LINUXXY_SHELL_LOG="$LINUXXY_SHELL_LOG" \
+    LINUXXY_PID_FILE="$LINUXXY_PID_FILE" \
+    dbus-run-session -- bash -c '
 set -euo pipefail
 
 stop_inner_shell() {
@@ -207,7 +226,7 @@ for _ in $(seq 1 150); do
         READY=1
         break
     fi
-    if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]] && grep -q "Extension $LINUXXY_UUID: Error:" "$LINUXXY_SHELL_LOG" 2>/dev/null; then
+    if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]] && grep -Eq "JS ERROR.*$LINUXXY_UUID|$LINUXXY_UUID.*JS ERROR|Extension $LINUXXY_UUID: Error:" "$LINUXXY_SHELL_LOG" 2>/dev/null; then
         sleep 0.2
         break
     fi

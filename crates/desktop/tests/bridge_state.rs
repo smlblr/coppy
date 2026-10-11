@@ -1,0 +1,186 @@
+//! `linuxxy-desktop` bridge-state tests on the private session bus (TASK-0.3.1).
+//!
+//! The doubles here are test servers under `tests/`, not CONSTITUTION §11 mocks: they stand in for
+//! the extension's `GnomeBridge1` to reach the states a running extension cannot produce
+//! (VERSION plan §8).
+#![allow(clippy::unwrap_used)]
+
+use std::{
+    sync::{Mutex, MutexGuard, mpsc},
+    thread,
+    time::Duration,
+};
+
+use linuxxy_desktop::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify, gnome};
+use zbus::interface;
+
+/// The tests share the one private bus of `dbus-run-session`, and every test asserts on who owns
+/// the bridge name — run them one at a time.
+static BUS_LOCK: Mutex<()> = Mutex::new(());
+
+fn bus_lock() -> MutexGuard<'static, ()> {
+    BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+/// The login-bus guard of Phase-0.1 (`crates/core/tests/common/mod.rs`), inlined because
+/// `tests/common` is per package.
+fn assert_private_bus() {
+    let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+        .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
+    let is_login_bus = address.starts_with("unix:path=/run/user/") && address.ends_with("/bus");
+    assert!(
+        !is_login_bus,
+        "DBUS_SESSION_BUS_ADDRESS is the login session bus — run under dbus-run-session"
+    );
+}
+
+/// A `GnomeBridge1` test double.
+struct FakeBridge {
+    protocol: u32,
+    shell_version: &'static str,
+}
+
+#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+impl FakeBridge {
+    #[zbus(property)]
+    fn protocol_version(&self) -> u32 {
+        self.protocol
+    }
+
+    #[zbus(property)]
+    fn shell_version(&self) -> &str {
+        self.shell_version
+    }
+}
+
+/// Serve `protocol` as `GnomeBridge1` and claim the bridge name. `as_shell` also claims
+/// `org.gnome.Shell` on the same connection — how the double stands in for the shell's own
+/// connection, which the probe requires before it trusts the bridge (Phase-0.2 carry-over).
+///
+/// The shell's name is claimed first: an extension only appears inside a running shell, and the
+/// tracker re-probes on bridge-name changes alone, so the other order would leave it seeing a
+/// bridge owner without a shell.
+async fn fake_bridge(protocol: u32, as_shell: bool) -> zbus::Connection {
+    let connection = zbus::Connection::session().await.unwrap();
+    connection
+        .object_server()
+        .at(
+            gnome::BRIDGE_OBJECT_PATH,
+            FakeBridge {
+                protocol,
+                shell_version: "50.1",
+            },
+        )
+        .await
+        .unwrap();
+    if as_shell {
+        connection
+            .request_name_with_flags(
+                gnome::SHELL_BUS_NAME,
+                zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+            )
+            .await
+            .unwrap();
+    }
+    connection
+        .request_name_with_flags(
+            gnome::BRIDGE_BUS_NAME,
+            zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+        )
+        .await
+        .unwrap();
+    connection
+}
+
+#[test]
+fn classify_accepts_only_the_current_protocol() {
+    // v1 accepts {N−1, N} ∩ {p ≥ 1} = {1} (PROJECT-PLAN §2.4; PHASE-0.3-PLAN §4).
+    assert_eq!(classify(0), ProtocolCompatibility::Incompatible);
+    assert_eq!(classify(1), ProtocolCompatibility::Accepted);
+    assert_eq!(classify(2), ProtocolCompatibility::Incompatible);
+    assert_eq!(classify(99), ProtocolCompatibility::Incompatible);
+}
+
+#[test]
+fn probe_reports_missing_without_an_owner() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        let probe = gnome::probe(&connection).await;
+        assert_eq!(probe, Probe::missing(MissingReason::NoOwner));
+    });
+}
+
+#[test]
+fn probe_reports_incompatible_protocol_from_the_double() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    zbus::block_on(async {
+        let _double = fake_bridge(99, true).await;
+        let connection = zbus::Connection::session().await.unwrap();
+        let probe = gnome::probe(&connection).await;
+        assert_eq!(
+            probe,
+            Probe {
+                state: BridgeState::Incompatible { protocol: 99 },
+                reason: None,
+            }
+        );
+    });
+}
+
+#[test]
+fn probe_rejects_an_owner_that_is_not_the_shell() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    zbus::block_on(async {
+        // Protocol 1 would classify as `Ok` — only the Shell-ownership rule keeps an impostor at
+        // `Missing` (Phase-0.2 carry-over).
+        let _double = fake_bridge(1, false).await;
+        let connection = zbus::Connection::session().await.unwrap();
+        let probe = gnome::probe(&connection).await;
+        assert_eq!(probe, Probe::missing(MissingReason::NonShellOwner));
+    });
+}
+
+#[test]
+fn tracked_state_moves_missing_to_ok_within_two_seconds() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let (tx, rx) = mpsc::channel();
+    let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+    let tracker_connection = connection.clone();
+    let tracker = thread::spawn(move || {
+        zbus::block_on(gnome::track(&tracker_connection, move |probe| {
+            let _ = tx.send(probe);
+        }))
+        .unwrap();
+    });
+
+    let first = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("initial probe report");
+    assert_eq!(first, Probe::missing(MissingReason::NoOwner));
+
+    // The extension appears at protocol 1 as the Shell's own connection.
+    let _double = zbus::block_on(fake_bridge(1, true));
+    let second = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("Missing → Ok within 2 s of the name appearing");
+    assert_eq!(
+        second.state,
+        BridgeState::Ok {
+            protocol: 1,
+            shell_version: "50.1".to_string(),
+        }
+    );
+
+    // Closing the connection ends the NameOwnerChanged stream, so the tracker thread returns.
+    zbus::block_on(connection.close()).unwrap();
+    tracker.join().unwrap();
+}

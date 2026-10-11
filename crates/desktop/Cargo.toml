@@ -1,0 +1,13 @@
+[package]
+name = "linuxxy-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-lite = "2.6.0"
+zbus = "5.13.2"

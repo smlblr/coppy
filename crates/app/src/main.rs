@@ -3,19 +3,24 @@ mod settings;
 #[cfg(test)]
 mod stylesheet_rules;
 
+use std::io::IsTerminal;
 use std::process::ExitCode;
+use std::time::Duration;
 
+use futures_lite::future;
 use gettextrs::{LocaleCategory, bind_textdomain_codeset, setlocale, textdomain};
 use gtk4::{gio, glib};
 
 use application::LinuxxyApp;
 
 pub const ALREADY_RUNNING_MSG: &str = "Linuxxy is already running";
+pub const NAME_HELD_MSG: &str = "io.github.smlblr.Linuxxy is held by another process";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum StartupOutcome<T> {
     Run(T),
     AlreadyRunning(&'static str),
+    NameHeld(&'static str),
     BusError(String),
 }
 
@@ -27,10 +32,45 @@ pub fn startup_outcome<T>(result: zbus::Result<T>) -> StartupOutcome<T> {
     }
 }
 
-async fn serve_bus() -> zbus::Result<zbus::Connection> {
-    let connection = zbus::Connection::session().await?;
-    linuxxy_core::app1::serve(&connection).await?;
-    Ok(connection)
+async fn start_bus() -> StartupOutcome<zbus::Connection> {
+    let connection = match zbus::Connection::session().await {
+        Ok(connection) => connection,
+        Err(err) => return StartupOutcome::BusError(err.to_string()),
+    };
+    match startup_outcome(linuxxy_core::app1::serve(&connection).await) {
+        StartupOutcome::Run(()) => StartupOutcome::Run(connection),
+        StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
+        // A taken name means "already running" only when the owner speaks App1. A squatter that
+        // owns the name without serving App1 must fail visibly, not exit 0 as the second instance
+        // (Phase-0.2 carry-over; ADR-005's "fails closed, visibly").
+        StartupOutcome::AlreadyRunning(_) | StartupOutcome::NameHeld(_) => {
+            if owner_serves_app1(&connection).await {
+                StartupOutcome::AlreadyRunning(ALREADY_RUNNING_MSG)
+            } else {
+                StartupOutcome::NameHeld(NAME_HELD_MSG)
+            }
+        }
+    }
+}
+
+/// Read `App1.Version` from the current owner of the app's bus name through
+/// `org.freedesktop.DBus.Properties.Get` (API-CONTRACT.md). The read is bounded: a process can own
+/// the name without running an object server and then never answer — zbus only warns that method
+/// calls are lost in that case — and a hang here would be an app that never starts. Anything but a
+/// successful read is "not a Linuxxy".
+async fn owner_serves_app1(connection: &zbus::Connection) -> bool {
+    let read = connection.call_method(
+        Some(linuxxy_core::app1::BUS_NAME),
+        linuxxy_core::app1::OBJECT_PATH,
+        Some("org.freedesktop.DBus.Properties"),
+        "Get",
+        &("io.github.smlblr.Linuxxy.App1", "Version"),
+    );
+    future::or(async { read.await.is_ok() }, async {
+        glib::timeout_future(Duration::from_secs(2)).await;
+        false
+    })
+    .await
 }
 
 // setlocale reads the environment unsynchronised (RUSTSEC-2026-0244): call it before any thread starts.
@@ -40,15 +80,34 @@ fn init_gettext() {
     let _ = bind_textdomain_codeset("linuxxy", "UTF-8");
 }
 
+fn init_logging() {
+    // Debug builds log to stderr so `cargo run` shows the bridge state live; the systemd journal
+    // (tracing-journald, PROJECT-PLAN §3.2) joins with M1's unit (TASK-0.3.1). No colour when
+    // stderr is a file: check-bridge.sh greps these lines verbatim.
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::builder()
+                .with_default_directive(tracing_subscriber::filter::LevelFilter::INFO.into())
+                .from_env_lossy(),
+        )
+        .with_ansi(std::io::stderr().is_terminal())
+        .with_writer(std::io::stderr)
+        .init();
+}
+
 fn main() -> ExitCode {
     init_gettext();
+    init_logging();
 
-    let serve_result = glib::MainContext::default().block_on(serve_bus());
-    let connection = match startup_outcome(serve_result) {
-        StartupOutcome::Run(conn) => conn,
+    let connection = match glib::MainContext::default().block_on(start_bus()) {
+        StartupOutcome::Run(connection) => connection,
         StartupOutcome::AlreadyRunning(msg) => {
             eprintln!("{msg}");
             return ExitCode::SUCCESS;
+        }
+        StartupOutcome::NameHeld(msg) => {
+            eprintln!("{msg}");
+            return ExitCode::FAILURE;
         }
         StartupOutcome::BusError(err) => {
             eprintln!("{err}");
@@ -62,6 +121,7 @@ fn main() -> ExitCode {
     }
 
     let app = LinuxxyApp::new(connection);
+    app.start_bridge_tracking();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS
     } else {

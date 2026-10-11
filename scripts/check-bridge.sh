@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Integration check for the app↔extension bridge health check, both directions (TASK-0.3.1).
+# Inside the isolated headless shell it proves: the running app reports `bridge state: Ok` with
+# protocol 1 and the shell's own version; the extension logs the app appearing and vanishing; and a
+# non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
+# Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+cd "$REPO_ROOT"
+# Build before the harness: compiling inside it wastes the readiness window (TASK-0.3.1).
+cargo build -p linuxxy
+
+OUT="$(mktemp -d -t linuxxy-check-bridge.XXXXXX)"
+
+cat >"$OUT/inner.sh" <<'INNER'
+set -euo pipefail
+
+OUT="$1"
+APP_BIN="$LINUXXY_REPO_ROOT/target/debug/linuxxy"
+BRIDGE_DEST="io.github.smlblr.Linuxxy.GnomeBridge"
+APP_PID=""
+SQUATTER_PID=""
+
+cleanup() {
+    for pid in "$APP_PID" "$SQUATTER_PID"; do
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+            kill -TERM "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+        fi
+    done
+}
+trap cleanup EXIT
+
+fail() {
+    echo "check-bridge: FAIL: $1" >&2
+    exit 1
+}
+
+has_bridge_owner() {
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner "$BRIDGE_DEST"
+}
+
+expected_shell="$(gnome-shell --version | awk '{print $3}')"
+ok_line="bridge state: Ok protocol=1 shell=$expected_shell"
+
+# 1. The app sees the bridge as Ok (the health check, app side).
+RUST_LOG=info "$APP_BIN" >"$OUT/app-ok.log" 2>&1 &
+APP_PID=$!
+for _ in $(seq 1 100); do
+    grep -Fq "$ok_line" "$OUT/app-ok.log" && break
+    kill -0 "$APP_PID" 2>/dev/null || fail "app exited before logging '$ok_line'"
+    sleep 0.1
+done
+grep -Fq "$ok_line" "$OUT/app-ok.log" || fail "app never logged '$ok_line' (see $OUT/app-ok.log)"
+
+# 2. The extension sees the app appear (the health check, extension side).
+for _ in $(seq 1 100); do
+    grep -Fq 'linuxxy: app present' "$LINUXXY_SHELL_LOG" && break
+    sleep 0.1
+done
+grep -Fq 'linuxxy: app present' "$LINUXXY_SHELL_LOG" || fail "extension never logged 'linuxxy: app present'"
+
+# 3. The extension sees the app vanish again.
+kill "$APP_PID"
+wait "$APP_PID" 2>/dev/null || true
+APP_PID=""
+for _ in $(seq 1 50); do
+    grep -Fq 'linuxxy: app gone' "$LINUXXY_SHELL_LOG" && break
+    sleep 0.1
+done
+grep -Fq 'linuxxy: app gone' "$LINUXXY_SHELL_LOG" || fail "extension never logged 'linuxxy: app gone' after 'linuxxy: app present'"
+
+# 4. A non-Shell owner of the bridge name is not trusted (Phase-0.2 carry-over). The squatter
+# serves ProtocolVersion=1, so only the Shell-ownership rule keeps the state at Missing.
+gnome-extensions disable linuxxy@smlblr.github.io
+for _ in $(seq 1 50); do
+    [[ "$(has_bridge_owner)" == "(false,)" ]] && break
+    sleep 0.1
+done
+[[ "$(has_bridge_owner)" == "(false,)" ]] || fail "GnomeBridge still owned after disabling the extension"
+
+cat >"$OUT/squatter.js" <<'SQUATTER'
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+const XML = `<node>
+  <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">
+    <property name="ProtocolVersion" type="u" access="read"/>
+    <property name="ShellVersion" type="s" access="read"/>
+  </interface>
+</node>`;
+
+const impl = {
+    get ProtocolVersion() {
+        return 1;
+    },
+    get ShellVersion() {
+        return '0.squatter';
+    },
+};
+
+const conn = Gio.DBus.session;
+const dbus = Gio.DBusExportedObject.wrapJSObject(XML, impl);
+dbus.export(conn, '/io/github/smlblr/Linuxxy/GnomeBridge');
+Gio.bus_own_name_on_connection(conn, 'io.github.smlblr.Linuxxy.GnomeBridge', Gio.BusNameOwnerFlags.NONE, null, null);
+GLib.MainLoop.new(null, false).run();
+SQUATTER
+
+gjs -m "$OUT/squatter.js" >"$OUT/squatter.log" 2>&1 &
+SQUATTER_PID=$!
+for _ in $(seq 1 50); do
+    [[ "$(has_bridge_owner)" == "(true,)" ]] && break
+    sleep 0.1
+done
+[[ "$(has_bridge_owner)" == "(true,)" ]] || fail "the squatter never claimed $BRIDGE_DEST (see $OUT/squatter.log)"
+
+miss_line='bridge state: Missing (name held by a non-Shell owner)'
+RUST_LOG=info "$APP_BIN" >"$OUT/app-missing.log" 2>&1 &
+APP_PID=$!
+for _ in $(seq 1 100); do
+    grep -Fq "$miss_line" "$OUT/app-missing.log" && break
+    kill -0 "$APP_PID" 2>/dev/null || fail "app exited before logging '$miss_line'"
+    sleep 0.1
+done
+grep -Fq "$miss_line" "$OUT/app-missing.log" || fail "app trusted a non-Shell bridge owner: no '$miss_line' (see $OUT/app-missing.log)"
+if grep -Fq 'bridge state: Ok' "$OUT/app-missing.log"; then
+    fail "app reported Ok from a non-Shell bridge owner (see $OUT/app-missing.log)"
+fi
+
+kill "$APP_PID" "$SQUATTER_PID"
+wait "$APP_PID" 2>/dev/null || true
+wait "$SQUATTER_PID" 2>/dev/null || true
+APP_PID=""
+SQUATTER_PID=""
+
+echo "check-bridge: ok — app: '$ok_line'; extension: 'app present' then 'app gone'; non-Shell owner: '$miss_line'"
+INNER
+
+set +e
+"$SCRIPT_DIR/headless-shell.sh" --log "$OUT/shell.log" -- bash "$OUT/inner.sh" "$OUT"
+code=$?
+set -e
+
+echo "check-bridge: logs in $OUT"
+exit "$code"

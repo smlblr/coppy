@@ -7,7 +7,8 @@ The specification, the WBS and the framework live one level up in the workspace 
 | Path | Package | Role |
 |---|---|---|
 | `crates/core` | `linuxxy-core` (library) | The providing layer: history store, search, the `App1` D-Bus service. No GTK, no GLib main loop, no desktop backend. |
-| `crates/app` | `linuxxy` (binary `linuxxy`) | The consuming layer: GTK4/libadwaita app. Depends on `linuxxy-core`; the reverse dependency never exists. |
+| `crates/app` | `linuxxy` (binary `linuxxy`) | The consuming layer: GTK4/libadwaita app. Depends on `linuxxy-core` and `linuxxy-desktop`; the reverse dependency never exists. |
+| `crates/desktop` | `linuxxy-desktop` (library) | The desktop backend: the GNOME bridge health check against the Shell extension (TASK-0.3.1). The core never depends on it; KDE joins it in M5. |
 
 The core package is **`linuxxy-core`** (`linuxxy_core::…`), never `core`: a crate named `core` shadows Rust's built-in one. The specs' `core::search` / `core::rules` mean `linuxxy_core::search` / `linuxxy_core::rules`.
 
@@ -25,7 +26,7 @@ The CLI arrives in M3 as a library the `linuxxy` binary calls, not a second bina
 
 ## Verification
 
-The entry points are `scripts/verify.sh` (`cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test` → `gjs -m gnome-extension/tests/run.js`), `scripts/check-extension.sh` (extension integration in headless shell), and `scripts/coverage.sh` (`cargo llvm-cov`). Bus tests run only under `dbus-run-session`; `crates/core/tests/private_bus.rs` is the guard that fails on the login session bus. From the workspace, run heavy jobs as `python3 .agents/scripts/bounded.py -- bash -c 'cd project-code/linuxxy && scripts/verify.sh'` and `python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/check-extension.sh` (TASK-0.1.2, TASK-0.2.3, TASK-0.2.4).
+The entry points are `scripts/verify.sh` (`cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test` → `gjs -m gnome-extension/tests/run.js`), `scripts/check-extension.sh` (extension integration in headless shell), `scripts/check-bridge.sh` (app ↔ extension bridge health check in both directions, headless shell) and `scripts/coverage.sh` (`cargo llvm-cov`). Bus tests run only under `dbus-run-session`; `crates/core/tests/private_bus.rs` is the guard that fails on the login session bus. From the workspace, run heavy jobs as `python3 .agents/scripts/bounded.py -- bash -c 'cd project-code/linuxxy && scripts/verify.sh'`, `python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/check-extension.sh` and `python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/check-bridge.sh` (TASK-0.1.2, TASK-0.2.3, TASK-0.2.4, TASK-0.3.1).
 
 ## Comments
 

@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 
 import {
+    APP_BUS_NAME,
     BUS_NAME,
     INTERFACE_NAME,
     INTERFACE_XML,
@@ -35,6 +36,7 @@ export default [
         name: 'protocol constants match PROJECT-PLAN §2.4',
         fn() {
             assertEq(PROTOCOL_VERSION, 1, 'PROTOCOL_VERSION');
+            assertEq(APP_BUS_NAME, 'io.github.smlblr.Linuxxy', 'APP_BUS_NAME');
             assertEq(BUS_NAME, 'io.github.smlblr.Linuxxy.GnomeBridge', 'BUS_NAME');
             assertEq(OBJECT_PATH, '/io/github/smlblr/Linuxxy/GnomeBridge', 'OBJECT_PATH');
             assertEq(INTERFACE_NAME, 'io.github.smlblr.Linuxxy.GnomeBridge1', 'INTERFACE_NAME');

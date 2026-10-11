@@ -1,4 +1,5 @@
 export const PROTOCOL_VERSION = 1;
+export const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
 export const BUS_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge';
 export const OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
 export const INTERFACE_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge1';
