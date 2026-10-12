@@ -7,7 +7,7 @@ use zbus::zvariant::{OwnedValue, Value};
 
 use linuxxy_core::app1::{BUS_NAME, OBJECT_PATH};
 
-const IFACE: &str = "io.github.smlblr.Linuxxy.App1";
+const IFACE: &str = linuxxy_core::app1::INTERFACE;
 
 #[test]
 fn version_is_served_and_no_methods_are_exported() {
@@ -48,9 +48,7 @@ fn version_is_served_and_no_methods_are_exported() {
             .body()
             .deserialize()
             .unwrap();
-        let start = xml
-            .find("interface name=\"io.github.smlblr.Linuxxy.App1\"")
-            .unwrap();
+        let start = xml.find(&format!("interface name=\"{IFACE}\"")).unwrap();
         let app1 = &xml[start..start + xml[start..].find("</interface>").unwrap()];
         assert!(app1.contains("property name=\"Version\""));
         assert!(!app1.contains("<method"));

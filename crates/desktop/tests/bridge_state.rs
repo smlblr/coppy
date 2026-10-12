@@ -18,8 +18,26 @@ use zbus::interface;
 /// the bridge name — run them one at a time.
 static BUS_LOCK: Mutex<()> = Mutex::new(());
 
+/// Take the bus for one test. A double dropped by the previous test may still own its names until
+/// the bus daemon processes the disconnect, so wait for both names to be free first (M0 review).
 fn bus_lock() -> MutexGuard<'static, ()> {
-    BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner())
+    let guard = BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
+        for _ in 0..200 {
+            let mut taken = false;
+            for name in [gnome::BRIDGE_BUS_NAME, gnome::SHELL_BUS_NAME] {
+                taken |= dbus.name_has_owner(name.try_into().unwrap()).await.unwrap();
+            }
+            if !taken {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        panic!("a previous test's double still owns the bridge or Shell name after 2 s");
+    });
+    guard
 }
 
 /// The login-bus guard of Phase-0.1 (`crates/core/tests/common/mod.rs`), inlined because

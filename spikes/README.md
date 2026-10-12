@@ -8,12 +8,7 @@ Everything under `spikes/` is a throwaway experiment that answers one of the fou
 
 ## Install the spike extension
 
-The spike extension installs with the product script, pointed at its own source tree:
-
-```sh
-project-code/linuxxy/scripts/install-extension.sh --source project-code/linuxxy/spikes/gnome-extension/linuxxy-spike@smlblr.github.io --data-dir "${XDG_DATA_HOME:-$HOME/.local/share}"
-gnome-extensions enable linuxxy-spike@smlblr.github.io      # takes effect only after a login
-```
+The spike extension runs **only inside the headless harness**: its bus interface lets any session-bus peer read the clipboard, inject keystrokes and take screenshots, so `enable()` refuses unless the harness' `LINUXXY_SHELL_LOG` is set (M0 milestone review, 2026-10-12). Never install it into your own session. The Phase-0.3 live round ran before this guard; its results are in PROJECT-PLAN §2.5.
 
 In the headless harness the runner asks for it directly — `scripts/headless-shell.sh --extension linuxxy-spike@smlblr.github.io -- <command>` installs and enables it alongside the product extension in the isolated session.
 

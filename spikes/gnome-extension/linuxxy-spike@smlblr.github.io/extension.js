@@ -2,6 +2,7 @@
 // extension, one module per spike, controlled through the spike-only interface below — never part
 // of the product contract, and nothing under spikes/ ships.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import S1Placement from './s1-placement.js';
@@ -97,6 +98,12 @@ const INTERFACE_XML = `<node>
 
 export default class LinuxxySpikeExtension extends Extension {
     enable() {
+        // Any session-bus peer may call this interface (clipboard read, keystrokes, screenshots), so
+        // it runs only inside the isolated headless harness, which sets LINUXXY_SHELL_LOG (M0 review).
+        if (!GLib.getenv('LINUXXY_SHELL_LOG')) {
+            console.warn('linuxxy-spike: refusing to run outside the headless harness');
+            return;
+        }
         this._modules = [new S1Placement(), new S2Selection(), new S3Paste(), new S4Stream()];
         const implementation = {};
         for (const module of this._modules)
@@ -121,7 +128,7 @@ export default class LinuxxySpikeExtension extends Extension {
             this._dbus.unexport();
             this._dbus = null;
         }
-        for (const module of this._modules)
+        for (const module of this._modules ?? [])
             module.destroy();
         this._modules = [];
     }

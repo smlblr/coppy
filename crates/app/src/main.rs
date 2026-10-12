@@ -64,7 +64,7 @@ async fn owner_serves_app1(connection: &zbus::Connection) -> bool {
         linuxxy_core::app1::OBJECT_PATH,
         Some("org.freedesktop.DBus.Properties"),
         "Get",
-        &("io.github.smlblr.Linuxxy.App1", "Version"),
+        &(linuxxy_core::app1::INTERFACE, "Version"),
     );
     future::or(async { read.await.is_ok() }, async {
         glib::timeout_future(Duration::from_secs(2)).await;

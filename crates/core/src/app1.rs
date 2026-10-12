@@ -8,6 +8,10 @@ use zbus::interface;
 /// application runs `NON_UNIQUE` and zbus holds the name (PHASE-0.1-PLAN §2).
 pub const BUS_NAME: &str = "io.github.smlblr.Linuxxy";
 
+/// The `App1` interface name. `#[interface]` needs a literal, so `tests/app1.rs` asserts the
+/// served interface carries this constant; every caller uses it instead of its own copy.
+pub const INTERFACE: &str = "io.github.smlblr.Linuxxy.App1";
+
 /// The object path `App1` is served at (PROJECT-PLAN §2.4).
 pub const OBJECT_PATH: &str = "/io/github/smlblr/Linuxxy";
 
