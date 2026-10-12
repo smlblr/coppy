@@ -7,7 +7,7 @@ use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use tracing::info;
+use tracing::{info, warn};
 
 use linuxxy_core::app1::BUS_NAME;
 use linuxxy_desktop::{BridgeState, gnome};
@@ -45,12 +45,16 @@ impl LinuxxyApp {
         let connection = self._bus.clone();
         let state = self.bridge_state.clone();
         glib::MainContext::default().spawn_local(async move {
-            let _ = gnome::track(&connection, move |probe| {
+            let tracked = gnome::track(&connection, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
                 // Never a content line: no clipboard data exists yet, and §16.5 keeps it that way.
                 info!("bridge state: {probe}");
             })
             .await;
+            // The state stops updating from here on; say so instead of freezing silently.
+            if let Err(err) = tracked {
+                warn!("bridge state tracking stopped: {err}");
+            }
         });
     }
 

@@ -9,5 +9,6 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+async-io = "2.6.0"
 futures-lite = "2.6.0"
 zbus = "5.13.2"

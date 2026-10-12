@@ -53,6 +53,32 @@ impl FakeBridge {
     }
 }
 
+/// A double whose `ProtocolVersion` has the wrong D-Bus type (`s` instead of `u`).
+struct MalformedBridge;
+
+#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+impl MalformedBridge {
+    #[zbus(property)]
+    fn protocol_version(&self) -> &str {
+        "1"
+    }
+
+    #[zbus(property)]
+    fn shell_version(&self) -> &str {
+        "50.1"
+    }
+}
+
+/// Claim the Shell's name, then the bridge name, on `connection` (order: see [`fake_bridge`]).
+async fn claim_as_shell(connection: &zbus::Connection) {
+    for name in [gnome::SHELL_BUS_NAME, gnome::BRIDGE_BUS_NAME] {
+        connection
+            .request_name_with_flags(name, zbus::fdo::RequestNameFlags::DoNotQueue.into())
+            .await
+            .unwrap();
+    }
+}
+
 /// Serve `protocol` as `GnomeBridge1` and claim the bridge name. `as_shell` also claims
 /// `org.gnome.Shell` on the same connection — how the double stands in for the shell's own
 /// connection, which the probe requires before it trusts the bridge (Phase-0.2 carry-over).
@@ -148,10 +174,102 @@ fn probe_rejects_an_owner_that_is_not_the_shell() {
 }
 
 #[test]
+fn probe_reports_read_failed_for_a_malformed_property() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    zbus::block_on(async {
+        let double = zbus::Connection::session().await.unwrap();
+        double
+            .object_server()
+            .at(gnome::BRIDGE_OBJECT_PATH, MalformedBridge)
+            .await
+            .unwrap();
+        claim_as_shell(&double).await;
+        let connection = zbus::Connection::session().await.unwrap();
+        let probe = gnome::probe(&connection).await;
+        assert_eq!(probe, Probe::missing(MissingReason::ReadFailed));
+    });
+}
+
+/// Start `gnome::track` on its own thread; every report arrives on the returned channel.
+fn start_tracker() -> (
+    zbus::Connection,
+    mpsc::Receiver<Probe>,
+    thread::JoinHandle<()>,
+) {
+    let (tx, rx) = mpsc::channel();
+    let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+    let tracker_connection = connection.clone();
+    let tracker = thread::spawn(move || {
+        zbus::block_on(gnome::track(&tracker_connection, move |probe| {
+            let _ = tx.send(probe);
+        }))
+        .unwrap();
+    });
+    (connection, rx, tracker)
+}
+
+fn next_report(rx: &mpsc::Receiver<Probe>, what: &str) -> Probe {
+    rx.recv_timeout(Duration::from_secs(2))
+        .unwrap_or_else(|_| panic!("no report within 2 s: {what}"))
+}
+
+#[test]
+fn tracked_state_follows_an_upgrade_from_an_incompatible_protocol() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let old = zbus::block_on(fake_bridge(99, true));
+    let (connection, rx, tracker) = start_tracker();
+    assert_eq!(
+        next_report(&rx, "initial probe").state,
+        BridgeState::Incompatible { protocol: 99 }
+    );
+
+    // The extension updates: the old one goes away, the new one appears at protocol 1. A cached
+    // proxy would keep reporting 99 here (TASK-0.3.1's trap).
+    zbus::block_on(old.close()).unwrap();
+    assert_eq!(
+        next_report(&rx, "old extension gone").state,
+        BridgeState::Missing
+    );
+    let _new = zbus::block_on(fake_bridge(1, true));
+    assert_eq!(
+        next_report(&rx, "new extension at protocol 1").state,
+        BridgeState::Ok {
+            protocol: 1,
+            shell_version: "50.1".to_string(),
+        }
+    );
+
+    zbus::block_on(connection.close()).unwrap();
+    tracker.join().unwrap();
+}
+
+#[test]
 fn tracked_state_moves_missing_to_ok_within_two_seconds() {
     assert_private_bus();
     let _guard = bus_lock();
 
+    // The double is ready before the tracker starts, so only `RequestName` follows the first
+    // report. This narrows, but does not reliably hit, a subscribe-after-probe race (0/10 on the
+    // old order); `gnome::track` subscribing first is what closes it.
+    let double = zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        connection
+            .object_server()
+            .at(
+                gnome::BRIDGE_OBJECT_PATH,
+                FakeBridge {
+                    protocol: 1,
+                    shell_version: "50.1",
+                },
+            )
+            .await
+            .unwrap();
+        connection
+    });
     let (tx, rx) = mpsc::channel();
     let connection = zbus::block_on(zbus::Connection::session()).unwrap();
     let tracker_connection = connection.clone();
@@ -168,7 +286,7 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
     assert_eq!(first, Probe::missing(MissingReason::NoOwner));
 
     // The extension appears at protocol 1 as the Shell's own connection.
-    let _double = zbus::block_on(fake_bridge(1, true));
+    zbus::block_on(claim_as_shell(&double));
     let second = rx
         .recv_timeout(Duration::from_secs(2))
         .expect("Missing → Ok within 2 s of the name appearing");
@@ -179,6 +297,13 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
             shell_version: "50.1".to_string(),
         }
     );
+
+    // The extension is disabled: its connection drops the names, and the state goes back to Missing.
+    zbus::block_on(double.close()).unwrap();
+    let third = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("Ok → Missing within 2 s of the name going away");
+    assert_eq!(third, Probe::missing(MissingReason::NoOwner));
 
     // Closing the connection ends the NameOwnerChanged stream, so the tracker thread returns.
     zbus::block_on(connection.close()).unwrap();

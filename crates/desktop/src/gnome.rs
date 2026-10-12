@@ -1,9 +1,12 @@
 //! The GNOME bridge client: `GnomeBridge1`'s two properties, probed once at start-up and then
 //! tracked through `NameOwnerChanged` (TASK-0.3.1; PROJECT-PLAN §2.4).
 
+use std::time::Duration;
+
 use futures_lite::stream::StreamExt;
+use futures_lite::{future, stream};
 use zbus::fdo;
-use zbus::names::BusName;
+use zbus::names::{BusName, UniqueName};
 use zbus::proxy;
 
 use crate::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify};
@@ -18,6 +21,10 @@ pub const BRIDGE_OBJECT_PATH: &str = "/io/github/smlblr/Linuxxy/GnomeBridge";
 /// The extension owns `BRIDGE_BUS_NAME` on the shell's connection and releases it on every screen
 /// lock, so a same-user impostor can claim it meanwhile (Phase-0.2 carry-over, TASK-0.3.1).
 pub const SHELL_BUS_NAME: &str = "org.gnome.Shell";
+
+/// How long a property read may take before the bridge counts as unreadable: an owner that never
+/// answers must not freeze the tracker (same bound as the app's single-instance read).
+const READ_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[proxy(
     interface = "io.github.smlblr.Linuxxy.GnomeBridge1",
@@ -43,25 +50,26 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
         Ok(dbus) => dbus,
         Err(_) => return Probe::missing(MissingReason::ReadFailed),
     };
-    let bridge_owner = match dbus
-        .get_name_owner(BusName::from_static_str(BRIDGE_BUS_NAME).expect("static bus name"))
-        .await
-    {
-        Ok(owner) => owner,
-        Err(_) => return Probe::missing(MissingReason::NoOwner),
+    let bridge_owner = match name_owner(&dbus, BRIDGE_BUS_NAME).await {
+        Some(owner) => owner,
+        None => return Probe::missing(MissingReason::NoOwner),
     };
-    let shell_owner = match dbus
-        .get_name_owner(BusName::from_static_str(SHELL_BUS_NAME).expect("static bus name"))
-        .await
-    {
-        Ok(owner) => owner,
-        Err(_) => return Probe::missing(MissingReason::NonShellOwner),
+    let shell_owner = match name_owner(&dbus, SHELL_BUS_NAME).await {
+        Some(owner) => owner,
+        None => return Probe::missing(MissingReason::NonShellOwner),
     };
     if bridge_owner != shell_owner {
         return Probe::missing(MissingReason::NonShellOwner);
     }
 
-    match read_properties(connection).await {
+    // Read from the unique name just checked, not the well-known one: a process that takes the
+    // bridge name between the check and the read must not be the one that answers.
+    let read = read_properties(connection, bridge_owner);
+    let timed = future::or(async { Some(read.await) }, async {
+        async_io::Timer::after(READ_TIMEOUT).await;
+        None
+    });
+    match timed.await.unwrap_or(Err(zbus::Error::InvalidReply)) {
         Ok((protocol, shell_version)) => match classify(protocol) {
             ProtocolCompatibility::Accepted => Probe {
                 state: BridgeState::Ok {
@@ -80,19 +88,25 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
 }
 
 /// Keep [`probe`]'s result current: probe once now, then re-probe on every `NameOwnerChanged` for
-/// `BRIDGE_BUS_NAME`, calling `on_change` only when the result actually changed (TASK-0.3.1: "log
-/// the state and every change").
+/// `BRIDGE_BUS_NAME` or `SHELL_BUS_NAME`, calling `on_change` only when the result actually changed
+/// (TASK-0.3.1: "log the state and every change").
 pub async fn track(
     connection: &zbus::Connection,
     mut on_change: impl FnMut(Probe),
 ) -> zbus::Result<()> {
+    // Subscribe before the first probe, or a name that appears in between is never seen.
+    let dbus = fdo::DBusProxy::new(connection).await?;
+    let bridge_changes = dbus
+        .receive_name_owner_changed_with_args(&[(0, BRIDGE_BUS_NAME)])
+        .await?;
+    let shell_changes = dbus
+        .receive_name_owner_changed_with_args(&[(0, SHELL_BUS_NAME)])
+        .await?;
+    let mut changes = stream::or(bridge_changes, shell_changes);
+
     let mut last = probe(connection).await;
     on_change(last.clone());
 
-    let dbus = fdo::DBusProxy::new(connection).await?;
-    let mut changes = dbus
-        .receive_name_owner_changed_with_args(&[(0, BRIDGE_BUS_NAME)])
-        .await?;
     while changes.next().await.is_some() {
         let next = probe(connection).await;
         if next != last {
@@ -103,10 +117,22 @@ pub async fn track(
     Ok(())
 }
 
-async fn read_properties(connection: &zbus::Connection) -> zbus::Result<(u32, String)> {
+async fn name_owner(dbus: &fdo::DBusProxy<'_>, name: &'static str) -> Option<UniqueName<'static>> {
+    let name = BusName::try_from(name).ok()?;
+    dbus.get_name_owner(name)
+        .await
+        .ok()
+        .map(|owner| owner.into_inner().into_owned())
+}
+
+async fn read_properties(
+    connection: &zbus::Connection,
+    owner: UniqueName<'static>,
+) -> zbus::Result<(u32, String)> {
     // A fresh, uncached proxy per read: after the extension reloads at a new version, a cached one
     // could still report the old protocol (TASK-0.3.1's trap).
     let bridge = GnomeBridge1Proxy::builder(connection)
+        .destination(owner)?
         .cache_properties(proxy::CacheProperties::No)
         .build()
         .await?;

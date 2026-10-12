@@ -47,6 +47,11 @@ if [[ -z "$UUID" ]]; then
     echo "install-extension: $SOURCE/metadata.json has no uuid" >&2
     exit 2
 fi
+# The UUID becomes a path that is removed next; "../.." would delete outside the extensions dir.
+if [[ ! "$UUID" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$ ]]; then
+    echo "install-extension: $SOURCE/metadata.json has an invalid uuid: $UUID" >&2
+    exit 2
+fi
 
 DEST="$DATA_DIR/gnome-shell/extensions/$UUID"
 rm -rf "$DEST"
