@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Integration check for the app↔extension bridge health check, both directions (TASK-0.3.1).
 # Inside the isolated headless shell it proves: the running app reports `bridge state: Ok` with
-# protocol 1 and the shell's own version; the extension logs the app appearing and vanishing; and a
-# non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
+# protocol 1 and the shell's own version; a second launch exits 0 without taking the name; the state
+# follows the extension being disabled and re-enabled; the extension logs the app appearing and
+# vanishing; and a non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
 # Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
 set -euo pipefail
 
@@ -63,6 +64,33 @@ for _ in $(seq 1 100); do
     sleep 0.1
 done
 grep -Fq 'linuxxy: app present' "$LINUXXY_SHELL_LOG" || fail "extension never logged 'linuxxy: app present'"
+
+# 2a. A second launch exits 0 and leaves the first instance owning the app's name (M0 gate 5).
+app_owner() {
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetNameOwner io.github.smlblr.Linuxxy
+}
+owner_before="$(app_owner)"
+second_code=0
+"$APP_BIN" >"$OUT/app-second.log" 2>&1 || second_code=$?
+[[ "$second_code" == 0 ]] || fail "a second linuxxy exited $second_code (see $OUT/app-second.log)"
+[[ "$(app_owner)" == "$owner_before" ]] || fail "a second linuxxy changed the owner of io.github.smlblr.Linuxxy"
+
+# 2b. The running app follows the extension being disabled and enabled again (M0 gate 7).
+# NoOwner prints as the bare `Missing` (TASK-0.3.1's log-line list), so match the line's end.
+gone_line='bridge state: Missing'
+gnome-extensions disable linuxxy@smlblr.github.io
+for _ in $(seq 1 50); do
+    grep -Eq "$gone_line\$" "$OUT/app-ok.log" && break
+    sleep 0.1
+done
+grep -Eq "$gone_line\$" "$OUT/app-ok.log" || fail "app never logged '$gone_line' after the extension was disabled"
+gnome-extensions enable linuxxy@smlblr.github.io
+for _ in $(seq 1 50); do
+    [[ "$(grep -Fc "$ok_line" "$OUT/app-ok.log")" -ge 2 ]] && break
+    sleep 0.1
+done
+[[ "$(grep -Fc "$ok_line" "$OUT/app-ok.log")" -ge 2 ]] || fail "app never returned to '$ok_line' after the extension was re-enabled"
 
 # 3. The extension sees the app vanish again.
 kill "$APP_PID"
@@ -137,7 +165,7 @@ wait "$SQUATTER_PID" 2>/dev/null || true
 APP_PID=""
 SQUATTER_PID=""
 
-echo "check-bridge: ok — app: '$ok_line'; extension: 'app present' then 'app gone'; non-Shell owner: '$miss_line'"
+echo "check-bridge: ok — app: '$ok_line'; second launch: exit 0, owner kept; disable/enable: '$gone_line' then Ok; extension: 'app present' then 'app gone'; non-Shell owner: '$miss_line'"
 INNER
 
 set +e
