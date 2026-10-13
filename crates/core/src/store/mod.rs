@@ -2,9 +2,11 @@
 //! runner (TASK-0.1.3; PROJECT-PLAN §4.1–§4.2).
 
 pub mod blobs;
+mod history;
 mod items;
 mod migrations;
 
+pub use history::{AddOutcome, History, HistorySettings};
 pub use items::{StoredContent, StoredItem};
 
 use std::fs::{self, DirBuilder, OpenOptions};

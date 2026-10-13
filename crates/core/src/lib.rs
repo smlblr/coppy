@@ -9,6 +9,7 @@ pub mod app1;
 pub mod clock;
 pub mod content;
 pub mod error;
+pub mod order;
 pub mod store;
 
 #[cfg(test)]

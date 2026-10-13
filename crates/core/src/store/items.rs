@@ -1,11 +1,13 @@
-//! Item and content rows: insert, load and read back (TASK-1.1.2; PROJECT-PLAN §4.2).
+//! Item and content rows: insert, load and read back (TASK-1.1.2); the transaction-scoped
+//! helpers `History::add` composes (TASK-1.1.3).
 
 use std::path::Path;
 
-use rusqlite::{Row, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params};
 
 use super::{DB_FILENAME, Store, StoreError, blobs};
-use crate::content::NewItem;
+use crate::content::{Content, NewItem};
+use crate::order::OrderKey;
 
 /// A stored item row with its contents, as `Store::load_items` returns it (§4.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,52 +37,10 @@ impl Store {
     /// the transaction — a crash leaves an orphan file, never a row pointing at nothing — then
     /// inserts the item and its contents in one `IMMEDIATE` transaction (TASK-1.1.2).
     pub fn insert_item(&self, item: &NewItem) -> Result<i64, StoreError> {
-        let mut hashed = Vec::with_capacity(item.contents.len());
-        for content in &item.contents {
-            let hash = *blake3::hash(&content.bytes).as_bytes();
-            let inline = content.bytes.len() <= blobs::INLINE_MAX;
-            if !inline {
-                blobs::write_blob(&self.dir, &hash, &content.bytes)?;
-            }
-            hashed.push((hash, inline));
-        }
-
         let db_path = self.dir.join(DB_FILENAME);
-        let transaction =
-            Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)
-                .map_err(|error| write_error(&db_path, error))?;
-        transaction
-            .execute(
-                "INSERT INTO items (application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![
-                    item.application,
-                    item.first_copied_at,
-                    item.last_copied_at,
-                    item.number_of_copies,
-                    item.pin,
-                    item.title,
-                    item.title_is_alias,
-                ],
-            )
-            .map_err(|error| write_error(&db_path, error))?;
-        let id = transaction.last_insert_rowid();
-        for (content, (hash, inline)) in item.contents.iter().zip(hashed) {
-            let stored: Option<&Vec<u8>> = inline.then_some(&content.bytes);
-            transaction
-                .execute(
-                    "INSERT INTO contents (item_id, mime_type, hash, size, value)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        id,
-                        content.mime_type,
-                        hash.as_slice(),
-                        content.bytes.len() as i64,
-                        stored,
-                    ],
-                )
-                .map_err(|error| write_error(&db_path, error))?;
-        }
+        let prepared = prepare_contents(self, &item.contents)?;
+        let transaction = begin_immediate(&self.connection, &db_path)?;
+        let id = insert_item_rows(&transaction, item, &prepared, &db_path)?;
         transaction
             .commit()
             .map_err(|error| write_error(&db_path, error))?;
@@ -113,7 +73,18 @@ impl Store {
 
         let mut items = items;
         for item in &mut items {
-            item.contents = self.load_contents(item.id, with_values)?;
+            item.contents = contents_of(&self.connection, item.id)?;
+        }
+        for item in &mut items {
+            for content in &mut item.contents {
+                if with_values {
+                    if content.value.is_none() {
+                        content.value = Some(blobs::read_blob(&self.dir, &content.hash)?);
+                    }
+                } else {
+                    content.value = None;
+                }
+            }
         }
         Ok(items)
     }
@@ -131,37 +102,215 @@ impl Store {
             None => blobs::read_blob(&self.dir, &hash),
         }
     }
+}
 
-    fn load_contents(
-        &self,
-        item_id: i64,
-        with_values: bool,
-    ) -> Result<Vec<StoredContent>, StoreError> {
-        let mut statement = self.connection.prepare(
-            "SELECT mime_type, hash, size, value FROM contents WHERE item_id = ?1 ORDER BY id",
-        )?;
-        let contents = statement
-            .query_map([item_id], |row| {
-                Ok(StoredContent {
-                    mime_type: row.get(0)?,
-                    hash: hash_from_row(row, 1)?,
-                    size: row.get(2)?,
-                    value: if with_values { row.get(3)? } else { None },
-                })
-            })?
-            .collect::<Result<Vec<_>, _>>()?;
-        drop(statement);
-
-        let mut contents = contents;
-        if with_values {
-            for content in &mut contents {
-                if content.value.is_none() {
-                    content.value = Some(blobs::read_blob(&self.dir, &content.hash)?);
-                }
-            }
+/// Hashes each content and writes the blob of every payload over the inline threshold
+/// (TASK-1.1.2). Returns `(hash, inline)` per content, in order.
+pub(crate) fn prepare_contents(
+    store: &Store,
+    contents: &[Content],
+) -> Result<Vec<([u8; 32], bool)>, StoreError> {
+    let mut prepared = Vec::with_capacity(contents.len());
+    for content in contents {
+        let hash = *blake3::hash(&content.bytes).as_bytes();
+        let inline = content.bytes.len() <= blobs::INLINE_MAX;
+        if !inline {
+            blobs::write_blob(&store.dir, &hash, &content.bytes)?;
         }
-        Ok(contents)
+        prepared.push((hash, inline));
     }
+    Ok(prepared)
+}
+
+/// Inserts the item row and one content row per prepared content — the fresh-item half of
+/// `Store::insert_item` and of `History::add`; the caller owns the transaction (TASK-1.1.3).
+pub(crate) fn insert_item_rows(
+    transaction: &Transaction,
+    item: &NewItem,
+    prepared: &[([u8; 32], bool)],
+    db_path: &Path,
+) -> Result<i64, StoreError> {
+    let id = insert_item_row(transaction, item, db_path, 0)?;
+    for ((hash, inline), content) in prepared.iter().zip(&item.contents) {
+        let stored: Option<&Vec<u8>> = inline.then_some(&content.bytes);
+        transaction
+            .execute(
+                "INSERT INTO contents (item_id, mime_type, hash, size, value)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    id,
+                    content.mime_type,
+                    hash.as_slice(),
+                    content.bytes.len() as i64,
+                    stored,
+                ],
+            )
+            .map_err(|error| write_error(db_path, error))?;
+    }
+    Ok(id)
+}
+
+/// Inserts the item row and copies the superseded item's content rows — the merge's
+/// `transferContents` (TASK-1.1.3; PROJECT-PLAN §5.2). The copy keeps every hash, so
+/// blob-backed contents keep pointing at the same files.
+pub(crate) fn insert_merged_item(
+    transaction: &Transaction,
+    item: &NewItem,
+    contents_from: i64,
+    db_path: &Path,
+) -> Result<i64, StoreError> {
+    let id = insert_item_row(transaction, item, db_path, contents_from)?;
+    transaction
+        .execute(
+            "INSERT INTO contents (item_id, mime_type, hash, size, value)
+             SELECT ?1, mime_type, hash, size, value FROM contents WHERE item_id = ?2 ORDER BY id",
+            params![id, contents_from],
+        )
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(id)
+}
+
+/// Deletes items by id; contents cascade, blob files are not touched — the caller sweeps orphans
+/// after the commit (TASK-1.1.3).
+pub(crate) fn delete_items(
+    connection: &Connection,
+    db_path: &Path,
+    ids: &[i64],
+) -> Result<(), StoreError> {
+    for id in ids {
+        connection
+            .execute("DELETE FROM items WHERE id = ?1", [id])
+            .map_err(|error| write_error(db_path, error))?;
+    }
+    Ok(())
+}
+
+/// Every item holding a content with this `(mime_type, hash)` — the `contents_hash` narrowing of
+/// §5.2's supersede search, metadata only (TASK-1.1.3).
+pub(crate) fn items_with_content(
+    connection: &Connection,
+    mime_type: &str,
+    hash: &[u8; 32],
+) -> Result<Vec<StoredItem>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias
+         FROM items WHERE id IN (SELECT item_id FROM contents WHERE mime_type = ?1 AND hash = ?2)
+         ORDER BY id",
+    )?;
+    let items = statement
+        .query_map(params![mime_type, hash.as_slice()], |row| {
+            Ok(StoredItem {
+                id: row.get(0)?,
+                application: row.get(1)?,
+                first_copied_at: row.get(2)?,
+                last_copied_at: row.get(3)?,
+                number_of_copies: row.get(4)?,
+                pin: row.get(5)?,
+                title: row.get(6)?,
+                title_is_alias: row.get(7)?,
+                contents: Vec::new(),
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(statement);
+
+    let mut items = items;
+    for item in &mut items {
+        item.contents = contents_of(connection, item.id)?;
+    }
+    Ok(items)
+}
+
+/// Every item's order fields — `load_items` without the contents, for the trim and the supersede
+/// search (TASK-1.1.3).
+pub(crate) fn order_keys(connection: &Connection) -> Result<Vec<OrderKey>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT id, pin, first_copied_at, last_copied_at, number_of_copies FROM items ORDER BY id",
+    )?;
+    let keys = statement
+        .query_map([], |row| {
+            Ok(OrderKey {
+                id: row.get(0)?,
+                pin: row.get(1)?,
+                first_copied_at: row.get(2)?,
+                last_copied_at: row.get(3)?,
+                number_of_copies: row.get(4)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(keys)
+}
+
+/// `(id, letter)` for every pinned item, `""` included — the held set of the pin-order repair
+/// (TASK-1.1.3).
+pub(crate) fn pinned_letters(connection: &Connection) -> Result<Vec<(i64, String)>, StoreError> {
+    let mut statement =
+        connection.prepare("SELECT id, pin FROM items WHERE pin IS NOT NULL ORDER BY id")?;
+    let held = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(held)
+}
+
+/// An `IMMEDIATE` transaction with the same write-error mapping as every store write
+/// (TASK-1.1.3).
+pub(crate) fn begin_immediate<'a>(
+    connection: &'a Connection,
+    db_path: &Path,
+) -> Result<Transaction<'a>, StoreError> {
+    Transaction::new_unchecked(connection, TransactionBehavior::Immediate)
+        .map_err(|error| write_error(db_path, error))
+}
+
+fn insert_item_row(
+    connection: &Connection,
+    item: &NewItem,
+    db_path: &Path,
+    id_floor: i64,
+) -> Result<i64, StoreError> {
+    // Row ids restart once the table empties (schema v1 has no AUTOINCREMENT), so a merge pins
+    // its new row above the superseded one — D17's "newer row first" must hold even when the old
+    // row was the newest (TASK-1.1.3).
+    let next: i64 = connection
+        .query_row("SELECT COALESCE(MAX(id), 0) + 1 FROM items", [], |row| {
+            row.get(0)
+        })
+        .map_err(|error| write_error(db_path, error))?;
+    let id = next.max(id_floor + 1);
+    connection
+        .execute(
+            "INSERT INTO items (id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                item.application,
+                item.first_copied_at,
+                item.last_copied_at,
+                item.number_of_copies,
+                item.pin,
+                item.title,
+                item.title_is_alias,
+            ],
+        )
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(id)
+}
+
+fn contents_of(connection: &Connection, item_id: i64) -> Result<Vec<StoredContent>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT mime_type, hash, size, value FROM contents WHERE item_id = ?1 ORDER BY id",
+    )?;
+    let contents = statement
+        .query_map([item_id], |row| {
+            Ok(StoredContent {
+                mime_type: row.get(0)?,
+                hash: hash_from_row(row, 1)?,
+                size: row.get(2)?,
+                value: row.get(3)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(contents)
 }
 
 fn hash_from_row(row: &Row, index: usize) -> rusqlite::Result<[u8; 32]> {
@@ -177,7 +326,7 @@ fn hash_from_row(row: &Row, index: usize) -> rusqlite::Result<[u8; 32]> {
 
 /// The four result codes §15 item 10 names become `Write` (capture pauses, resumes on the next
 /// successful write); every other SQLite failure stays `Sqlite` (TASK-1.1.2).
-fn write_error(db_path: &Path, error: rusqlite::Error) -> StoreError {
+pub(crate) fn write_error(db_path: &Path, error: rusqlite::Error) -> StoreError {
     use rusqlite::ErrorCode;
     let is_write_failure = matches!(
         &error,
