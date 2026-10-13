@@ -7,8 +7,9 @@ use rusqlite::OptionalExtension;
 
 use super::{DB_FILENAME, Store, StoreError, StoredItem, items};
 use crate::clock::Clock;
-use crate::content::{NewItem, TRANSIENT};
+use crate::content::{Content, NewItem, TRANSIENT};
 use crate::order::{self, OrderKey, PinTo, SortBy};
+use crate::title;
 
 /// The settings `History` runs on — a snapshot, never GSettings (MILESTONE-1-PLAN §4).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,6 +180,50 @@ impl History {
             }
         }
         Ok(AddOutcome { merged, id })
+    }
+
+    /// §5.3 rule 6: regenerates every non-image, non-alias title from the item's contents — a
+    /// value over the inline threshold is read back from its blob — and writes only the titles
+    /// that changed, all in one `IMMEDIATE` transaction: a crash mid-regeneration leaves the old
+    /// titles, never a mix. Returns how many rows changed (§5.13 D18; TASK-1.2.2).
+    pub fn regenerate_titles(&mut self, show_special_symbols: bool) -> Result<usize, StoreError> {
+        let items = self.store.load_items(false)?;
+        let mut updates: Vec<(i64, String)> = Vec::new();
+        for item in &items {
+            if item.title_is_alias
+                || item
+                    .contents
+                    .iter()
+                    .any(|content| content.mime_type.starts_with("image/"))
+            {
+                continue;
+            }
+            let mut contents = Vec::with_capacity(item.contents.len());
+            for content in &item.contents {
+                let bytes = self.store.read_content(item.id, &content.mime_type)?;
+                contents.push(Content {
+                    mime_type: content.mime_type.clone(),
+                    bytes,
+                });
+            }
+            // image items are skipped above, so `generate` never uses the label here
+            let title = title::generate(&contents, &item.title, show_special_symbols, "");
+            if title != item.title {
+                updates.push((item.id, title));
+            }
+        }
+        if updates.is_empty() {
+            return Ok(0);
+        }
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        for (id, title) in &updates {
+            items::update_title(&transaction, &db_path, *id, title)?;
+        }
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        Ok(updates.len())
     }
 
     /// §5.2's supersede rule: every non-transient content of `new` has a content in the

@@ -185,6 +185,22 @@ pub(crate) fn delete_items(
     Ok(())
 }
 
+/// §5.3 rule 6's per-row title update, inside the caller's transaction (TASK-1.2.2).
+pub(crate) fn update_title(
+    connection: &Connection,
+    db_path: &Path,
+    id: i64,
+    title: &str,
+) -> Result<(), StoreError> {
+    connection
+        .execute(
+            "UPDATE items SET title = ?1 WHERE id = ?2",
+            params![title, id],
+        )
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
+}
+
 /// Clear: deletes every unpinned item, pins stay (TASK-1.1.4; §5.4).
 pub(crate) fn delete_unpinned(connection: &Connection, db_path: &Path) -> Result<(), StoreError> {
     connection

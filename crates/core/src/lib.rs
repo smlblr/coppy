@@ -13,6 +13,7 @@ pub mod order;
 pub mod richtext;
 pub mod rules;
 pub mod store;
+pub mod title;
 
 #[cfg(test)]
 mod tests {
