@@ -39,12 +39,12 @@ const TEXT_PLAIN_NAMES: [&str; 5] = [
     "STRING",
     "TEXT",
 ];
-const TEXT_PLAIN_STORED: &str = "text/plain;charset=utf-8";
+pub(crate) const TEXT_PLAIN_STORED: &str = "text/plain;charset=utf-8";
 
 /// `text/rtf` first: §4.3 normalises this pair to one stored name.
-const RTF_NAMES: [&str; 2] = ["text/rtf", "application/rtf"];
-const HTML: &str = "text/html";
-const URI_LIST: &str = "text/uri-list";
+pub(crate) const RTF_NAMES: [&str; 2] = ["text/rtf", "application/rtf"];
+pub(crate) const HTML: &str = "text/html";
+pub(crate) const URI_LIST: &str = "text/uri-list";
 
 /// Names §4.3 re-creates on write-back, so they are dropped rather than stored (TASK-1.1.1).
 const FILES_WRITE_BACK_NAMES: [&str; 2] = [
@@ -58,6 +58,19 @@ pub enum Group {
     Text,
     Images,
     Files,
+}
+
+impl Group {
+    /// The `enabled-types` strings; an unknown value is an error the caller handles, never a
+    /// silent default — the same contract as `SortBy`/`PinTo::from_setting` (TASK-1.2.1).
+    pub fn from_setting(value: &str) -> Result<Self, crate::order::UnknownSetting> {
+        match value {
+            "text" => Ok(Self::Text),
+            "images" => Ok(Self::Images),
+            "files" => Ok(Self::Files),
+            other => Err(crate::order::UnknownSetting(other.to_string())),
+        }
+    }
 }
 
 /// One type to read and store: ask the source for `read_as` (an offered name), persist the bytes
@@ -387,6 +400,17 @@ mod tests {
                 pair("image/png"),
                 pair("text/x-custom"),
             ]
+        );
+    }
+
+    #[test]
+    fn group_from_setting_maps_the_three_values_and_rejects_others() {
+        assert_eq!(Group::from_setting("text"), Ok(Group::Text));
+        assert_eq!(Group::from_setting("images"), Ok(Group::Images));
+        assert_eq!(Group::from_setting("files"), Ok(Group::Files));
+        assert_eq!(
+            Group::from_setting("nope"),
+            Err(crate::order::UnknownSetting("nope".to_string()))
         );
     }
 }

@@ -33,10 +33,9 @@ pub fn settings() -> gio::Settings {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use std::collections::HashMap;
-
     use gtk4::gio;
-    use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
+    use gtk4::gio::prelude::SettingsExt;
+    use gtk4::glib::Variant;
     use gtk4::glib::prelude::ToVariant;
 
     use super::schema;
@@ -85,6 +84,53 @@ mod tests {
         "window-size",
     ];
 
+    /// Every key → its default as GVariant text, from PROJECT-PLAN §4.4 (TASK-1.2.1, the M0
+    /// review carry-over). A row is never edited to match the schema file: a mismatch is a spec
+    /// conflict to report.
+    const EXPECTED_DEFAULTS: &[(&str, &str)] = &[
+        ("history-size", "200"),
+        ("sort-by", "'last-copied-at'"),
+        ("enabled-types", "['text', 'images', 'files']"),
+        ("search-mode", "'exact'"),
+        ("paste-by-default", "false"),
+        ("remove-formatting-by-default", "false"),
+        ("popup-position", "'cursor'"),
+        ("popup-screen", "0"),
+        ("window-size", "(450, 800)"),
+        ("window-position", "(0.5, 0.8)"),
+        ("pin-to", "'top'"),
+        ("image-max-height", "40"),
+        ("open-preview-automatically", "true"),
+        ("preview-delay", "1500"),
+        ("preview-width", "400"),
+        ("highlight-match", "'bold'"),
+        ("show-special-symbols", "true"),
+        ("show-in-panel", "true"),
+        ("menu-icon", "'linuxxy'"),
+        ("show-recent-copy-in-panel", "false"),
+        ("show-search", "true"),
+        ("search-visibility", "'always'"),
+        ("show-title", "true"),
+        ("show-footer", "true"),
+        ("show-application-icons", "false"),
+        ("show-hex-color-swatch", "true"),
+        ("ignore-events", "false"),
+        ("ignore-only-next-event", "false"),
+        ("ignored-apps", "@as []"),
+        ("ignore-all-apps-except-listed", "false"),
+        ("ignored-types", "@as []"),
+        ("ignore-regexp", "@as []"),
+        ("clear-on-quit", "false"),
+        ("clear-system-clipboard", "false"),
+        ("suppress-clear-alert", "false"),
+        ("launch-at-login", "true"),
+        ("notifications", "false"),
+        ("pin-shortcut", "'<Alt>p'"),
+        ("delete-shortcut", "'<Alt>BackSpace'"),
+        ("toggle-preview-shortcut", "'<Control>space'"),
+        ("paste-key-overrides", "@a{ss} {}"),
+    ];
+
     fn memory_settings() -> (gio::SettingsSchema, gio::Settings) {
         let schema = schema();
         let backend = gio::memory_settings_backend_new();
@@ -99,24 +145,14 @@ mod tests {
         keys.sort();
         assert_eq!(keys.len(), 41);
         assert_eq!(keys, EXPECTED_KEYS);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 41);
 
-        assert_eq!(settings.int("history-size"), 200);
-        assert_eq!(settings.string("sort-by").as_str(), "last-copied-at");
-        let enabled_types: Vec<String> = settings
-            .strv("enabled-types")
-            .into_iter()
-            .map(Into::into)
-            .collect();
-        assert_eq!(enabled_types, vec!["text", "images", "files"]);
-        assert_eq!(settings.get::<(i32, i32)>("window-size"), (450, 800));
-        assert_eq!(settings.get::<(f64, f64)>("window-position"), (0.5, 0.8));
-        assert!(settings.boolean("launch-at-login"));
-        let overrides: HashMap<String, String> = settings.get("paste-key-overrides");
-        assert!(overrides.is_empty());
-        assert_eq!(
-            settings.string("toggle-preview-shortcut").as_str(),
-            "<Control>space"
-        );
+        for &(key, text) in EXPECTED_DEFAULTS {
+            let value_type = schema.key(key).value_type();
+            let expected = Variant::parse(Some(&value_type), text)
+                .unwrap_or_else(|error| panic!("default of {key} does not parse: {error}"));
+            assert_eq!(settings.value(key), expected, "default changed for {key}");
+        }
 
         let history_size_key = schema.key("history-size");
         assert!(history_size_key.range_check(&200i32.to_variant()));
