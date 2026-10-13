@@ -1,7 +1,11 @@
 //! The history store: safe data-directory resolution, file permissions and the schema migration
 //! runner (TASK-0.1.3; PROJECT-PLAN §4.1–§4.2).
 
+pub mod blobs;
+mod items;
 mod migrations;
+
+pub use items::{StoredContent, StoredItem};
 
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
@@ -15,10 +19,19 @@ pub const DB_FILENAME: &str = "history.sqlite3";
 const DIR_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;
 
+/// Store faults. Messages may name a file path and a SQLite code, never a value, a title or a
+/// MIME payload; a later mapping onto the D-Bus `Error` must use a generic message, not
+/// `Display` (API-CONTRACT → Data exposure; TASK-1.1.2).
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("cannot use {path}: {source}")]
     Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("cannot write {path}: {source}")]
+    Write {
         path: PathBuf,
         #[source]
         source: std::io::Error,
@@ -56,10 +69,20 @@ impl Store {
         migrations::ensure_supported(&connection)?;
         configure(&connection)?;
         migrations::run(&connection)?;
+        blobs::prepare_dir(dir)?;
+        // A crash between a blob write and its commit leaves an orphan file, never a dangling
+        // row; the sweep runs once per open (PROJECT-PLAN §4.2, TASK-1.1.2).
+        blobs::remove_orphans(&connection, dir)?;
         Ok(Self {
             connection,
             dir: dir.to_path_buf(),
         })
+    }
+
+    /// Deletes blob files no `contents` row references (TASK-1.1.2). Delete paths call it after
+    /// their commit, never inside the transaction (PHASE-1.1-PLAN §2).
+    pub fn remove_orphans(&self) -> Result<(), StoreError> {
+        blobs::remove_orphans(&self.connection, &self.dir)
     }
 
     pub fn connection(&self) -> &Connection {

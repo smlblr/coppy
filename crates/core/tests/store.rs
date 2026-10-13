@@ -103,6 +103,46 @@ fn schema_v1_creates_the_expected_objects() {
             "missing {expected} in {objects:?}"
         );
     }
+
+    // M0 carry-over (TASK-1.1.2): a name check passes with a wrong column list, so each index
+    // statement is compared with §4.2 verbatim — SQLite stores the text as written, padding
+    // included.
+    let mut statement = store
+        .connection()
+        .prepare(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .unwrap();
+    let indexes: Vec<(String, String)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(|row| row.unwrap())
+        .collect();
+    assert_eq!(
+        indexes,
+        vec![
+            (
+                "contents_hash".to_string(),
+                "CREATE INDEX contents_hash ON contents(mime_type, hash)".to_string()
+            ),
+            (
+                "items_count".to_string(),
+                "CREATE INDEX items_count ON items(number_of_copies DESC)".to_string()
+            ),
+            (
+                "items_first".to_string(),
+                "CREATE INDEX items_first ON items(first_copied_at DESC)".to_string()
+            ),
+            (
+                "items_last".to_string(),
+                "CREATE INDEX items_last  ON items(last_copied_at DESC)".to_string()
+            ),
+            (
+                "items_pin".to_string(),
+                "CREATE INDEX items_pin   ON items(pin) WHERE pin IS NOT NULL".to_string()
+            ),
+        ]
+    );
 }
 
 #[test]
