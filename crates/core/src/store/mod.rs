@@ -52,6 +52,8 @@ pub enum StoreError {
     InvalidSchema(i64),
     #[error("neither XDG_DATA_HOME nor HOME is an absolute path")]
     NoDataDir,
+    #[error("secure_delete reads back as {0}, not 1 — cleared items would stay readable")]
+    SecureDeleteOff(i64),
 }
 
 /// An open history database, already migrated to a schema version this build understands.
@@ -72,6 +74,7 @@ impl Store {
     pub fn open_in(dir: &Path) -> Result<Self, StoreError> {
         prepare_dir(dir)?;
         let db_path = dir.join(DB_FILENAME);
+        let created = !db_path.exists();
         prepare_db_file(&db_path)?;
         let connection = Connection::open(&db_path).map_err(|error| corrupt_or(&db_path, error))?;
         migrations::ensure_supported(&connection)
@@ -82,7 +85,11 @@ impl Store {
         blobs::prepare_dir(dir)?;
         // A crash between a blob write and its commit leaves an orphan file, never a dangling
         // row; the sweep runs once per open (PROJECT-PLAN §4.2, TASK-1.1.2).
-        blobs::remove_orphans(&connection, dir)?;
+        // ...but a database created just now references nothing, and sweeping would delete
+        // blobs a moved or half-set-aside database still needs (Phase-1.1 review, C-009).
+        if !created {
+            blobs::remove_orphans(&connection, dir)?;
+        }
         Ok(Self {
             connection,
             dir: dir.to_path_buf(),
@@ -191,7 +198,11 @@ fn configure(connection: &Connection) -> Result<(), StoreError> {
     connection.pragma_update(None, "synchronous", "NORMAL")?;
     connection.pragma_update(None, "foreign_keys", "ON")?;
     // Freed pages are overwritten, so cleared items do not stay readable in the file (C-004).
-    connection.pragma_update(None, "secure_delete", "ON")?;
+    let secure_delete: i64 =
+        connection.pragma_update_and_check(None, "secure_delete", "ON", |row| row.get(0))?;
+    if secure_delete != 1 {
+        return Err(StoreError::SecureDeleteOff(secure_delete));
+    }
     Ok(())
 }
 
@@ -267,8 +278,14 @@ fn set_aside_corrupt(dir: &Path, clock: &dyn Clock) -> Result<PathBuf, StoreErro
         counter += 1;
     };
 
+    // Blobs and sidecars first, the database last: until the database moves, a crash leaves it
+    // corrupt in place and the next start sets it aside again — never a fresh store whose
+    // sweep deletes the old blobs (Phase-1.1 review, C-009).
+    let blobs = blobs::dir(dir);
+    if blobs.is_dir() {
+        fs::rename(&blobs, &blobs_target).map_err(|source| io_err(&blobs, source))?;
+    }
     let db_path = dir.join(DB_FILENAME);
-    fs::rename(&db_path, &target).map_err(|source| io_err(&db_path, source))?;
     for suffix in ["-wal", "-shm"] {
         let from = PathBuf::from(format!("{}{suffix}", db_path.display()));
         if from.exists() {
@@ -276,12 +293,10 @@ fn set_aside_corrupt(dir: &Path, clock: &dyn Clock) -> Result<PathBuf, StoreErro
             fs::rename(&from, &to).map_err(|source| io_err(&from, source))?;
         }
     }
-    let blobs = blobs::dir(dir);
-    if blobs.is_dir() {
-        // the set-aside database still references its blobs; the fresh store's sweep must not
-        // delete them (TASK-1.1.4)
-        fs::rename(&blobs, &blobs_target).map_err(|source| io_err(&blobs, source))?;
-    }
+    fs::rename(&db_path, &target).map_err(|source| io_err(&db_path, source))?;
+    fs::File::open(dir)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|source| io_err(dir, source))?;
     Ok(target)
 }
 

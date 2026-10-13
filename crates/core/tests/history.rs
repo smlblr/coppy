@@ -169,7 +169,13 @@ fn a_differing_transient_content_does_not_prevent_the_merge() {
 
 #[test]
 fn the_supersede_search_prefers_a_pinned_match_under_either_pin_position() {
-    for pin_to in [PinTo::Top, PinTo::Bottom] {
+    // Both insertion orders: a newest-id-first search that ignores pins must fail one of them.
+    for (pin_to, pinned_inserted_first) in [
+        (PinTo::Top, false),
+        (PinTo::Bottom, false),
+        (PinTo::Top, true),
+        (PinTo::Bottom, true),
+    ] {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().join("linuxxy");
         let mut history = History::open(
@@ -184,14 +190,19 @@ fn the_supersede_search_prefers_a_pinned_match_under_either_pin_position() {
         .unwrap();
 
         // Two equal-content rows exist only by construction — real adds would merge them.
+        let mut pinned_item = text_item("same", 1_000);
+        pinned_item.pin = Some("b".to_string());
+        pinned_item.number_of_copies = 5;
+        if pinned_inserted_first {
+            history.store().insert_item(&pinned_item).unwrap();
+        }
         let unpinned = history
             .store()
             .insert_item(&text_item("same", 5_000))
             .unwrap();
-        let mut pinned_item = text_item("same", 1_000);
-        pinned_item.pin = Some("b".to_string());
-        pinned_item.number_of_copies = 5;
-        history.store().insert_item(&pinned_item).unwrap();
+        if !pinned_inserted_first {
+            history.store().insert_item(&pinned_item).unwrap();
+        }
 
         let outcome = history.add(text_item("same", 9_000)).unwrap();
         assert!(outcome.merged, "{pin_to:?}");
@@ -493,4 +504,80 @@ fn repair_writes_pin_order_back_only_when_something_changed() {
 
     let history = open(&dir, 200);
     assert_eq!(pin_order_of(&history), None, "no pins, no pin_order row");
+}
+
+#[test]
+fn re_copying_an_item_at_capacity_keeps_every_other_item() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 3);
+
+    history.add(text_item("a", 1_000)).unwrap();
+    history.add(text_item("b", 2_000)).unwrap();
+    history.add(text_item("c", 3_000)).unwrap();
+    // §5.2 deletes the superseded row before trimming, so it never takes one of the places.
+    assert!(history.add(text_item("b", 4_000)).unwrap().merged);
+
+    let mut kept = titles(&history);
+    kept.sort();
+    assert_eq!(kept, ["a", "b", "c"]);
+}
+
+#[test]
+fn a_pinned_add_does_not_count_against_the_unpinned_cap() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 2);
+
+    history.add(text_item("a", 1_000)).unwrap();
+    history.add(text_item("b", 2_000)).unwrap();
+    let mut pinned = text_item("p", 3_000);
+    pinned.pin = Some("b".to_string());
+    history.add(pinned).unwrap();
+
+    let mut kept = titles(&history);
+    kept.sort();
+    assert_eq!(
+        kept,
+        ["a", "b", "p"],
+        "cap is history_size for a pinned item"
+    );
+}
+
+#[test]
+fn re_copying_a_pin_at_capacity_keeps_both_unpinned_items() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 2);
+
+    let mut pinned = text_item("p", 500);
+    pinned.pin = Some("b".to_string());
+    history.add(pinned).unwrap();
+    history.add(text_item("a", 1_000)).unwrap();
+    history.add(text_item("b", 2_000)).unwrap();
+    // the merge makes the new item pinned, so the cap is history_size, not history_size - 1
+    assert!(history.add(text_item("p", 3_000)).unwrap().merged);
+
+    let mut kept = titles(&history);
+    kept.sort();
+    assert_eq!(kept, ["a", "b", "p"]);
+}
+
+#[test]
+fn the_same_text_with_different_html_does_not_merge() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 200);
+
+    let mut old = text_item("body", 1_000);
+    old.contents.push(content("text/html", b"<b>body</b>"));
+    history.add(old).unwrap();
+    let mut new = text_item("body", 2_000);
+    new.contents.push(content("text/html", b"<i>other</i>"));
+
+    assert!(
+        !history.add(new).unwrap().merged,
+        "a type present in both with different bytes is not a superset match"
+    );
+    assert_eq!(titles(&history).len(), 2);
 }

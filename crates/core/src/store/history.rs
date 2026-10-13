@@ -51,8 +51,11 @@ impl History {
         };
         history.repair_pin_order()?;
         let cap = history.settings.history_size;
-        history.limit_unpinned(cap)?;
-        history.store.remove_orphans()?;
+        // `Store::open_in` already swept once (and skips a fresh database); sweep again only for
+        // what the trim deleted (Phase-1.1 review).
+        if history.limit_unpinned(cap)? > 0 {
+            history.store.remove_orphans()?;
+        }
         Ok(history)
     }
 
@@ -75,8 +78,11 @@ impl History {
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
-        self.store.remove_orphans()?;
-        self.checkpoint()
+        // both run even if the sweep fails: the checkpoint is what keeps cleared pages out of
+        // the WAL (Phase-1.1 review)
+        let swept = self.store.remove_orphans();
+        let checkpointed = self.checkpoint();
+        swept.and(checkpointed)
     }
 
     /// **Clear all**: deletes everything and empties the pin order in one transaction, then
@@ -89,8 +95,11 @@ impl History {
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
-        self.store.remove_orphans()?;
-        self.checkpoint()
+        // both run even if the sweep fails: the checkpoint is what keeps cleared pages out of
+        // the WAL (Phase-1.1 review)
+        let swept = self.store.remove_orphans();
+        let checkpointed = self.checkpoint();
+        swept.and(checkpointed)
     }
 
     /// `PRAGMA wal_checkpoint(TRUNCATE)` after a clear (§11.3; §14 keeps the WAL ≤ 16 MB). A
@@ -138,7 +147,9 @@ impl History {
         } else {
             self.settings.history_size.saturating_sub(1)
         };
-        let trimmed = self.unpinned_beyond(cap)?;
+        // the superseded row is deleted before the trim in §5.2, so it must not hold a place
+        // under the cap (Phase-1.1 review)
+        let trimmed = self.unpinned_beyond(cap, old_id)?;
 
         // the new copy's blobs exist before the transaction; after a merge nothing references
         // them, and the post-commit sweep removes them (TASK-1.1.2, PHASE-1.1-PLAN §2)
@@ -160,8 +171,12 @@ impl History {
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
 
+        // the item is committed: a failed sweep only leaves orphans for the next start-up's
+        // sweep, so it must not report the capture as failed (Phase-1.1 review)
         if merged || !trimmed.is_empty() {
-            self.store.remove_orphans()?;
+            if let Err(error) = self.store.remove_orphans() {
+                tracing::warn!("orphan blob sweep after add failed: {error}");
+            }
         }
         Ok(AddOutcome { merged, id })
     }
@@ -215,7 +230,7 @@ impl History {
 
     /// The unpinned ids beyond the first `cap` in the current sort order — the tail §5.2's trim
     /// deletes; pins neither count nor go (TASK-1.1.3, §5.4).
-    fn unpinned_beyond(&self, cap: u16) -> Result<Vec<i64>, StoreError> {
+    fn unpinned_beyond(&self, cap: u16, except: Option<i64>) -> Result<Vec<i64>, StoreError> {
         let pin_order = self.read_pin_order()?;
         let keys = items::order_keys(self.store.connection())?;
         // PinTo::Top keeps the unpinned segment in its sorted order; the filter drops the pinned
@@ -223,6 +238,7 @@ impl History {
         let ordered = order::display_order(&keys, &pin_order, self.settings.sort_by, PinTo::Top);
         Ok(ordered
             .into_iter()
+            .filter(|id| Some(*id) != except)
             .filter(|id| keys.iter().any(|key| key.id == *id && key.pin.is_none()))
             .skip(usize::from(cap))
             .collect())
@@ -230,7 +246,7 @@ impl History {
 
     /// Deletes the unpinned tail beyond `cap` — the start-up trim (§5.4). Returns how many went.
     fn limit_unpinned(&mut self, cap: u16) -> Result<usize, StoreError> {
-        let doomed = self.unpinned_beyond(cap)?;
+        let doomed = self.unpinned_beyond(cap, None)?;
         if !doomed.is_empty() {
             let db_path = self.store.dir().join(DB_FILENAME);
             items::delete_items(self.store.connection(), &db_path, &doomed)?;

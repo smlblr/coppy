@@ -429,3 +429,39 @@ fn a_read_only_blob_directory_pauses_without_inserting() {
     history.add(blob_item("allowed", 2_000, &payload)).unwrap();
     assert_eq!(item_count(history.store()), 1);
 }
+
+#[test]
+fn a_fresh_database_never_sweeps_blobs_it_did_not_create() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let payload = vec![7u8; 300_000];
+    {
+        let mut history = open(&dir);
+        history.add(blob_item("big", 1_000, &payload)).unwrap();
+    }
+    // The database is gone (moved by the user, or a set-aside interrupted after `blobs/` but
+    // before the database); its blobs must survive the next open (Phase-1.1 review, C-009).
+    for name in [
+        "history.sqlite3",
+        "history.sqlite3-wal",
+        "history.sqlite3-shm",
+    ] {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+    let history = open(&dir);
+
+    assert_eq!(item_count(history.store()), 0);
+    assert!(blob_file(&dir, &payload).is_file());
+}
+
+#[test]
+fn secure_delete_reads_back_on() {
+    let temp = tempfile::tempdir().unwrap();
+    let history = open(&temp.path().join("linuxxy"));
+    let on: i64 = history
+        .store()
+        .connection()
+        .query_row("PRAGMA secure_delete", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(on, 1);
+}
