@@ -10,7 +10,7 @@ use crate::content::{Content, NewItem};
 use crate::order::OrderKey;
 
 /// A stored item row with its contents, as `Store::load_items` returns it (§4.2).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct StoredItem {
     pub id: i64,
     pub application: Option<String>,
@@ -24,12 +24,42 @@ pub struct StoredItem {
 }
 
 /// A stored content row; `value` carries the bytes only when the caller asked for them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct StoredContent {
     pub mime_type: String,
     pub hash: [u8; 32],
     pub size: i64,
     pub value: Option<Vec<u8>>,
+}
+
+/// §16.5: no log or panic message may carry clipboard contents — `Debug` prints the metadata and
+/// a redacted title, never bytes, values or hashes (a hash of a short secret is guessable);
+/// Phase-1.1 review carry-over, TASK-1.2.3.
+impl std::fmt::Debug for StoredItem {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoredItem")
+            .field("id", &self.id)
+            .field("application", &self.application)
+            .field("first_copied_at", &self.first_copied_at)
+            .field("last_copied_at", &self.last_copied_at)
+            .field("number_of_copies", &self.number_of_copies)
+            .field("pin", &self.pin)
+            .field("title", &crate::content::redacted_title(&self.title))
+            .field("title_is_alias", &self.title_is_alias)
+            .field("contents", &self.contents)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for StoredContent {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StoredContent")
+            .field("mime_type", &self.mime_type)
+            .field("size", &self.size)
+            .finish()
+    }
 }
 
 impl Store {

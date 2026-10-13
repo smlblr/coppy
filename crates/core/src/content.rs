@@ -82,16 +82,28 @@ pub struct ChosenType {
 }
 
 /// One stored content row (§4.2): the bytes under their normalised MIME name.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Content {
     pub mime_type: String,
     pub bytes: Vec<u8>,
 }
 
+/// §16.5: logs must not carry clipboard contents, so `Debug` prints MIME types and sizes only
+/// (Phase-1.1 review carry-over; TASK-1.2.3).
+impl std::fmt::Debug for Content {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Content")
+            .field("mime_type", &self.mime_type)
+            .field("size", &self.bytes.len())
+            .finish()
+    }
+}
+
 /// A new item as the capture pipeline builds it — the §4.2 columns without the id and the hash
 /// (hashing is persistence, TASK-1.1.2). `pin`: `None` unpinned, `Some("")` pinned without a key,
 /// `Some("<letter>")` pinned (PROJECT-PLAN §5.5).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct NewItem {
     pub application: Option<String>,
     pub first_copied_at: i64,
@@ -101,6 +113,27 @@ pub struct NewItem {
     pub title: String,
     pub title_is_alias: bool,
     pub contents: Vec<Content>,
+}
+
+impl std::fmt::Debug for NewItem {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NewItem")
+            .field("application", &self.application)
+            .field("first_copied_at", &self.first_copied_at)
+            .field("last_copied_at", &self.last_copied_at)
+            .field("number_of_copies", &self.number_of_copies)
+            .field("pin", &self.pin)
+            .field("title", &redacted_title(&self.title))
+            .field("title_is_alias", &self.title_is_alias)
+            .field("contents", &self.contents)
+            .finish()
+    }
+}
+
+/// The one rendering a title gets in a `Debug` output: its length, never its text (§16.5).
+pub(crate) fn redacted_title(title: &str) -> String {
+    format!("<redacted, {} chars>", title.chars().count())
 }
 
 /// §4.3's normalisation in §5.1's read order: the plain-text type, `text/html`, the RTF type,
@@ -177,6 +210,17 @@ fn is_never_stored(name: &str) -> bool {
     name == SECRET_HINT || name == LINUXXY_MARKER || X11_META.contains(&name)
 }
 
+/// C-009's "beside a text, images or files type": the stored names that make an item. `capture`
+/// checks this after the reads — a group type can still fail to read, and then the offer records
+/// nothing (TASK-1.2.3).
+pub fn is_group_type(stored_as: &str) -> bool {
+    stored_as == TEXT_PLAIN_STORED
+        || stored_as == HTML
+        || RTF_NAMES.contains(&stored_as)
+        || stored_as == URI_LIST
+        || stored_as.starts_with("image/")
+}
+
 /// §4.3 keeps one stored copy where Linux offers many names for the same thing; these names are
 /// re-created on write-back (TASK-1.1.1), so they must not come back as "other" types.
 fn is_write_back_alias(name: &str) -> bool {
@@ -187,7 +231,7 @@ fn is_write_back_alias(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Group, LINUXXY_MARKER, SECRET_HINT, X11_META, choose_types};
+    use super::{Group, LINUXXY_MARKER, SECRET_HINT, X11_META, choose_types, is_group_type};
 
     const ALL: [Group; 3] = [Group::Text, Group::Images, Group::Files];
 
@@ -412,5 +456,23 @@ mod tests {
             Group::from_setting("nope"),
             Err(crate::order::UnknownSetting("nope".to_string()))
         );
+    }
+
+    #[test]
+    fn group_types_are_the_stored_text_html_rtf_uri_and_image_names() {
+        for name in [
+            "text/plain;charset=utf-8",
+            "text/html",
+            "text/rtf",
+            "application/rtf",
+            "text/uri-list",
+            "image/png",
+            "image/jpeg",
+        ] {
+            assert!(is_group_type(name), "{name}");
+        }
+        for name in ["chromium/x-source-url", "text/x-custom", "UTF8_STRING", ""] {
+            assert!(!is_group_type(name), "{name}");
+        }
     }
 }

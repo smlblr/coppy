@@ -908,6 +908,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
+ "tracing-subscriber",
  "unicode-segmentation",
  "zbus",
 ]
