@@ -1,5 +1,5 @@
 //! `App1` service integration test on the private session bus (TASK-0.1.4).
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;
 

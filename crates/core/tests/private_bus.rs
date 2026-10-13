@@ -1,6 +1,6 @@
 //! Guard proving every bus-dependent test runs on a private `dbus-run-session` bus, never the
 //! user's login bus (TASK-0.1.2).
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;
 

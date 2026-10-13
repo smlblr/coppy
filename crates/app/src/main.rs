@@ -131,6 +131,8 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used)]
+
     use super::{ALREADY_RUNNING_MSG, StartupOutcome, startup_outcome};
 
     #[test]

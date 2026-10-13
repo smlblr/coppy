@@ -31,6 +31,8 @@ pub fn settings() -> gio::Settings {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used)]
+
     use std::collections::HashMap;
 
     use gtk4::gio;
