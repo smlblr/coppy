@@ -71,6 +71,18 @@ fn journal_mode_is_wal_and_foreign_keys_are_on() {
 }
 
 #[test]
+fn secure_delete_is_on() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();
+
+    let secure_delete: i64 = store
+        .connection()
+        .query_row("PRAGMA secure_delete", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(secure_delete, 1);
+}
+
+#[test]
 fn user_version_is_one() {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();

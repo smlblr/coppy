@@ -1,0 +1,431 @@
+//! Clear, clear all, checkpointing, corrupt-database recovery and write failures (TASK-1.1.4).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::io::{Seek, SeekFrom, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use linuxxy_core::clock::Clock;
+use linuxxy_core::content::{Content, NewItem};
+use linuxxy_core::order::{PinTo, SortBy};
+use linuxxy_core::store::{History, HistorySettings, Store, StoreError};
+
+/// 2023-11-14 22:13:20 UTC — fixed so the set-aside names are checkable (TASK-1.1.4).
+const FIXED_NOW_MS: i64 = 1_700_000_000_000;
+const FIXED_DATE: &str = "2023-11-14";
+
+struct TestClock(i64);
+
+impl Clock for TestClock {
+    fn now_ms(&self) -> i64 {
+        self.0
+    }
+}
+
+fn open(dir: &Path) -> History {
+    History::open(
+        dir,
+        TestClock(FIXED_NOW_MS),
+        HistorySettings {
+            history_size: 200,
+            sort_by: SortBy::LastCopiedAt,
+            pin_to: PinTo::Top,
+        },
+    )
+    .unwrap()
+}
+
+fn text_item(text: &str, last_copied_at: i64) -> NewItem {
+    NewItem {
+        application: Some("org.example.App".to_string()),
+        first_copied_at: last_copied_at,
+        last_copied_at,
+        number_of_copies: 1,
+        pin: None,
+        title: text.to_string(),
+        title_is_alias: false,
+        contents: vec![Content {
+            mime_type: "text/plain;charset=utf-8".to_string(),
+            bytes: text.as_bytes().to_vec(),
+        }],
+    }
+}
+
+fn blob_item(text: &str, last_copied_at: i64, payload: &[u8]) -> NewItem {
+    let mut item = text_item(text, last_copied_at);
+    item.contents.push(Content {
+        mime_type: "application/x-big".to_string(),
+        bytes: payload.to_vec(),
+    });
+    item
+}
+
+fn pinned_item(text: &str, letter: &str, last_copied_at: i64) -> NewItem {
+    let mut item = text_item(text, last_copied_at);
+    item.pin = Some(letter.to_string());
+    item
+}
+
+fn blob_file(dir: &Path, bytes: &[u8]) -> PathBuf {
+    let hex = blake3::hash(bytes).to_hex().to_string();
+    dir.join("blobs").join(&hex[..2]).join(&hex)
+}
+
+fn blob_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for fan_out in std::fs::read_dir(dir.join("blobs")).unwrap() {
+        let fan_out = fan_out.unwrap();
+        if fan_out.file_type().unwrap().is_dir() {
+            for file in std::fs::read_dir(fan_out.path()).unwrap() {
+                files.push(file.unwrap().path());
+            }
+        }
+    }
+    files
+}
+
+fn wal_len(dir: &Path) -> u64 {
+    std::fs::metadata(dir.join("history.sqlite3-wal"))
+        .unwrap()
+        .len()
+}
+
+fn pin_order_of(history: &History) -> Option<String> {
+    history
+        .store()
+        .connection()
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'pin_order'",
+            [],
+            |row| row.get(0),
+        )
+        .ok()
+}
+
+fn item_count(store: &Store) -> i64 {
+    store
+        .connection()
+        .query_row("SELECT COUNT(*) FROM items", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn content_count(store: &Store) -> i64 {
+    store
+        .connection()
+        .query_row("SELECT COUNT(*) FROM contents", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn checkpoint(history: &History) {
+    let _: (i64, i64, i64) = history
+        .store()
+        .connection()
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
+        .unwrap();
+}
+
+fn has_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+fn corrupt_files(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.contains(".corrupt-"))
+        .collect()
+}
+
+#[test]
+fn clear_deletes_the_unpinned_items_and_checkpoints() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+
+    history.add(pinned_item("pin b", "b", 1_000)).unwrap();
+    history.add(pinned_item("pin c", "c", 2_000)).unwrap();
+    history
+        .store()
+        .connection()
+        .execute(
+            "INSERT INTO meta (key, value) VALUES ('pin_order', '[\"b\",\"c\"]')",
+            [],
+        )
+        .unwrap();
+    let payload = vec![0x42; 300_000];
+    history
+        .add(blob_item("blob item", 3_000, &payload))
+        .unwrap();
+    history.add(text_item("plain unpinned", 4_000)).unwrap();
+
+    history.clear().unwrap();
+
+    let items = history.store().load_items(false).unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|item| item.pin.is_some()));
+    assert_eq!(pin_order_of(&history).as_deref(), Some("[\"b\",\"c\"]"));
+    assert!(
+        !blob_file(&dir, &payload).exists(),
+        "the cleared item's blob is swept"
+    );
+    assert_eq!(wal_len(&dir), 0, "TRUNCATE leaves the WAL empty");
+}
+
+#[test]
+fn clear_all_empties_items_and_pin_order() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+
+    history.add(pinned_item("pin b", "b", 1_000)).unwrap();
+    let payload = vec![0x43; 300_000];
+    history
+        .add(blob_item("blob item", 2_000, &payload))
+        .unwrap();
+
+    history.clear_all().unwrap();
+
+    let store = history.store();
+    assert_eq!(item_count(store), 0);
+    assert_eq!(content_count(store), 0);
+    assert_eq!(pin_order_of(&history).as_deref(), Some("[]"));
+    assert!(blob_files(&dir).is_empty());
+    assert_eq!(wal_len(&dir), 0);
+}
+
+#[test]
+fn cleared_text_does_not_survive_in_the_database_files() {
+    const CANARY: &str = "LINUXXY-SECURE-DELETE-CANARY";
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+
+    history.add(text_item(CANARY, 1_000)).unwrap();
+    checkpoint(&history); // put the row into the main file, not just the WAL
+    assert!(has_bytes(
+        &std::fs::read(dir.join("history.sqlite3")).unwrap(),
+        CANARY.as_bytes()
+    ));
+
+    history.clear_all().unwrap();
+
+    assert!(
+        !has_bytes(
+            &std::fs::read(dir.join("history.sqlite3")).unwrap(),
+            CANARY.as_bytes()
+        ),
+        "secure_delete overwrote the freed pages"
+    );
+    assert!(!has_bytes(
+        &std::fs::read(dir.join("history.sqlite3-wal")).unwrap(),
+        CANARY.as_bytes()
+    ));
+}
+
+#[test]
+fn a_corrupt_database_is_set_aside_and_a_fresh_store_opens() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+    // Sidecars are not fabricated here: SQLite removes a stale `-wal`/`-shm` during the failed
+    // open, before any rename could see them — the sidecar naming is proven by
+    // `store::tests::set_aside_renames_the_sidecars_and_the_blob_directory` (TASK-1.1.4).
+    std::fs::write(dir.join("history.sqlite3"), vec![0x5A; 4_096]).unwrap();
+
+    let (store, set_aside) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    let set_aside = set_aside.expect("the corrupt file is set aside");
+    assert_eq!(
+        set_aside,
+        dir.join(format!("history.sqlite3.corrupt-{FIXED_DATE}"))
+    );
+    assert!(set_aside.is_file());
+    assert_eq!(
+        std::fs::metadata(&set_aside).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(item_count(&store), 0, "a fresh, empty store opens");
+    assert_eq!(corrupt_files(&dir).len(), 1);
+}
+
+#[test]
+fn a_page_overwritten_in_a_valid_store_is_detected() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    {
+        let mut history = open(&dir);
+        history
+            .add(blob_item("big", 1_000, &vec![0x37; 100_000]))
+            .unwrap();
+        checkpoint(&history);
+    }
+
+    let db = dir.join("history.sqlite3");
+    let mut file = std::fs::OpenOptions::new().write(true).open(&db).unwrap();
+    file.seek(SeekFrom::Start(8_192)).unwrap();
+    file.write_all(&[0xFF; 1_024]).unwrap();
+    drop(file);
+
+    let (store, set_aside) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    assert!(set_aside.is_some(), "quick_check detects the broken page");
+    assert_eq!(item_count(&store), 0);
+}
+
+#[test]
+fn a_second_corruption_the_same_day_gets_the_next_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("history.sqlite3"), vec![0x11; 4_096]).unwrap();
+    let (store, first) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    assert_eq!(
+        first.unwrap(),
+        dir.join(format!("history.sqlite3.corrupt-{FIXED_DATE}"))
+    );
+    drop(store);
+
+    std::fs::write(dir.join("history.sqlite3"), vec![0x22; 4_096]).unwrap();
+    let (store, second) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    assert_eq!(
+        second.unwrap(),
+        dir.join(format!("history.sqlite3.corrupt-{FIXED_DATE}.2"))
+    );
+    assert_eq!(item_count(&store), 0);
+}
+
+#[test]
+fn a_set_aside_store_takes_its_blobs_with_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let payload = vec![0x64; 300_000];
+    {
+        let mut history = open(&dir);
+        history
+            .add(blob_item("with blob", 1_000, &payload))
+            .unwrap();
+        checkpoint(&history);
+    }
+    let blob = blob_file(&dir, &payload);
+    assert!(blob.is_file());
+    std::fs::write(dir.join("history.sqlite3"), vec![0x77; 4_096]).unwrap();
+
+    let (store, set_aside) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    assert!(set_aside.is_some());
+    let moved = dir.join(format!("blobs.corrupt-{FIXED_DATE}"));
+    assert!(moved.is_dir(), "the blob directory moves with the database");
+    let hex = blake3::hash(&payload).to_hex().to_string();
+    assert!(
+        moved.join(&hex[..2]).join(&hex).is_file(),
+        "the blob survives"
+    );
+    assert!(blob_files(&dir).is_empty(), "the fresh store starts clean");
+    drop(store);
+}
+
+#[test]
+fn a_newer_schema_is_refused_and_never_set_aside() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+    {
+        let connection = rusqlite::Connection::open(dir.join("history.sqlite3")).unwrap();
+        connection.pragma_update(None, "user_version", 99).unwrap();
+    }
+
+    match Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)) {
+        Err(StoreError::NewerSchema { found, supported }) => {
+            assert_eq!((found, supported), (99, 1));
+        }
+        Err(other) => panic!("expected NewerSchema, got {other:?}"),
+        Ok(_) => panic!("expected NewerSchema, opening succeeded"),
+    }
+
+    assert!(dir.join("history.sqlite3").exists());
+    assert!(
+        corrupt_files(&dir).is_empty(),
+        "a downgrade must never rename a user's history"
+    );
+}
+
+#[test]
+fn open_in_reports_corruption_without_repairing() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("history.sqlite3"), vec![0x33; 4_096]).unwrap();
+
+    match Store::open_in(&dir) {
+        Err(StoreError::Corrupt { path, .. }) => {
+            assert_eq!(path, dir.join("history.sqlite3"));
+        }
+        Err(other) => panic!("expected Corrupt, got {other:?}"),
+        Ok(_) => panic!("expected Corrupt, opening succeeded"),
+    }
+    assert!(dir.join("history.sqlite3").exists());
+    assert!(corrupt_files(&dir).is_empty());
+}
+
+#[test]
+fn a_disk_full_write_pauses_without_touching_stored_items() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+    history.add(text_item("kept", 1_000)).unwrap();
+
+    let page_count: i64 = history
+        .store()
+        .connection()
+        .query_row("PRAGMA page_count", [], |row| row.get(0))
+        .unwrap();
+    history
+        .store()
+        .connection()
+        .pragma_update(None, "max_page_count", page_count)
+        .unwrap();
+
+    match history.add(text_item(&"x".repeat(20_000), 2_000)) {
+        Err(StoreError::Write { .. }) => {}
+        other => panic!("expected Write, got {other:?}"),
+    }
+
+    let items = history.store().load_items(false).unwrap();
+    assert_eq!(items.len(), 1, "stored items are untouched");
+    assert_eq!(
+        history
+            .store()
+            .read_content(items[0].id, "text/plain;charset=utf-8")
+            .unwrap(),
+        b"kept".to_vec()
+    );
+
+    history
+        .store()
+        .connection()
+        .pragma_update(None, "max_page_count", 1_073_741_823)
+        .unwrap();
+    assert!(!history.add(text_item("after", 3_000)).unwrap().merged);
+    assert_eq!(history.store().load_items(false).unwrap().len(), 2);
+}
+
+#[test]
+fn a_read_only_blob_directory_pauses_without_inserting() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+    let blobs = dir.join("blobs");
+    std::fs::set_permissions(&blobs, std::fs::Permissions::from_mode(0o500)).unwrap();
+
+    let payload = vec![0x88; 300_000];
+    match history.add(blob_item("blocked", 1_000, &payload)) {
+        Err(StoreError::Write { .. }) => {}
+        other => panic!("expected Write, got {other:?}"),
+    }
+    assert_eq!(item_count(history.store()), 0, "nothing inserted");
+
+    std::fs::set_permissions(&blobs, std::fs::Permissions::from_mode(0o700)).unwrap();
+    history.add(blob_item("allowed", 2_000, &payload)).unwrap();
+    assert_eq!(item_count(history.store()), 1);
+}

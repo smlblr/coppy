@@ -1,7 +1,7 @@
 //! `History`: Maccy's `add` — supersede search, merge, trim, insert — plus the start-up trim and
 //! pin-order repair (TASK-1.1.3; PROJECT-PLAN §5.2, §5.4, §5.5).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::OptionalExtension;
 
@@ -30,26 +30,24 @@ pub struct AddOutcome {
 /// Maccy's history operations over an open store.
 pub struct History {
     store: Store,
-    /// Items arrive with their timestamps (§5.2: "last_copied_at stays the new item's now"), so
-    /// nothing here needs the wall clock yet; TASK-1.1.4 dates the set-aside file with it.
-    #[expect(dead_code, reason = "read by TASK-1.1.4's open_or_recover")]
-    clock: Box<dyn Clock>,
     settings: HistorySettings,
+    set_aside: Option<PathBuf>,
 }
 
 impl History {
-    /// Opens the store, then runs the start-up half of §5.4/§5.5 in order: pin-order repair,
-    /// trim to `history_size` (no `- 1` — nothing is being inserted), orphan cleanup
-    /// (TASK-1.1.3).
+    /// Opens the store — a corrupt database is set aside and a fresh one opens (§15 item 11) —
+    /// then runs the start-up half of §5.4/§5.5 in order: pin-order repair, trim to
+    /// `history_size` (no `- 1` — nothing is being inserted), orphan cleanup (TASK-1.1.3).
     pub fn open(
         dir: &Path,
-        clock: impl Clock + 'static,
+        clock: impl Clock,
         settings: HistorySettings,
     ) -> Result<Self, StoreError> {
+        let (store, set_aside) = Store::open_or_recover(dir, &clock)?;
         let mut history = Self {
-            store: Store::open_in(dir)?,
-            clock: Box::new(clock),
+            store,
             settings,
+            set_aside,
         };
         history.repair_pin_order()?;
         let cap = history.settings.history_size;
@@ -58,8 +56,57 @@ impl History {
         Ok(history)
     }
 
+    /// The file the previous database was set aside under, for M3's banner (§15 item 11).
+    pub fn set_aside(&self) -> Option<&Path> {
+        self.set_aside.as_deref()
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
+    }
+
+    /// **Clear**: deletes the unpinned items — pins and `pin_order` stay — then sweeps orphan
+    /// blobs and checkpoints the WAL. Asking first and touching the system clipboard are the
+    /// caller's job (TASK-1.1.4; §5.4).
+    pub fn clear(&mut self) -> Result<(), StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        items::delete_unpinned(&transaction, &db_path)?;
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        self.store.remove_orphans()?;
+        self.checkpoint()
+    }
+
+    /// **Clear all**: deletes everything and empties the pin order in one transaction, then
+    /// sweeps orphan blobs and checkpoints the WAL (TASK-1.1.4; §5.4).
+    pub fn clear_all(&mut self) -> Result<(), StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        items::delete_all(&transaction, &db_path)?;
+        write_pin_order(&transaction, &db_path, &[])?;
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        self.store.remove_orphans()?;
+        self.checkpoint()
+    }
+
+    /// `PRAGMA wal_checkpoint(TRUNCATE)` after a clear (§11.3; §14 keeps the WAL ≤ 16 MB). A
+    /// busy checkpoint is fine — the data is already deleted, and the next clear tries again
+    /// (TASK-1.1.4).
+    fn checkpoint(&self) -> Result<(), StoreError> {
+        let (busy, _wal, _checkpointed): (i64, i64, i64) =
+            self.store
+                .connection()
+                .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })?;
+        if busy != 0 {
+            tracing::debug!("WAL checkpoint is busy; the next clear will checkpoint again");
+        }
+        Ok(())
     }
 
     /// §5.2's `add` in one `IMMEDIATE` transaction: supersede search (pinned first regardless of
@@ -198,7 +245,8 @@ impl History {
         let held = items::pinned_letters(self.store.connection())?;
         let repaired = order::repair_pin_order(&stored, &held);
         if repaired != stored {
-            self.write_pin_order(&repaired)?;
+            let db_path = self.store.dir().join(DB_FILENAME);
+            write_pin_order(self.store.connection(), &db_path, &repaired)?;
         }
         Ok(())
     }
@@ -225,23 +273,27 @@ impl History {
             }
         }
     }
+}
 
-    fn write_pin_order(&self, letters: &[String]) -> Result<(), StoreError> {
-        let db_path = self.store.dir().join(DB_FILENAME);
-        let value = serde_json::to_string(letters).map_err(|_| StoreError::Write {
-            path: db_path.clone(),
-            source: std::io::Error::other("pin order does not serialise"),
-        })?;
-        self.store
-            .connection()
-            .execute(
-                "INSERT INTO meta (key, value) VALUES ('pin_order', ?1)
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                [value],
-            )
-            .map_err(|error| items::write_error(&db_path, error))?;
-        Ok(())
-    }
+/// Replaces `meta.pin_order`; takes the connection so `clear_all` can write the empty array
+/// inside its delete transaction (TASK-1.1.3, TASK-1.1.4).
+fn write_pin_order(
+    connection: &rusqlite::Connection,
+    db_path: &Path,
+    letters: &[String],
+) -> Result<(), StoreError> {
+    let value = serde_json::to_string(letters).map_err(|_| StoreError::Write {
+        path: db_path.to_path_buf(),
+        source: std::io::Error::other("pin order does not serialise"),
+    })?;
+    connection
+        .execute(
+            "INSERT INTO meta (key, value) VALUES ('pin_order', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [value],
+        )
+        .map_err(|error| items::write_error(db_path, error))?;
+    Ok(())
 }
 
 fn order_key(item: &StoredItem) -> OrderKey {

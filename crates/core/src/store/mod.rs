@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
+use crate::clock::Clock;
+
 /// The database file name inside the data directory (PROJECT-PLAN §4.1).
 pub const DB_FILENAME: &str = "history.sqlite3";
 
@@ -38,6 +40,8 @@ pub enum StoreError {
         #[source]
         source: std::io::Error,
     },
+    #[error("{path} is corrupt: {reason}")]
+    Corrupt { path: PathBuf, reason: String },
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
     #[error("journal_mode is {0}, not wal — this filesystem refuses WAL")]
@@ -62,15 +66,19 @@ impl Store {
         Self::open_in(&data_dir().ok_or(StoreError::NoDataDir)?)
     }
 
-    /// Opens the store in an explicit data directory — the one holding `history.sqlite3`.
+    /// Opens the store in an explicit data directory — the one holding `history.sqlite3`. Strict:
+    /// a corrupt database is returned as `StoreError::Corrupt`, never repaired here
+    /// (TASK-1.1.4).
     pub fn open_in(dir: &Path) -> Result<Self, StoreError> {
         prepare_dir(dir)?;
         let db_path = dir.join(DB_FILENAME);
         prepare_db_file(&db_path)?;
-        let connection = Connection::open(&db_path)?;
-        migrations::ensure_supported(&connection)?;
-        configure(&connection)?;
-        migrations::run(&connection)?;
+        let connection = Connection::open(&db_path).map_err(|error| corrupt_or(&db_path, error))?;
+        migrations::ensure_supported(&connection)
+            .map_err(|error| as_corrupt_or(error, &db_path))?;
+        configure(&connection).map_err(|error| as_corrupt_or(error, &db_path))?;
+        migrations::run(&connection).map_err(|error| as_corrupt_or(error, &db_path))?;
+        quick_check(&connection, &db_path)?;
         blobs::prepare_dir(dir)?;
         // A crash between a blob write and its commit leaves an orphan file, never a dangling
         // row; the sweep runs once per open (PROJECT-PLAN §4.2, TASK-1.1.2).
@@ -79,6 +87,24 @@ impl Store {
             connection,
             dir: dir.to_path_buf(),
         })
+    }
+
+    /// `open_in`, and when the database is `Corrupt` the database, its `-wal`/`-shm` sidecars and
+    /// the `blobs/` directory are set aside under a dated name before a fresh store opens
+    /// (§15 item 11). A second failure is returned as is — no loop (TASK-1.1.4).
+    pub fn open_or_recover(
+        dir: &Path,
+        clock: &dyn Clock,
+    ) -> Result<(Self, Option<PathBuf>), StoreError> {
+        match Self::open_in(dir) {
+            Ok(store) => Ok((store, None)),
+            Err(StoreError::Corrupt { .. }) => {
+                let set_aside = set_aside_corrupt(dir, clock)?;
+                let store = Self::open_in(dir)?;
+                Ok((store, Some(set_aside)))
+            }
+            Err(other) => Err(other),
+        }
     }
 
     /// Deletes blob files no `contents` row references (TASK-1.1.2). Delete paths call it after
@@ -164,5 +190,174 @@ fn configure(connection: &Connection) -> Result<(), StoreError> {
     }
     connection.pragma_update(None, "synchronous", "NORMAL")?;
     connection.pragma_update(None, "foreign_keys", "ON")?;
+    // Freed pages are overwritten, so cleared items do not stay readable in the file (C-004).
+    connection.pragma_update(None, "secure_delete", "ON")?;
     Ok(())
+}
+
+/// `PRAGMA quick_check` after a successful open: anything but the single row `ok` is corruption
+/// (TASK-1.1.4).
+fn quick_check(connection: &Connection, db_path: &Path) -> Result<(), StoreError> {
+    let result: String = connection
+        .query_row("PRAGMA quick_check", [], |row| row.get(0))
+        .map_err(|error| corrupt_or(db_path, error))?;
+    if result == "ok" {
+        Ok(())
+    } else {
+        Err(StoreError::Corrupt {
+            path: db_path.to_path_buf(),
+            reason: result,
+        })
+    }
+}
+
+/// `SQLITE_CORRUPT` / `SQLITE_NOTADB`, and nothing else, mark a database corrupt: renaming a
+/// history because of a downgrade or a permission error would throw a user's data away
+/// (TASK-1.1.4).
+fn is_corrupt(error: &rusqlite::Error) -> bool {
+    use rusqlite::ErrorCode;
+    matches!(
+        error,
+        rusqlite::Error::SqliteFailure(ffi_error, _)
+            if matches!(
+                ffi_error.code,
+                ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase
+            )
+    )
+}
+
+fn corrupt_or(db_path: &Path, error: rusqlite::Error) -> StoreError {
+    if is_corrupt(&error) {
+        StoreError::Corrupt {
+            path: db_path.to_path_buf(),
+            reason: error.to_string(),
+        }
+    } else {
+        StoreError::Sqlite(error)
+    }
+}
+
+fn as_corrupt_or(error: StoreError, db_path: &Path) -> StoreError {
+    match error {
+        StoreError::Sqlite(sqlite) => corrupt_or(db_path, sqlite),
+        other => other,
+    }
+}
+
+/// Renames the database, each sidecar and the `blobs/` directory to `*.corrupt-<UTC date>`; a
+/// second corruption the same day gets `.2`, `.3`, … before the sidecar suffix (TASK-1.1.4).
+fn set_aside_corrupt(dir: &Path, clock: &dyn Clock) -> Result<PathBuf, StoreError> {
+    let date = utc_date(clock.now_ms());
+    let mut counter = 1u32;
+    let (target, blobs_target) = loop {
+        let suffix = if counter == 1 {
+            format!(".corrupt-{date}")
+        } else {
+            format!(".corrupt-{date}.{counter}")
+        };
+        let db_target = dir.join(format!("{DB_FILENAME}{suffix}"));
+        let blobs_target = dir.join(format!("blobs{suffix}"));
+        let taken = db_target.exists()
+            || dir.join(format!("{DB_FILENAME}{suffix}-wal")).exists()
+            || dir.join(format!("{DB_FILENAME}{suffix}-shm")).exists()
+            || blobs_target.exists();
+        if !taken {
+            break (db_target, blobs_target);
+        }
+        counter += 1;
+    };
+
+    let db_path = dir.join(DB_FILENAME);
+    fs::rename(&db_path, &target).map_err(|source| io_err(&db_path, source))?;
+    for suffix in ["-wal", "-shm"] {
+        let from = PathBuf::from(format!("{}{suffix}", db_path.display()));
+        if from.exists() {
+            let to = PathBuf::from(format!("{}{suffix}", target.display()));
+            fs::rename(&from, &to).map_err(|source| io_err(&from, source))?;
+        }
+    }
+    let blobs = blobs::dir(dir);
+    if blobs.is_dir() {
+        // the set-aside database still references its blobs; the fresh store's sweep must not
+        // delete them (TASK-1.1.4)
+        fs::rename(&blobs, &blobs_target).map_err(|source| io_err(&blobs, source))?;
+    }
+    Ok(target)
+}
+
+/// `YYYY-MM-DD` in UTC from epoch milliseconds — civil-from-days, so no date crate is needed
+/// (TASK-1.1.4).
+fn utc_date(now_ms: i64) -> String {
+    let days = now_ms.div_euclid(86_400_000);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z.rem_euclid(146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_part = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_part + 2) / 5 + 1;
+    let month = if month_part < 10 {
+        month_part + 3
+    } else {
+        month_part - 9
+    };
+    let year = if month <= 2 { year + 1 } else { year };
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::{DB_FILENAME, set_aside_corrupt, utc_date};
+    use crate::clock::Clock;
+
+    struct Fixed(i64);
+
+    impl Clock for Fixed {
+        fn now_ms(&self) -> i64 {
+            self.0
+        }
+    }
+
+    #[test]
+    fn utc_date_formats_epoch_milliseconds() {
+        assert_eq!(utc_date(0), "1970-01-01");
+        assert_eq!(utc_date(1_700_000_000_000), "2023-11-14");
+        assert_eq!(utc_date(1_700_000_000_000 - 86_400_000), "2023-11-13");
+        assert_eq!(utc_date(-86_400_000), "1969-12-31");
+    }
+
+    #[test]
+    fn set_aside_renames_the_sidecars_and_the_blob_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("linuxxy");
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in [DB_FILENAME, "history.sqlite3-wal", "history.sqlite3-shm"] {
+            std::fs::write(dir.join(name), b"junk").unwrap();
+        }
+        std::fs::create_dir_all(dir.join("blobs/ab")).unwrap();
+        std::fs::write(dir.join("blobs/ab/blob"), b"data").unwrap();
+
+        let target = set_aside_corrupt(&dir, &Fixed(1_700_000_000_000)).unwrap();
+        assert_eq!(target, dir.join("history.sqlite3.corrupt-2023-11-14"));
+        assert!(dir.join("history.sqlite3.corrupt-2023-11-14").is_file());
+        assert!(dir.join("history.sqlite3.corrupt-2023-11-14-wal").is_file());
+        assert!(dir.join("history.sqlite3.corrupt-2023-11-14-shm").is_file());
+        assert!(dir.join("blobs.corrupt-2023-11-14/ab/blob").is_file());
+        assert!(!dir.join(DB_FILENAME).exists());
+        assert!(!dir.join("blobs").exists());
+
+        // a second set-aside the same day gets `.2` before the sidecar suffix
+        std::fs::write(dir.join(DB_FILENAME), b"junk").unwrap();
+        std::fs::write(dir.join("history.sqlite3-wal"), b"junk").unwrap();
+        let second = set_aside_corrupt(&dir, &Fixed(1_700_000_000_000)).unwrap();
+        assert_eq!(second, dir.join("history.sqlite3.corrupt-2023-11-14.2"));
+        assert!(
+            dir.join("history.sqlite3.corrupt-2023-11-14.2-wal")
+                .is_file()
+        );
+    }
 }

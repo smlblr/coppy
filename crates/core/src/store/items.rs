@@ -185,6 +185,23 @@ pub(crate) fn delete_items(
     Ok(())
 }
 
+/// Clear: deletes every unpinned item, pins stay (TASK-1.1.4; §5.4).
+pub(crate) fn delete_unpinned(connection: &Connection, db_path: &Path) -> Result<(), StoreError> {
+    connection
+        .execute("DELETE FROM items WHERE pin IS NULL", [])
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
+}
+
+/// Clear all: deletes every item (TASK-1.1.4; §5.4); the caller empties `pin_order` in the same
+/// transaction.
+pub(crate) fn delete_all(connection: &Connection, db_path: &Path) -> Result<(), StoreError> {
+    connection
+        .execute("DELETE FROM items", [])
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
+}
+
 /// Every item holding a content with this `(mime_type, hash)` — the `contents_hash` narrowing of
 /// §5.2's supersede search, metadata only (TASK-1.1.3).
 pub(crate) fn items_with_content(
