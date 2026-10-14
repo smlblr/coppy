@@ -174,6 +174,7 @@ export LINUXXY_WAYLAND_SOCKET="$WAYLAND_SOCKET"
 export LINUXXY_NO_EXTENSION="$NO_EXTENSION"
 export LINUXXY_SHELL_LOG="$SHELL_LOG"
 export LINUXXY_PID_FILE="$PID_FILE"
+export LINUXXY_DEBUG_TIMING="${LINUXXY_DEBUG_TIMING:-}"
 
 # Install every enabled extension here, outside the session: no bus is needed, and doing it in the
 # outer script keeps the inner script free of `--source` plumbing (TASK-0.3.2).
@@ -185,6 +186,7 @@ fi
 for uuid in "${EXTENSIONS[@]}"; do
     source_dir="$REPO_ROOT/gnome-extension/$uuid"
     [[ -d "$source_dir" ]] || source_dir="$REPO_ROOT/spikes/gnome-extension/$uuid"
+    [[ -d "$source_dir" ]] || source_dir="$REPO_ROOT/tests/support/$uuid"
     if [[ ! -f "$source_dir/metadata.json" ]]; then
         echo "headless-shell: no extension source for $uuid" >&2
         exit 125
@@ -224,6 +226,7 @@ env -i \
     LINUXXY_ENABLED_EXTENSIONS="$LINUXXY_ENABLED_EXTENSIONS" \
     LINUXXY_VIRTUAL_MONITORS="$LINUXXY_VIRTUAL_MONITORS" \
     LINUXXY_X11="$LINUXXY_X11" \
+    LINUXXY_DEBUG_TIMING="$LINUXXY_DEBUG_TIMING" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 

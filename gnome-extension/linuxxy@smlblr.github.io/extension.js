@@ -1,18 +1,31 @@
 import Gio from 'gi://Gio';
+import GioUnix from 'gi://GioUnix';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {
+    ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
     BUS_NAME,
     INTERFACE_XML,
     OBJECT_PATH,
     PROTOCOL_VERSION,
+    STALE_ERROR,
+    SerialCounter,
+    callerAllowed,
+    fromLinuxxy,
     shellVersion,
 } from './protocol.js';
 
 export default class LinuxxyExtension extends Extension {
     enable() {
+        this._serial = new SerialCounter();
+        this._debugTiming = GLib.getenv('LINUXXY_DEBUG_TIMING') === '1';
+        this._appOwner = null;
+        this._appAlive = false;
+
         this._impl = {
             get ProtocolVersion() {
                 return PROTOCOL_VERSION;
@@ -20,37 +33,61 @@ export default class LinuxxyExtension extends Extension {
             get ShellVersion() {
                 return shellVersion(Config.PACKAGE_VERSION);
             },
+            ReadSelectionAsync: (params, invocation, fdList) => {
+                this._handleReadSelectionAsync(params, invocation, fdList);
+            },
         };
+
         this._dbus = Gio.DBusExportedObject.wrapJSObject(INTERFACE_XML, this._impl);
         this._dbus.export(Gio.DBus.session, OBJECT_PATH);
+
         this._nameId = Gio.bus_own_name_on_connection(
             Gio.DBus.session,
             BUS_NAME,
             Gio.BusNameOwnerFlags.NONE,
             null,
             null,
-            // The bridge name is released on every screen lock; without this line an impostor
-            // taking it over is invisible (Phase-0.2 carry-over, TASK-0.3.1).
             () => console.log('linuxxy: bridge name lost')
         );
-        this._appAlive = false;
-        // The name owner answers "is the app alive?" without a call (PROJECT-PLAN §2.4: App1 is
-        // consulted "only to learn that the app is alive").
+
+        // Track unique owner for caller checks (ADR-005, C-003).
         this._appWatchId = Gio.bus_watch_name_on_connection(
             Gio.DBus.session,
             APP_BUS_NAME,
             Gio.BusNameWatcherFlags.NONE,
-            () => this._setAppAlive(true),
-            () => this._setAppAlive(false)
+            (_conn, _name, nameOwner) => {
+                this._appOwner = nameOwner;
+                this._setAppAlive(true);
+            },
+            () => {
+                this._appOwner = null;
+                this._setAppAlive(false);
+            }
+        );
+
+        this._selection = global.display.get_selection();
+        this._ownerChangedId = this._selection.connect(
+            'owner-changed',
+            (_sel, type, source) => this._onOwnerChanged(type, source)
         );
     }
 
     disable() {
+        if (this._ownerChangedId) {
+            this._selection.disconnect(this._ownerChangedId);
+            this._ownerChangedId = null;
+        }
+        this._selection = null;
+
         if (this._appWatchId) {
             Gio.bus_unwatch_name(this._appWatchId);
             this._appWatchId = null;
         }
+        this._appOwner = null;
         this._appAlive = false;
+
+        this._serial?.reset();
+
         if (this._nameId) {
             Gio.bus_unown_name(this._nameId);
             this._nameId = null;
@@ -67,5 +104,117 @@ export default class LinuxxyExtension extends Extension {
             return;
         this._appAlive = alive;
         console.log(`linuxxy: app ${alive ? 'present' : 'gone'}`);
+    }
+
+    _onOwnerChanged(type, source) {
+        if (type !== Meta.SelectionType.SELECTION_CLIPBOARD)
+            return;
+
+        const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const serial = this._serial.next();
+        const mimeTypes = source ? Array.from(this._selection.get_mimetypes(type) || []) : [];
+        const isFromLinuxxy = fromLinuxxy(mimeTypes);
+
+        let appId = '';
+        let wmClass = '';
+        const focusWindow = global.display.focus_window;
+        if (focusWindow) {
+            appId = focusWindow.get_gtk_application_id?.() ||
+                    focusWindow.get_sandboxed_app_id?.() ||
+                    '';
+            wmClass = focusWindow.get_wm_class?.() || '';
+        }
+
+        this._dbus.emit_signal(
+            'SelectionChanged',
+            new GLib.Variant('(tsasssb)', [
+                serial,
+                'clipboard',
+                mimeTypes,
+                appId,
+                wmClass,
+                isFromLinuxxy,
+            ])
+        );
+
+        if (this._debugTiming) {
+            const dt = GLib.get_monotonic_time() - t0;
+            console.log(`linuxxy: timing owner-changed serial=${serial} us=${dt}`);
+        }
+    }
+
+    _handleReadSelectionAsync(params, invocation, fdList) {
+        const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const sender = invocation.get_sender();
+
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: ReadSelection refused (not the app)');
+            this._closeFdSilently(fdList, params?.[2]);
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const [serial, mimeType, fdIndex] = params;
+        if (BigInt(serial) !== BigInt(this._serial.current)) {
+            this._closeFdSilently(fdList, fdIndex);
+            invocation.return_dbus_error(STALE_ERROR, 'Serial is no longer current');
+            return;
+        }
+
+        let rawFd = -1;
+        try {
+            rawFd = (fdList && typeof fdIndex === 'number' && fdIndex >= 0) ? fdList.get(fdIndex) : -1;
+        } catch (e) {
+            invocation.return_gerror(e);
+            return;
+        }
+
+        if (rawFd < 0) {
+            invocation.return_dbus_error(
+                'org.gtk.GDBus.UnmappedGError.Quark._g_2dio_2derror_2dquark.Code0',
+                'Invalid file descriptor'
+            );
+            return;
+        }
+
+        const stream = GioUnix.OutputStream.new(rawFd, true);
+        this._selection.transfer_async(
+            Meta.SelectionType.SELECTION_CLIPBOARD,
+            mimeType,
+            -1,
+            stream,
+            null,
+            (sel, res) => {
+                try {
+                    sel.transfer_finish(res);
+                    stream.close(null);
+                    // C-013: transfer_finish returns boolean; return 0 written bytes.
+                    invocation.return_value(new GLib.Variant('(t)', [0]));
+                } catch (err) {
+                    try {
+                        stream.close(null);
+                    } catch (_) {}
+                    invocation.return_gerror(err);
+                }
+            }
+        );
+
+        if (this._debugTiming) {
+            const dt = GLib.get_monotonic_time() - t0;
+            console.log(`linuxxy: timing ReadSelection serial=${serial} us=${dt}`);
+        }
+    }
+
+    _closeFdSilently(fdList, fdIndex) {
+        try {
+            if (fdList && typeof fdIndex === 'number' && fdIndex >= 0) {
+                const fd = fdList.get(fdIndex);
+                if (fd >= 0)
+                    GLib.close(fd);
+            }
+        } catch (_) {}
     }
 }
