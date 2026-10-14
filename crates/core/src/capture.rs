@@ -12,6 +12,14 @@ use crate::title;
 /// The per-type read cap (spike S4 outcome B; PROJECT-PLAN §5.1, C-008).
 pub const MAX_TYPE_BYTES: usize = 10 * 1024 * 1024;
 
+/// PROJECT-PLAN §5.1 step 4, C-011: types read per copy, in read order (§5.13 D20).
+pub const MAX_CAPTURE_TYPES: usize = 32;
+
+/// PROJECT-PLAN §5.1 step 4, C-011: bytes kept per copy (§5.13 D20).
+pub const MAX_CAPTURE_BYTES: usize = 64 * 1024 * 1024;
+
+const _: () = assert!(5 * MAX_TYPE_BYTES <= MAX_CAPTURE_BYTES);
+
 /// A read failure. `Stale` aborts the whole capture silently — the newer change has its own
 /// event (§5.1 step 4); `Failed` skips that type and keeps the rest (§15 item 9). The string
 /// names a cause (a D-Bus error name, an errno), never bytes.
@@ -71,15 +79,25 @@ pub fn on_selection_changed(
         return skipped(event, reason, None);
     }
 
-    // step 4: read in `choose_types` order (already §5.1's), one failing type never stops the
-    // rest — only `Stale` does, and then everything read so far is discarded
+    // step 4: read in `choose_types` order, bounded by MAX_CAPTURE_TYPES and MAX_CAPTURE_BYTES (C-011)
     let mut contents = Vec::new();
-    for chosen in &wanted {
+    let mut total_bytes = 0;
+    for chosen in wanted.iter().take(MAX_CAPTURE_TYPES) {
         match reader.read(event.serial, &chosen.read_as) {
-            Ok(bytes) if bytes.len() <= MAX_TYPE_BYTES => contents.push(Content {
-                mime_type: chosen.stored_as.clone(),
-                bytes,
-            }),
+            Ok(bytes) if bytes.len() <= MAX_TYPE_BYTES => {
+                if total_bytes + bytes.len() > MAX_CAPTURE_BYTES {
+                    tracing::warn!(
+                        mime_type = ?chosen.stored_as,
+                        "per-copy budget"
+                    );
+                    break;
+                }
+                total_bytes += bytes.len();
+                contents.push(Content {
+                    mime_type: chosen.stored_as.clone(),
+                    bytes,
+                });
+            }
             Ok(_) => tracing::warn!(
                 mime_type = ?chosen.stored_as,
                 cap = MAX_TYPE_BYTES,

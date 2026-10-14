@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use linuxxy_core::capture::{
-    CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader, on_selection_changed,
+    CaptureOutcome, MAX_CAPTURE_TYPES, MAX_TYPE_BYTES, ReadError, SelectionReader,
+    on_selection_changed,
 };
 use linuxxy_core::clock::Clock;
 use linuxxy_core::content::{Content, NewItem, SECRET_HINT};
@@ -752,6 +753,103 @@ fn debug_redacts_bytes_titles_and_hashes() {
         contents: vec![stored_content],
     };
     assert!(!format!("{stored_item:?}").contains(canary));
+}
+
+#[test]
+fn the_pipeline_reads_at_most_32_types_per_copy() {
+    let temp = tempfile::tempdir().unwrap();
+    let clock = TestClock::new(1_000);
+    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let settings = settings();
+
+    let mut offered = vec!["UTF8_STRING".to_string()];
+    for i in 0..40 {
+        offered.push(format!("custom/type-{i}"));
+    }
+    let offered_refs: Vec<&str> = offered.iter().map(String::as_str).collect();
+    let event = event(&offered_refs);
+
+    let mut reader = MemoryReader::new().with("UTF8_STRING", b"a");
+    for i in 0..40 {
+        reader = reader.with(&format!("custom/type-{i}"), b"b");
+    }
+
+    let (outcome, _) = capture(&mut history, &clock, &settings, &event, &mut reader);
+    assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+    assert_eq!(reader.calls.len(), MAX_CAPTURE_TYPES);
+    assert_eq!(reader.calls[0].1, "UTF8_STRING");
+
+    let items = rows(&history);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].contents.len(), MAX_CAPTURE_TYPES);
+}
+
+#[test]
+fn the_pipeline_keeps_at_most_64_mib_per_copy() {
+    let temp = tempfile::tempdir().unwrap();
+    let clock = TestClock::new(1_000);
+    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let settings = settings();
+
+    let offered = [
+        "UTF8_STRING",
+        "text/html",
+        "text/uri-list",
+        "image/png",
+        "text/x-a",
+        "text/x-b",
+        "text/x-c",
+        "text/x-d",
+    ];
+    let event = event(&offered);
+
+    let max_bytes_chunk = vec![b'x'; MAX_TYPE_BYTES];
+    let mut reader = MemoryReader::new()
+        .with("UTF8_STRING", &max_bytes_chunk)
+        .with("text/html", &max_bytes_chunk)
+        .with("text/uri-list", &max_bytes_chunk)
+        .with("image/png", &max_bytes_chunk)
+        .with("text/x-a", &max_bytes_chunk)
+        .with("text/x-b", &max_bytes_chunk)
+        .with("text/x-c", &max_bytes_chunk)
+        .with("text/x-d", b"y");
+
+    let (outcome, _) = capture(&mut history, &clock, &settings, &event, &mut reader);
+    assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+    assert_eq!(
+        reader.mimes(),
+        vec![
+            "UTF8_STRING",
+            "text/html",
+            "text/uri-list",
+            "image/png",
+            "text/x-a",
+            "text/x-b",
+            "text/x-c",
+        ]
+    );
+
+    let items = rows(&history);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].contents.len(), 6);
+    let stored_mimes: Vec<&str> = items[0]
+        .contents
+        .iter()
+        .map(|c| c.mime_type.as_str())
+        .collect();
+    assert_eq!(
+        stored_mimes,
+        vec![
+            "text/plain;charset=utf-8",
+            "text/html",
+            "text/uri-list",
+            "image/png",
+            "text/x-a",
+            "text/x-b",
+        ]
+    );
 }
 
 #[derive(Clone, Default)]
