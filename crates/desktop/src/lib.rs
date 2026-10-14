@@ -69,6 +69,7 @@ pub fn classify(protocol: u32) -> ProtocolCompatibility {
 pub struct Probe {
     pub state: BridgeState,
     pub reason: Option<MissingReason>,
+    pub unique_name: Option<zbus::names::UniqueName<'static>>,
 }
 
 impl Probe {
@@ -77,6 +78,7 @@ impl Probe {
         Self {
             state: BridgeState::Missing,
             reason: Some(reason),
+            unique_name: None,
         }
     }
 }

@@ -892,7 +892,10 @@ dependencies = [
  "libadwaita",
  "linuxxy-core",
  "linuxxy-desktop",
+ "rusqlite",
+ "tempfile",
  "tracing",
+ "tracing-journald",
  "tracing-subscriber",
  "zbus",
 ]
@@ -917,8 +920,14 @@ dependencies = [
 name = "linuxxy-desktop"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "async-io",
  "futures-lite",
+ "linuxxy-core",
+ "rustix",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
  "zbus",
 ]
 
@@ -1498,6 +1507,17 @@ checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
  "valuable",
+]
+
+[[package]]
+name = "tracing-journald"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d3a81ed245bfb62592b1e2bc153e77656d94ee6a0497683a65a12ccaf2438d0"
+dependencies = [
+ "libc",
+ "tracing-core",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Integration check for the GNOME capture backend (TASK-1.3.2).
+# Proves:
+# 1. Running with no GNOME Shell running enters Missing within 2 s and logs no crashes (Criterion 9).
+# 2. Running under XDG_CURRENT_DESKTOP=KDE logs capture off and records nothing (Criterion 9).
+# 3. Inside headless GNOME Shell with linuxxy-test-source, text and ~1MB PNG image are recorded byte-identically (Criterion 7).
+# 4. Stderr logs contain no plain text, titles, or 64-hex content hashes (Criterion 8).
+# 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
+# Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+cd "$REPO_ROOT"
+
+# Build binary and example upfront before entering the harness
+echo "=== Building linuxxy and read_history example ==="
+cargo build -p linuxxy -p linuxxy-core --example read_history
+
+APP_BIN="$REPO_ROOT/target/debug/linuxxy"
+READ_HIST_BIN="$REPO_ROOT/target/debug/examples/read_history"
+
+TMP_DIR="$(mktemp -d -t linuxxy-check-capture.XXXXXX)"
+cleanup() {
+    rm -rf "$TMP_DIR" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+echo "=== 1. Checking no GNOME Shell running enters Missing within 2 s (Criterion 9b) ==="
+NO_SHELL_LOG="$TMP_DIR/no_shell.log"
+dbus-run-session -- bash -c "
+    RUST_LOG=info '$APP_BIN' >'$NO_SHELL_LOG' 2>&1 &
+    PID=\$!
+    for _ in \$(seq 1 40); do
+        if grep -Fq 'bridge state: Missing' '$NO_SHELL_LOG' 2>/dev/null; then
+            break
+        fi
+        sleep 0.05
+    done
+    grep -Fq 'bridge state: Missing' '$NO_SHELL_LOG' || {
+        echo 'Failed: did not enter Missing within 2 s; log:' >&2
+        cat '$NO_SHELL_LOG' >&2
+        kill -9 \$PID 2>/dev/null || true
+        exit 1
+    }
+    kill -TERM \$PID 2>/dev/null || true
+    wait \$PID 2>/dev/null || true
+"
+echo "  Criterion 9b: OK"
+
+echo "=== 2. Checking GNOME capture round-trip under headless shell (Criteria 7, 8, 9a, 10) ==="
+
+# Create test fixtures
+TEXT_FIXTURE="$TMP_DIR/text_fixture.txt"
+printf "check-capture-text-payload-42" > "$TEXT_FIXTURE"
+
+PNG_FIXTURE="$TMP_DIR/image_fixture.png"
+python3 -c '
+import struct, zlib, sys
+width, height = 512, 512
+raw_data = b"\x00" + (b"\x80\x00\x00\xff" * width)
+raw_all = (raw_data * height)
+idat = zlib.compress(raw_all, 1)
+extra_len = 1024 * 1024 - len(idat) - 100
+with open(sys.argv[1], "wb") as f:
+    f.write(b"\x89PNG\r\n\x1a\n")
+    ihdr_data = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    ihdr_crc = zlib.crc32(b"IHDR" + ihdr_data)
+    f.write(struct.pack(">I", 13) + b"IHDR" + ihdr_data + struct.pack(">I", ihdr_crc))
+    idat_crc = zlib.crc32(b"IDAT" + idat)
+    f.write(struct.pack(">I", len(idat)) + b"IDAT" + idat + struct.pack(">I", idat_crc))
+    if extra_len > 0:
+        padding = b"\x00" * extra_len
+        pad_crc = zlib.crc32(b"prND" + padding)
+        f.write(struct.pack(">I", extra_len) + b"prND" + padding + struct.pack(">I", pad_crc))
+    iend_crc = zlib.crc32(b"IEND")
+    f.write(struct.pack(">I", 0) + b"IEND" + struct.pack(">I", iend_crc))
+' "$PNG_FIXTURE"
+
+HARNESS_LOG="$TMP_DIR/shell_capture.log"
+
+"$SCRIPT_DIR/headless-shell.sh" \
+    --log "$HARNESS_LOG" \
+    --extension linuxxy-test-source@smlblr.github.io \
+    -- bash -c "
+set -euo pipefail
+
+TEST_SOURCE_DEST=\"io.github.smlblr.LinuxxyTestSource\"
+TEST_SOURCE_OBJ=\"/io/github/smlblr/LinuxxyTestSource\"
+TEST_SOURCE_IFACE=\"io.github.smlblr.LinuxxyTestSource1\"
+
+APP_BIN=\"$APP_BIN\"
+READ_HIST_BIN=\"$READ_HIST_BIN\"
+TMP_DIR=\"$TMP_DIR\"
+TEXT_FIXTURE=\"$TEXT_FIXTURE\"
+PNG_FIXTURE=\"$PNG_FIXTURE\"
+
+# Step 2a: KDE session test (Criterion 9a)
+echo 'Checking criterion 9a: XDG_CURRENT_DESKTOP=KDE logs capture off and records nothing...'
+KDE_DATA=\"\$TMP_DIR/kde_data\"
+mkdir -p \"\$KDE_DATA\"
+KDE_LOG=\"\$TMP_DIR/kde_app.log\"
+
+XDG_DATA_HOME=\"\$KDE_DATA\" XDG_CURRENT_DESKTOP=KDE RUST_LOG=info \"\$APP_BIN\" >\"\$KDE_LOG\" 2>&1 &
+KDE_PID=\$!
+
+for _ in \$(seq 1 50); do
+    if grep -Fq 'capture is off on this desktop' \"\$KDE_LOG\" 2>/dev/null; then
+        break
+    fi
+    sleep 0.05
+done
+grep -Fq 'capture is off on this desktop' \"\$KDE_LOG\" || {
+    echo 'Failed: KDE app did not log capture off; log:' >&2
+    cat \"\$KDE_LOG\" >&2
+    kill -9 \$KDE_PID 2>/dev/null || true
+    exit 1
+}
+
+gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
+    --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
+sleep 0.5
+
+count=\$(\"\$READ_HIST_BIN\" count \"\$KDE_DATA/linuxxy\" 2>/dev/null || echo '0')
+if [[ \"\$count\" -ne 0 ]]; then
+    echo \"Failed: KDE session recorded \$count items, expected 0\" >&2
+    exit 1
+fi
+
+kill -TERM \$KDE_PID 2>/dev/null || true
+wait \$KDE_PID 2>/dev/null || true
+echo '  Criterion 9a: OK'
+
+# Step 2b: Main GNOME capture test (Criteria 7, 8, 10)
+echo 'Checking criteria 7, 8 & 10: GNOME capture, log redaction, and idle CPU...'
+GNOME_DATA=\"\$TMP_DIR/gnome_data\"
+mkdir -p \"\$GNOME_DATA\"
+GNOME_LOG=\"\$TMP_DIR/gnome_app.log\"
+
+XDG_DATA_HOME=\"\$GNOME_DATA\" RUST_LOG=info \"\$APP_BIN\" >\"\$GNOME_LOG\" 2>&1 &
+APP_PID=\$!
+
+for _ in \$(seq 1 100); do
+    if grep -Fq 'bridge state: Ok' \"\$GNOME_LOG\" 2>/dev/null; then
+        break
+    fi
+    sleep 0.05
+done
+grep -Fq 'bridge state: Ok' \"\$GNOME_LOG\" || {
+    echo 'Failed: app never reached Ok bridge state; log:' >&2
+    cat \"\$GNOME_LOG\" >&2
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+}
+
+# Find TID of linuxxy-capture thread
+CAPTURE_TID=\"\"
+for _ in \$(seq 1 50); do
+    for comm in /proc/\$APP_PID/task/*/comm; do
+        if [[ -f \"\$comm\" ]] && grep -Fq 'linuxxy-capture' \"\$comm\" 2>/dev/null; then
+            CAPTURE_TID=\"\$(basename \"\$(dirname \"\$comm\")\")\"
+            break 2
+        fi
+    done
+    sleep 0.05
+done
+
+if [[ -z \"\$CAPTURE_TID\" ]]; then
+    echo 'Failed: could not find linuxxy-capture thread in /proc/\$APP_PID/task/' >&2
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+fi
+
+read_ticks() {
+    awk '{print \$14 + \$15}' \"/proc/\$APP_PID/task/\$CAPTURE_TID/stat\" 2>/dev/null || echo '0'
+}
+
+# Copy text
+TEXT_PAYLOAD=\$(cat \"\$TEXT_FIXTURE\")
+gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
+    --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain \"\$TEXT_PAYLOAD\" >/dev/null
+
+if ! \"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/linuxxy\" 1 5; then
+    echo \"=== GNOME APP LOG ===\" >&2
+    cat \"\$GNOME_LOG\" >&2 || true
+    echo \"=== SHELL LOG ===\" >&2
+    cat \"\$LINUXXY_SHELL_LOG\" >&2 || true
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+fi
+DUMPED_TEXT=\"\$TMP_DIR/dumped_text.txt\"
+\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/linuxxy\" 1 > \"\$DUMPED_TEXT\"
+
+if ! cmp -s \"\$TEXT_FIXTURE\" \"\$DUMPED_TEXT\"; then
+    echo 'Failed: text content mismatch!' >&2
+    diff -u \"\$TEXT_FIXTURE\" \"\$DUMPED_TEXT\" >&2 || true
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+fi
+echo '  Text copy verified byte-identical: OK'
+
+# Copy image (~1 MB PNG)
+gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
+    --method \"\$TEST_SOURCE_IFACE.SetFile\" image/png \"\$PNG_FIXTURE\" >/dev/null
+
+\"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/linuxxy\" 2 5 >/dev/null
+DUMPED_PNG=\"\$TMP_DIR/dumped_image.png\"
+\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/linuxxy\" 2 > \"\$DUMPED_PNG\"
+
+if ! cmp -s \"\$PNG_FIXTURE\" \"\$DUMPED_PNG\"; then
+    echo 'Failed: image content mismatch!' >&2
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+fi
+echo '  Image copy verified byte-identical: OK'
+
+# Verify log redaction (Criterion 8)
+if grep -Fq \"\$TEXT_PAYLOAD\" \"\$GNOME_LOG\"; then
+    echo \"Failed: plain text payload found in app log!\" >&2
+    exit 1
+fi
+
+if grep -Eq '[0-9a-fA-F]{64}' \"\$GNOME_LOG\"; then
+    echo \"Failed: 64-hex content hash found in app log!\" >&2
+    exit 1
+fi
+
+if ! grep -Fq 'clipboard item stored id=1' \"\$GNOME_LOG\" || ! grep -Fq 'clipboard item stored id=2' \"\$GNOME_LOG\"; then
+    echo \"Failed: expected stored items not reported in log!\" >&2
+    exit 1
+fi
+echo '  Criterion 8 log redaction verified: OK'
+
+# Measure idle CPU over 10 seconds (Criterion 10)
+ticks_idle_start=\$(read_ticks)
+echo 'Waiting 10 s to measure idle CPU ticks (Criterion 10)...'
+sleep 10
+ticks_idle_end=\$(read_ticks)
+echo \"  Capture thread ticks: start=\$ticks_idle_start, end=\$ticks_idle_end\"
+if [[ \"\$ticks_idle_end\" -ne \"\$ticks_idle_start\" ]]; then
+    echo \"Failed: capture thread utime+stime changed while idle: \$ticks_idle_start -> \$ticks_idle_end\" >&2
+    kill -9 \$APP_PID 2>/dev/null || true
+    exit 1
+fi
+echo '  Criterion 10 idle CPU verified: OK'
+
+kill -TERM \$APP_PID 2>/dev/null || true
+wait \$APP_PID 2>/dev/null || true
+"
+
+echo "=== All check-capture.sh criteria passed successfully! ==="

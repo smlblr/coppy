@@ -11,6 +11,8 @@ use zbus::proxy;
 
 use crate::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify};
 
+pub mod capture;
+
 /// `GnomeBridge1`'s well-known name (PROJECT-PLAN §2.4).
 pub const BRIDGE_BUS_NAME: &str = "io.github.smlblr.Linuxxy.GnomeBridge";
 
@@ -31,7 +33,7 @@ const READ_TIMEOUT: Duration = Duration::from_secs(2);
     default_service = "io.github.smlblr.Linuxxy.GnomeBridge",
     default_path = "/io/github/smlblr/Linuxxy/GnomeBridge"
 )]
-trait GnomeBridge1 {
+pub(crate) trait GnomeBridge1 {
     // `emits_changed_signal = "false"`: GnomeBridge1 never emits `PropertiesChanged` (PROJECT-PLAN
     // §2.4 — the values cannot change while the extension runs), so nothing here may be answered
     // from a property cache (TASK-0.3.1's trap).
@@ -40,6 +42,24 @@ trait GnomeBridge1 {
 
     #[zbus(property(emits_changed_signal = "false"))]
     fn shell_version(&self) -> zbus::Result<String>;
+
+    #[zbus(signal)]
+    fn selection_changed(
+        &self,
+        serial: u64,
+        selection: String,
+        mime_types: Vec<String>,
+        app_id: String,
+        wm_class: String,
+        from_linuxxy: bool,
+    ) -> zbus::Result<()>;
+
+    fn read_selection(
+        &self,
+        serial: u64,
+        mime_type: &str,
+        fd: zbus::zvariant::Fd<'_>,
+    ) -> zbus::Result<u64>;
 }
 
 /// Probe the bridge once. It is trusted only when GNOME Shell's own connection owns
@@ -64,7 +84,7 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
 
     // Read from the unique name just checked, not the well-known one: a process that takes the
     // bridge name between the check and the read must not be the one that answers.
-    let read = read_properties(connection, bridge_owner);
+    let read = read_properties(connection, bridge_owner.clone());
     let timed = future::or(async { Some(read.await) }, async {
         async_io::Timer::after(READ_TIMEOUT).await;
         None
@@ -77,10 +97,12 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
                     shell_version,
                 },
                 reason: None,
+                unique_name: Some(bridge_owner),
             },
             ProtocolCompatibility::Incompatible => Probe {
                 state: BridgeState::Incompatible { protocol },
                 reason: None,
+                unique_name: None,
             },
         },
         Err(_) => Probe::missing(MissingReason::ReadFailed),

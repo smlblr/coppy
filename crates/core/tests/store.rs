@@ -269,6 +269,32 @@ fn tightens_a_preexisting_directory() {
     assert_eq!(mode(&dir), 0o700);
 }
 
+#[test]
+fn shared_open_does_not_sweep_uncommitted_blobs_while_open_in_does() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+
+    let _store = Store::open_in(&dir).unwrap();
+
+    let bytes = vec![0x42; linuxxy_core::store::blobs::INLINE_MAX + 1];
+    let hash = *blake3::hash(&bytes).as_bytes();
+    linuxxy_core::store::blobs::write_blob(&dir, &hash, &bytes).unwrap();
+    let blob = linuxxy_core::store::blobs::blob_path(&dir, &hash);
+    assert!(blob.is_file(), "blob should be written to disk");
+
+    let _shared = Store::open_in_shared(&dir).unwrap();
+    assert!(
+        blob.is_file(),
+        "uncommitted blob must survive Store::open_in_shared"
+    );
+
+    let _sweeping = Store::open_in(&dir).unwrap();
+    assert!(
+        !blob.exists(),
+        "uncommitted blob must be swept by Store::open_in"
+    );
+}
+
 const XDG_CHILD_ENV: &str = "LINUXXY_XDG_DATA_HOME_CHILD";
 
 /// In-process environment mutation is unsafe in edition 2024 and forbidden workspace-wide, so the

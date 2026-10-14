@@ -20,8 +20,14 @@ libadwaita = { version = "0.8.1", features = ["v1_5"] }
 linuxxy-core = { path = "../core" }
 linuxxy-desktop = { path = "../desktop" }
 tracing = "0.1.44"
+tracing-journald = "0.3.2"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 zbus = "5.13.2"
 
+[dev-dependencies]
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+tempfile = "3.27.0"
+
 [build-dependencies]
 glib-build-tools = "0.21.0"
+

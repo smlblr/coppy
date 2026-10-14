@@ -1,28 +1,66 @@
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
+use futures_lite::stream::StreamExt;
 use gettextrs::gettext;
 use gtk4 as gtk;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use tracing::{info, warn};
-
 use linuxxy_core::app1::BUS_NAME;
+use linuxxy_core::capture::CaptureOutcome;
+use linuxxy_core::store::{Store, StoreError};
+use linuxxy_desktop::gnome::capture::{
+    CaptureWorkerHandle, start_capture_worker, subscribe_selection_changed,
+};
 use linuxxy_desktop::{BridgeState, gnome};
+use tracing::{info, warn};
+use zbus::names::UniqueName;
+
+use crate::capture_settings::CaptureSettingsReader;
+use crate::settings;
 
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
 pub const POPUP_TITLE: &str = "linuxxy-popup";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PauseKind {
+    DiskFull,
+    WriteFailed,
+}
+
+pub fn is_gnome_session() -> bool {
+    let current = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    current
+        .split(':')
+        .any(|part| part.eq_ignore_ascii_case("gnome"))
+}
+
 pub struct LinuxxyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
-    _bus: zbus::Connection,
+    capture_paused: Rc<RefCell<Option<PauseKind>>>,
+    active_worker: Rc<RefCell<Option<CaptureWorkerHandle>>>,
+    active_unique: Rc<RefCell<Option<UniqueName<'static>>>>,
+    bus: zbus::Connection,
+    settings_reader: Rc<CaptureSettingsReader>,
+    data_dir: Option<PathBuf>,
 }
 
 impl LinuxxyApp {
     pub fn new(bus: zbus::Connection) -> Self {
+        let gsettings = settings::settings();
+        let settings_reader = Rc::new(CaptureSettingsReader::new(gsettings));
+        Self::new_with_config(bus, Store::data_dir(), settings_reader)
+    }
+
+    pub fn new_with_config(
+        bus: zbus::Connection,
+        data_dir: Option<PathBuf>,
+        settings_reader: Rc<CaptureSettingsReader>,
+    ) -> Self {
         // NON_UNIQUE so GApplication does not claim io.github.smlblr.Linuxxy and collide with zbus (PHASE-0.2-PLAN §4).
         let app = adw::Application::builder()
             .application_id(BUS_NAME)
@@ -34,24 +72,187 @@ impl LinuxxyApp {
         Self {
             app,
             bridge_state: Rc::new(RefCell::new(BridgeState::Missing)),
-            _bus: bus,
+            capture_paused: Rc::new(RefCell::new(None)),
+            active_worker: Rc::new(RefCell::new(None)),
+            active_unique: Rc::new(RefCell::new(None)),
+            bus,
+            settings_reader,
+            data_dir,
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn bridge_state(&self) -> Rc<RefCell<BridgeState>> {
+        self.bridge_state.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn capture_paused(&self) -> Rc<RefCell<Option<PauseKind>>> {
+        self.capture_paused.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn active_worker(&self) -> Rc<RefCell<Option<CaptureWorkerHandle>>> {
+        self.active_worker.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn settings_reader(&self) -> Rc<CaptureSettingsReader> {
+        self.settings_reader.clone()
     }
 
     /// Run the bridge health check (TASK-0.3.1) and keep [`Self::bridge_state`] current. The zbus
     /// futures are polled on the GLib main context, so the change handler runs on the GTK side and
     /// M3's banner can bind to the state; nothing touches GTK from a zbus thread.
     pub fn start_bridge_tracking(&self) {
-        let connection = self._bus.clone();
+        let is_gnome = is_gnome_session();
+        if !is_gnome {
+            info!(
+                desktop = ?std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
+                "capture is off on this desktop"
+            );
+        }
+
+        let connection = self.bus.clone();
         let state = self.bridge_state.clone();
-        glib::MainContext::default().spawn_local(async move {
-            let tracked = gnome::track(&connection, move |probe| {
+        let capture_paused = self.capture_paused.clone();
+        let active_worker = self.active_worker.clone();
+        let active_unique = self.active_unique.clone();
+        let settings_reader = self.settings_reader.clone();
+        let data_dir_opt = self.data_dir.clone();
+
+        let main_ctx = glib::MainContext::ref_thread_default();
+        let ctx_for_sub = main_ctx.clone();
+        let ctx_for_out = main_ctx.clone();
+
+        main_ctx.spawn_local(async move {
+            let conn_for_track = connection.clone();
+            let tracked = gnome::track(&conn_for_track, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
-                // Never a content line: no clipboard data exists yet, and §16.5 keeps it that way.
                 info!("bridge state: {probe}");
+
+                if !is_gnome {
+                    return;
+                }
+
+                match (&probe.state, probe.unique_name) {
+                    (BridgeState::Ok { .. }, Some(unique)) => {
+                        let current_unique = active_unique.borrow().clone();
+                        if current_unique.as_ref() == Some(&unique) {
+                            return;
+                        }
+
+                        if let Some(w) = active_worker.borrow_mut().take() {
+                            w.stop();
+                        }
+                        *active_unique.borrow_mut() = Some(unique.clone());
+
+                        let data_dir = match data_dir_opt.clone().or_else(Store::data_dir) {
+                            Some(dir) => dir,
+                            None => {
+                                warn!("cannot resolve data directory; capture not started");
+                                return;
+                            }
+                        };
+
+                        let history_settings = settings_reader.read_history_settings();
+                        let (worker, outcome_rx) = match start_capture_worker(
+                            data_dir,
+                            history_settings,
+                            connection.clone(),
+                            unique.clone(),
+                        ) {
+                            Ok(pair) => pair,
+                            Err(err) => {
+                                warn!("failed to start capture worker: {err}");
+                                return;
+                            }
+                        };
+
+                        let event_tx = worker.event_sender().clone();
+                        *active_worker.borrow_mut() = Some(worker);
+
+                        let reader_for_events = settings_reader.clone();
+                        let conn_for_sub = connection.clone();
+                        let unique_for_sub = unique.clone();
+                        ctx_for_sub.spawn_local(async move {
+                            let stream =
+                                match subscribe_selection_changed(&conn_for_sub, &unique_for_sub)
+                                    .await
+                                {
+                                    Ok(s) => s,
+                                    Err(err) => {
+                                        warn!("failed to subscribe to selection changes: {err}");
+                                        return;
+                                    }
+                                };
+                            futures_lite::pin!(stream);
+                            while let Some(event) = stream.next().await {
+                                let settings = reader_for_events.snapshot_and_consume_ignore_next();
+                                if event_tx.send((event, settings)).await.is_err() {
+                                    break;
+                                }
+                            }
+                        });
+
+                        let reader_for_outcomes = settings_reader.clone();
+                        let paused_ref = capture_paused.clone();
+                        ctx_for_out.spawn_local(async move {
+                            while let Ok((outcome, effect)) = outcome_rx.recv().await {
+                                if let Some(eff) = effect {
+                                    reader_for_outcomes.apply_effect(eff);
+                                }
+                                match outcome {
+                                    CaptureOutcome::Stored { id, merged } => {
+                                        if paused_ref.borrow().is_some() {
+                                            *paused_ref.borrow_mut() = None;
+                                            info!("capture resumed");
+                                        }
+                                        info!(id, merged, "clipboard item stored");
+                                    }
+                                    CaptureOutcome::Skipped(reason) => {
+                                        info!(reason = ?reason, "clipboard event skipped");
+                                    }
+                                    CaptureOutcome::Aborted(_) => {
+                                        info!("clipboard capture aborted: stale");
+                                    }
+                                    CaptureOutcome::Paused(err) => {
+                                        let kind = match &err {
+                                            StoreError::Write { source, .. } => {
+                                                if source.kind() == std::io::ErrorKind::StorageFull
+                                                    || source.raw_os_error() == Some(28)
+                                                {
+                                                    PauseKind::DiskFull
+                                                } else {
+                                                    PauseKind::WriteFailed
+                                                }
+                                            }
+                                            _ => PauseKind::WriteFailed,
+                                        };
+                                        *paused_ref.borrow_mut() = Some(kind);
+                                        match kind {
+                                            PauseKind::DiskFull => {
+                                                warn!("capture paused: disk full")
+                                            }
+                                            PauseKind::WriteFailed => {
+                                                warn!("capture paused: write failed")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    _ => {
+                        *active_unique.borrow_mut() = None;
+                        if let Some(w) = active_worker.borrow_mut().take() {
+                            w.stop();
+                        }
+                    }
+                }
             })
             .await;
-            // The state stops updating from here on; say so instead of freezing silently.
+
             if let Err(err) = tracked {
                 warn!("bridge state tracking stopped: {err}");
             }

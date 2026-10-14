@@ -1,4 +1,7 @@
 mod application;
+mod capture_settings;
+#[cfg(test)]
+mod capture_tests;
 mod settings;
 #[cfg(test)]
 mod stylesheet_rules;
@@ -81,17 +84,32 @@ fn init_gettext() {
 }
 
 fn init_logging() {
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+
     // Debug builds log to stderr so `cargo run` shows the bridge state live; the systemd journal
-    // (tracing-journald, PROJECT-PLAN §3.2) joins with M1's unit (TASK-0.3.1). No colour when
-    // stderr is a file: check-bridge.sh greps these lines verbatim.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::builder()
-                .with_default_directive(tracing_subscriber::filter::LevelFilter::INFO.into())
-                .from_env_lossy(),
-        )
+    // (tracing-journald, PROJECT-PLAN §3.2) joins with syslog identifier `linuxxy`.
+    // No colour when stderr is a file: check-bridge.sh greps these lines verbatim.
+    let env_filter = tracing_subscriber::EnvFilter::builder()
+        .with_default_directive(tracing_subscriber::filter::LevelFilter::INFO.into())
+        .from_env_lossy();
+
+    let fmt_layer = tracing_subscriber::fmt::layer()
         .with_ansi(std::io::stderr().is_terminal())
-        .with_writer(std::io::stderr)
+        .with_writer(std::io::stderr);
+
+    let journald_layer = match tracing_journald::layer() {
+        Ok(layer) => Some(layer.with_syslog_identifier("linuxxy".to_string())),
+        Err(err) => {
+            eprintln!("systemd journal not available, falling back to stderr: {err}");
+            None
+        }
+    };
+
+    tracing_subscriber::registry()
+        .with(env_filter)
+        .with(fmt_layer)
+        .with(journald_layer)
         .init();
 }
 

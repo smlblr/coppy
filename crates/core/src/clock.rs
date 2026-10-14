@@ -8,7 +8,7 @@ pub trait Clock: Send {
     fn now_ms(&self) -> i64;
 }
 
-/// The real clock; the crate's only wall-clock read (TASK-1.1.2).
+#[derive(Clone, Copy, Debug, Default)]
 pub struct SystemClock;
 
 impl Clock for SystemClock {

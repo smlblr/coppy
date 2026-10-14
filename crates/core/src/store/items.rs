@@ -391,18 +391,28 @@ fn hash_from_row(row: &Row, index: usize) -> rusqlite::Result<[u8; 32]> {
 /// successful write); every other SQLite failure stays `Sqlite` (TASK-1.1.2).
 pub(crate) fn write_error(db_path: &Path, error: rusqlite::Error) -> StoreError {
     use rusqlite::ErrorCode;
-    let is_write_failure = matches!(
+    let is_disk_full = matches!(
         &error,
-        rusqlite::Error::SqliteFailure(ffi_error, _)
-            if matches!(
-                ffi_error.code,
-                ErrorCode::DiskFull | ErrorCode::ReadOnly | ErrorCode::SystemIoFailure | ErrorCode::CannotOpen
-            )
+        rusqlite::Error::SqliteFailure(ffi_error, _) if ffi_error.code == ErrorCode::DiskFull
     );
+    let is_write_failure = is_disk_full
+        || matches!(
+            &error,
+            rusqlite::Error::SqliteFailure(ffi_error, _)
+                if matches!(
+                    ffi_error.code,
+                    ErrorCode::ReadOnly | ErrorCode::SystemIoFailure | ErrorCode::CannotOpen
+                )
+        );
     if is_write_failure {
+        let source = if is_disk_full {
+            std::io::Error::new(std::io::ErrorKind::StorageFull, error)
+        } else {
+            std::io::Error::other(error)
+        };
         StoreError::Write {
             path: db_path.to_path_buf(),
-            source: std::io::Error::other(error),
+            source,
         }
     } else {
         StoreError::Sqlite(error)

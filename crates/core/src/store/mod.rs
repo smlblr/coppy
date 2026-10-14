@@ -70,13 +70,25 @@ impl Store {
 
     /// Opens the store in an explicit data directory — the one holding `history.sqlite3`. Strict:
     /// a corrupt database is returned as `StoreError::Corrupt`, never repaired here
-    /// (TASK-1.1.4).
+    /// (TASK-1.1.4). Exactly one sweeping open happens per process, the capture worker's.
     pub fn open_in(dir: &Path) -> Result<Self, StoreError> {
+        Self::open_in_internal(dir, true)
+    }
+
+    /// Opens the store without sweeping orphan blobs (TASK-1.3.2). Used for all secondary
+    /// connections (popup reader, CLI) so an in-flight uncommitted blob written by another
+    /// connection is never deleted.
+    pub fn open_in_shared(dir: &Path) -> Result<Self, StoreError> {
+        Self::open_in_internal(dir, false)
+    }
+
+    fn open_in_internal(dir: &Path, sweep_orphans: bool) -> Result<Self, StoreError> {
         prepare_dir(dir)?;
         let db_path = dir.join(DB_FILENAME);
         let created = !db_path.exists();
         prepare_db_file(&db_path)?;
         let connection = Connection::open(&db_path).map_err(|error| corrupt_or(&db_path, error))?;
+        connection.busy_timeout(std::time::Duration::from_secs(5))?;
         migrations::ensure_supported(&connection)
             .map_err(|error| as_corrupt_or(error, &db_path))?;
         configure(&connection).map_err(|error| as_corrupt_or(error, &db_path))?;
@@ -87,7 +99,7 @@ impl Store {
         // row; the sweep runs once per open (PROJECT-PLAN §4.2, TASK-1.1.2).
         // ...but a database created just now references nothing, and sweeping would delete
         // blobs a moved or half-set-aside database still needs (Phase-1.1 review, C-009).
-        if !created {
+        if !created && sweep_orphans {
             blobs::remove_orphans(&connection, dir)?;
         }
         Ok(Self {
@@ -127,12 +139,17 @@ impl Store {
     pub fn dir(&self) -> &Path {
         &self.dir
     }
+
+    /// Exposes the default data directory (TASK-1.3.2).
+    pub fn data_dir() -> Option<PathBuf> {
+        data_dir()
+    }
 }
 
 /// `$XDG_DATA_HOME` when it is absolute, else `$HOME/.local/share` (a relative XDG value is
 /// ignored per the spec), with `linuxxy` appended (PROJECT-PLAN §4.1). A relative or missing
 /// `HOME` yields `None`: falling back to the working directory would write history anywhere.
-fn data_dir() -> Option<PathBuf> {
+pub fn data_dir() -> Option<PathBuf> {
     let absolute = |name| {
         std::env::var_os(name)
             .map(PathBuf::from)
@@ -190,10 +207,14 @@ fn tighten(path: &Path) -> Result<(), StoreError> {
 }
 
 fn configure(connection: &Connection) -> Result<(), StoreError> {
-    let mode: String =
-        connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
-    if !mode.eq_ignore_ascii_case("wal") {
-        return Err(StoreError::NotWal(mode));
+    connection.busy_timeout(std::time::Duration::from_secs(5))?;
+    let current_mode: String = connection.query_row("PRAGMA journal_mode", [], |row| row.get(0))?;
+    if !current_mode.eq_ignore_ascii_case("wal") {
+        let mode: String =
+            connection.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))?;
+        if !mode.eq_ignore_ascii_case("wal") {
+            return Err(StoreError::NotWal(mode));
+        }
     }
     connection.pragma_update(None, "synchronous", "NORMAL")?;
     connection.pragma_update(None, "foreign_keys", "ON")?;

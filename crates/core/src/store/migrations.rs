@@ -27,13 +27,22 @@ pub fn ensure_supported(connection: &Connection) -> Result<(), StoreError> {
 /// Applies every migration above the current version, each in its own `IMMEDIATE` transaction
 /// so a crash between steps leaves a consistent version.
 pub fn run(connection: &Connection) -> Result<(), StoreError> {
-    let current = user_version(connection)?;
-    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
-        let version = index as i64 + 1;
+    loop {
+        let current = user_version(connection)?;
+        if current as usize >= MIGRATIONS.len() {
+            return Ok(());
+        }
         let tx = Transaction::new_unchecked(connection, TransactionBehavior::Immediate)?;
+        let inside = user_version(&tx)?;
+        if inside >= MIGRATIONS.len() as i64 {
+            tx.commit()?;
+            return Ok(());
+        }
+        let index = inside as usize;
+        let version = inside + 1;
+        let sql = MIGRATIONS[index];
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", version)?;
         tx.commit()?;
     }
-    Ok(())
 }

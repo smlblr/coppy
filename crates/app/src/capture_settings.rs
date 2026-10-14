@@ -1,0 +1,415 @@
+//! GSettings reader for capture and history snapshots (TASK-1.3.2; PROJECT-PLAN §4.4).
+
+use std::cell::RefCell;
+
+use gtk4::gio;
+use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
+use linuxxy_core::content::Group;
+use linuxxy_core::order::{PinTo, SortBy};
+use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, SettingsEffect};
+use linuxxy_core::store::HistorySettings;
+
+/// Caches compiled regexps and snapshots GSettings for capture.
+pub struct CaptureSettingsReader {
+    settings: gio::Settings,
+    cached_regexp: RefCell<(Vec<String>, IgnoreRegexps)>,
+}
+
+impl CaptureSettingsReader {
+    pub fn new(settings: gio::Settings) -> Self {
+        Self {
+            settings,
+            cached_regexp: RefCell::new((Vec::new(), IgnoreRegexps::default())),
+        }
+    }
+
+    /// Access the underlying [`gio::Settings`].
+    #[allow(dead_code)]
+    pub fn settings(&self) -> &gio::Settings {
+        &self.settings
+    }
+
+    /// Builds [`HistorySettings`] from GSettings once at worker startup.
+    /// Falls back to schema defaults and logs `warn!` if hand-edited dconf has unknown values.
+    pub fn read_history_settings(&self) -> HistorySettings {
+        let size_raw = self.settings.int("history-size");
+        let history_size = if size_raw <= 0 {
+            tracing::warn!(
+                key = "history-size",
+                "invalid history-size <= 0; falling back to 200"
+            );
+            200
+        } else {
+            size_raw.min(u16::MAX as i32) as u16
+        };
+
+        let sort_by_str = self.settings.string("sort-by");
+        let sort_by = match SortBy::from_setting(sort_by_str.as_str()) {
+            Ok(s) => s,
+            Err(_) => {
+                tracing::warn!(
+                    key = "sort-by",
+                    val = ?sort_by_str,
+                    "unknown sort-by in settings; falling back to last-copied-at"
+                );
+                SortBy::LastCopiedAt
+            }
+        };
+
+        let pin_to_str = self.settings.string("pin-to");
+        let pin_to = match PinTo::from_setting(pin_to_str.as_str()) {
+            Ok(p) => p,
+            Err(_) => {
+                tracing::warn!(
+                    key = "pin-to",
+                    val = ?pin_to_str,
+                    "unknown pin-to in settings; falling back to top"
+                );
+                PinTo::Top
+            }
+        };
+
+        HistorySettings {
+            history_size,
+            sort_by,
+            pin_to,
+        }
+    }
+
+    /// Snapshots [`CaptureSettings`] from GSettings on the GTK main thread.
+    ///
+    /// If both `ignore-events` and `ignore-only-next-event` are set, this method clears both
+    /// immediately via a delayed transaction so the next event does not inherit the "ignore next"
+    /// flag before the worker returns `ClearIgnoreFlags` (TASK-1.3.2, PROJECT-PLAN §4.4).
+    pub fn snapshot_and_consume_ignore_next(&self) -> CaptureSettings {
+        let ignore_events = self.settings.boolean("ignore-events");
+        let ignore_only_next_event = self.settings.boolean("ignore-only-next-event");
+
+        if ignore_events && ignore_only_next_event {
+            self.settings.delay();
+            let _ = self.settings.set_boolean("ignore-only-next-event", false);
+            let _ = self.settings.set_boolean("ignore-events", false);
+            self.settings.apply();
+        }
+
+        let ignored_types: Vec<String> = self
+            .settings
+            .strv("ignored-types")
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let raw_enabled: Vec<String> = self
+            .settings
+            .strv("enabled-types")
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let mut enabled_types = Vec::new();
+        for s in &raw_enabled {
+            match Group::from_setting(s.as_str()) {
+                Ok(group) => enabled_types.push(group),
+                Err(_) => {
+                    tracing::warn!(
+                        key = "enabled-types",
+                        val = ?s,
+                        "unknown enabled-types group in settings; skipped"
+                    );
+                }
+            }
+        }
+        if enabled_types.is_empty() {
+            tracing::warn!(
+                key = "enabled-types",
+                "enabled-types empty or invalid; falling back to defaults [text, images, files]"
+            );
+            enabled_types = vec![Group::Text, Group::Images, Group::Files];
+        }
+
+        let ignored_apps: Vec<String> = self
+            .settings
+            .strv("ignored-apps")
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let ignore_all_apps_except_listed = self.settings.boolean("ignore-all-apps-except-listed");
+        let show_special_symbols = self.settings.boolean("show-special-symbols");
+
+        let regex_patterns: Vec<String> = self
+            .settings
+            .strv("ignore-regexp")
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let ignore_regexp = self.get_or_compile_regexps(regex_patterns);
+        let image_label = gettextrs::gettext("Image");
+
+        CaptureSettings {
+            ignore_events,
+            ignore_only_next_event,
+            ignored_types,
+            enabled_types,
+            ignored_apps,
+            ignore_all_apps_except_listed,
+            ignore_regexp,
+            show_special_symbols,
+            image_label,
+        }
+    }
+
+    /// Applies [`SettingsEffect`] returned by the worker back to GSettings.
+    pub fn apply_effect(&self, effect: SettingsEffect) {
+        match effect {
+            SettingsEffect::ClearIgnoreFlags => {
+                if self.settings.boolean("ignore-events")
+                    || self.settings.boolean("ignore-only-next-event")
+                {
+                    self.settings.delay();
+                    let _ = self.settings.set_boolean("ignore-only-next-event", false);
+                    let _ = self.settings.set_boolean("ignore-events", false);
+                    self.settings.apply();
+                }
+            }
+        }
+    }
+
+    fn get_or_compile_regexps(&self, patterns: Vec<String>) -> IgnoreRegexps {
+        let mut cache = self.cached_regexp.borrow_mut();
+        if cache.0 == patterns {
+            return cache.1.clone();
+        }
+
+        let (regexps, report) = IgnoreRegexps::compile(&patterns);
+        for invalid in &report.invalid {
+            tracing::warn!(
+                key = "ignore-regexp",
+                index = invalid.index,
+                error = ?invalid.error,
+                "invalid ignore-regexp pattern; pattern omitted from log"
+            );
+        }
+        cache.0 = patterns;
+        cache.1 = regexps.clone();
+        regexps
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use gtk4::gio;
+    use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader};
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::rules::{Selection, SelectionEvent, SkipReason};
+    use linuxxy_core::store::History;
+
+    use crate::settings;
+
+    fn memory_settings() -> gio::Settings {
+        let schema = settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        gio::Settings::new_full(&schema, Some(&backend), None)
+    }
+
+    #[test]
+    fn history_settings_mappings_and_fallbacks() {
+        let settings = memory_settings();
+        let reader = CaptureSettingsReader::new(settings.clone());
+
+        let default_hs = reader.read_history_settings();
+        assert_eq!(default_hs.history_size, 200);
+        assert_eq!(default_hs.sort_by, SortBy::LastCopiedAt);
+        assert_eq!(default_hs.pin_to, PinTo::Top);
+
+        settings.set_int("history-size", 75).unwrap();
+        assert_eq!(reader.read_history_settings().history_size, 75);
+
+        // A hand-edited dconf or raw variant bypasses schema choices/range.
+        // If set_string enforces schema choices, set_value can be tested or fallback tested.
+        let _ = settings.set_string("sort-by", "number-of-copies");
+        assert_eq!(
+            reader.read_history_settings().sort_by,
+            SortBy::NumberOfCopies
+        );
+
+        if settings
+            .set_string("sort-by", "unknown-garbage-sort")
+            .is_ok()
+        {
+            assert_eq!(reader.read_history_settings().sort_by, SortBy::LastCopiedAt);
+        }
+
+        let _ = settings.set_string("pin-to", "bottom");
+        assert_eq!(reader.read_history_settings().pin_to, PinTo::Bottom);
+
+        if settings.set_string("pin-to", "invalid-garbage-pin").is_ok() {
+            assert_eq!(reader.read_history_settings().pin_to, PinTo::Top);
+        }
+    }
+
+    #[test]
+    fn capture_settings_mappings_for_all_keys() {
+        let settings = memory_settings();
+        let reader = CaptureSettingsReader::new(settings.clone());
+
+        // Default snapshot
+        let snap = reader.snapshot_and_consume_ignore_next();
+        assert!(!snap.ignore_events);
+        assert!(!snap.ignore_only_next_event);
+        assert!(snap.ignored_types.is_empty());
+        assert_eq!(
+            snap.enabled_types,
+            vec![Group::Text, Group::Images, Group::Files]
+        );
+        assert!(snap.ignored_apps.is_empty());
+        assert!(!snap.ignore_all_apps_except_listed);
+        assert!(snap.show_special_symbols);
+        assert!(!snap.image_label.is_empty());
+
+        // Change each key individually and assert the snapshot reflects it
+        settings.set_boolean("ignore-events", true).unwrap();
+        assert!(reader.snapshot_and_consume_ignore_next().ignore_events);
+        settings.set_boolean("ignore-events", false).unwrap();
+
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+        assert!(
+            reader
+                .snapshot_and_consume_ignore_next()
+                .ignore_only_next_event
+        );
+        settings
+            .set_boolean("ignore-only-next-event", false)
+            .unwrap();
+
+        settings.set_strv("ignored-types", ["image/png"]).unwrap();
+        assert_eq!(
+            reader.snapshot_and_consume_ignore_next().ignored_types,
+            vec!["image/png".to_string()]
+        );
+
+        settings.set_strv("enabled-types", ["images"]).unwrap();
+        assert_eq!(
+            reader.snapshot_and_consume_ignore_next().enabled_types,
+            vec![Group::Images]
+        );
+
+        // Fallback for empty / invalid enabled-types
+        settings.set_strv("enabled-types", ["bogus-group"]).unwrap();
+        assert_eq!(
+            reader.snapshot_and_consume_ignore_next().enabled_types,
+            vec![Group::Text, Group::Images, Group::Files]
+        );
+
+        settings
+            .set_strv("ignored-apps", ["org.gnome.Terminal"])
+            .unwrap();
+        assert_eq!(
+            reader.snapshot_and_consume_ignore_next().ignored_apps,
+            vec!["org.gnome.Terminal".to_string()]
+        );
+
+        settings
+            .set_boolean("ignore-all-apps-except-listed", true)
+            .unwrap();
+        assert!(
+            reader
+                .snapshot_and_consume_ignore_next()
+                .ignore_all_apps_except_listed
+        );
+
+        settings.set_strv("ignore-regexp", ["^secret.*"]).unwrap();
+        let snap_re = reader.snapshot_and_consume_ignore_next();
+        assert!(snap_re.ignore_regexp.is_match("secret-pass"));
+        assert!(!snap_re.ignore_regexp.is_match("public-info"));
+
+        settings.set_boolean("show-special-symbols", false).unwrap();
+        assert!(
+            !reader
+                .snapshot_and_consume_ignore_next()
+                .show_special_symbols
+        );
+    }
+
+    #[test]
+    fn forwarding_ignore_only_next_event_clears_keys_so_second_copy_stored() {
+        let settings = memory_settings();
+        let reader = CaptureSettingsReader::new(settings.clone());
+
+        settings.set_boolean("ignore-events", true).unwrap();
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+
+        let temp = tempfile::tempdir().unwrap();
+        let mut history =
+            History::open(temp.path(), SystemClock, reader.read_history_settings()).unwrap();
+
+        struct MockReader;
+        impl SelectionReader for MockReader {
+            fn read(&mut self, _serial: u64, _mime: &str) -> Result<Vec<u8>, ReadError> {
+                Ok(b"payload".to_vec())
+            }
+        }
+
+        // First event forwarded
+        let snap1 = reader.snapshot_and_consume_ignore_next();
+        assert!(snap1.ignore_events);
+        assert!(snap1.ignore_only_next_event);
+
+        // Immediate clearance check: GSettings must have false before second event is forwarded
+        assert!(!settings.boolean("ignore-events"));
+        assert!(!settings.boolean("ignore-only-next-event"));
+
+        // Second event forwarded
+        let snap2 = reader.snapshot_and_consume_ignore_next();
+        assert!(!snap2.ignore_events);
+        assert!(!snap2.ignore_only_next_event);
+
+        let event1 = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".to_string()],
+            app_id: "test-app".to_string(),
+            wm_class: "test-app".to_string(),
+            from_linuxxy: false,
+        };
+        let (outcome1, effect1) = linuxxy_core::capture::on_selection_changed(
+            &event1,
+            &snap1,
+            &mut MockReader,
+            &mut history,
+            &SystemClock,
+        );
+        assert!(matches!(
+            outcome1,
+            CaptureOutcome::Skipped(SkipReason::Paused)
+        ));
+        if let Some(effect) = effect1 {
+            reader.apply_effect(effect);
+        }
+
+        let event2 = SelectionEvent {
+            serial: 2,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".to_string()],
+            app_id: "test-app".to_string(),
+            wm_class: "test-app".to_string(),
+            from_linuxxy: false,
+        };
+        let (outcome2, _effect2) = linuxxy_core::capture::on_selection_changed(
+            &event2,
+            &snap2,
+            &mut MockReader,
+            &mut history,
+            &SystemClock,
+        );
+        assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
+        assert_eq!(history.store().load_items(false).unwrap().len(), 1);
+    }
+}

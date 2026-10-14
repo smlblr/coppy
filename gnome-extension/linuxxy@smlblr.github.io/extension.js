@@ -164,12 +164,24 @@ export default class LinuxxyExtension extends Extension {
             return;
         }
 
-        let rawFd = -1;
+        let stolen = [];
         try {
-            rawFd = (fdList && typeof fdIndex === 'number' && fdIndex >= 0) ? fdList.get(fdIndex) : -1;
+            stolen = fdList ? fdList.steal_fds() : [];
         } catch (e) {
             invocation.return_gerror(e);
             return;
+        }
+
+        const rawFd = (typeof fdIndex === 'number' && fdIndex >= 0 && fdIndex < stolen.length)
+            ? stolen[fdIndex]
+            : -1;
+
+        for (let i = 0; i < stolen.length; i++) {
+            if (i !== fdIndex && stolen[i] >= 0) {
+                try {
+                    GLib.close(stolen[i]);
+                } catch (_) {}
+            }
         }
 
         if (rawFd < 0) {
@@ -208,12 +220,14 @@ export default class LinuxxyExtension extends Extension {
         }
     }
 
-    _closeFdSilently(fdList, fdIndex) {
+    _closeFdSilently(fdList, _fdIndex) {
         try {
-            if (fdList && typeof fdIndex === 'number' && fdIndex >= 0) {
-                const fd = fdList.get(fdIndex);
-                if (fd >= 0)
-                    GLib.close(fd);
+            if (fdList) {
+                const stolen = fdList.steal_fds();
+                for (const fd of stolen) {
+                    if (fd >= 0)
+                        GLib.close(fd);
+                }
             }
         } catch (_) {}
     }

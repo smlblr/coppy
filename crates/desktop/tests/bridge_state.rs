@@ -203,6 +203,7 @@ fn probe_reports_incompatible_protocol_from_the_double() {
             Probe {
                 state: BridgeState::Incompatible { protocol: 99 },
                 reason: None,
+                unique_name: None,
             }
         );
     });

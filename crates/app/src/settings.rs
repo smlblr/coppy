@@ -16,7 +16,6 @@ pub fn schema() -> gio::SettingsSchema {
         .unwrap_or_else(|| panic!("schema {SCHEMA_ID} not found in {dir}"))
 }
 
-#[allow(dead_code)]
 pub fn settings() -> gio::Settings {
     #[cfg(debug_assertions)]
     {

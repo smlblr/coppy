@@ -1,0 +1,843 @@
+//! `linuxxy-desktop` capture integration tests against a fake `GnomeBridge1` on the private bus (TASK-1.3.2).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
+
+use linuxxy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, Stale};
+use linuxxy_core::content::Group;
+use linuxxy_core::order::{PinTo, SortBy};
+use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent, SkipReason};
+use linuxxy_core::store::{HistorySettings, Store};
+use linuxxy_desktop::gnome::capture::{
+    DrainOutcome, READ_STALL, drain_pipe, start_capture_worker, subscribe_selection_changed,
+};
+use linuxxy_desktop::gnome::{self, BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
+use zbus::interface;
+
+static BUS_LOCK: Mutex<()> = Mutex::new(());
+
+fn bus_lock() -> MutexGuard<'static, ()> {
+    let guard = BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
+        for _ in 0..200 {
+            let mut taken = false;
+            for name in [gnome::BRIDGE_BUS_NAME, gnome::SHELL_BUS_NAME] {
+                taken |= dbus.name_has_owner(name.try_into().unwrap()).await.unwrap();
+            }
+            if !taken {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        panic!("a previous test's double still owns the bridge or Shell name after 2 s");
+    });
+    guard
+}
+
+fn assert_private_bus() {
+    let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+        .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
+    let parent = zbus::block_on(async {
+        let connection = zbus::Connection::session()
+            .await
+            .expect("connect to the session bus to check who runs it");
+        let dbus = zbus::fdo::DBusProxy::new(&connection)
+            .await
+            .expect("the session bus must answer org.freedesktop.DBus");
+        let daemon = dbus
+            .get_connection_unix_process_id("org.freedesktop.DBus".try_into().expect("static name"))
+            .await
+            .expect("the bus must name the process serving org.freedesktop.DBus");
+        let ppid = ppid_of(daemon).expect("read /proc/<pid>/stat of the bus daemon");
+        comm_of(ppid).expect("read /proc/<ppid>/comm of the bus daemon's parent")
+    });
+    assert_eq!(
+        parent, "dbus-run-sessio",
+        "DBUS_SESSION_BUS_ADDRESS={address} is not the private bus `dbus-run-session` starts \
+         (its daemon's parent is {parent:?}) — run the tests under dbus-run-session"
+    );
+}
+
+fn ppid_of(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after_comm = stat.rsplit_once(')')?.1;
+    after_comm.split_whitespace().nth(1)?.parse().ok()
+}
+
+fn comm_of(pid: u32) -> Option<String> {
+    Some(
+        std::fs::read_to_string(format!("/proc/{pid}/comm"))
+            .ok()?
+            .trim()
+            .to_string(),
+    )
+}
+
+#[derive(zbus::DBusError, Debug)]
+#[zbus(prefix = "io.github.smlblr.Linuxxy.Error")]
+enum BridgeError {
+    Stale,
+    Failed(String),
+}
+
+#[derive(Clone)]
+enum ReadBehavior {
+    Bytes(Vec<u8>),
+    Stale,
+    Error(String),
+    NeverCloseFd,
+    OverCap,
+}
+
+struct FakeBridgeState {
+    calls: Vec<(u64, String)>,
+    behavior_map: HashMap<(u64, String), ReadBehavior>,
+    default_behavior: ReadBehavior,
+    held_fds: Vec<zbus::zvariant::OwnedFd>,
+}
+
+impl FakeBridgeState {
+    fn new(default_behavior: ReadBehavior) -> Self {
+        Self {
+            calls: Vec::new(),
+            behavior_map: HashMap::new(),
+            default_behavior,
+            held_fds: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct FakeBridge {
+    state: Arc<Mutex<FakeBridgeState>>,
+}
+
+#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+impl FakeBridge {
+    #[zbus(property)]
+    fn protocol_version(&self) -> u32 {
+        1
+    }
+
+    #[zbus(property)]
+    fn shell_version(&self) -> &str {
+        "47.0"
+    }
+
+    async fn read_selection(
+        &self,
+        serial: u64,
+        mime_type: String,
+        fd: zbus::zvariant::OwnedFd,
+    ) -> Result<u64, BridgeError> {
+        let behavior = {
+            let mut state = self.state.lock().unwrap();
+            state.calls.push((serial, mime_type.clone()));
+            state
+                .behavior_map
+                .get(&(serial, mime_type.clone()))
+                .cloned()
+                .unwrap_or_else(|| state.default_behavior.clone())
+        };
+
+        match behavior {
+            ReadBehavior::Bytes(bytes) => {
+                let mut written = 0;
+                while written < bytes.len() {
+                    match rustix::io::write(&fd, &bytes[written..]) {
+                        Ok(n) => written += n,
+                        Err(rustix::io::Errno::INTR) => continue,
+                        Err(rustix::io::Errno::PIPE) => break,
+                        Err(e) => return Err(BridgeError::Failed(e.to_string())),
+                    }
+                }
+                drop(fd);
+                Ok(written as u64)
+            }
+            ReadBehavior::Stale => Err(BridgeError::Stale),
+            ReadBehavior::Error(msg) => Err(BridgeError::Failed(msg)),
+            ReadBehavior::NeverCloseFd => {
+                let mut state = self.state.lock().unwrap();
+                state.held_fds.push(fd);
+                Ok(0)
+            }
+            ReadBehavior::OverCap => {
+                let chunk = [b'x'; 64 * 1024];
+                let target = MAX_TYPE_BYTES + 1;
+                let mut written = 0;
+                while written < target {
+                    let to_write = (target - written).min(chunk.len());
+                    match rustix::io::write(&fd, &chunk[..to_write]) {
+                        Ok(n) => written += n,
+                        Err(rustix::io::Errno::INTR) => continue,
+                        Err(rustix::io::Errno::PIPE) => break,
+                        Err(e) => return Err(BridgeError::Failed(e.to_string())),
+                    }
+                }
+                drop(fd);
+                Ok(written as u64)
+            }
+        }
+    }
+}
+
+async fn fake_bridge(
+    state: Arc<Mutex<FakeBridgeState>>,
+) -> (zbus::Connection, zbus::names::UniqueName<'static>) {
+    let connection = zbus::Connection::session().await.unwrap();
+    connection
+        .object_server()
+        .at(BRIDGE_OBJECT_PATH, FakeBridge { state })
+        .await
+        .unwrap();
+    connection
+        .request_name_with_flags(
+            SHELL_BUS_NAME,
+            zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+        )
+        .await
+        .unwrap();
+    connection
+        .request_name_with_flags(
+            BRIDGE_BUS_NAME,
+            zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+        )
+        .await
+        .unwrap();
+    let unique = connection.unique_name().unwrap().to_owned();
+    (connection, unique.into())
+}
+
+async fn emit_selection_changed(
+    conn: &zbus::Connection,
+    serial: u64,
+    selection: &str,
+    mime_types: &[&str],
+    app_id: &str,
+    wm_class: &str,
+    from_linuxxy: bool,
+) {
+    let mimes: Vec<String> = mime_types.iter().map(|s| s.to_string()).collect();
+    let body = (serial, selection, mimes, app_id, wm_class, from_linuxxy);
+    conn.emit_signal(
+        None::<&str>,
+        BRIDGE_OBJECT_PATH,
+        "io.github.smlblr.Linuxxy.GnomeBridge1",
+        "SelectionChanged",
+        &body,
+    )
+    .await
+    .unwrap();
+}
+
+fn default_settings() -> CaptureSettings {
+    CaptureSettings {
+        ignore_events: false,
+        ignore_only_next_event: false,
+        ignored_types: Vec::new(),
+        enabled_types: vec![Group::Text, Group::Images],
+        ignored_apps: Vec::new(),
+        ignore_all_apps_except_listed: false,
+        ignore_regexp: IgnoreRegexps::default(),
+        show_special_symbols: false,
+        image_label: "Image".into(),
+    }
+}
+
+fn history_settings() -> HistorySettings {
+    HistorySettings {
+        history_size: 100,
+        sort_by: SortBy::LastCopiedAt,
+        pin_to: PinTo::Top,
+    }
+}
+
+#[derive(Clone, Default)]
+struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Buffer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Buffer {
+    type Writer = Buffer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+#[test]
+fn text_event_stores_row() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"hello world".to_vec(),
+    ))));
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(state).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "org.gnome.TextEditor".into(),
+            wm_class: "org.gnome.TextEditor".into(),
+            from_linuxxy: false,
+        };
+
+        worker.send_blocking(event, default_settings()).unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].title, "hello world");
+        assert_eq!(
+            items[0].contents[0].value.as_deref(),
+            Some(b"hello world".as_slice())
+        );
+    });
+}
+
+#[test]
+fn two_type_event_reads_in_order_and_stores_both() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"fallback".to_vec(),
+    ))));
+    {
+        let mut s = state.lock().unwrap();
+        s.behavior_map.insert(
+            (1, "UTF8_STRING".into()),
+            ReadBehavior::Bytes(b"plain text".to_vec()),
+        );
+        s.behavior_map.insert(
+            (1, "text/html".into()),
+            ReadBehavior::Bytes(b"<p>html text</p>".to_vec()),
+        );
+    }
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
+            app_id: "org.mozilla.firefox".into(),
+            wm_class: "firefox".into(),
+            from_linuxxy: false,
+        };
+
+        worker.send_blocking(event, default_settings()).unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let calls = state.lock().unwrap().calls.clone();
+        assert_eq!(
+            calls,
+            vec![(1, "UTF8_STRING".into()), (1, "text/html".into())]
+        );
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].contents.len(), 2);
+        let mimes: Vec<&str> = items[0]
+            .contents
+            .iter()
+            .map(|c| c.mime_type.as_str())
+            .collect();
+        assert!(mimes.contains(&"text/plain;charset=utf-8"));
+        assert!(mimes.contains(&"text/html"));
+    });
+}
+
+#[test]
+fn stale_on_first_read_aborts_silently_and_continues_with_next() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"next content".to_vec(),
+    ))));
+    {
+        let mut s = state.lock().unwrap();
+        s.behavior_map
+            .insert((1, "text/plain".into()), ReadBehavior::Stale);
+    }
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event1 = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "app1".into(),
+            wm_class: "app1".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event1, default_settings()).unwrap();
+        let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome1, CaptureOutcome::Aborted(Stale)));
+
+        let event2 = SelectionEvent {
+            serial: 2,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "app2".into(),
+            wm_class: "app2".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event2, default_settings()).unwrap();
+        let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            items[0].contents[0].value.as_deref(),
+            Some(b"next content".as_slice())
+        );
+    });
+}
+
+#[test]
+fn non_stale_dbus_error_on_html_stores_without_html() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"plain".to_vec(),
+    ))));
+    {
+        let mut s = state.lock().unwrap();
+        s.behavior_map.insert(
+            (1, "UTF8_STRING".into()),
+            ReadBehavior::Bytes(b"plain text".to_vec()),
+        );
+        s.behavior_map.insert(
+            (1, "text/html".into()),
+            ReadBehavior::Error("io.github.smlblr.Linuxxy.Error.Unknown".into()),
+        );
+    }
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
+            app_id: "browser".into(),
+            wm_class: "browser".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event, default_settings()).unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].contents.len(), 1);
+        assert_eq!(items[0].contents[0].mime_type, "text/plain;charset=utf-8");
+    });
+}
+
+#[test]
+fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let (read_end, write_end) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC).unwrap();
+    let writer_handle = thread::spawn(move || {
+        let chunk = [b'a'; 64 * 1024];
+        let target = MAX_TYPE_BYTES + 1;
+        let mut written = 0;
+        while written < target {
+            let to_write = (target - written).min(chunk.len());
+            match rustix::io::write(&write_end, &chunk[..to_write]) {
+                Ok(n) => written += n,
+                Err(rustix::io::Errno::INTR) => continue,
+                Err(rustix::io::Errno::PIPE) => break,
+                Err(e) => panic!("write failed: {e}"),
+            }
+        }
+    });
+
+    let outcome = drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL).unwrap();
+    writer_handle.join().unwrap();
+    match outcome {
+        DrainOutcome::OverCap(bytes) => {
+            assert!(bytes.capacity() <= MAX_TYPE_BYTES + 1);
+        }
+        DrainOutcome::Success(_) => panic!("expected OverCap, got Success"),
+    }
+
+    let buffer = Buffer::default();
+    let _ = tracing_subscriber::fmt()
+        .with_writer(buffer.clone())
+        .try_init();
+    tracing::callsite::rebuild_interest_cache();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"text".to_vec(),
+    ))));
+    {
+        let mut s = state.lock().unwrap();
+        s.behavior_map.insert(
+            (1, "UTF8_STRING".into()),
+            ReadBehavior::Bytes(b"good text".to_vec()),
+        );
+        s.behavior_map
+            .insert((1, "text/html".into()), ReadBehavior::OverCap);
+    }
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
+            app_id: "test".into(),
+            wm_class: "test".into(),
+            from_linuxxy: false,
+        };
+
+        worker.send_blocking(event, default_settings()).unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].contents.len(), 1);
+        assert_eq!(items[0].contents[0].mime_type, "text/plain;charset=utf-8");
+
+        let log = String::from_utf8_lossy(&buffer.0.lock().unwrap()).to_string();
+        assert!(log.contains("over cap"));
+    });
+}
+
+#[test]
+fn fake_that_never_closes_fd_times_out() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::NeverCloseFd)));
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let start = std::time::Instant::now();
+        let event1 = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "test".into(),
+            wm_class: "test".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event1, default_settings()).unwrap();
+        let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
+        let elapsed = start.elapsed();
+        assert!(elapsed >= READ_STALL);
+        assert!(elapsed <= READ_STALL + Duration::from_secs(1));
+        assert!(matches!(
+            outcome1,
+            CaptureOutcome::Skipped(SkipReason::NoContent)
+        ));
+
+        {
+            let mut s = state.lock().unwrap();
+            s.default_behavior = ReadBehavior::Bytes(b"success".to_vec());
+        }
+        let event2 = SelectionEvent {
+            serial: 2,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "test".into(),
+            wm_class: "test".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event2, default_settings()).unwrap();
+        let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+    });
+}
+
+#[test]
+fn signal_from_untrusted_unique_name_is_ignored() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::new(Mutex::new(FakeBridgeState::new(
+            ReadBehavior::Bytes(b"".to_vec()),
+        ))))
+        .await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let untrusted_conn = zbus::Connection::session().await.unwrap();
+
+        let stream = subscribe_selection_changed(&client_conn, &trusted_name)
+            .await
+            .unwrap();
+        futures_lite::pin!(stream);
+
+        emit_selection_changed(
+            &untrusted_conn,
+            1,
+            "CLIPBOARD",
+            &["text/plain"],
+            "attacker",
+            "attacker",
+            false,
+        )
+        .await;
+
+        emit_selection_changed(
+            &server_conn,
+            2,
+            "CLIPBOARD",
+            &["text/plain"],
+            "trusted",
+            "trusted",
+            false,
+        )
+        .await;
+
+        let next_event = futures_lite::future::or(
+            async {
+                use futures_lite::StreamExt;
+                stream.next().await
+            },
+            async {
+                async_io::Timer::after(Duration::from_millis(500)).await;
+                None
+            },
+        )
+        .await;
+
+        let event = next_event.expect("expected event from trusted connection");
+        assert_eq!(event.serial, 2);
+        assert_eq!(event.app_id, "trusted");
+
+        drop(server_conn);
+    });
+}
+
+#[test]
+fn lower_serial_after_higher_serial_is_processed() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"default".to_vec(),
+    ))));
+    {
+        let mut s = state.lock().unwrap();
+        s.behavior_map.insert(
+            (100, "text/plain".into()),
+            ReadBehavior::Bytes(b"data100".to_vec()),
+        );
+        s.behavior_map.insert(
+            (1, "text/plain".into()),
+            ReadBehavior::Bytes(b"data1".to_vec()),
+        );
+    }
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(state).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event1 = SelectionEvent {
+            serial: 100,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "app".into(),
+            wm_class: "app".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event1, default_settings()).unwrap();
+        let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome1, CaptureOutcome::Stored { .. }));
+
+        let event2 = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "app".into(),
+            wm_class: "app".into(),
+            from_linuxxy: false,
+        };
+        worker.send_blocking(event2, default_settings()).unwrap();
+        let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let items = store.load_items(false).unwrap();
+        assert_eq!(items.len(), 2);
+    });
+}
+
+#[test]
+fn newer_event_queued_during_read_aborts_older() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"newer text".to_vec(),
+    ))));
+
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(state).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+        )
+        .unwrap();
+
+        let event1 = SelectionEvent {
+            serial: 1,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into(), "text/html".into()],
+            app_id: "app".into(),
+            wm_class: "app".into(),
+            from_linuxxy: false,
+        };
+        let event2 = SelectionEvent {
+            serial: 2,
+            selection: Selection::Clipboard,
+            mime_types: vec!["text/plain".into()],
+            app_id: "app".into(),
+            wm_class: "app".into(),
+            from_linuxxy: false,
+        };
+
+        worker.send_blocking(event1, default_settings()).unwrap();
+        worker.send_blocking(event2, default_settings()).unwrap();
+
+        let (first_outcome, _) = outcome_rx.recv_blocking().unwrap();
+        let (second_outcome, _) = outcome_rx.recv_blocking().unwrap();
+
+        assert!(matches!(first_outcome, CaptureOutcome::Aborted(Stale)));
+        assert!(matches!(second_outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop();
+        drop(server_conn);
+    });
+}
