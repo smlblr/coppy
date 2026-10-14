@@ -7,6 +7,9 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::content::{Content, HTML, RTF_NAMES, TEXT_PLAIN_STORED, URI_LIST};
 use crate::richtext::{html_to_text, rtf_to_text};
 
+/// PROJECT-PLAN §5.3 rule 3, C-011: at most 1,000 grapheme clusters, capped at 16 KiB total UTF-8.
+pub const TITLE_MAX_BYTES: usize = 16_384;
+
 /// Rules 1–5. Rule 1 wins whenever any `image/*` content is present, even when text types ride
 /// along (a browser's "Copy image" offers both); otherwise the source text is the first
 /// non-empty of the file URIs, the plain text, the RTF text, the HTML text and `existing_title`.
@@ -26,7 +29,15 @@ pub fn generate(
         };
     }
     let source = source_text(contents, existing_title);
-    let cut: String = source.graphemes(true).take(1_000).collect();
+    let mut total_bytes = 0;
+    let mut cut = String::with_capacity(source.len().min(TITLE_MAX_BYTES));
+    for g in source.graphemes(true).take(1_000) {
+        if total_bytes + g.len() > TITLE_MAX_BYTES {
+            break;
+        }
+        cut.push_str(g);
+        total_bytes += g.len();
+    }
     let cut = cut.replace('\u{FFFC}', "");
     if show_special_symbols {
         with_special_symbols(&cut)
@@ -219,6 +230,28 @@ mod tests {
         let title = title_of(&family);
         assert_eq!(title.graphemes(true).count(), 1_000);
         assert!(title.ends_with("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"));
+    }
+
+    #[test]
+    fn the_cut_is_also_capped_at_16kib_utf8() {
+        let two_codepoint_e = "e\u{0301}".repeat(1_000);
+        let title = title_of(&two_codepoint_e);
+        assert_eq!(title.graphemes(true).count(), 1_000);
+        assert_eq!(title.len(), 3_000);
+
+        let emojis = "\u{1F600}".repeat(1_000);
+        let title = title_of(&emojis);
+        assert_eq!(title.graphemes(true).count(), 1_000);
+        assert_eq!(title.len(), 4_000);
+
+        let cluster_41 = format!("a{}", "\u{0301}".repeat(20));
+        let text = cluster_41.repeat(1_000);
+        let title = title_of(&text);
+        assert_eq!(title.graphemes(true).count(), 399);
+        assert_eq!(title.len(), 16_359);
+
+        let massive_cluster = format!("a{}", "\u{0301}".repeat(10_000));
+        assert_eq!(title_of(&massive_cluster), "");
     }
 
     #[test]
