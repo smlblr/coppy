@@ -25,7 +25,8 @@ pub enum ReadError {
 /// and a pipe (TASK-1.3.2); tests use an in-memory reader.
 pub trait SelectionReader {
     /// `mime` is the offered name (`ChosenType::read_as`); the caller stores the bytes under
-    /// `stored_as` (§4.3).
+    /// `stored_as` (§4.3). An implementation stops reading past `MAX_TYPE_BYTES` and answers
+    /// `Failed` (C-008); the pipeline's own check is a second guard, not the bound on memory.
     fn read(&mut self, serial: u64, mime: &str) -> Result<Vec<u8>, ReadError>;
 }
 
@@ -80,17 +81,22 @@ pub fn on_selection_changed(
                 bytes,
             }),
             Ok(_) => tracing::warn!(
-                mime_type = %chosen.stored_as,
+                mime_type = ?chosen.stored_as,
                 cap = MAX_TYPE_BYTES,
                 "read over the per-type cap; type skipped"
             ),
             Err(ReadError::Stale) => {
-                tracing::debug!(serial = event.serial, "capture aborted: stale");
+                tracing::debug!(
+                    serial = event.serial,
+                    mime_types = ?event.mime_types,
+                    app = ?app,
+                    "capture aborted: stale"
+                );
                 return (CaptureOutcome::Aborted(Stale), None);
             }
             Err(ReadError::Failed(cause)) => tracing::warn!(
-                mime_type = %chosen.stored_as,
-                cause = %cause,
+                mime_type = ?chosen.stored_as,
+                cause = ?cause,
                 "read failed; type skipped"
             ),
         }
@@ -140,7 +146,7 @@ pub fn on_selection_changed(
                 merged = outcome.merged,
                 mime_types = ?mime_types,
                 sizes = ?sizes,
-                app_id = %event.app_id,
+                app = ?app,
                 "capture stored"
             );
             (
@@ -156,8 +162,9 @@ pub fn on_selection_changed(
                 serial = event.serial,
                 mime_types = ?mime_types,
                 sizes = ?sizes,
-                app_id = %event.app_id,
-                error = %error,
+                app = ?app,
+                // a blob write error's path names the content hash (Phase-1.2 review)
+                write = matches!(error, StoreError::Write { .. }),
                 "capture paused: write failed"
             );
             (CaptureOutcome::Paused(error), None)
@@ -176,7 +183,8 @@ fn skipped(
         serial = event.serial,
         reason = ?reason,
         mime_types = ?event.mime_types,
-        app_id = %event.app_id,
+        app_id = ?event.app_id,
+        wm_class = ?event.wm_class,
         "capture skipped"
     );
     (CaptureOutcome::Skipped(reason), effect)

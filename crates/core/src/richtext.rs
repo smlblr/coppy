@@ -76,9 +76,16 @@ fn decode_entities(segment: &str, out: &mut String) {
     out.push_str(rest);
 }
 
+/// The longest entity this decoder knows, `&#x10FFFF;`, plus slack for leading zeros.
+const ENTITY_MAX: usize = 12;
+
 /// `(decoded char, bytes consumed)` for an entity starting at `&`; `None` keeps it literal.
 fn decode_entity(rest: &str) -> Option<(char, usize)> {
-    let end = rest.find(';')?;
+    // a search to the end of the text made a body of `&`s quadratic (Phase-1.2 review)
+    let end = rest
+        .bytes()
+        .take(ENTITY_MAX)
+        .position(|byte| byte == b';')?;
     let name = &rest[1..end];
     let decoded = match name {
         "amp" => '&',
@@ -355,6 +362,18 @@ mod tests {
     fn html_decodes_numeric_entities() {
         assert_eq!(html_to_text(b"&#65;&#x42;&#X43;"), "ABC");
         assert_eq!(html_to_text(b"&#x20AC;"), "\u{20AC}");
+        assert_eq!(html_to_text(b"&#x10FFFF;"), "\u{10FFFF}");
+    }
+
+    #[test]
+    fn a_body_of_ampersands_decodes_in_linear_time() {
+        let mut body = vec![b'&'; 1024 * 1024];
+        body.push(b';');
+        let started = std::time::Instant::now();
+        let text = html_to_text(&body);
+        let elapsed = started.elapsed();
+        assert_eq!(text.len(), body.len());
+        assert!(elapsed.as_millis() < 1_000, "took {elapsed:?}");
     }
 
     #[test]

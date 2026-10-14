@@ -360,6 +360,11 @@ fn the_read_order_follows_choose_types() {
     ];
     let (outcome, _) = capture(&mut history, &clock, &settings, &event(&offer), &mut reader);
     assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+    assert!(
+        reader.calls.iter().all(|(serial, _)| *serial == 7),
+        "every read carries the event's serial: {:?}",
+        reader.calls
+    );
     assert_eq!(
         reader.mimes(),
         vec![
@@ -391,15 +396,22 @@ fn stale_on_a_later_type_aborts_and_stores_nothing() {
 
     let mut reader = MemoryReader::new()
         .with("UTF8_STRING", b"plain")
-        .stale("text/html");
-    let (outcome, _) = capture(
+        .stale("text/html")
+        .with("text/uri-list", b"file:///x");
+    let (outcome, effect) = capture(
         &mut history,
         &clock,
         &settings,
-        &event(&["UTF8_STRING", "text/html"]),
+        &event(&["UTF8_STRING", "text/html", "text/uri-list"]),
         &mut reader,
     );
     assert!(matches!(outcome, CaptureOutcome::Aborted(_)));
+    assert_eq!(effect, None);
+    assert_eq!(
+        reader.mimes(),
+        vec!["UTF8_STRING", "text/html"],
+        "nothing is read after Stale"
+    );
     assert!(rows(&history).is_empty(), "partial contents are discarded");
 }
 
@@ -412,16 +424,18 @@ fn a_failed_type_is_skipped_and_the_rest_is_stored() {
 
     let mut reader = MemoryReader::new()
         .with("UTF8_STRING", b"plain")
-        .failing("text/html", "org.freedesktop.DBus.Error.Failed");
-    let (outcome, _) = capture(
-        &mut history,
-        &clock,
-        &settings,
-        &event(&["UTF8_STRING", "text/html"]),
-        &mut reader,
-    );
+        .failing("text/html", "org.freedesktop.DBus.Error.Failed")
+        .with("text/uri-list", b"file:///x")
+        .with("text/x-custom", b"custom");
+    let offer = ["UTF8_STRING", "text/html", "text/uri-list", "text/x-custom"];
+    let (outcome, effect) = capture(&mut history, &clock, &settings, &event(&offer), &mut reader);
     assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
-    assert_eq!(mime_types(&history), vec!["text/plain;charset=utf-8"]);
+    assert_eq!(effect, None);
+    assert_eq!(reader.mimes(), offer, "the reads continue after a failure");
+    assert_eq!(
+        mime_types(&history),
+        vec!["text/plain;charset=utf-8", "text/uri-list", "text/x-custom"]
+    );
 }
 
 #[test]
@@ -433,16 +447,21 @@ fn the_pipeline_enforces_the_per_type_cap() {
 
     let mut reader = MemoryReader::new()
         .with("UTF8_STRING", b"plain")
-        .with("image/png", &vec![0u8; MAX_TYPE_BYTES + 1]);
+        .with("image/png", &vec![0u8; MAX_TYPE_BYTES + 1])
+        .with("text/x-custom", b"custom");
     let (outcome, _) = capture(
         &mut history,
         &clock,
         &settings,
-        &event(&["UTF8_STRING", "image/png"]),
+        &event(&["UTF8_STRING", "image/png", "text/x-custom"]),
         &mut reader,
     );
     assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
-    assert_eq!(mime_types(&history), vec!["text/plain;charset=utf-8"]);
+    assert_eq!(
+        mime_types(&history),
+        vec!["text/plain;charset=utf-8", "text/x-custom"],
+        "the reads continue after an over-cap type"
+    );
 
     let mut reader = MemoryReader::new()
         .with("UTF8_STRING", b"plain")
@@ -714,7 +733,12 @@ fn debug_redacts_bytes_titles_and_hashes() {
         size: canary.len() as i64,
         value: Some(canary.as_bytes().to_vec()),
     };
-    assert!(!format!("{stored_content:?}").contains(canary));
+    let formatted = format!("{stored_content:?}");
+    assert!(!formatted.contains(canary));
+    assert!(
+        !formatted.contains("171") && !formatted.to_lowercase().contains("abab"),
+        "the hash is redacted: {formatted}"
+    );
 
     let stored_item = StoredItem {
         id: 1,
@@ -759,11 +783,17 @@ fn the_log_output_never_carries_the_canary() {
     let clock = TestClock::new(1_000);
     let mut history = open(&temp.path().join("linuxxy"), &clock);
     let settings = settings();
+    // other tests log through the same global subscriber; this serial marks this test's events
+    let own_event = |offer: &[&str]| SelectionEvent {
+        serial: 4242,
+        ..event(offer)
+    };
 
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
         .with_writer(buffer.clone())
+        .with_ansi(false)
         .finish();
     tracing::subscriber::set_global_default(subscriber)
         .expect("no other test in this binary sets a global subscriber");
@@ -777,7 +807,7 @@ fn the_log_output_never_carries_the_canary() {
         &mut history,
         &clock,
         &settings,
-        &event(&["UTF8_STRING"]),
+        &own_event(&["UTF8_STRING"]),
         &mut reader,
     );
     assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
@@ -790,7 +820,7 @@ fn the_log_output_never_carries_the_canary() {
         &mut history,
         &clock,
         &settings,
-        &event(&["UTF8_STRING", "text/html"]),
+        &own_event(&["UTF8_STRING", "text/html"]),
         &mut reader,
     );
     assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
@@ -803,7 +833,7 @@ fn the_log_output_never_carries_the_canary() {
         &mut history,
         &clock,
         &settings,
-        &event(&["UTF8_STRING", "text/html"]),
+        &own_event(&["UTF8_STRING", "text/html"]),
         &mut reader,
     );
     assert!(matches!(
@@ -813,8 +843,8 @@ fn the_log_output_never_carries_the_canary() {
 
     let output = String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap();
     assert!(
-        !output.is_empty(),
-        "the subscriber saw the pipeline's events"
+        output.contains("serial=4242") && output.contains("read failed"),
+        "the subscriber saw this test's events: {output}"
     );
     assert!(!output.contains(canary), "log output: {output}");
 }

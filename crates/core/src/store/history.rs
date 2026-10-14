@@ -198,8 +198,13 @@ impl History {
             {
                 continue;
             }
+            // rule 2 reads only these; side types and their blobs would be read for nothing
             let mut contents = Vec::with_capacity(item.contents.len());
-            for content in &item.contents {
+            for content in item
+                .contents
+                .iter()
+                .filter(|content| title::is_source_type(&content.mime_type))
+            {
                 let bytes = self.store.read_content(item.id, &content.mime_type)?;
                 contents.push(Content {
                     mime_type: content.mime_type.clone(),

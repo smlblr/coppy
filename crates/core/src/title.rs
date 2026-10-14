@@ -35,6 +35,14 @@ pub fn generate(
     }
 }
 
+/// Whether rule 2 can take its source text from a content of this stored type.
+pub(crate) fn is_source_type(mime_type: &str) -> bool {
+    mime_type == URI_LIST
+        || mime_type == TEXT_PLAIN_STORED
+        || mime_type == HTML
+        || RTF_NAMES.contains(&mime_type)
+}
+
 /// Rule 2's precedence, by stored name. "First non-empty" is literal emptiness, not blankness: a
 /// text of three spaces is the source, which is exactly what Maccy's first title test needs.
 fn source_text(contents: &[Content], existing_title: &str) -> String {
@@ -147,7 +155,7 @@ mod tests {
 
     use unicode_segmentation::UnicodeSegmentation;
 
-    use super::generate;
+    use super::{generate, is_source_type};
     use crate::content::Content;
 
     fn content(mime_type: &str, bytes: &[u8]) -> Content {
@@ -216,6 +224,28 @@ mod tests {
     #[test]
     fn object_replacement_characters_are_removed() {
         assert_eq!(title_of("a\u{FFFC}b"), "ab");
+    }
+
+    #[test]
+    fn only_rule_2_types_are_source_types() {
+        for name in [
+            "text/uri-list",
+            "text/plain;charset=utf-8",
+            "text/html",
+            "text/rtf",
+            "application/rtf",
+        ] {
+            assert!(is_source_type(name), "{name}");
+        }
+        for name in ["image/png", "text/x-custom", "chromium/x-source-url"] {
+            assert!(!is_source_type(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_cut_comes_before_the_removal() {
+        let text = format!("{}\u{FFFC}bc", "a".repeat(999));
+        assert_eq!(title_of(&text), "a".repeat(999));
     }
 
     #[test]
