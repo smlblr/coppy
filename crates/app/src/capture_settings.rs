@@ -31,17 +31,11 @@ impl CaptureSettingsReader {
 
     /// Builds [`HistorySettings`] from GSettings once at worker startup.
     /// Falls back to schema defaults and logs `warn!` if hand-edited dconf has unknown values.
+    /// An optional `LINUXXY_HISTORY_SIZE` environment variable overrides the cap for tests (TASK-1.3.3).
     pub fn read_history_settings(&self) -> HistorySettings {
-        let size_raw = self.settings.int("history-size");
-        let history_size = if size_raw <= 0 {
-            tracing::warn!(
-                key = "history-size",
-                "invalid history-size <= 0; falling back to 200"
-            );
-            200
-        } else {
-            size_raw.min(u16::MAX as i32) as u16
-        };
+        let env_override = std::env::var("LINUXXY_HISTORY_SIZE").ok();
+        let history_size = Self::parse_history_size_override(env_override.as_deref())
+            .unwrap_or_else(|| self.read_history_size_gsettings());
 
         let sort_by_str = self.settings.string("sort-by");
         let sort_by = match SortBy::from_setting(sort_by_str.as_str()) {
@@ -73,6 +67,29 @@ impl CaptureSettingsReader {
             history_size,
             sort_by,
             pin_to,
+        }
+    }
+
+    fn read_history_size_gsettings(&self) -> u16 {
+        let size_raw = self.settings.int("history-size");
+        if size_raw <= 0 {
+            tracing::warn!(
+                key = "history-size",
+                "invalid history-size <= 0; falling back to 200"
+            );
+            200
+        } else {
+            size_raw.min(u16::MAX as i32) as u16
+        }
+    }
+
+    fn parse_history_size_override(val: Option<&str>) -> Option<u16> {
+        match val {
+            Some(s) => match s.parse::<u16>() {
+                Ok(n) if n > 0 => Some(n),
+                _ => None,
+            },
+            None => None,
         }
     }
 
@@ -249,6 +266,26 @@ mod tests {
         if settings.set_string("pin-to", "invalid-garbage-pin").is_ok() {
             assert_eq!(reader.read_history_settings().pin_to, PinTo::Top);
         }
+    }
+
+    #[test]
+    fn history_size_env_var_overrides_gsettings() {
+        assert_eq!(
+            CaptureSettingsReader::parse_history_size_override(Some("1500")),
+            Some(1500)
+        );
+        assert_eq!(
+            CaptureSettingsReader::parse_history_size_override(Some("0")),
+            None
+        );
+        assert_eq!(
+            CaptureSettingsReader::parse_history_size_override(Some("invalid")),
+            None
+        );
+        assert_eq!(
+            CaptureSettingsReader::parse_history_size_override(None),
+            None
+        );
     }
 
     #[test]

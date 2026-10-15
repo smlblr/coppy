@@ -1,7 +1,7 @@
 [workspace]
 members = ["crates/core", "crates/app", "crates/desktop"]
-# Phase-0 spikes are their own packages and never part of the product workspace (TASK-0.3.2/0.3.3).
-exclude = ["spikes/*"]
+# Phase-0 spikes and test-support packages are their own packages and never part of the product workspace.
+exclude = ["spikes/*", "tests/support/*"]
 resolver = "3"
 
 [workspace.package]

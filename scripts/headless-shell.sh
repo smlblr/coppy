@@ -125,6 +125,23 @@ stop_isolated_bus_children() {
     done
 }
 
+check_surviving_isolated_bus_children() {
+    local marker="XDG_RUNTIME_DIR=$ROOT/run"
+    local pid comm survived=0
+    for env_file in /proc/[0-9]*/environ; do
+        [[ -r "$env_file" ]] || continue
+        pid="${env_file#/proc/}"
+        pid="${pid%/environ}"
+        [[ "$pid" == "$$" ]] && continue
+        if { tr '\0' '\n' <"$env_file"; } 2>/dev/null | grep -Fxq "$marker"; then
+            comm="$(cat "/proc/$pid/comm" 2>/dev/null || echo "unknown")"
+            echo "headless-shell: process $pid ($comm) survived teardown" >&2
+            survived=1
+        fi
+    done
+    return "$survived"
+}
+
 cleanup() {
     local code=$?
     trap - EXIT INT TERM
@@ -135,6 +152,9 @@ cleanup() {
         stop_pid "$DBUS_RUN_PID"
     fi
     stop_isolated_bus_children
+    if ! check_surviving_isolated_bus_children; then
+        code=125
+    fi
     if [[ -n "$LOG_DEST" && -f "$SHELL_LOG" ]]; then
         cp -f "$SHELL_LOG" "$LOG_DEST" 2>/dev/null || true
     fi
@@ -308,6 +328,15 @@ if [[ "$READY" -ne 1 ]]; then
 fi
 
 export WAYLAND_DISPLAY="$LINUXXY_WAYLAND_SOCKET"
+if [[ "$LINUXXY_X11" -eq 1 ]]; then
+    detected_display="$(grep -oP "Using public X11 display \K:[0-9]+" "$LINUXXY_SHELL_LOG" | tail -1 || true)"
+    if [[ -z "$detected_display" ]]; then
+        echo "headless-shell: failed to detect public X11 display from shell log" >&4
+        exit 125
+    fi
+    export DISPLAY="$detected_display"
+    export XAUTHORITY="$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2>/dev/null | head -1 || true)"
+fi
 trap - ERR
 set +e
 "$@" >&3 2>&4 3>&- 4>&-

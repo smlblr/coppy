@@ -1,0 +1,9 @@
+[package]
+name = "x11-source"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+x11rb = { version = "0.13", default-features = false }
