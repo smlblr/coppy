@@ -202,19 +202,24 @@ impl LinuxxyApp {
                                 if let Some(eff) = effect {
                                     reader_for_outcomes.apply_effect(eff);
                                 }
+                                let monotonic_us = glib::monotonic_time();
                                 match outcome {
                                     CaptureOutcome::Stored { id, merged } => {
                                         if paused_ref.borrow().is_some() {
                                             *paused_ref.borrow_mut() = None;
                                             info!("capture resumed");
                                         }
-                                        info!(id, merged, "clipboard item stored");
+                                        info!(id, merged, monotonic_us, "clipboard item stored");
                                     }
                                     CaptureOutcome::Skipped(reason) => {
-                                        info!(reason = ?reason, "clipboard event skipped");
+                                        info!(
+                                            reason = ?reason,
+                                            monotonic_us,
+                                            "clipboard event skipped"
+                                        );
                                     }
                                     CaptureOutcome::Aborted(_) => {
-                                        info!("clipboard capture aborted: stale");
+                                        info!(monotonic_us, "clipboard capture aborted: stale");
                                     }
                                     CaptureOutcome::Paused(err) => {
                                         let kind = match &err {

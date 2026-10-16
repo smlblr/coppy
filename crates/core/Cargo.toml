@@ -8,6 +8,10 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[[example]]
+name = "linuxxy-fixture"
+path = "examples/linuxxy_fixture.rs"
+
 [dependencies]
 blake3 = "1.8.7"
 regex = "1.13.1"

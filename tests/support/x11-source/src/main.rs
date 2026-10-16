@@ -17,9 +17,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         match arg.as_str() {
             "--target" => {
                 if let Some(spec) = args.next() {
-                    let (name, val) = match spec.split_once('=') {
-                        Some((n, v)) => (n.to_string(), v.to_string()),
-                        None => (spec, String::new()),
+                    let (name, val) = if let Some((n, v)) = spec.rsplit_once('=')
+                        && (n.ends_with(";charset=utf-8") || !n.contains('='))
+                    {
+                        (n.to_string(), v.to_string())
+                    } else if let Some((n, v)) = spec.split_once('=') {
+                        (n.to_string(), v.to_string())
+                    } else {
+                        (spec, String::new())
                     };
                     let bytes = if Path::new(&val).exists() {
                         std::fs::read(&val)?
@@ -168,7 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if start.elapsed() >= hold_duration {
                 break;
             }
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
 

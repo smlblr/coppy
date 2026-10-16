@@ -281,17 +281,10 @@ impl History {
     /// The unpinned ids beyond the first `cap` in the current sort order — the tail §5.2's trim
     /// deletes; pins neither count nor go (TASK-1.1.3, §5.4).
     fn unpinned_beyond(&self, cap: u16, except: Option<i64>) -> Result<Vec<i64>, StoreError> {
-        let pin_order = self.read_pin_order()?;
-        let keys = items::order_keys(self.store.connection())?;
-        // PinTo::Top keeps the unpinned segment in its sorted order; the filter drops the pinned
-        // ids without disturbing it.
-        let ordered = order::display_order(&keys, &pin_order, self.settings.sort_by, PinTo::Top);
-        Ok(ordered
-            .into_iter()
-            .filter(|id| Some(*id) != except)
-            .filter(|id| keys.iter().any(|key| key.id == *id && key.pin.is_none()))
-            .skip(usize::from(cap))
-            .collect())
+        let mut keys = items::order_keys(self.store.connection())?;
+        keys.retain(|key| key.pin.is_none() && Some(key.id) != except);
+        let ordered = order::display_order(&keys, &[], self.settings.sort_by, PinTo::Top);
+        Ok(ordered.into_iter().skip(usize::from(cap)).collect())
     }
 
     /// Deletes the unpinned tail beyond `cap` — the start-up trim (§5.4). Returns how many went.
