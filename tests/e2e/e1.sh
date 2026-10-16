@@ -93,8 +93,8 @@ cat <<EOF > "$RESULT_FILE"
 - **Payload Verification:** All 1,000 texts byte-identical to generated fixtures (including CJK, emoji with ZWJ, CRLF, symbols, 64 KiB line)
 
 ## Artifacts
-- **App Log:** \`$LOG_FILE\`
-- **Database Directory:** \`$STORE_DIR\`
+- \`e1-app.log\`, \`shell_e1.log\`
 EOF
+cp "$LOG_FILE" "$ARCHIVE_DIR/e1-app.log"
 
 echo "=== E1 PASSED successfully! Report written to $RESULT_FILE ==="

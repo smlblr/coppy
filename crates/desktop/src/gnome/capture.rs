@@ -1,12 +1,11 @@
 //! GNOME capture backend: trusted-sender subscription, pipe reads on `linuxxy-capture`
 //! worker thread (TASK-1.3.2; PROJECT-PLAN §5.1, §11.3).
 
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
-use futures_lite::future;
 use futures_lite::stream::StreamExt;
 use linuxxy_core::capture::{
     CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader, on_selection_changed,
@@ -20,9 +19,12 @@ use zbus::names::UniqueName;
 
 use super::BRIDGE_OBJECT_PATH;
 
-/// Read stall timeout: if no bytes arrive from the pipe within this duration, the read fails
-/// with timeout (spike S4 outcome B; PROJECT-PLAN §2.5, TASK-1.3.2).
+/// No byte for this long ends a read with "timeout" (spike S4 outcome B; TASK-1.3.2).
 pub const READ_STALL: Duration = Duration::from_secs(2);
+
+/// Upper bound on one read however steadily bytes trickle in — a source writing one byte per
+/// second must not hold the worker (Phase-1.3 security review, finding 1).
+pub const READ_DEADLINE: Duration = Duration::from_secs(30);
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DrainOutcome {
@@ -33,28 +35,50 @@ pub enum DrainOutcome {
 #[derive(Debug, PartialEq, Eq)]
 pub enum DrainError {
     Timeout,
+    /// The wake fd became readable: a newer event is queued or capture is stopping.
+    Aborted,
     Io(String),
-    Panic,
 }
 
-/// Concurrently drains `read_end` up to `cap + 1` bytes within `timeout`.
+/// Drains `read_end` up to `cap + 1` bytes. Ends with `Timeout` after `stall` without a byte or
+/// at `deadline`, and with `Aborted` as soon as `wake` is readable.
 pub fn drain_pipe(
-    read_end: rustix::fd::OwnedFd,
+    read_end: OwnedFd,
     cap: usize,
-    timeout: Duration,
+    stall: Duration,
+    deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
 ) -> Result<DrainOutcome, DrainError> {
     let mut bytes = Vec::new();
     let mut buf = [0u8; 64 * 1024];
-    let ts = rustix::time::Timespec {
-        tv_sec: timeout.as_secs() as _,
-        tv_nsec: timeout.subsec_nanos() as _,
-    };
 
     loop {
-        let mut pfd = [PollFd::from_borrowed_fd(read_end.as_fd(), PollFlags::IN)];
-        let res = poll(&mut pfd, Some(&ts)).map_err(|e| DrainError::Io(e.to_string()))?;
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(DrainError::Timeout);
+        }
+        let wait = stall.min(deadline - now);
+        let ts = rustix::time::Timespec {
+            tv_sec: wait.as_secs() as _,
+            tv_nsec: wait.subsec_nanos() as _,
+        };
+        let mut pfds = vec![PollFd::from_borrowed_fd(read_end.as_fd(), PollFlags::IN)];
+        if let Some(wake) = wake {
+            pfds.push(PollFd::from_borrowed_fd(wake, PollFlags::IN));
+        }
+        let res = match poll(&mut pfds, Some(&ts)) {
+            Ok(n) => n,
+            Err(rustix::io::Errno::INTR) => continue,
+            Err(e) => return Err(DrainError::Io(e.to_string())),
+        };
         if res == 0 {
             return Err(DrainError::Timeout);
+        }
+        if pfds.len() > 1 && !pfds[1].revents().is_empty() {
+            return Err(DrainError::Aborted);
+        }
+        if pfds[0].revents().is_empty() {
+            continue;
         }
         match rustix::io::read(&read_end, &mut buf) {
             Ok(0) => break,
@@ -79,11 +103,41 @@ pub fn drain_pipe(
     Ok(DrainOutcome::Success(bytes))
 }
 
+/// The worker's wake pipe: one byte per queued event or stop request aborts the read in flight.
+#[derive(Clone)]
+struct Wake {
+    read: Arc<OwnedFd>,
+    write: Arc<OwnedFd>,
+}
+
+impl Wake {
+    fn new() -> std::io::Result<Self> {
+        let (read, write) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
+        Ok(Self {
+            read: Arc::new(read),
+            write: Arc::new(write),
+        })
+    }
+
+    fn signal(&self) {
+        // A full pipe already holds a pending wake-up; nothing is lost by dropping this one.
+        let _ = rustix::io::write(&*self.write, &[1]);
+    }
+
+    fn clear(&self) {
+        let mut buf = [0u8; 64];
+        while matches!(rustix::io::read(&*self.read, &mut buf), Ok(n) if n > 0) {}
+    }
+}
+
+type CallResult = zbus::Result<zbus::Message>;
+
 /// Reads selection representations from `GnomeBridge1` over a pipe (TASK-1.3.2).
 pub struct GnomeReader<F = Box<dyn Fn() -> bool + Send>> {
     connection: zbus::Connection,
     trusted_unique_name: UniqueName<'static>,
     queue_check: F,
+    wake: Option<Wake>,
 }
 
 impl GnomeReader<Box<dyn Fn() -> bool + Send>> {
@@ -92,6 +146,7 @@ impl GnomeReader<Box<dyn Fn() -> bool + Send>> {
             connection,
             trusted_unique_name,
             queue_check: Box::new(|| false),
+            wake: None,
         }
     }
 }
@@ -106,7 +161,61 @@ impl<F: Fn() -> bool + Send> GnomeReader<F> {
             connection,
             trusted_unique_name,
             queue_check,
+            wake: None,
         }
+    }
+
+    /// Runs `ReadSelection` on its own thread; the result arrives on the returned channel. The
+    /// call owns the write end, so the drain sees EOF only after the reply — the trap in
+    /// `capture-pipeline.md`.
+    fn spawn_call(
+        &self,
+        serial: u64,
+        mime: &str,
+        write_end: OwnedFd,
+    ) -> Result<mpsc::Receiver<CallResult>, ReadError> {
+        let (tx, rx) = mpsc::channel();
+        let connection = self.connection.clone();
+        let dest = self.trusted_unique_name.clone();
+        let mime_owned = mime.to_string();
+        std::thread::Builder::new()
+            .name("linuxxy-read".to_string())
+            .spawn(move || {
+                let res = zbus::block_on(async {
+                    let body = (
+                        serial,
+                        mime_owned.as_str(),
+                        zbus::zvariant::Fd::from(&write_end),
+                    );
+                    connection
+                        .call_method(
+                            Some(dest.as_str()),
+                            BRIDGE_OBJECT_PATH,
+                            Some("io.github.smlblr.Linuxxy.GnomeBridge1"),
+                            "ReadSelection",
+                            &body,
+                        )
+                        .await
+                });
+                drop(write_end);
+                let _ = tx.send(res);
+            })
+            .map_err(|e| ReadError::Failed(format!("spawn: {e}")))?;
+        Ok(rx)
+    }
+}
+
+fn call_error(result: CallResult) -> Option<ReadError> {
+    match result {
+        Ok(_) => None,
+        Err(zbus::Error::MethodError(name, ..)) => {
+            if name.as_str() == "io.github.smlblr.Linuxxy.Error.Stale" {
+                Some(ReadError::Stale)
+            } else {
+                Some(ReadError::Failed(name.as_str().to_string()))
+            }
+        }
+        Err(err) => Some(ReadError::Failed(err.to_string())),
     }
 }
 
@@ -118,67 +227,28 @@ impl<F: Fn() -> bool + Send> SelectionReader for GnomeReader<F> {
 
         let (read_end, write_end) =
             pipe_with(PipeFlags::CLOEXEC).map_err(|e| ReadError::Failed(format!("pipe: {e}")))?;
+        let reply = self.spawn_call(serial, mime, write_end)?;
 
-        let drain_handle =
-            std::thread::spawn(move || drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL));
+        let wake = self.wake.as_ref().map(|w| w.read.as_fd());
+        let deadline = Instant::now() + READ_DEADLINE;
+        let drained = drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL, deadline, wake);
 
-        let connection = self.connection.clone();
-        let dest = self.trusted_unique_name.clone();
-        let mime_owned = mime.to_string();
-
-        let call_fut = async move {
-            let body = (
-                serial,
-                mime_owned.as_str(),
-                zbus::zvariant::Fd::from(&write_end),
-            );
-            let res = connection
-                .call_method(
-                    Some(dest.as_str()),
-                    BRIDGE_OBJECT_PATH,
-                    Some("io.github.smlblr.Linuxxy.GnomeBridge1"),
-                    "ReadSelection",
-                    &body,
-                )
-                .await;
-            drop(write_end);
-            res
-        };
-
-        let timed_call = future::or(async { Some(call_fut.await) }, async {
-            async_io::Timer::after(READ_STALL).await;
-            None
-        });
-
-        let dbus_result = zbus::block_on(timed_call);
-        let drain_result = drain_handle.join().unwrap_or(Err(DrainError::Panic));
-
-        match dbus_result {
-            None => Err(ReadError::Failed("timeout".to_string())),
-            Some(Err(err)) => {
-                if let zbus::Error::MethodError(name, ..) = &err {
-                    if name.as_str() == "io.github.smlblr.Linuxxy.Error.Stale" {
-                        return Err(ReadError::Stale);
-                    }
-                    Err(ReadError::Failed(name.as_str().to_string()))
-                } else {
-                    Err(ReadError::Failed(err.to_string()))
-                }
-            }
-            Some(Ok(_)) => match drain_result {
-                Err(DrainError::Timeout) => Err(ReadError::Failed("timeout".to_string())),
-                Err(DrainError::Io(e)) => Err(ReadError::Failed(e)),
-                Err(DrainError::Panic) => {
-                    Err(ReadError::Failed("drain thread panicked".to_string()))
-                }
-                Ok(DrainOutcome::OverCap(_)) => Err(ReadError::Failed("over cap".to_string())),
-                Ok(DrainOutcome::Success(bytes)) => {
-                    if bytes.len() > MAX_TYPE_BYTES {
+        // Only a full drain waits for the reply; on every other path the call thread is left to
+        // finish on its own, so a source that never answers cannot hold the worker.
+        match drained {
+            Err(DrainError::Aborted) => Err(ReadError::Stale),
+            Err(DrainError::Timeout) => Err(ReadError::Failed("timeout".to_string())),
+            Err(DrainError::Io(e)) => Err(ReadError::Failed(e)),
+            Ok(DrainOutcome::OverCap(_)) => Err(ReadError::Failed("over cap".to_string())),
+            Ok(DrainOutcome::Success(bytes)) => match reply.recv_timeout(READ_STALL) {
+                Err(_) => Err(ReadError::Failed("timeout".to_string())),
+                Ok(result) => match call_error(result) {
+                    Some(err) => Err(err),
+                    None if bytes.len() > MAX_TYPE_BYTES => {
                         Err(ReadError::Failed("over cap".to_string()))
-                    } else {
-                        Ok(bytes)
                     }
-                }
+                    None => Ok(bytes),
+                },
             },
         }
     }
@@ -211,9 +281,11 @@ pub async fn subscribe_selection_changed(
             String,
             bool,
         ) = msg.body().deserialize().ok()?;
-        let selection = match sel_str.as_str() {
-            "PRIMARY" => Selection::Primary,
-            _ => Selection::Clipboard,
+        // API-CONTRACT: "clipboard" | "primary"; anything else is treated as not-CLIPBOARD.
+        let selection = if sel_str.eq_ignore_ascii_case("clipboard") {
+            Selection::Clipboard
+        } else {
+            Selection::Primary
         };
         Some(SelectionEvent {
             serial,
@@ -226,14 +298,49 @@ pub async fn subscribe_selection_changed(
     }))
 }
 
+/// The worker thread after [`CaptureWorkerHandle::stop`]: pass it to the next
+/// [`start_capture_worker`], whose thread joins it before opening the store — never the GTK
+/// main thread (Phase-1.3 security review, finding 1).
+pub struct StoppedWorker(Option<std::thread::JoinHandle<()>>);
+
+impl StoppedWorker {
+    /// Blocks until the old worker has exited. For tests and the worker thread only.
+    pub fn join(mut self) {
+        if let Some(handle) = self.0.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Sends events to the worker; every send also aborts the read in flight, which the newer
+/// owner change makes stale anyway (§5.1 step 4, Phase-1.3 test review finding 6).
+#[derive(Clone)]
+pub struct EventSender {
+    tx: async_channel::Sender<(SelectionEvent, CaptureSettings)>,
+    wake: Wake,
+}
+
+impl EventSender {
+    #[allow(clippy::result_large_err)]
+    pub async fn send(
+        &self,
+        event: SelectionEvent,
+        settings: CaptureSettings,
+    ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
+        // Wake first: a byte written after the push could abort the very read it announces.
+        self.wake.signal();
+        self.tx.send((event, settings)).await
+    }
+}
+
 pub struct CaptureWorkerHandle {
-    event_tx: async_channel::Sender<(SelectionEvent, CaptureSettings)>,
+    sender: EventSender,
     join_handle: Option<std::thread::JoinHandle<()>>,
 }
 
 impl CaptureWorkerHandle {
-    pub fn event_sender(&self) -> &async_channel::Sender<(SelectionEvent, CaptureSettings)> {
-        &self.event_tx
+    pub fn event_sender(&self) -> EventSender {
+        self.sender.clone()
     }
 
     #[allow(clippy::result_large_err)]
@@ -242,37 +349,48 @@ impl CaptureWorkerHandle {
         event: SelectionEvent,
         settings: CaptureSettings,
     ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
-        self.event_tx.send_blocking((event, settings))
+        self.sender.wake.signal();
+        self.sender.tx.send_blocking((event, settings))
     }
 
-    pub fn stop(mut self) {
-        self.event_tx.close();
-        if let Some(handle) = self.join_handle.take() {
-            let _ = handle.join();
-        }
+    /// Closes the queue and aborts any read in flight without waiting for the thread.
+    pub fn stop(mut self) -> StoppedWorker {
+        self.sender.tx.close();
+        self.sender.wake.signal();
+        StoppedWorker(self.join_handle.take())
+    }
+
+    /// `stop` and wait. For tests; the GTK main thread uses `stop`.
+    pub fn stop_and_join(self) {
+        self.stop().join();
     }
 }
 
 impl Drop for CaptureWorkerHandle {
     fn drop(&mut self) {
-        self.event_tx.close();
-        if let Some(handle) = self.join_handle.take() {
-            let _ = handle.join();
-        }
+        self.sender.tx.close();
+        self.sender.wake.signal();
     }
 }
 
 pub type CaptureWorkerReceiver = async_channel::Receiver<(CaptureOutcome, Option<SettingsEffect>)>;
 
-/// Spawns the dedicated `linuxxy-capture` thread owning its own SQLite connection.
+/// Spawns the dedicated `linuxxy-capture` thread owning its own SQLite connection. `previous`
+/// is joined on the new thread first, so two workers never open the store at once (the
+/// one-sweeping-open rule, `database-schema.md`).
 pub fn start_capture_worker(
     data_dir: PathBuf,
     history_settings: HistorySettings,
     connection: zbus::Connection,
     trusted_unique_name: UniqueName<'static>,
+    previous: Option<StoppedWorker>,
 ) -> Result<(CaptureWorkerHandle, CaptureWorkerReceiver), StoreError> {
     let (event_tx, event_rx) = async_channel::unbounded::<(SelectionEvent, CaptureSettings)>();
     let (outcome_tx, outcome_rx) = async_channel::unbounded();
+    let wake = Wake::new().map_err(|source| StoreError::Io {
+        path: data_dir.clone(),
+        source,
+    })?;
 
     let pending = Arc::new(Mutex::new(None));
     let pending_for_check = Arc::clone(&pending);
@@ -294,21 +412,32 @@ pub fn start_capture_worker(
         }
     };
 
+    let worker_wake = wake.clone();
     let dir = data_dir.clone();
     let join_handle = std::thread::Builder::new()
         .name("linuxxy-capture".to_string())
         .spawn(move || {
+            if let Some(previous) = previous {
+                previous.join();
+            }
             let clock = SystemClock;
             let mut history = match History::open(&dir, clock, history_settings) {
                 Ok(h) => h,
                 Err(e) => {
-                    tracing::error!("failed to open history store in capture worker: {e:?}");
+                    // Never the error's text: a blob path names a content hash (§16.5).
+                    tracing::error!(
+                        kind = store_error_kind(&e),
+                        "capture worker cannot open the history store"
+                    );
                     return;
                 }
             };
 
+            // E9 waits for this line: the store has opened, so start-up recovery has run.
+            tracing::info!("capture worker ready");
             let mut reader =
                 GnomeReader::with_queue_check(connection, trusted_unique_name, queue_check);
+            reader.wake = Some(worker_wake.clone());
 
             loop {
                 let next_item = {
@@ -322,15 +451,18 @@ pub fn start_capture_worker(
                     Some(item) => item,
                     None => match event_rx.recv_blocking() {
                         Ok(item) => item,
-                        Err(_) => break, // Sender dropped or closed
+                        Err(_) => break,
                     },
                 };
+                // Wake-ups sent before this point belong to events already taken from the queue;
+                // `queue_check` covers any still waiting.
+                worker_wake.clear();
 
                 let (outcome, effect) =
                     on_selection_changed(&event, &settings, &mut reader, &mut history, &clock);
 
                 if outcome_tx.send_blocking((outcome, effect)).is_err() {
-                    break; // Receiver dropped
+                    break;
                 }
             }
         })
@@ -341,9 +473,24 @@ pub fn start_capture_worker(
 
     Ok((
         CaptureWorkerHandle {
-            event_tx,
+            sender: EventSender { tx: event_tx, wake },
             join_handle: Some(join_handle),
         },
         outcome_rx,
     ))
+}
+
+/// A loggable name for a store error — its `Display` can carry a blob path, i.e. a content hash.
+pub fn store_error_kind(error: &StoreError) -> &'static str {
+    match error {
+        StoreError::Io { .. } => "io",
+        StoreError::Write { .. } => "write",
+        StoreError::Corrupt { .. } => "corrupt",
+        StoreError::Sqlite(_) => "sqlite",
+        StoreError::NotWal(_) => "not-wal",
+        StoreError::NewerSchema { .. } => "newer-schema",
+        StoreError::InvalidSchema(_) => "invalid-schema",
+        StoreError::NoDataDir => "no-data-dir",
+        StoreError::SecureDeleteOff(_) => "secure-delete-off",
+    }
 }

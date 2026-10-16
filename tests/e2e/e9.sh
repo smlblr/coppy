@@ -94,16 +94,41 @@ if [[ -f "$WAL_FILE" ]]; then
 fi
 echo "  WAL size at kill time: $WAL_SIZE_AT_KILL bytes"
 
-# Copy database files aside for evidence
+# Copy database files aside for evidence, and check the copy before the app touches the store.
 BACKUP_DIR="$TMP_DIR/killed_store_backup"
 mkdir -p "$BACKUP_DIR"
-cp -r "$STORE_DIR"/* "$BACKUP_DIR/" 2>/dev/null || true
+cp -r "$STORE_DIR"/. "$BACKUP_DIR/"
+BACKUP_INTEGRITY="$(sqlite3 "$BACKUP_DIR/history.sqlite3" "PRAGMA integrity_check;")"
+if [[ "$BACKUP_INTEGRITY" != "ok" ]]; then
+    echo "E9 FAILED: integrity_check on the killed store's copy returned '$BACKUP_INTEGRITY'" >&2
+    exit 1
+fi
+BLOB_ROWS_AT_KILL="$(sqlite3 "$BACKUP_DIR/history.sqlite3" "select count(*) from contents where value is null;")"
+if [[ "$BLOB_ROWS_AT_KILL" -lt 1 ]]; then
+    echo "E9 FAILED: no blob-backed content was committed before the kill — the burst proves nothing about blobs" >&2
+    exit 1
+fi
 
-# Restart the app on the same XDG_DATA_HOME
+# Restart the app on the same XDG_DATA_HOME and wait until its worker has opened the store
+# (start-up recovery runs inside History::open, after "bridge state: Ok").
 echo "  Restarting app on the same data directory..."
 RESTART_LOG="$TMP_DIR/e9_restart.log"
 RESTART_PID="$(start_app "$DATA_DIR" "$RESTART_LOG")"
-echo "  Restarted app reached bridge state: Ok (PID $RESTART_PID)"
+READY=0
+for _ in $(seq 1 100); do
+    if grep -Fq "capture worker ready" "$RESTART_LOG"; then
+        READY=1
+        break
+    fi
+    sleep 0.05
+done
+if [[ "$READY" -ne 1 ]] || grep -Eq "ERROR|cannot open the history store" "$RESTART_LOG"; then
+    echo "E9 FAILED: restarted app did not open the store cleanly" >&2
+    cat "$RESTART_LOG" >&2
+    stop_app "$RESTART_PID"
+    exit 1
+fi
+echo "  Restarted app opened the store (PID $RESTART_PID)"
 
 # Stop restarted app cleanly
 stop_app "$RESTART_PID"
@@ -118,11 +143,12 @@ fi
 echo "  PRAGMA integrity_check: ok"
 
 # Verify all blob files exist and their BLAKE3 hashes match
-echo "  Verifying blob files and hashes..."
-if ! "$READ_HIST_BIN" verify_blobs "$STORE_DIR"; then
+echo "  Verifying blob files and hashes (at least $BLOB_ROWS_AT_KILL)..."
+if ! BLOB_REPORT="$("$READ_HIST_BIN" verify_blobs "$STORE_DIR" "$BLOB_ROWS_AT_KILL")"; then
     echo "E9 FAILED: Blob verification failed!" >&2
     exit 1
 fi
+echo "  $BLOB_REPORT"
 
 # Verify every ID from snapshot is present after restart
 echo "  Verifying all snapshot IDs ($ROW_COUNT_AT_KILL items) are preserved after crash..."
@@ -156,15 +182,17 @@ cat <<EOF > "$RESULT_FILE"
 - **Kill Target PID:** $APP_PID (killed via \`kill -9\`)
 - **Row Count at Kill:** $ROW_COUNT_AT_KILL (verified within range 50..200)
 - **WAL Size at Kill Time:** $WAL_SIZE_AT_KILL bytes
-- **Restart Verification:** App restarted cleanly on same \`XDG_DATA_HOME\` and reached \`bridge state: Ok\`
+- **Restart Verification:** App restarted on the same \`XDG_DATA_HOME\` and logged \`capture worker ready\` (store opened, start-up recovery ran) with no error line; the killed store's copy also passed \`integrity_check\` before the restart
 - **Database Integrity:** \`PRAGMA integrity_check\` returned \`ok\`
-- **Blob File Verification:** All blob-backed contents (>256 KiB) exist under \`blobs/<prefix>/<hash>\` and match their stored BLAKE3 hash
+- **Blob File Verification:** $BLOB_REPORT (blob-backed rows committed before the kill: $BLOB_ROWS_AT_KILL)
 - **Item Retention:** All $ROW_COUNT_AT_KILL items present in the pre-kill snapshot survived restart with zero loss
 
 ## Artifacts
-- **App Log (Pre-kill):** \`$LOG_FILE\`
-- **App Log (Restart):** \`$RESTART_LOG\`
-- **Pre-kill Store Snapshot:** \`$BACKUP_DIR\`
+- **App Log (Pre-kill):** \`e9-app.log\`
+- **App Log (Restart):** \`e9-restart.log\`
+- **Shell Log:** \`shell_e9.log\`
 EOF
+cp "$LOG_FILE" "$ARCHIVE_DIR/e9-app.log"
+cp "$RESTART_LOG" "$ARCHIVE_DIR/e9-restart.log"
 
 echo "=== E9 PASSED successfully! Report written to $RESULT_FILE ==="

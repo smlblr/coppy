@@ -2,6 +2,8 @@ export const PROTOCOL_VERSION = 1;
 export const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
 export const BUS_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge';
 export const OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
+// Matches the app's READ_DEADLINE: past it the app has given up on the read anyway.
+export const TRANSFER_TIMEOUT_SECONDS = 30;
 export const INTERFACE_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge1';
 
 export const STALE_ERROR = 'io.github.smlblr.Linuxxy.Error.Stale';

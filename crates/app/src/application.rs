@@ -13,7 +13,8 @@ use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::{
-    CaptureWorkerHandle, start_capture_worker, subscribe_selection_changed,
+    CaptureWorkerHandle, StoppedWorker, start_capture_worker, store_error_kind,
+    subscribe_selection_changed,
 };
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
@@ -32,10 +33,28 @@ pub enum PauseKind {
 }
 
 pub fn is_gnome_session() -> bool {
-    let current = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-    current
+    is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
+}
+
+/// `XDG_CURRENT_DESKTOP` is a colon-separated list (`ubuntu:GNOME`).
+pub fn is_gnome(current_desktop: &str) -> bool {
+    current_desktop
         .split(':')
         .any(|part| part.eq_ignore_ascii_case("gnome"))
+}
+
+/// The banner kind for a write failure, from the error's kind only — its `Display` can name a
+/// content hash (Phase-1.2 review carry-over (b)).
+pub fn pause_kind(error: &StoreError) -> PauseKind {
+    match error {
+        StoreError::Write { source, .. }
+            if source.kind() == std::io::ErrorKind::StorageFull
+                || source.raw_os_error() == Some(28) =>
+        {
+            PauseKind::DiskFull
+        }
+        _ => PauseKind::WriteFailed,
+    }
 }
 
 pub struct LinuxxyApp {
@@ -43,6 +62,7 @@ pub struct LinuxxyApp {
     bridge_state: Rc<RefCell<BridgeState>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
     active_worker: Rc<RefCell<Option<CaptureWorkerHandle>>>,
+    stopped_worker: Rc<RefCell<Option<StoppedWorker>>>,
     active_unique: Rc<RefCell<Option<UniqueName<'static>>>>,
     bus: zbus::Connection,
     settings_reader: Rc<CaptureSettingsReader>,
@@ -74,6 +94,7 @@ impl LinuxxyApp {
             bridge_state: Rc::new(RefCell::new(BridgeState::Missing)),
             capture_paused: Rc::new(RefCell::new(None)),
             active_worker: Rc::new(RefCell::new(None)),
+            stopped_worker: Rc::new(RefCell::new(None)),
             active_unique: Rc::new(RefCell::new(None)),
             bus,
             settings_reader,
@@ -118,6 +139,7 @@ impl LinuxxyApp {
         let capture_paused = self.capture_paused.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
+        let stopped = self.stopped_worker.clone();
         let settings_reader = self.settings_reader.clone();
         let data_dir_opt = self.data_dir.clone();
 
@@ -142,9 +164,11 @@ impl LinuxxyApp {
                             return;
                         }
 
-                        if let Some(w) = active_worker.borrow_mut().take() {
-                            w.stop();
-                        }
+                        let previous = active_worker
+                            .borrow_mut()
+                            .take()
+                            .map(|w| w.stop())
+                            .or_else(|| stopped.borrow_mut().take());
                         *active_unique.borrow_mut() = Some(unique.clone());
 
                         let data_dir = match data_dir_opt.clone().or_else(Store::data_dir) {
@@ -161,15 +185,19 @@ impl LinuxxyApp {
                             history_settings,
                             connection.clone(),
                             unique.clone(),
+                            previous,
                         ) {
                             Ok(pair) => pair,
                             Err(err) => {
-                                warn!("failed to start capture worker: {err}");
+                                warn!(
+                                    kind = store_error_kind(&err),
+                                    "failed to start capture worker"
+                                );
                                 return;
                             }
                         };
 
-                        let event_tx = worker.event_sender().clone();
+                        let event_tx = worker.event_sender();
                         *active_worker.borrow_mut() = Some(worker);
 
                         let reader_for_events = settings_reader.clone();
@@ -189,7 +217,7 @@ impl LinuxxyApp {
                             futures_lite::pin!(stream);
                             while let Some(event) = stream.next().await {
                                 let settings = reader_for_events.snapshot_and_consume_ignore_next();
-                                if event_tx.send((event, settings)).await.is_err() {
+                                if event_tx.send(event, settings).await.is_err() {
                                     break;
                                 }
                             }
@@ -222,18 +250,7 @@ impl LinuxxyApp {
                                         info!(monotonic_us, "clipboard capture aborted: stale");
                                     }
                                     CaptureOutcome::Paused(err) => {
-                                        let kind = match &err {
-                                            StoreError::Write { source, .. } => {
-                                                if source.kind() == std::io::ErrorKind::StorageFull
-                                                    || source.raw_os_error() == Some(28)
-                                                {
-                                                    PauseKind::DiskFull
-                                                } else {
-                                                    PauseKind::WriteFailed
-                                                }
-                                            }
-                                            _ => PauseKind::WriteFailed,
-                                        };
+                                        let kind = pause_kind(&err);
                                         *paused_ref.borrow_mut() = Some(kind);
                                         match kind {
                                             PauseKind::DiskFull => {
@@ -250,8 +267,9 @@ impl LinuxxyApp {
                     }
                     _ => {
                         *active_unique.borrow_mut() = None;
+                        // Not joined here: the next worker joins it on its own thread.
                         if let Some(w) = active_worker.borrow_mut().take() {
-                            w.stop();
+                            *stopped.borrow_mut() = Some(w.stop());
                         }
                     }
                 }

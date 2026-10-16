@@ -31,11 +31,23 @@ impl CaptureSettingsReader {
 
     /// Builds [`HistorySettings`] from GSettings once at worker startup.
     /// Falls back to schema defaults and logs `warn!` if hand-edited dconf has unknown values.
-    /// An optional `LINUXXY_HISTORY_SIZE` environment variable overrides the cap for tests (TASK-1.3.3).
+    /// `LINUXXY_HISTORY_SIZE` (E2E and §14 runs, TASK-1.3.3/1.3.4) can only raise the GSettings
+    /// cap, never lower it, so an environment file cannot trim a user's history (Phase-1.3
+    /// security review, finding 5).
     pub fn read_history_settings(&self) -> HistorySettings {
-        let env_override = std::env::var("LINUXXY_HISTORY_SIZE").ok();
-        let history_size = Self::parse_history_size_override(env_override.as_deref())
-            .unwrap_or_else(|| self.read_history_size_gsettings());
+        let configured = self.read_history_size_gsettings();
+        let history_size = match Self::parse_history_size_override(
+            std::env::var("LINUXXY_HISTORY_SIZE").ok().as_deref(),
+        ) {
+            Some(size) if size > configured => {
+                tracing::warn!(
+                    history_size = size,
+                    "LINUXXY_HISTORY_SIZE raises history-size"
+                );
+                size
+            }
+            _ => configured,
+        };
 
         let sort_by_str = self.settings.string("sort-by");
         let sort_by = match SortBy::from_setting(sort_by_str.as_str()) {
@@ -177,19 +189,12 @@ impl CaptureSettingsReader {
         }
     }
 
-    /// Applies [`SettingsEffect`] returned by the worker back to GSettings.
+    /// The worker's `ClearIgnoreFlags` is already applied: `snapshot_and_consume_ignore_next`
+    /// cleared both keys when the event was forwarded. Writing them again here would undo an
+    /// "ignore next" the user set in between (Phase-1.3 test review).
     pub fn apply_effect(&self, effect: SettingsEffect) {
         match effect {
-            SettingsEffect::ClearIgnoreFlags => {
-                if self.settings.boolean("ignore-events")
-                    || self.settings.boolean("ignore-only-next-event")
-                {
-                    self.settings.delay();
-                    let _ = self.settings.set_boolean("ignore-only-next-event", false);
-                    let _ = self.settings.set_boolean("ignore-events", false);
-                    self.settings.apply();
-                }
-            }
+            SettingsEffect::ClearIgnoreFlags => {}
         }
     }
 
@@ -204,8 +209,7 @@ impl CaptureSettingsReader {
             tracing::warn!(
                 key = "ignore-regexp",
                 index = invalid.index,
-                error = ?invalid.error,
-                "invalid ignore-regexp pattern; pattern omitted from log"
+                "invalid ignore-regexp pattern"
             );
         }
         cache.0 = patterns;
@@ -266,6 +270,26 @@ mod tests {
         if settings.set_string("pin-to", "invalid-garbage-pin").is_ok() {
             assert_eq!(reader.read_history_settings().pin_to, PinTo::Top);
         }
+    }
+
+    #[test]
+    fn a_late_clear_effect_keeps_an_ignore_next_set_again() {
+        let settings = memory_settings();
+        let reader = CaptureSettingsReader::new(settings.clone());
+        settings.set_boolean("ignore-events", true).unwrap();
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+        let _ = reader.snapshot_and_consume_ignore_next();
+
+        // The user asks to ignore the next copy again before the worker's effect arrives.
+        settings.set_boolean("ignore-events", true).unwrap();
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+        reader.apply_effect(SettingsEffect::ClearIgnoreFlags);
+        assert!(settings.boolean("ignore-events"));
+        assert!(settings.boolean("ignore-only-next-event"));
     }
 
     #[test]

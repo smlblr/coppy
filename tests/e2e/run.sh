@@ -10,11 +10,14 @@ ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3"
 mkdir -p "$ARCHIVE_DIR"
 
 echo "=== Building prerequisite binaries for E2E tests ==="
+LINUXXY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
+export LINUXXY_TARGET_DIR
 (
     cd "$REPO_ROOT"
     cargo build -p linuxxy --bin linuxxy
     cargo build -p linuxxy-core --example read_history
-    cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml"
+    cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" \
+        --target-dir "$LINUXXY_TARGET_DIR"
 )
 
 FLOWS=("$@")
@@ -30,7 +33,6 @@ for flow in "${FLOWS[@]}"; do
         echo "Unknown flow: $flow (no script at $flow_script)" >&2
         exit 1
     fi
-    chmod +x "$flow_script"
 
     SHELL_LOG="$ARCHIVE_DIR/shell_${flow}.log"
     echo "------------------------------------------------------------------"
@@ -42,7 +44,7 @@ for flow in "${FLOWS[@]}"; do
         --extension linuxxy-test-source@smlblr.github.io \
         --x11 \
         --log "$SHELL_LOG" \
-        -- "$flow_script"
+        -- bash "$flow_script"
     FLOW_CODE=$?
     set -e
 

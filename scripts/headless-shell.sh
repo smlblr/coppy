@@ -248,6 +248,7 @@ env -i \
     LINUXXY_VIRTUAL_MONITORS="$LINUXXY_VIRTUAL_MONITORS" \
     LINUXXY_X11="$LINUXXY_X11" \
     LINUXXY_DEBUG_TIMING="$LINUXXY_DEBUG_TIMING" \
+    LINUXXY_TARGET_DIR="${LINUXXY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 

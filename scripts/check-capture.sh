@@ -18,8 +18,10 @@ cd "$REPO_ROOT"
 echo "=== Building linuxxy and read_history example ==="
 cargo build -p linuxxy -p linuxxy-core --example read_history
 
-APP_BIN="$REPO_ROOT/target/debug/linuxxy"
-READ_HIST_BIN="$REPO_ROOT/target/debug/examples/read_history"
+LINUXXY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
+export LINUXXY_TARGET_DIR
+APP_BIN="$LINUXXY_TARGET_DIR/debug/linuxxy"
+READ_HIST_BIN="$LINUXXY_TARGET_DIR/debug/examples/read_history"
 
 TMP_DIR="$(mktemp -d -t linuxxy-check-capture.XXXXXX)"
 cleanup() {
@@ -118,18 +120,50 @@ grep -Fq 'capture is off on this desktop' \"\$KDE_LOG\" || {
     exit 1
 }
 
+# Without the gate the app would subscribe once the bridge is Ok, so wait for that first —
+# otherwise the copy below lands before any subscription and proves nothing (test review, finding 7).
+for _ in \$(seq 1 100); do
+    grep -Fq 'bridge state: Ok' \"\$KDE_LOG\" && break
+    sleep 0.05
+done
+grep -Fq 'bridge state: Ok' \"\$KDE_LOG\" || { echo 'Failed: KDE app never saw the bridge as Ok' >&2; cat \"\$KDE_LOG\" >&2; exit 1; }
+
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
-sleep 0.5
-
-count=\$(\"\$READ_HIST_BIN\" count \"\$KDE_DATA/linuxxy\" 2>/dev/null || echo '0')
-if [[ \"\$count\" -ne 0 ]]; then
-    echo \"Failed: KDE session recorded \$count items, expected 0\" >&2
+sleep 1
+if grep -Fq 'capture worker ready' \"\$KDE_LOG\"; then
+    echo 'Failed: the capture worker started on a KDE session' >&2
     exit 1
+fi
+if [[ -e \"\$KDE_DATA/linuxxy/history.sqlite3\" ]]; then
+    count=\$(\"\$READ_HIST_BIN\" count \"\$KDE_DATA/linuxxy\")
+    if [[ \"\$count\" -ne 0 ]]; then
+        echo \"Failed: KDE session recorded \$count items, expected 0\" >&2
+        exit 1
+    fi
 fi
 
 kill -TERM \$KDE_PID 2>/dev/null || true
 wait \$KDE_PID 2>/dev/null || true
+
+# Positive control: the same copy under a GNOME session is stored, so the zero above is the gate.
+GNOME_LOG=\"\$TMP_DIR/kde_control.log\"
+XDG_DATA_HOME=\"\$KDE_DATA\" XDG_CURRENT_DESKTOP=GNOME RUST_LOG=info \"\$APP_BIN\" >\"\$GNOME_LOG\" 2>&1 &
+CONTROL_PID=\$!
+for _ in \$(seq 1 100); do
+    grep -Fq 'capture worker ready' \"\$GNOME_LOG\" && break
+    sleep 0.05
+done
+gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
+    --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
+\"\$READ_HIST_BIN\" wait_for_count \"\$KDE_DATA/linuxxy\" 1 5 >/dev/null || {
+    echo 'Failed: positive control under GNOME stored nothing' >&2
+    cat \"\$GNOME_LOG\" >&2
+    kill -9 \$CONTROL_PID 2>/dev/null || true
+    exit 1
+}
+kill -TERM \$CONTROL_PID 2>/dev/null || true
+wait \$CONTROL_PID 2>/dev/null || true
 echo '  Criterion 9a: OK'
 
 # Step 2b: Main GNOME capture test (Criteria 7, 8, 10)

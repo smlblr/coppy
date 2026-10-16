@@ -13,17 +13,18 @@ TEST_SOURCE_DEST="io.github.smlblr.LinuxxyTestSource"
 TEST_SOURCE_OBJ="/io/github/smlblr/LinuxxyTestSource"
 TEST_SOURCE_IFACE="io.github.smlblr.LinuxxyTestSource1"
 
+# run.sh resolves and builds into LINUXXY_TARGET_DIR before entering the harness; a missing
+# binary is an error, never a search elsewhere (Phase-1.3 test review, finding 3).
 find_bin() {
-    local name="$1"
-    if [[ -x "$REPO_ROOT/target/debug/$name" ]]; then
-        echo "$REPO_ROOT/target/debug/$name"
-    elif [[ -x "$REPO_ROOT/target/debug/examples/$name" ]]; then
-        echo "$REPO_ROOT/target/debug/examples/$name"
-    elif [[ -x "$REPO_ROOT/tests/support/$name/target/debug/$name" ]]; then
-        echo "$REPO_ROOT/tests/support/$name/target/debug/$name"
-    else
-        find /run/media/smlblr/ -name "$name" -type f -executable 2>/dev/null | head -1
-    fi
+    local name="$1" dir="${LINUXXY_TARGET_DIR:?run through tests/e2e/run.sh}"
+    for candidate in "$dir/debug/$name" "$dir/debug/examples/$name"; do
+        if [[ -x "$candidate" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    echo "lib.sh: $name not found under $dir/debug" >&2
+    return 1
 }
 
 APP_BIN="$(find_bin linuxxy)"

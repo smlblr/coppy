@@ -181,6 +181,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         "verify_blobs" => {
+            // An empty check proves nothing: the caller names how many blobs must exist.
+            let min_blobs: usize = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(1);
             let store = Store::open_in_shared(&data_dir)?;
             let items = store.load_items(false)?;
             let blobs_dir = data_dir.join("blobs");
@@ -226,6 +228,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         std::process::exit(1);
                     }
                 }
+            }
+            if blob_count < min_blobs {
+                eprintln!("Only {blob_count} blob files found, expected at least {min_blobs}");
+                std::process::exit(1);
             }
             println!("OK: {blob_count} blobs verified successfully");
         }

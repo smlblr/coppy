@@ -14,7 +14,7 @@ use linuxxy_desktop::BridgeState;
 use linuxxy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use zbus::interface;
 
-use crate::application::{LinuxxyApp, PauseKind, is_gnome_session};
+use crate::application::{LinuxxyApp, PauseKind, is_gnome, pause_kind};
 use crate::capture_settings::CaptureSettingsReader;
 use crate::settings;
 
@@ -195,18 +195,65 @@ fn wait_for<F: FnMut() -> bool>(ctx: &glib::MainContext, timeout: Duration, mut 
 
 #[test]
 fn session_desktop_detection_handles_colon_separated_gnome() {
-    assert!(!is_gnome_session() || is_gnome_session());
+    assert!(is_gnome("GNOME"));
+    assert!(is_gnome("ubuntu:GNOME"));
+    assert!(is_gnome("GNOME:GNOME-Classic"));
+    assert!(is_gnome("gnome"));
+    assert!(!is_gnome("KDE"));
+    assert!(!is_gnome("X-Cinnamon"));
+    assert!(!is_gnome("GNOME-Classic"));
+    assert!(!is_gnome(""));
+}
 
-    let check = |val: &str| {
-        val.split(':')
-            .any(|part| part.eq_ignore_ascii_case("gnome"))
+#[test]
+fn a_full_database_pauses_as_disk_full() {
+    use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader, on_selection_changed};
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::rules::{Selection, SelectionEvent};
+    use linuxxy_core::store::{History, HistorySettings};
+
+    struct Big;
+    impl SelectionReader for Big {
+        fn read(&mut self, _serial: u64, _mime: &str) -> Result<Vec<u8>, ReadError> {
+            Ok(vec![b'x'; 64 * 1024])
+        }
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let settings = HistorySettings {
+        history_size: 200,
+        sort_by: SortBy::LastCopiedAt,
+        pin_to: PinTo::Top,
     };
-    assert!(check("GNOME"));
-    assert!(check("ubuntu:GNOME"));
-    assert!(check("GNOME:GNOME-Classic"));
-    assert!(!check("KDE"));
-    assert!(!check("X-Cinnamon"));
-    assert!(!check(""));
+    let mut history = History::open(temp.path(), SystemClock, settings).unwrap();
+    let conn = history.store().connection();
+    let pages: i64 = conn
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    conn.execute_batch(&format!("PRAGMA max_page_count = {pages}"))
+        .unwrap();
+
+    let reader = CaptureSettingsReader::new(memory_settings());
+    let event = SelectionEvent {
+        serial: 1,
+        selection: Selection::Clipboard,
+        mime_types: vec!["text/plain".into()],
+        app_id: String::new(),
+        wm_class: String::new(),
+        from_linuxxy: false,
+    };
+    let (outcome, _) = on_selection_changed(
+        &event,
+        &reader.snapshot_and_consume_ignore_next(),
+        &mut Big,
+        &mut history,
+        &SystemClock,
+    );
+    match outcome {
+        CaptureOutcome::Paused(err) => assert_eq!(pause_kind(&err), PauseKind::DiskFull),
+        other => panic!("expected Paused, got {other:?}"),
+    }
 }
 
 #[test]

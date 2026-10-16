@@ -13,6 +13,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 # Build before the harness: compiling inside it wastes the readiness window (TASK-0.3.1).
 cargo build -p linuxxy
+LINUXXY_TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
+export LINUXXY_TARGET_DIR
 
 OUT="$(mktemp -d -t linuxxy-check-bridge.XXXXXX)"
 
@@ -20,7 +22,7 @@ cat >"$OUT/inner.sh" <<'INNER'
 set -euo pipefail
 
 OUT="$1"
-APP_BIN="$LINUXXY_REPO_ROOT/target/debug/linuxxy"
+APP_BIN="$LINUXXY_TARGET_DIR/debug/linuxxy"
 BRIDGE_DEST="io.github.smlblr.Linuxxy.GnomeBridge"
 APP_PID=""
 SQUATTER_PID=""

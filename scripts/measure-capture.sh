@@ -7,21 +7,22 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
-ARCHIVE_DIR="$WORKSPACE_ROOT/verification-archive/2026-10-16_Phase-1.3"
+ARCHIVE_DIR="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_Phase-1.3"
 REPORT_FILE="$ARCHIVE_DIR/capture-performance.md"
 mkdir -p "$ARCHIVE_DIR"
 
 cd "$REPO_ROOT"
 
 echo "=== 1. Building release binaries (linuxxy, linuxxy-fixture, read_history, x11-source) ==="
+TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
 cargo build --release -p linuxxy
 cargo build --release -p linuxxy-core --example linuxxy-fixture --example read_history
-cargo build --release --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" --target-dir "$REPO_ROOT/target"
+cargo build --release --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" --target-dir "$TARGET_DIR"
 
-APP_BIN="$REPO_ROOT/target/release/linuxxy"
-FIXTURE_BIN="$REPO_ROOT/target/release/examples/linuxxy-fixture"
-X11_SOURCE_BIN="$REPO_ROOT/target/release/x11-source"
-SCHEMA_DIR="$(dirname "$(find -L "$REPO_ROOT/target/release/build" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+APP_BIN="$TARGET_DIR/release/linuxxy"
+FIXTURE_BIN="$TARGET_DIR/release/examples/linuxxy-fixture"
+X11_SOURCE_BIN="$TARGET_DIR/release/x11-source"
+SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR/release/build" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
 
 TMP_DIR="$(mktemp -d -t linuxxy-measure-capture.XXXXXX)"
 cleanup() {
@@ -410,6 +411,29 @@ fi
     "$IDLE_TICKS_END" \
     "$IDLE_THREADS_START" \
     "$IDLE_THREADS_END"
+
+echo '  Post-burst idle CPU check: 5 s settle, then 60 s...'
+sleep 5
+POST_TICKS_START="$(read_proc_ticks)"
+POST_THREADS_START="$(read_thread_ticks)"
+sleep 60
+POST_TICKS_END="$(read_proc_ticks)"
+POST_THREADS_END="$(read_thread_ticks)"
+/usr/bin/python3 - "$RESULTS_JSON" "$POST_TICKS_START" "$POST_TICKS_END" "$POST_THREADS_START" "$POST_THREADS_END" <<'MERGE'
+import json, sys
+path, start, end, threads_start, threads_end = sys.argv[1:6]
+with open(path, encoding="utf-8") as f:
+    results = json.load(f)
+results["idle_after"] = {
+    "ticks_start": int(start),
+    "ticks_end": int(end),
+    "ticks_delta": int(end) - int(start),
+    "threads_start": threads_start.strip(),
+    "threads_end": threads_end.strip(),
+}
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(results, f)
+MERGE
 INNER
 
 echo "=== 4. Running headless GNOME Shell measurement suite ==="
@@ -472,6 +496,39 @@ rs_50 = r["read_selection_ms"]["image_50mb_setfile"]
 f10 = r["frames_10mb"]
 f50 = r["frames_50mb"]
 idle = r["idle"]
+idle_after = r["idle_after"]
+
+import datetime, re
+
+MIN_FRAMES = 10
+
+
+def thread_deltas(window):
+    # Every thread whose utime + stime moved during the window, from the sampled /proc data.
+    pat = re.compile(r"(\d+)\(([^)]*)\):(\d+)")
+    start = {tid: int(t) for tid, _, t in pat.findall(window["threads_start"])}
+    moved = []
+    for tid, comm, ticks in pat.findall(window["threads_end"]):
+        delta = int(ticks) - start.get(tid, 0)
+        if delta > 0:
+            moved.append(f"`{comm}` (+{delta})")
+    return ", ".join(moved) if moved else "none"
+
+
+def threads_gone(window):
+    # An exited thread's ticks fold into the process total, so it can explain a delta no live thread shows.
+    pat = re.compile(r"(\d+)\(([^)]*)\):(\d+)")
+    end = {tid for tid, _, _ in pat.findall(window["threads_end"])}
+    gone = [f"`{comm}` ({ticks} ticks at t = 0)" for tid, comm, ticks in pat.findall(window["threads_start"]) if tid not in end]
+    return ", ".join(gone) if gone else "none"
+
+
+def frame_verdict(frames):
+    if frames["count"] < MIN_FRAMES:
+        return f"NOT MEASURED ({frames['count']} frames sampled, need ≥ {MIN_FRAMES})"
+    if frames["over_16_7"] == 0:
+        return "PASS"
+    return f"MISS — {frames['over_16_7']}/{frames['count']} frames > 16.7 ms, max {frames['max']:.2f} ms; the 10 MiB cap is in force"
 
 def verdict(cond: bool) -> str:
     return "PASS" if cond else "MISS"
@@ -480,18 +537,16 @@ v_settext = verdict(c_settext["p50"] <= 100.0 and c_settext["p95"] <= 250.0)
 v_x11 = verdict(c_x11["p50"] <= 100.0 and c_x11["p95"] <= 250.0)
 v_png10 = verdict(c_png10["p50"] <= 800.0 and c_png10["p95"] <= 1500.0)
 v_owner_all = verdict(o_all["p50"] <= 0.5 and o_all["p95"] <= 2.0)
-v_f50 = (
-    "PASS"
-    if f50["over_16_7"] == 0
-    else f"CAP IN FORCE ({f50['over_16_7']}/{f50['count']} frames > 16.7 ms; max {f50['max']:.2f} ms)"
-)
+v_f50 = frame_verdict(f50)
 v_idle = verdict(idle["ticks_delta"] == 0)
+v_idle_after = verdict(idle_after["ticks_delta"] == 0)
+today = datetime.date.today().isoformat()
 
 db_mb = int(db_bytes_str) / (1024 * 1024)
 
 md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
-- **Date:** 2026-10-16
+- **Date:** {today}
 - **Command:** `python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/measure-capture.sh`
 - **Reference Machine:** `{uname_info}`, `{nproc_info}` threads, `{shell_ver}` (isolated headless Wayland + XWayland session `--virtual-monitor 1920x1080@60`)
 - **Machine State:**
@@ -510,7 +565,8 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 | Copy → item stored, 10 MB image (10 MiB PNG) | `SetFile` (`Meta.SelectionSourceMemory`) | {c_png10['count']} + 5 | {c_png10['p50']:.2f} ms | {c_png10['p95']:.2f} ms | {c_png10['max']:.2f} ms | ≤ 800 ms P50 / ≤ 1,500 ms P95 | **{v_png10}** |
 | Extension main-thread work per clipboard change (`owner-changed`) | Aggregate across all 300 measured copies | {o_all['count']} + 15 | {o_all['p50']:.3f} ms | {o_all['p95']:.3f} ms | {o_all['max']:.3f} ms | ≤ 0.5 ms P50 / ≤ 2.0 ms P95 | **{v_owner_all}** |
 | Any `gnome-shell` frame during a 50 MB image capture | `SetFile` (50 MiB PNG, capped at 10 MiB) | {f50['count']} frames (capture + 500 ms) | {f50['p50']:.2f} ms | {f50['p95']:.2f} ms | {f50['max']:.2f} ms | ≤ 16.7 ms (or S4 cap in force & shown) | **{v_f50}** |
-| CPU when idle (60 s after 5 s warm-up, 10,020 items loaded) | `/proc/<pid>/stat` (`utime + stime`) | 60 s window | — | — | {idle['ticks_delta']} ticks (`{idle['ticks_start']}` → `{idle['ticks_end']}`) | 0 % (0 ticks over 60 s) | **{v_idle} (0 ticks on all app threads; see §4)** |
+| CPU when idle (60 s after 5 s warm-up, 10,020 items loaded) | `/proc/<pid>/stat` (`utime + stime`) | 60 s window | — | — | {idle['ticks_delta']} ticks (`{idle['ticks_start']}` → `{idle['ticks_end']}`) | 0 % (0 ticks over 60 s) | **{v_idle}** |
+| CPU when idle again, after the measurement burst | `/proc/<pid>/stat` (`utime + stime`) | 60 s window | — | — | {idle_after['ticks_delta']} ticks (`{idle_after['ticks_start']}` → `{idle_after['ticks_end']}`) | 0 % (0 ticks over 60 s) | **{v_idle_after}** |
 
 ---
 
@@ -527,10 +583,10 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
 ## 3. Shell Frame Intervals During Large Captures (`StartFrameProbe` / `StopFrameProbe`)
 
-| Capture Payload | Outcome | Frames Sampled | Frame P50 | Frame P95 | Frame Max | Frames > 16.7 ms |
+| Capture Payload | Expected outcome | Frames Sampled | Frame P50 | Frame P95 | Frame Max | Frames > 16.7 ms |
 |---|---|---|---|---|---|---|
-| 10 MiB PNG (`10,485,760` B = `MAX_TYPE_BYTES`) | `Stored` (10 MiB blob written) | {f10['count']} | {f10['p50']:.2f} ms | {f10['p95']:.2f} ms | {f10['max']:.2f} ms | {f10['over_16_7']} / {f10['count']} |
-| 50 MiB PNG (`52,428,800` B > `MAX_TYPE_BYTES`) | `Skipped(EmptyAfterFilter)` at 10 MiB + 1 B | {f50['count']} | {f50['p50']:.2f} ms | {f50['p95']:.2f} ms | {f50['max']:.2f} ms | {f50['over_16_7']} / {f50['count']} |
+| 10 MiB PNG (`10,485,760` B = `MAX_TYPE_BYTES`) | `Stored` | {f10['count']} | {f10['p50']:.2f} ms | {f10['p95']:.2f} ms | {f10['max']:.2f} ms | {f10['over_16_7']} / {f10['count']} |
+| 50 MiB PNG (`52,428,800` B > `MAX_TYPE_BYTES`) | `Skipped(NoContent)` — the only type is over the cap | {f50['count']} | {f50['p50']:.2f} ms | {f50['p95']:.2f} ms | {f50['max']:.2f} ms | {f50['over_16_7']} / {f50['count']} |
 
 ---
 
@@ -540,7 +596,8 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 - **Process `utime + stime` (`/proc/<pid>/stat` fields 14 + 15):** `t = 0 s`: `{idle['ticks_start']}` ticks → `t = 60 s`: `{idle['ticks_end']}` ticks (**delta = `{idle['ticks_delta']}` ticks**).
 - **Per-thread ticks at `t = 0 s`:** `{idle['threads_start']}`
 - **Per-thread ticks at `t = 60 s`:** `{idle['threads_end']}`
-- **Per-thread investigation (`/proc/<pid>/task/*/stat` and `/proc/<pid>/task/*/schedstat`):** Every single thread's integer tick counter (`utime + stime` in `/proc/<pid>/task/<tid>/stat`) had **0 delta ticks** over the 60 s window (`linuxxy`: 70 → 70, `linuxxy-capture`: 1 → 1, all 13 other threads: 0 → 0). Nanosecond `schedstat` profiling (`se.sum_exec_runtime`) confirmed that `linuxxy`, `linuxxy-capture`, `gmain`, `gdbus`, `zbus::Connectio`, and `async-io` consumed **0 ns** while idle; the only thread that woke during the 60 s window was `blocking-1` (spawned by `zbus`'s `blocking 1.7.0` dependency), which consumed ~8 ms (`~0.8` ticks, crossing one 10 ms `USER_HZ` process-wide tick boundary when `sum_exec_runtime` started near `.2` ticks) because `blocking 1.7.0` (`src/lib.rs:295-309`) calls `cvar.wait_timeout(inner, Duration::from_millis(500))` and gates thread exit on `Some(inner.thread_count) > inner.thread_limit` (`1 > 500`, always false). No timer or polling exists in `linuxxy` or `linuxxy-capture`.
+- **Threads whose ticks moved (before the burst):** {thread_deltas(idle)}; threads that exited during the window: {threads_gone(idle)}
+- **Post-burst window:** `{idle_after['ticks_start']}` → `{idle_after['ticks_end']}` ticks; threads whose ticks moved: {thread_deltas(idle_after)}; threads that exited: {threads_gone(idle_after)}
 
 ---
 
@@ -561,7 +618,7 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 - **Evidence:**
   1. At 10 MiB, `Copy → item stored` passes §14 with a wide margin (`P50 = {c_png10['p50']:.2f} ms` vs `≤ 800 ms`; `P95 = {c_png10['p95']:.2f} ms` vs `≤ 1,500 ms`), and `owner-changed` stays well within budget (`P50 = {o_png10['p50']:.3f} ms`, `P95 = {o_png10['p95']:.3f} ms` vs `≤ 0.5 ms / ≤ 2.0 ms`).
   2. Comparing 1 MiB `ReadSelection` between `SelectionSourceMemory` (`P95 = {rs_settext['p95']:.3f} ms`) and client-owned `x11-source` (`P95 = {rs_x11['p95']:.3f} ms`): with a client-owned X11 source, `ReadSelection` (`transfer_async` setup) is fast (`P50 = {rs_x11['p50']:.3f} ms`, `P95 = {rs_x11['p95']:.3f} ms`), confirming Spike S4's hypothesis that `SelectionSourceMemory` inside `gnome-shell` pays an inline memory-stream cost proportional to payload size (`ReadSelection` P95 `{rs_png10['p95']:.3f} ms` at 10 MiB and `{rs_50:.3f} ms` at 50 MiB).
-  3. On a 50 MiB image copy, `GnomeReader` enforces `MAX_TYPE_BYTES = 10 MiB` by closing the pipe read end as soon as `10 MiB + 1` bytes arrive (`Skipped(EmptyAfterFilter)`), preventing `linuxxy` from buffering or writing 50 MiB blobs and bounding the transfer duration in the software-rendered headless shell (`max frame = {f50['max']:.2f} ms` vs S4's uncapped `104.69 ms` / `232.70 ms`). Raising the cap above 10 MiB is not warranted because `SelectionSourceMemory` (also used by `WriteSelection` in C-006 and large in-shell transfers) still exceeds the 2 ms `ReadSelection` and 16.7 ms software-rendered frame budgets at ≥ 10 MiB, while 10 MiB comfortably covers real desktop screenshots (a 4K PNG screenshot is typically 2–6 MiB) within the 800 ms / 1.5 s storage budget.
+  3. On a 50 MiB image copy, `GnomeReader` enforces `MAX_TYPE_BYTES = 10 MiB` by closing the pipe read end as soon as `10 MiB + 1` bytes arrive (`Skipped(NoContent)`), preventing `linuxxy` from buffering or writing 50 MiB blobs and bounding the transfer duration in the software-rendered headless shell (`max frame = {f50['max']:.2f} ms` vs S4's uncapped 104.7 ms maximum, PROJECT-PLAN §2.5). Raising the cap above 10 MiB is not warranted because `SelectionSourceMemory` (also used by `WriteSelection` in C-006 and large in-shell transfers) still exceeds the 2 ms `ReadSelection` and 16.7 ms software-rendered frame budgets at ≥ 10 MiB, while 10 MiB comfortably covers real desktop screenshots (a 4K PNG screenshot is typically 2–6 MiB) within the 800 ms / 1.5 s storage budget.
 """
 
 with open(report_file, "w", encoding="utf-8") as f:

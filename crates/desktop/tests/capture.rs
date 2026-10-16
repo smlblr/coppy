@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use linuxxy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, Stale};
 use linuxxy_core::content::Group;
@@ -12,7 +12,8 @@ use linuxxy_core::order::{PinTo, SortBy};
 use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent, SkipReason};
 use linuxxy_core::store::{HistorySettings, Store};
 use linuxxy_desktop::gnome::capture::{
-    DrainOutcome, READ_STALL, drain_pipe, start_capture_worker, subscribe_selection_changed,
+    DrainError, DrainOutcome, READ_STALL, drain_pipe, start_capture_worker,
+    subscribe_selection_changed,
 };
 use linuxxy_desktop::gnome::{self, BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use zbus::interface;
@@ -297,6 +298,7 @@ fn text_event_stores_row() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -313,7 +315,7 @@ fn text_event_stores_row() {
         let (outcome, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
@@ -357,6 +359,7 @@ fn two_type_event_reads_in_order_and_stores_both() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -373,7 +376,7 @@ fn two_type_event_reads_in_order_and_stores_both() {
         let (outcome, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let calls = state.lock().unwrap().calls.clone();
@@ -420,6 +423,7 @@ fn stale_on_first_read_aborts_silently_and_continues_with_next() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -447,7 +451,7 @@ fn stale_on_first_read_aborts_silently_and_continues_with_next() {
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
@@ -490,6 +494,7 @@ fn non_stale_dbus_error_on_html_stores_without_html() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -505,7 +510,7 @@ fn non_stale_dbus_error_on_html_stores_without_html() {
         let (outcome, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
@@ -537,7 +542,14 @@ fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
         }
     });
 
-    let outcome = drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL).unwrap();
+    let outcome = drain_pipe(
+        read_end,
+        MAX_TYPE_BYTES,
+        READ_STALL,
+        Instant::now() + Duration::from_secs(30),
+        None,
+    )
+    .unwrap();
     writer_handle.join().unwrap();
     match outcome {
         DrainOutcome::OverCap(bytes) => {
@@ -575,6 +587,7 @@ fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -591,7 +604,7 @@ fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
         let (outcome, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
@@ -621,6 +634,7 @@ fn fake_that_never_closes_fd_times_out() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -659,7 +673,7 @@ fn fake_that_never_closes_fd_times_out() {
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
     });
 }
@@ -753,6 +767,7 @@ fn lower_serial_after_higher_serial_is_processed() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -780,7 +795,7 @@ fn lower_serial_after_higher_serial_is_processed() {
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
         assert!(matches!(outcome2, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
@@ -808,6 +823,7 @@ fn newer_event_queued_during_read_aborts_older() {
             history_settings(),
             client_conn,
             trusted_name,
+            None,
         )
         .unwrap();
 
@@ -837,7 +853,139 @@ fn newer_event_queued_during_read_aborts_older() {
         assert!(matches!(first_outcome, CaptureOutcome::Aborted(Stale)));
         assert!(matches!(second_outcome, CaptureOutcome::Stored { .. }));
 
-        worker.stop();
+        worker.stop_and_join();
         drop(server_conn);
     });
+}
+
+fn text_event(serial: u64) -> SelectionEvent {
+    SelectionEvent {
+        serial,
+        selection: Selection::Clipboard,
+        mime_types: vec!["text/plain".into()],
+        app_id: "app".into(),
+        wm_class: "app".into(),
+        from_linuxxy: false,
+    }
+}
+
+#[test]
+fn newer_event_aborts_a_single_read_already_in_flight() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::NeverCloseFd)));
+    state.lock().unwrap().behavior_map.insert(
+        (2, "text/plain".into()),
+        ReadBehavior::Bytes(b"newer".to_vec()),
+    );
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+            None,
+        )
+        .unwrap();
+
+        worker
+            .send_blocking(text_event(1), default_settings())
+            .unwrap();
+        // Wait until serial 1's read is in flight before queueing serial 2.
+        for _ in 0..200 {
+            if !state.lock().unwrap().calls.is_empty() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(state.lock().unwrap().calls.len(), 1);
+        let start = Instant::now();
+        worker
+            .send_blocking(text_event(2), default_settings())
+            .unwrap();
+
+        let (first, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(first, CaptureOutcome::Aborted(Stale)));
+        assert!(
+            start.elapsed() < READ_STALL / 2,
+            "the abort waited for the stall timeout"
+        );
+        let (second, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(second, CaptureOutcome::Stored { .. }));
+
+        worker.stop_and_join();
+        drop(server_conn);
+    });
+}
+
+#[test]
+fn stop_returns_at_once_while_a_read_hangs() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::NeverCloseFd)));
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let (worker, _outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+            None,
+        )
+        .unwrap();
+
+        worker
+            .send_blocking(text_event(1), default_settings())
+            .unwrap();
+        for _ in 0..200 {
+            if !state.lock().unwrap().calls.is_empty() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        let start = Instant::now();
+        let stopped = worker.stop();
+        assert!(
+            start.elapsed() < Duration::from_millis(50),
+            "stop blocked the caller"
+        );
+        stopped.join();
+        assert!(
+            start.elapsed() < READ_STALL / 2,
+            "the hung read was not aborted"
+        );
+        drop(server_conn);
+    });
+}
+
+#[test]
+fn a_trickling_source_is_cut_at_the_deadline() {
+    let (read_end, write_end) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC).unwrap();
+    let writer = thread::spawn(move || {
+        for _ in 0..40 {
+            if rustix::io::write(&write_end, b"x").is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let start = Instant::now();
+    let outcome = drain_pipe(
+        read_end,
+        MAX_TYPE_BYTES,
+        Duration::from_millis(200),
+        start + Duration::from_millis(500),
+        None,
+    );
+    let elapsed = start.elapsed();
+    assert_eq!(outcome, Err(DrainError::Timeout));
+    assert!(elapsed >= Duration::from_millis(500) && elapsed < Duration::from_millis(800));
+    writer.join().unwrap();
 }

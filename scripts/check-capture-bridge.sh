@@ -31,6 +31,20 @@ cleanup_inner() {
 }
 trap cleanup_inner EXIT INT TERM
 
+wait_reader() {
+    local pid=\"\$1\"
+    for _ in \$(seq 1 100); do
+        if ! kill -0 \"\$pid\" 2>/dev/null; then
+            wait \"\$pid\"
+            return
+        fi
+        sleep 0.05
+    done
+    kill \"\$pid\" 2>/dev/null || true
+    echo 'reader did not see EOF within 5 s' >&2
+    return 1
+}
+
 TEST_SOURCE_DEST=\"io.github.smlblr.LinuxxyTestSource\"
 TEST_SOURCE_OBJ=\"/io/github/smlblr/LinuxxyTestSource\"
 TEST_SOURCE_IFACE=\"io.github.smlblr.LinuxxyTestSource1\"
@@ -54,8 +68,8 @@ line1=\$(head -n 1 \"\$SIGNALS_FILE\")
 s1=\$(echo \"\$line1\" | jq -r .serial)
 sel1=\$(echo \"\$line1\" | jq -r .selection)
 fl1=\$(echo \"\$line1\" | jq -r .fromLinuxxy)
-mime1=\$(echo \"\$line1\" | jq -r '.mimeTypes[0]')
-if [[ \"\$s1\" != \"1\" || \"\$sel1\" != \"clipboard\" || \"\$fl1\" != \"false\" || \"\$mime1\" != \"text/plain\" ]]; then
+mime1=\$(echo \"\$line1\" | jq -c '.mimeTypes')
+if [[ \"\$s1\" != \"1\" || \"\$sel1\" != \"clipboard\" || \"\$fl1\" != \"false\" || \"\$mime1\" != '[\"text/plain\"]' ]]; then
     echo \"Criterion 4a failed on first copy: \$line1\" >&2
     exit 1
 fi
@@ -99,7 +113,7 @@ cat \"\$FIFO_C\" > \"\$OUT_C\" &
 CAT_PID=\$!
 
 res_c=\$(gjs -m \"\$CLIENT_JS\" read 1 \"\$s4\" text/plain \"\$FIFO_C\")
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 
 if [[ \"\$res_c\" != 'OK written=0' ]]; then
     echo \"Criterion 4c failed: expected 'OK written=0', got '\$res_c'\" >&2
@@ -120,7 +134,7 @@ cat \"\$FIFO_D\" > \"\$OUT_D\" &
 CAT_PID=\$!
 
 res_d=\$(gjs -m \"\$CLIENT_JS\" read 1 1 text/plain \"\$FIFO_D\" || true)
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 
 if [[ \"\$res_d\" != *'io.github.smlblr.Linuxxy.Error.Stale'* ]]; then
     echo \"Criterion 4d failed: expected Error.Stale, got '\$res_d'\" >&2
@@ -146,7 +160,7 @@ cat \"\$FIFO_E\" > \"\$OUT_E\" &
 CAT_PID=\$!
 
 res_e=\$(gjs -m \"\$CLIENT_JS\" read 1 \"\$s5\" image/png \"\$FIFO_E\")
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 
 if [[ \"\$res_e\" != 'OK written=0' ]]; then
     echo \"Criterion 4e failed: expected 'OK written=0', got '\$res_e'\" >&2
@@ -165,7 +179,7 @@ mkfifo \"\$FIFO_F\"
 cat \"\$FIFO_F\" > /dev/null &
 CAT_PID=\$!
 res_f_foreign=\$(gjs -m \"\$CLIENT_JS\" read 0 \"\$s5\" image/png \"\$FIFO_F\" || true)
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 if [[ \"\$res_f_foreign\" != *'io.github.smlblr.Linuxxy.Error.AccessDenied'* ]]; then
     echo \"Criterion 4f failed: expected AccessDenied for foreign caller, got '\$res_f_foreign'\" >&2
     exit 1
@@ -176,9 +190,21 @@ mkfifo \"\$FIFO_F2\"
 cat \"\$FIFO_F2\" > /dev/null &
 CAT_PID=\$!
 res_f_owner=\$(gjs -m \"\$CLIENT_JS\" read 1 \"\$s5\" image/png \"\$FIFO_F2\" || true)
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 if [[ \"\$res_f_owner\" != 'OK written=0' ]]; then
     echo \"Criterion 4f failed: owner call failed: \$res_f_owner\" >&2
+    exit 1
+fi
+
+# The owner's process has exited and released the name: nobody may read now.
+FIFO_FG=\"\$TEST_DIR/pipe_fg\"
+mkfifo \"\$FIFO_FG\"
+cat \"\$FIFO_FG\" > /dev/null &
+CAT_PID=\$!
+res_f_gone=\$(gjs -m \"\$CLIENT_JS\" read 0 \"\$s5\" image/png \"\$FIFO_FG\" || true)
+wait_reader \"\$CAT_PID\"
+if [[ \"\$res_f_gone\" != *'io.github.smlblr.Linuxxy.Error.AccessDenied'* ]]; then
+    echo \"Criterion 4f failed: expected AccessDenied once the owner is gone, got '\$res_f_gone'\" >&2
     exit 1
 fi
 
@@ -200,7 +226,7 @@ mkfifo \"\$FIFO_F3\"
 cat \"\$FIFO_F3\" > \"\$OUT_F3\" &
 CAT_PID=\$!
 res_f_reenable=\$(gjs -m \"\$CLIENT_JS\" read 1 \"\$s6\" text/plain \"\$FIFO_F3\")
-wait \"\$CAT_PID\"
+wait_reader \"\$CAT_PID\"
 if [[ \"\$res_f_reenable\" != 'OK written=0' || \"\$(cat \"\$OUT_F3\")\" != 'after_reenable' ]]; then
     echo \"Criterion 4f failed: read after disable/enable failed: \$res_f_reenable\" >&2
     exit 1
@@ -219,14 +245,14 @@ mkfifo \"\$FIFO_G\"
 head -c 1048576 \"\$FIFO_G\" > /dev/null &
 HEAD_PID=\$!
 
-start_t=\$(date +%s)
+start_t=\$(date +%s%3N)
 res_g=\$(gjs -m \"\$CLIENT_JS\" read 1 \"\$s7\" image/png \"\$FIFO_G\" || true)
 wait \"\$HEAD_PID\" 2>/dev/null || true
-end_t=\$(date +%s)
+end_t=\$(date +%s%3N)
 
 duration=\$((end_t - start_t))
-if [[ \"\$duration\" -gt 5 ]]; then
-    echo \"Criterion 4g failed: call took \$duration seconds (> 5s)\" >&2
+if [[ \"\$duration\" -gt 5000 ]]; then
+    echo \"Criterion 4g failed: call took \$duration ms (> 5000 ms)\" >&2
     exit 1
 fi
 if [[ \"\$res_g\" != *'ERROR'* ]]; then
@@ -290,20 +316,22 @@ gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'timing_check' >/dev/null
 sleep 0.2
 
-FIFO=\"\$(mktemp -u)\"
+FIFO_DIR=\"\$(mktemp -d)\"
+trap 'rm -rf \"\$FIFO_DIR\"' EXIT
+FIFO=\"\$FIFO_DIR/fifo\"
 mkfifo \"\$FIFO\"
 cat \"\$FIFO\" > /dev/null &
 CAT_PID=\$!
 gjs -m \"\$CLIENT_JS\" read 1 1 text/plain \"\$FIFO\" >/dev/null
+for _ in \$(seq 1 100); do kill -0 \"\$CAT_PID\" 2>/dev/null || break; sleep 0.05; done
+if kill -0 \"\$CAT_PID\" 2>/dev/null; then echo 'reader did not see EOF within 5 s' >&2; exit 1; fi
 wait \"\$CAT_PID\"
 "
 
-if ! grep -q "linuxxy: timing owner-changed serial=" "$TIMING_LOG"; then
-    echo "Criterion 6 failed: 'linuxxy: timing owner-changed' missing from timing log ($TIMING_LOG)" >&2
-    exit 1
-fi
-if ! grep -q "linuxxy: timing ReadSelection serial=" "$TIMING_LOG"; then
-    echo "Criterion 6 failed: 'linuxxy: timing ReadSelection' missing from timing log ($TIMING_LOG)" >&2
+owner_lines="$(grep -c "linuxxy: timing owner-changed serial=" "$TIMING_LOG" || true)"
+read_lines="$(grep -c "linuxxy: timing ReadSelection serial=" "$TIMING_LOG" || true)"
+if [[ "$owner_lines" -ne 1 || "$read_lines" -ne 1 ]]; then
+    echo "Criterion 6 failed: expected 1 owner-changed and 1 ReadSelection timing line, got $owner_lines and $read_lines ($TIMING_LOG)" >&2
     exit 1
 fi
 echo "  Criterion 6: OK"

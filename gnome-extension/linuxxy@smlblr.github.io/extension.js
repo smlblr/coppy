@@ -13,6 +13,7 @@ import {
     OBJECT_PATH,
     PROTOCOL_VERSION,
     STALE_ERROR,
+    TRANSFER_TIMEOUT_SECONDS,
     SerialCounter,
     callerAllowed,
     fromLinuxxy,
@@ -25,6 +26,7 @@ export default class LinuxxyExtension extends Extension {
         this._debugTiming = GLib.getenv('LINUXXY_DEBUG_TIMING') === '1';
         this._appOwner = null;
         this._appAlive = false;
+        this._transfers = new Set();
 
         this._impl = {
             get ProtocolVersion() {
@@ -86,6 +88,8 @@ export default class LinuxxyExtension extends Extension {
         this._appOwner = null;
         this._appAlive = false;
 
+        this._cancelTransfers();
+        this._transfers = null;
         this._serial?.reset();
 
         if (this._nameId) {
@@ -111,6 +115,8 @@ export default class LinuxxyExtension extends Extension {
             return;
 
         const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        // A read of the previous owner can only answer stale bytes from now on.
+        this._cancelTransfers();
         const serial = this._serial.next();
         const mimeTypes = source ? Array.from(this._selection.get_mimetypes(type) || []) : [];
         const isFromLinuxxy = fromLinuxxy(mimeTypes);
@@ -192,14 +198,33 @@ export default class LinuxxyExtension extends Extension {
             return;
         }
 
+        // One transfer in flight, each bounded in time: a source that never answers must not
+        // pin fds and invocations in the shell (Phase-1.3 security review, finding 2).
+        this._cancelTransfers();
         const stream = GioUnix.OutputStream.new(rawFd, true);
+        const transfer = {cancellable: new Gio.Cancellable(), timeoutId: 0};
+        transfer.timeoutId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT,
+            TRANSFER_TIMEOUT_SECONDS,
+            () => {
+                transfer.timeoutId = 0;
+                transfer.cancellable.cancel();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+        this._transfers.add(transfer);
         this._selection.transfer_async(
             Meta.SelectionType.SELECTION_CLIPBOARD,
             mimeType,
             -1,
             stream,
-            null,
+            transfer.cancellable,
             (sel, res) => {
+                this._transfers?.delete(transfer);
+                if (transfer.timeoutId) {
+                    GLib.source_remove(transfer.timeoutId);
+                    transfer.timeoutId = 0;
+                }
                 try {
                     sel.transfer_finish(res);
                     stream.close(null);
@@ -218,6 +243,11 @@ export default class LinuxxyExtension extends Extension {
             const dt = GLib.get_monotonic_time() - t0;
             console.log(`linuxxy: timing ReadSelection serial=${serial} us=${dt}`);
         }
+    }
+
+    _cancelTransfers() {
+        for (const transfer of this._transfers ?? [])
+            transfer.cancellable.cancel();
     }
 
     _closeFdSilently(fdList, _fdIndex) {
