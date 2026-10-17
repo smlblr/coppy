@@ -23,6 +23,9 @@ use crate::clock::Clock;
 /// The database file name inside the data directory (PROJECT-PLAN §4.1).
 pub const DB_FILENAME: &str = "history.sqlite3";
 
+/// How long a statement waits for another connection's lock before reporting busy.
+pub(crate) const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 const DIR_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;
 
@@ -109,7 +112,7 @@ impl Store {
         let created = !db_path.exists();
         prepare_db_file(&db_path)?;
         let connection = Connection::open(&db_path).map_err(|error| corrupt_or(&db_path, error))?;
-        connection.busy_timeout(std::time::Duration::from_secs(5))?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
         migrations::ensure_supported(&connection)
             .map_err(|error| as_corrupt_or(error, &db_path))?;
         configure(&connection).map_err(|error| as_corrupt_or(error, &db_path))?;
@@ -228,7 +231,7 @@ fn tighten(path: &Path) -> Result<(), StoreError> {
 }
 
 fn configure(connection: &Connection) -> Result<(), StoreError> {
-    connection.busy_timeout(std::time::Duration::from_secs(5))?;
+    connection.busy_timeout(BUSY_TIMEOUT)?;
     let current_mode: String = connection.query_row("PRAGMA journal_mode", [], |row| row.get(0))?;
     if !current_mode.eq_ignore_ascii_case("wal") {
         let mode: String =

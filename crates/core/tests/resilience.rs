@@ -584,11 +584,19 @@ fn clear_all_reports_busy_checkpoint_while_reader_holds_wal_and_done_once_releas
         .unwrap();
     assert_eq!(count, 1);
 
+    let started = std::time::Instant::now();
     let outcome = history.clear_all().unwrap();
     assert_eq!(
         outcome.checkpoint,
         Checkpoint::Busy,
         "active reader snapshot blocks TRUNCATE checkpoint"
+    );
+    // the busy checkpoint reports at once instead of waiting out the 5 s busy timeout
+    // (Phase-2.1 test review 7); 1 s is far from both 0 and 5 s
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "clear_all waited {:?} on a busy checkpoint",
+        started.elapsed()
     );
 
     // Release the reader snapshot and retry checkpoint(): now TRUNCATE succeeds and overwrites

@@ -250,12 +250,17 @@ impl History {
     /// [`Checkpoint::Busy`] when an active reader snapshots the WAL so the caller can retry once
     /// the reader finishes (TASK-1.1.4, TASK-2.1.5).
     pub fn checkpoint(&self) -> Result<Checkpoint, StoreError> {
-        let (busy, _wal, _checkpointed): (i64, i64, i64) =
-            self.store
-                .connection()
-                .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
-                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-                })?;
+        // TRUNCATE waits on the busy handler while a reader holds a snapshot: with the store's
+        // 5 s timeout a Clear stalled the writer for 5 s whenever the popup was reading. Busy is
+        // reported and retried, so the checkpoint never waits (Phase-2.1 test review 7).
+        let connection = self.store.connection();
+        connection.busy_timeout(std::time::Duration::ZERO)?;
+        let result: rusqlite::Result<(i64, i64, i64)> =
+            connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            });
+        connection.busy_timeout(super::BUSY_TIMEOUT)?;
+        let (busy, _wal, _checkpointed) = result?;
         if busy != 0 {
             Ok(Checkpoint::Busy)
         } else {
