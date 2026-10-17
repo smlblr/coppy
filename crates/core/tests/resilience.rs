@@ -767,3 +767,35 @@ fn lift_disk_limit(history: &History) {
         .pragma_update(None, "max_page_count", 1_073_741_823_i64)
         .unwrap();
 }
+
+// Phase-2.1 security review L1: a symlink planted at a blob's name is replaced, never followed —
+// its target keeps its bytes and its mode.
+#[test]
+fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let _history = open(&dir);
+    let victim = temp.path().join("victim.txt");
+    std::fs::write(&victim, b"not yours").unwrap();
+    std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let bytes = vec![b'v'; 300_000];
+    let hash = *blake3::hash(&bytes).as_bytes();
+    let blob = blobs::blob_path(&dir, &hash);
+    std::fs::create_dir_all(blob.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&victim, &blob).unwrap();
+
+    blobs::write_blob(&dir, &hash, &bytes).unwrap();
+
+    let meta = std::fs::symlink_metadata(&blob).unwrap();
+    assert!(
+        meta.file_type().is_file(),
+        "the link was replaced by the blob"
+    );
+    assert_eq!(std::fs::read(&blob).unwrap(), bytes);
+    assert_eq!(std::fs::read(&victim).unwrap(), b"not yours");
+    assert_eq!(
+        std::fs::metadata(&victim).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+}
