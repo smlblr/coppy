@@ -336,3 +336,23 @@ fn offer_debug_shows_sizes_not_uris() {
     let rendered = format!("{:?}", write_back_offer(&item, false));
     assert!(!rendered.contains("SECRET-PATH"), "{rendered}");
 }
+
+#[test]
+fn every_offer_source_variant_has_a_redacted_debug() {
+    let rendered = format!(
+        "{:?} {:?} {:?} {:?}",
+        OfferSource::Stored {
+            mime_type: "text/html".to_string()
+        },
+        OfferSource::Derived(b"SECRET-BYTES".to_vec()),
+        OfferSource::GnomeCopiedFilesFrom {
+            mime_type: "text/uri-list".to_string()
+        },
+        OfferSource::Marker,
+    );
+    assert_eq!(
+        rendered,
+        "Stored { mime_type: \"text/html\" } Derived { size: 12 } \
+         GnomeCopiedFilesFrom { mime_type: \"text/uri-list\" } Marker"
+    );
+}
