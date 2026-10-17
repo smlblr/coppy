@@ -14,6 +14,7 @@ pub mod order;
 pub mod richtext;
 pub mod rules;
 pub mod search;
+pub mod select;
 pub mod store;
 pub mod title;
 

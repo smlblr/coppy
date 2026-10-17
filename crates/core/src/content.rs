@@ -32,7 +32,7 @@ pub const LINUXXY_MARKER: &str = "application/x-linuxxy";
 
 /// The plain-text names in §4.3's preference order: the first offered is what the source is asked
 /// for, and every one of them is stored as [`TEXT_PLAIN_STORED`].
-const TEXT_PLAIN_NAMES: [&str; 5] = [
+pub(crate) const TEXT_PLAIN_NAMES: [&str; 5] = [
     "text/plain;charset=utf-8",
     "text/plain",
     "UTF8_STRING",
@@ -47,7 +47,7 @@ pub(crate) const HTML: &str = "text/html";
 pub(crate) const URI_LIST: &str = "text/uri-list";
 
 /// Names §4.3 re-creates on write-back, so they are dropped rather than stored (TASK-1.1.1).
-const FILES_WRITE_BACK_NAMES: [&str; 2] = [
+pub(crate) const FILES_WRITE_BACK_NAMES: [&str; 2] = [
     "x-special/gnome-copied-files",
     "application/x-kde-cutselection",
 ];

@@ -6,7 +6,10 @@ mod history;
 mod items;
 mod migrations;
 
-pub use history::{AddOutcome, ContentKinds, History, HistorySettings, PinOutcome, Summary};
+pub use history::{
+    AddOutcome, ContentKinds, Edit, EditOutcome, History, HistorySettings, PinOutcome, Reason,
+    Summary,
+};
 pub use items::{StoredContent, StoredItem};
 
 use std::fs::{self, DirBuilder, OpenOptions};

@@ -122,15 +122,24 @@ impl Store {
     /// The bytes of one content row: inline from `value`, otherwise from its blob file
     /// (TASK-1.1.2).
     pub fn read_content(&self, item_id: i64, mime_type: &str) -> Result<Vec<u8>, StoreError> {
-        let (hash, value) = self.connection.query_row(
-            "SELECT hash, value FROM contents WHERE item_id = ?1 AND mime_type = ?2",
-            params![item_id, mime_type],
-            |row| Ok((hash_from_row(row, 0)?, row.get::<_, Option<Vec<u8>>>(1)?)),
-        )?;
-        match value {
-            Some(bytes) => Ok(bytes),
-            None => blobs::read_blob(&self.dir, &hash),
-        }
+        read_content_conn(&self.connection, &self.dir, item_id, mime_type)
+    }
+}
+
+pub(crate) fn read_content_conn(
+    connection: &Connection,
+    dir: &Path,
+    item_id: i64,
+    mime_type: &str,
+) -> Result<Vec<u8>, StoreError> {
+    let (hash, value) = connection.query_row(
+        "SELECT hash, value FROM contents WHERE item_id = ?1 AND mime_type = ?2",
+        params![item_id, mime_type],
+        |row| Ok((hash_from_row(row, 0)?, row.get::<_, Option<Vec<u8>>>(1)?)),
+    )?;
+    match value {
+        Some(bytes) => Ok(bytes),
+        None => blobs::read_blob(dir, &hash),
     }
 }
 
@@ -253,6 +262,72 @@ pub(crate) fn pin_of(
             row.get(0)
         })
         .optional()?)
+}
+
+pub(crate) fn item_meta_and_contents(
+    connection: &Connection,
+    id: i64,
+) -> Result<Option<(String, bool, Vec<StoredContent>)>, StoreError> {
+    use rusqlite::OptionalExtension;
+    let Some((title, title_is_alias)): Option<(String, bool)> = connection
+        .query_row(
+            "SELECT title, title_is_alias FROM items WHERE id = ?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let mut contents = contents_of(connection, id)?;
+    for content in &mut contents {
+        content.value = None;
+    }
+    Ok(Some((title, title_is_alias, contents)))
+}
+
+pub(crate) fn update_title_and_alias(
+    connection: &Connection,
+    db_path: &Path,
+    id: i64,
+    title: &str,
+    title_is_alias: bool,
+) -> Result<(), StoreError> {
+    connection
+        .execute(
+            "UPDATE items SET title = ?1, title_is_alias = ?2 WHERE id = ?3",
+            params![title, title_is_alias, id],
+        )
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
+}
+
+pub(crate) fn replace_item_contents(
+    connection: &Connection,
+    db_path: &Path,
+    item_id: i64,
+    content: &Content,
+    prepared: ([u8; 32], bool),
+) -> Result<(), StoreError> {
+    connection
+        .execute("DELETE FROM contents WHERE item_id = ?1", [item_id])
+        .map_err(|error| write_error(db_path, error))?;
+    let (hash, inline) = prepared;
+    let stored: Option<&Vec<u8>> = inline.then_some(&content.bytes);
+    connection
+        .execute(
+            "INSERT INTO contents (item_id, mime_type, hash, size, value)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                item_id,
+                content.mime_type,
+                hash.as_slice(),
+                content.bytes.len() as i64,
+                stored,
+            ],
+        )
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
 }
 
 /// Clear: deletes every unpinned item, pins stay (TASK-1.1.4; §5.4).

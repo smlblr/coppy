@@ -89,6 +89,41 @@ impl std::fmt::Debug for Summary {
     }
 }
 
+#[derive(Default, Clone, PartialEq, Eq)]
+pub struct Edit {
+    pub alias: Option<String>,
+    pub letter: Option<String>,
+    pub content: Option<String>,
+}
+
+// §16.5: logs and panics must not carry clipboard contents or titles (TASK-2.1.4).
+impl std::fmt::Debug for Edit {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Edit")
+            .field("alias_len", &self.alias.as_ref().map(String::len))
+            .field("letter_len", &self.letter.as_ref().map(String::len))
+            .field("content_len", &self.content.as_ref().map(String::len))
+            .finish()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    NotFound,
+    ImageAlias,
+    ImageContent,
+    UnsupportedContent,
+    ParagraphTooLong,
+    Letter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditOutcome {
+    Saved,
+    Refused(Reason),
+}
+
 /// Maccy's history operations over an open store.
 pub struct History {
     store: Store,
@@ -565,6 +600,120 @@ impl History {
         Ok(ordered)
     }
 
+    /// Applies an item editor save (`alias`, `letter`, `content`) all-or-nothing in one
+    /// `IMMEDIATE` transaction (§5.11, §5.13 D18, D21; TASK-2.1.4).
+    pub fn edit(
+        &mut self,
+        id: i64,
+        edit: Edit,
+        show_special_symbols: bool,
+        image_label: &str,
+    ) -> Result<EditOutcome, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        let Some((current_title, current_is_alias, item_contents)) =
+            items::item_meta_and_contents(&transaction, id)?
+        else {
+            return Ok(EditOutcome::Refused(Reason::NotFound));
+        };
+
+        let is_image = item_contents
+            .iter()
+            .any(|c| c.mime_type.starts_with("image/"));
+        if is_image && edit.alias.is_some() {
+            return Ok(EditOutcome::Refused(Reason::ImageAlias));
+        }
+        if is_image && edit.content.is_some() {
+            return Ok(EditOutcome::Refused(Reason::ImageContent));
+        }
+
+        if edit.content.is_some() {
+            let has_editable_text = item_contents.iter().any(|c| {
+                c.mime_type == crate::content::TEXT_PLAIN_STORED
+                    || c.mime_type == crate::content::HTML
+                    || crate::content::RTF_NAMES.contains(&c.mime_type.as_str())
+            });
+            if !has_editable_text {
+                return Ok(EditOutcome::Refused(Reason::UnsupportedContent));
+            }
+            let existing_plain =
+                existing_plain_bytes(&transaction, self.store.dir(), id, &item_contents)?;
+            if existing_plain
+                .split(|&b| b == b'\n')
+                .any(|p| p.len() > 10_000)
+            {
+                return Ok(EditOutcome::Refused(Reason::ParagraphTooLong));
+            }
+        }
+
+        if let Some(ref letter) = edit.letter {
+            if !set_pin_letter_in_tx(&transaction, &db_path, &self.pin_alphabet, id, letter)? {
+                return Ok(EditOutcome::Refused(Reason::Letter));
+            }
+        }
+
+        let new_plain_content = if let Some(ref text) = edit.content {
+            let content = Content {
+                mime_type: crate::content::TEXT_PLAIN_STORED.to_string(),
+                bytes: text.as_bytes().to_vec(),
+            };
+            let prepared = items::prepare_contents(&self.store, std::slice::from_ref(&content))?;
+            items::replace_item_contents(&transaction, &db_path, id, &content, prepared[0])?;
+            Some(content)
+        } else {
+            None
+        };
+
+        match edit.alias {
+            Some(ref alias) if !alias.trim().is_empty() => {
+                let cut = cut_to_title_max_bytes(alias);
+                items::update_title_and_alias(&transaction, &db_path, id, &cut, true)?;
+            }
+            Some(_) => {
+                let source_contents = match new_plain_content {
+                    Some(ref c) => vec![c.clone()],
+                    None => {
+                        load_source_contents(&transaction, self.store.dir(), id, &item_contents)?
+                    }
+                };
+                let regenerated = title::generate(
+                    &source_contents,
+                    &current_title,
+                    show_special_symbols,
+                    image_label,
+                );
+                items::update_title_and_alias(&transaction, &db_path, id, &regenerated, false)?;
+            }
+            None => {
+                if let Some(ref c) = new_plain_content {
+                    if !current_is_alias {
+                        let regenerated = title::generate(
+                            std::slice::from_ref(c),
+                            &current_title,
+                            show_special_symbols,
+                            image_label,
+                        );
+                        items::update_title_and_alias(
+                            &transaction,
+                            &db_path,
+                            id,
+                            &regenerated,
+                            false,
+                        )?;
+                    }
+                }
+            }
+        }
+
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        if new_plain_content.is_some() {
+            self.store.remove_orphans()?;
+        }
+        Ok(EditOutcome::Saved)
+    }
+
     /// §5.5's start-up half: drop letters no item holds, duplicates and `""`; append held
     /// letters that are missing, in id order; write back only when something changed.
     fn repair_pin_order(&mut self) -> Result<(), StoreError> {
@@ -667,4 +816,69 @@ fn order_key(item: &StoredItem) -> OrderKey {
         last_copied_at: item.last_copied_at,
         number_of_copies: item.number_of_copies,
     }
+}
+
+fn existing_plain_bytes(
+    connection: &rusqlite::Connection,
+    dir: &Path,
+    id: i64,
+    item_contents: &[super::StoredContent],
+) -> Result<Vec<u8>, StoreError> {
+    if item_contents
+        .iter()
+        .any(|c| c.mime_type == crate::content::TEXT_PLAIN_STORED)
+    {
+        return items::read_content_conn(connection, dir, id, crate::content::TEXT_PLAIN_STORED);
+    }
+    if let Some(rtf) = item_contents
+        .iter()
+        .find(|c| crate::content::RTF_NAMES.contains(&c.mime_type.as_str()))
+    {
+        let raw = items::read_content_conn(connection, dir, id, &rtf.mime_type)?;
+        return Ok(crate::richtext::rtf_to_text(&raw).into_bytes());
+    }
+    if item_contents
+        .iter()
+        .any(|c| c.mime_type == crate::content::HTML)
+    {
+        let raw = items::read_content_conn(connection, dir, id, crate::content::HTML)?;
+        return Ok(crate::richtext::html_to_text(&raw).into_bytes());
+    }
+    Ok(Vec::new())
+}
+
+fn load_source_contents(
+    connection: &rusqlite::Connection,
+    dir: &Path,
+    id: i64,
+    item_contents: &[super::StoredContent],
+) -> Result<Vec<Content>, StoreError> {
+    let mut contents = Vec::with_capacity(item_contents.len());
+    for content in item_contents
+        .iter()
+        .filter(|c| title::is_source_type(&c.mime_type))
+    {
+        let bytes = items::read_content_conn(connection, dir, id, &content.mime_type)?;
+        contents.push(Content {
+            mime_type: content.mime_type.clone(),
+            bytes,
+        });
+    }
+    Ok(contents)
+}
+
+fn cut_to_title_max_bytes(text: &str) -> String {
+    if text.len() <= title::TITLE_MAX_BYTES {
+        return text.to_string();
+    }
+    let mut total_bytes = 0;
+    let mut out = String::with_capacity(title::TITLE_MAX_BYTES);
+    for g in unicode_segmentation::UnicodeSegmentation::graphemes(text, true) {
+        if total_bytes + g.len() > title::TITLE_MAX_BYTES {
+            break;
+        }
+        out.push_str(g);
+        total_bytes += g.len();
+    }
+    out
 }
