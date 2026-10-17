@@ -7,12 +7,22 @@ const FUSE_DISTANCE: usize = 100;
 const FUSE_THRESHOLD: f64 = 0.7;
 pub const FUZZY_TEXT_LIMIT: usize = 5_000;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Pattern {
     pub text: String,
     pub len: usize,
     pub mask: i64,
     pub alphabet: HashMap<String, i64>,
+}
+
+// The pattern is the user's query: `Debug` shows its length only (§16.5, Phase-2.1 security review L2).
+impl std::fmt::Debug for Pattern {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Pattern")
+            .field("len", &self.len)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,6 +96,16 @@ fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
         };
     }
 
+    // Past 64 graphemes `pattern.mask` is 0 (smart shift), so Bitap can never report a match and
+    // Swift scores 1.0; skipping the loop keeps a pasted 5,000-character query from costing
+    // seconds per keystroke (Phase-2.1 security review M2).
+    if pattern.len > 64 {
+        return FuseResult {
+            score: 1.0,
+            ranges: Vec::new(),
+        };
+    }
+
     let location = FUSE_LOCATION;
     let distance = FUSE_DISTANCE;
     let mut threshold = FUSE_THRESHOLD;
@@ -100,7 +120,10 @@ fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
         best_location = Some(i + pattern.len);
         index = index_of(&text, &graphemes, &pattern.text, best_location);
 
-        for slot in &mut match_mask_arr[i..i + pattern.len] {
+        // A byte match can start inside a text grapheme (a query opening with ZWJ), leaving fewer
+        // graphemes than the pattern has; clamp instead of panicking (Phase-2.1 security review M1).
+        let end = (i + pattern.len).min(text_length);
+        for slot in &mut match_mask_arr[i..end] {
             *slot = 1;
         }
     }

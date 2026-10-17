@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -48,7 +48,9 @@ pub fn write_blob(data_dir: &Path, hash: &[u8; 32], bytes: &[u8]) -> Result<(), 
     let hex = hex(hash);
     let fan_out = dir(data_dir).join(&hex[..2]);
     let path = fan_out.join(&hex);
-    if path.is_file() {
+    // `symlink_metadata`: a symlink planted at the blob's name is not "the existing blob" — the
+    // rename below replaces the link itself (Phase-2.1 security review L1).
+    if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_file()) {
         ensure_mode(&path, FILE_MODE).map_err(|source| write_err(&path, source))?;
         return Ok(());
     }
@@ -142,12 +144,27 @@ pub fn remove_orphans(connection: &Connection, data_dir: &Path) -> Result<(), St
     Ok(())
 }
 
+/// Changes the mode through an open descriptor of the very file that was inspected: a symlink is
+/// refused, and a path swapped between the check and the open is caught by its inode
+/// (Phase-2.1 security review L1).
 fn ensure_mode(path: &Path, mode: u32) -> std::io::Result<()> {
-    let current = fs::metadata(path)?.permissions().mode() & 0o777;
-    if current != mode {
-        fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
+    let link = fs::symlink_metadata(path)?;
+    if link.file_type().is_symlink() {
+        return Err(std::io::Error::other(
+            "refusing to change the mode through a symlink",
+        ));
     }
-    Ok(())
+    if link.permissions().mode() & 0o777 == mode {
+        return Ok(());
+    }
+    let file = File::open(path)?;
+    let opened = file.metadata()?;
+    if opened.dev() != link.dev() || opened.ino() != link.ino() {
+        return Err(std::io::Error::other(
+            "the path changed while its mode was repaired",
+        ));
+    }
+    file.set_permissions(fs::Permissions::from_mode(mode))
 }
 
 fn create_dir(path: &Path) -> Result<(), StoreError> {

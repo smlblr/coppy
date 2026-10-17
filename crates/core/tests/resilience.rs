@@ -513,7 +513,10 @@ fn blob_mode_and_fan_out_dir_mode_are_repaired_on_open_and_duplicate_write_blob(
     );
 }
 
+// A timing report, not a gate: it ran in the default suite and could flake under `bounded.py`'s
+// nice and parallelism limits (Phase-2.1 test review). Run with `-- --ignored`.
 #[test]
+#[ignore = "timing report; run with --ignored"]
 fn remove_orphans_mode_check_on_1000_blobs_is_fast() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().join("linuxxy");
@@ -525,6 +528,14 @@ fn remove_orphans_mode_check_on_1000_blobs_is_fast() {
         let bytes = format!("blob-seed-{id}").into_bytes();
         let hash = *blake3::hash(&bytes).as_bytes();
         blobs::write_blob(&dir, &hash, &bytes).unwrap();
+        if id % 2 == 0 {
+            // half the files need the repair, so the timing includes the chmod, not only the stat
+            std::fs::set_permissions(
+                blobs::blob_path(&dir, &hash),
+                std::fs::Permissions::from_mode(0o644),
+            )
+            .unwrap();
+        }
         conn.execute(
             "INSERT INTO items (id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias)
              VALUES (?1, 'app', ?1, ?1, 1, NULL, 't', 0)",
@@ -634,9 +645,14 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
             items[0].contents[0].value.as_deref(),
             Some(large_text.as_bytes())
         );
+
+        lift_disk_limit(&history);
+        let merged = history.add(text_item(&large_text, 3_000)).unwrap();
+        assert!(merged.merged);
     }
 
-    // 2. Count trim under disk-full
+    // 2. Count trim under disk-full: the insert fits, the trim's own DELETE fills the disk
+    // (Phase-2.1 test review: the old version failed in the insert and never reached the trim).
     {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().join("linuxxy");
@@ -653,17 +669,7 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
         .unwrap();
         history.add(text_item("keep-1", 1_000)).unwrap();
         history.add(text_item("keep-2", 2_000)).unwrap();
-
-        let pages: i64 = history
-            .store()
-            .connection()
-            .query_row("PRAGMA page_count", [], |r| r.get(0))
-            .unwrap();
-        history
-            .store()
-            .connection()
-            .pragma_update(None, "max_page_count", pages)
-            .unwrap();
+        fill_disk_on_delete(&history);
 
         match history.add(text_item(&"c".repeat(20_000), 3_000)) {
             Err(StoreError::Write { source, .. }) => {
@@ -679,9 +685,13 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
             .map(|s| s.title)
             .collect();
         assert_eq!(titles, vec!["keep-2", "keep-1"]);
+
+        lift_disk_limit(&history);
+        history.add(text_item("after", 4_000)).unwrap();
+        assert_eq!(history.summaries().unwrap().len(), 2);
     }
 
-    // 3. Byte trim under disk-full
+    // 3. Byte trim under disk-full, same technique.
     {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().join("linuxxy");
@@ -698,17 +708,7 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
         .unwrap();
         let first_text = "b".repeat(15_000);
         history.add(text_item(&first_text, 1_000)).unwrap();
-
-        let pages: i64 = history
-            .store()
-            .connection()
-            .query_row("PRAGMA page_count", [], |r| r.get(0))
-            .unwrap();
-        history
-            .store()
-            .connection()
-            .pragma_update(None, "max_page_count", pages)
-            .unwrap();
+        fill_disk_on_delete(&history);
 
         match history.add(text_item(&"n".repeat(20_000), 2_000)) {
             Err(StoreError::Write { source, .. }) => {
@@ -723,5 +723,39 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
             items[0].contents[0].value.as_deref(),
             Some(first_text.as_bytes())
         );
+
+        lift_disk_limit(&history);
+        history.add(text_item(&"a".repeat(20_000), 3_000)).unwrap();
+        let after = history.store().load_items(false).unwrap();
+        assert_eq!(after.len(), 1, "the byte trim ran once the disk had room");
     }
+}
+
+/// Lets the next insert fit (64 spare pages) but makes any DELETE on `items` write 1 MiB, so a
+/// trim inside `add` is what hits SQLITE_FULL (Phase-2.1 test review).
+fn fill_disk_on_delete(history: &History) {
+    let connection = history.store().connection();
+    connection
+        .execute_batch(
+            "CREATE TABLE pad (x BLOB);
+             CREATE TRIGGER pad_on_delete AFTER DELETE ON items
+             BEGIN INSERT INTO pad VALUES (zeroblob(1048576)); END;",
+        )
+        .unwrap();
+    let pages: i64 = connection
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    connection
+        .pragma_update(None, "max_page_count", pages + 64)
+        .unwrap();
+}
+
+fn lift_disk_limit(history: &History) {
+    let connection = history.store().connection();
+    connection
+        .execute_batch("DROP TRIGGER IF EXISTS pad_on_delete;")
+        .unwrap();
+    connection
+        .pragma_update(None, "max_page_count", 1_073_741_823_i64)
+        .unwrap();
 }

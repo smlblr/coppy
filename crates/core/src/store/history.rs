@@ -780,10 +780,17 @@ impl History {
             }
         }
 
+        // a content edit can grow the store past its budget like an add can; the edited item is
+        // kept, as an added one is (D22; Phase-2.1 security review L3)
+        let byte_trimmed = if new_plain_content.is_some() {
+            self.trim_bytes(&transaction, &db_path, Some(id))?
+        } else {
+            0
+        };
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
-        if new_plain_content.is_some() {
+        if new_plain_content.is_some() || byte_trimmed > 0 {
             self.store.remove_orphans()?;
         }
         Ok(EditOutcome::Saved)

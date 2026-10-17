@@ -90,11 +90,40 @@ pub fn action_for(
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum OfferSource {
-    Stored { mime_type: String },
+    Stored {
+        mime_type: String,
+    },
     Derived(Vec<u8>),
+    /// `x-special/gnome-copied-files` built by `gnome_copied_files` from the stored
+    /// `text/uri-list` when its bytes were not loaded (a blob, or an item read without values) —
+    /// never an empty list (Phase-2.1 security review L5).
+    GnomeCopiedFilesFrom {
+        mime_type: String,
+    },
     Marker,
+}
+
+// File URIs are clipboard contents: `Debug` shows sizes only (§16.5, Phase-2.1 security review L2).
+impl std::fmt::Debug for OfferSource {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Stored { mime_type } => formatter
+                .debug_struct("Stored")
+                .field("mime_type", mime_type)
+                .finish(),
+            Self::Derived(bytes) => formatter
+                .debug_struct("Derived")
+                .field("size", &bytes.len())
+                .finish(),
+            Self::GnomeCopiedFilesFrom { mime_type } => formatter
+                .debug_struct("GnomeCopiedFilesFrom")
+                .field("mime_type", mime_type)
+                .finish(),
+            Self::Marker => formatter.write_str("Marker"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,12 +182,13 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
                     mime_type: content.mime_type.clone(),
                 },
             );
-            let uri_bytes = content.value.as_deref().unwrap_or(&[]);
-            push_unique(
-                &mut entries,
-                FILES_WRITE_BACK_NAMES[0],
-                OfferSource::Derived(gnome_copied_files(uri_bytes)),
-            );
+            let copied_files = match content.value.as_deref() {
+                Some(uri_bytes) => OfferSource::Derived(gnome_copied_files(uri_bytes)),
+                None => OfferSource::GnomeCopiedFilesFrom {
+                    mime_type: content.mime_type.clone(),
+                },
+            };
+            push_unique(&mut entries, FILES_WRITE_BACK_NAMES[0], copied_files);
             push_unique(
                 &mut entries,
                 FILES_WRITE_BACK_NAMES[1],

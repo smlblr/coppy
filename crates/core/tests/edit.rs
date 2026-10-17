@@ -443,3 +443,80 @@ fn refusals_for_image_long_paragraph_unsupported_and_all_or_nothing_rollback() {
     assert!(dbg.contains("16"));
     assert!(dbg.contains("15"));
 }
+
+// Phase-2.1 test review 9: a `\r` before `\n` counts in its paragraph, so 9,999 bytes + `\r` is
+// editable and 10,000 bytes + `\r` is not.
+#[test]
+fn carriage_return_counts_toward_the_paragraph_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut history = History::open(dir.path(), FixedClock(1_000), default_settings()).unwrap();
+    let edit = Edit {
+        alias: None,
+        letter: None,
+        content: Some("new".to_string()),
+    };
+
+    let mut fits = vec![b'f'; 9_999];
+    fits.extend_from_slice(b"\r\nshort");
+    let fits_id = history
+        .add(new_item(vec![("text/plain;charset=utf-8", &fits)], "fits"))
+        .unwrap()
+        .id;
+    assert_eq!(
+        history.edit(fits_id, edit.clone(), false, "Image").unwrap(),
+        EditOutcome::Saved
+    );
+
+    let mut over = vec![b'o'; 10_000];
+    over.extend_from_slice(b"\r\nshort");
+    let over_id = history
+        .add(new_item(vec![("text/plain;charset=utf-8", &over)], "over"))
+        .unwrap()
+        .id;
+    assert_eq!(
+        history.edit(over_id, edit, false, "Image").unwrap(),
+        EditOutcome::Refused(Reason::ParagraphTooLong)
+    );
+}
+
+// Phase-2.1 security review L3: a content edit that grows the store past its budget trims the
+// oldest unpinned items, never the edited one.
+#[test]
+fn a_content_edit_over_budget_trims_other_items_and_keeps_the_edited_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut settings = default_settings();
+    settings.max_bytes = 100_000;
+    let mut history = History::open(dir.path(), FixedClock(1_000), settings).unwrap();
+    let mut old = new_item(vec![("text/plain;charset=utf-8", &[b'a'; 40_000])], "old");
+    old.last_copied_at = 1_000;
+    let old_id = history.add(old).unwrap().id;
+    let mut edited = new_item(vec![("text/plain;charset=utf-8", b"small")], "small");
+    edited.last_copied_at = 2_000;
+    let edited_id = history.add(edited).unwrap().id;
+
+    let outcome = history
+        .edit(
+            edited_id,
+            Edit {
+                alias: None,
+                letter: None,
+                content: Some("e".repeat(80_000)),
+            },
+            false,
+            "Image",
+        )
+        .unwrap();
+    assert_eq!(outcome, EditOutcome::Saved);
+    let ids: Vec<i64> = history
+        .store()
+        .load_items(false)
+        .unwrap()
+        .iter()
+        .map(|item| item.id)
+        .collect();
+    assert_eq!(
+        ids,
+        vec![edited_id],
+        "item {old_id} was trimmed for the budget"
+    );
+}

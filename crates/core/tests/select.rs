@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use linuxxy_core::select::{
-    Action, Modifiers, OfferEntry, OfferSource, action_for, write_back_offer,
+    Action, Modifiers, OfferEntry, OfferSource, action_for, gnome_copied_files, write_back_offer,
 };
 use linuxxy_core::store::{StoredContent, StoredItem};
 
@@ -304,4 +304,35 @@ fn extra_stored_types_are_offered_and_dropped_under_plain_with_unique_names() {
     let plain_seen: HashSet<&str> = plain.iter().map(|e| e.mime_type.as_str()).collect();
     assert!(!plain_seen.contains("chromium/x-source-url"));
     assert_eq!(plain_seen.len(), plain.len());
+}
+
+// Phase-2.1 security review L5: a uri-list whose bytes were not loaded (a blob, or an item read
+// without values) must not become an empty `gnome-copied-files`; the app derives it on request.
+#[test]
+fn files_alias_without_loaded_bytes_is_derived_on_request_not_empty() {
+    let mut item = item_with(vec![("text/uri-list", b"file:///a\r\n")]);
+    item.contents[0].value = None;
+    let offer = write_back_offer(&item, false);
+    let copied = offer
+        .iter()
+        .find(|entry| entry.mime_type == "x-special/gnome-copied-files")
+        .unwrap();
+    assert_eq!(
+        copied.source,
+        OfferSource::GnomeCopiedFilesFrom {
+            mime_type: "text/uri-list".to_string()
+        }
+    );
+    assert_eq!(
+        gnome_copied_files(b"file:///a\r\n"),
+        b"copy\nfile:///a".to_vec()
+    );
+}
+
+// Phase-2.1 security review L2: file URIs never reach a Debug string.
+#[test]
+fn offer_debug_shows_sizes_not_uris() {
+    let item = item_with(vec![("text/uri-list", b"file:///home/SECRET-PATH\r\n")]);
+    let rendered = format!("{:?}", write_back_offer(&item, false));
+    assert!(!rendered.contains("SECRET-PATH"), "{rendered}");
 }

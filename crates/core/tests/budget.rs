@@ -323,7 +323,9 @@ fn startup_open_trims_to_lowered_max_bytes_and_respects_sort_by() {
     assert_eq!(titles, vec!["many-copies", "mid-copies"]);
 }
 
+// A timing report, not a gate (Phase-2.1 test review). Run with `-- --ignored`.
 #[test]
+#[ignore = "timing report; run with --ignored"]
 fn sum_contents_size_on_10020_items_takes_under_two_milliseconds() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().join("linuxxy");
@@ -377,5 +379,106 @@ fn sum_contents_size_on_10020_items_takes_under_two_milliseconds() {
         "median SUM(size) query {}ns exceeded {}ns budget",
         median_ns,
         limit_ns
+    );
+}
+
+// Phase-2.1 test review 3: a budget lowered through `set_settings` applies at the next add.
+#[test]
+fn lowering_max_bytes_with_set_settings_trims_at_the_next_add() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let kib = 1024usize;
+    let mut history = open_with_budget(&dir, 500 * kib as u64);
+    for (n, ts) in [(b'1', 1_000), (b'2', 2_000), (b'3', 3_000)] {
+        history
+            .add(sized_item("item", n, 100 * kib, ts, None))
+            .unwrap();
+    }
+    assert_eq!(history.store().load_items(false).unwrap().len(), 3);
+
+    history.set_settings(HistorySettings {
+        history_size: 200,
+        max_bytes: 250 * kib as u64,
+        sort_by: SortBy::LastCopiedAt,
+        pin_to: PinTo::Top,
+    });
+    history
+        .add(sized_item("newest", b'4', 100 * kib, 4_000, None))
+        .unwrap();
+
+    let mut kept: Vec<i64> = history
+        .store()
+        .load_items(false)
+        .unwrap()
+        .iter()
+        .map(|item| item.last_copied_at)
+        .collect();
+    kept.sort_unstable();
+    assert_eq!(kept, vec![3_000, 4_000], "the two oldest went");
+    assert!(total_stored_bytes(&history) <= 250 * kib as u64);
+}
+
+// Phase-2.1 test review 4: pins alone over budget, then an unpinned add — the new item stays.
+#[test]
+fn unpinned_add_is_kept_when_pins_alone_exceed_the_budget() {
+    let _guard = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let log_buf = init_logs();
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let kib = 1024usize;
+    let mut history = open_with_budget(&dir, 250 * kib as u64);
+    history
+        .add(sized_item("pin-b", b'b', 150 * kib, 1_000, Some("b")))
+        .unwrap();
+    history
+        .add(sized_item("pin-c", b'c', 150 * kib, 2_000, Some("c")))
+        .unwrap();
+
+    log_buf.0.lock().unwrap().clear();
+    let outcome = history
+        .add(sized_item(
+            "UNPINNED-SECRET-CANARY",
+            b'u',
+            10 * kib,
+            3_000,
+            None,
+        ))
+        .unwrap();
+
+    let items = history.store().load_items(false).unwrap();
+    assert_eq!(items.len(), 3);
+    assert!(
+        items
+            .iter()
+            .any(|item| item.id == outcome.id && item.pin.is_none())
+    );
+    let logs = String::from_utf8_lossy(&log_buf.0.lock().unwrap()).into_owned();
+    assert_eq!(logs.matches("history exceeds byte budget").count(), 1);
+    assert!(!logs.contains("UNPINNED-SECRET-CANARY"));
+}
+
+// Phase-2.1 security review L3: one negative size must not switch the budget off.
+#[test]
+fn a_negative_size_row_does_not_disable_the_budget() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let kib = 1024usize;
+    let mut history = open_with_budget(&dir, 250 * kib as u64);
+    history
+        .add(sized_item("damaged", b'd', 10, 1_000, None))
+        .unwrap();
+    history
+        .store()
+        .connection()
+        .execute("UPDATE contents SET size = -999999999", [])
+        .unwrap();
+    for (n, ts) in [(b'1', 2_000), (b'2', 3_000), (b'3', 4_000)] {
+        history
+            .add(sized_item("item", n, 100 * kib, ts, None))
+            .unwrap();
+    }
+    assert!(
+        total_stored_bytes(&history) <= 250 * kib as u64,
+        "the budget still trimmed"
     );
 }

@@ -33,11 +33,23 @@ pub enum Section {
     Unpinned,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct SearchItem<'a> {
     pub id: i64,
     pub title: &'a str,
     pub section: Section,
+}
+
+// Titles are clipboard contents: `Debug` prints the length only (§16.5, Phase-2.1 security review L2).
+impl std::fmt::Debug for SearchItem<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SearchItem")
+            .field("id", &self.id)
+            .field("title_len", &self.title.len())
+            .field("section", &self.section)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

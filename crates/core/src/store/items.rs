@@ -417,7 +417,9 @@ pub(crate) fn pinned_letters(connection: &Connection) -> Result<Vec<(i64, String
 /// Total bytes across all `contents` rows, pinned and unpinned alike (§5.4, D22; TASK-2.1.5).
 pub(crate) fn total_bytes(connection: &Connection) -> Result<u64, StoreError> {
     let total: i64 =
-        connection.query_row("SELECT COALESCE(SUM(size), 0) FROM contents", [], |row| {
+        // a negative size (a hand-edited or damaged row) counts as 0, never makes the whole total 0
+        // and switches the budget off (Phase-2.1 security review L3)
+        connection.query_row("SELECT COALESCE(SUM(MAX(size, 0)), 0) FROM contents", [], |row| {
             row.get(0)
         })?;
     Ok(u64::try_from(total).unwrap_or(0))
@@ -429,7 +431,7 @@ pub(crate) fn unpinned_item_sizes(
     connection: &Connection,
 ) -> Result<std::collections::HashMap<i64, u64>, StoreError> {
     let mut statement = connection.prepare(
-        "SELECT i.id, COALESCE(SUM(c.size), 0)
+        "SELECT i.id, COALESCE(SUM(MAX(c.size, 0)), 0)
          FROM items i
          LEFT JOIN contents c ON c.item_id = i.id
          WHERE i.pin IS NULL

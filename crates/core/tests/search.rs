@@ -810,3 +810,91 @@ fn timing_10020_titles_exact_and_regexp() {
         "10,020 titles: exact={exact_elapsed:?}, regexp={regexp_elapsed:?}, fuzzy={fuzzy_elapsed:?}"
     );
 }
+
+// Phase-2.1 review: the 500-grapheme cut applies in every mode, and a match starting exactly at
+// grapheme 500 is dropped.
+#[test]
+fn highlight_cut_applies_to_regexp_and_fuzzy_and_drops_a_match_at_exactly_500() {
+    let at_500 = format!("{}needle", "a".repeat(500));
+    let items = make_items(&[&at_500]);
+    assert_eq!(
+        search("needle", SearchMode::Exact, &items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![]
+        }]
+    );
+    assert_eq!(
+        search("needle", SearchMode::Regexp, &items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![]
+        }]
+    );
+
+    let crossing = format!("{}needle", "a".repeat(498));
+    let crossing_items = make_items(&[&crossing]);
+    assert_eq!(
+        search("needle", SearchMode::Regexp, &crossing_items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![498..500]
+        }]
+    );
+
+    // Fuse marks every exact occurrence, so the second one at grapheme 500 must be cut.
+    let twice = format!("needle{}needle", "x".repeat(494));
+    let twice_items = make_items(&[&twice]);
+    assert_eq!(
+        search("needle", SearchMode::Fuzzy, &twice_items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..6]
+        }]
+    );
+}
+
+// Phase-2.1 security review M1: a query whose first grapheme merges into a title grapheme used to
+// slice past the end of the match mask and panic.
+#[test]
+fn fuzzy_query_starting_inside_a_title_grapheme_does_not_panic() {
+    let family = make_items(&["\u{1F468}\u{200D}\u{1F466}"]);
+    let _ = search("\u{200D}\u{1F466}", SearchMode::Fuzzy, &family);
+    let heart = make_items(&["\u{2764}\u{FE0F}\u{200D}\u{1F525}"]);
+    let _ = search("\u{FE0F}\u{200D}\u{1F525}", SearchMode::Fuzzy, &heart);
+    let _ = search("\u{FE0F}\u{200D}\u{1F525}", SearchMode::Mixed, &heart);
+}
+
+// Phase-2.1 security review M2: past 64 graphemes only an identical title can match (Swift's
+// smart shift zeroes the Bitap mask), and the result must not depend on the long-query shortcut.
+#[test]
+fn fuzzy_query_longer_than_64_graphemes_matches_only_an_identical_title() {
+    let long = "x".repeat(70);
+    let other = format!("{}y", "x".repeat(69));
+    let items = make_items(&[&long, &other]);
+    assert_eq!(
+        search(&long, SearchMode::Fuzzy, &items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..70]
+        }]
+    );
+    let pasted = "lorem ipsum ".repeat(420);
+    let titles: Vec<String> = (0..1_000).map(|n| format!("title {n} lorem")).collect();
+    let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
+    assert!(search(&pasted, SearchMode::Fuzzy, &make_items(&refs)).is_empty());
+}
+
+// Phase-2.1 security review L2: titles and queries never reach a Debug string.
+#[test]
+fn search_item_and_pattern_debug_hide_titles_and_queries() {
+    let item = SearchItem {
+        id: 7,
+        title: "SECRET-TITLE",
+        section: Section::Pinned,
+    };
+    assert!(!format!("{item:?}").contains("SECRET-TITLE"));
+    let pattern = linuxxy_core::search::fuse::create_pattern("SECRET-QUERY").unwrap();
+    let rendered = format!("{pattern:?}").to_lowercase();
+    assert!(!rendered.contains("secret"), "{rendered}");
+}

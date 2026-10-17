@@ -38,6 +38,8 @@ fn fuse_port_matches_fuse_swift_1_4_0_fixture_to_1e_9() {
         "expected at least 200 pairs, got {}",
         pairs.len()
     );
+    // Every title meets every query, so a pair silently dropped by the generator fails here.
+    assert_eq!(pairs.len(), titles.len() * queries.len());
 
     for pair in pairs {
         let t_idx = pair["title_index"].as_u64().unwrap() as usize;
@@ -86,4 +88,39 @@ fn fuse_port_matches_fuse_swift_1_4_0_fixture_to_1e_9() {
             }
         }
     }
+}
+
+// Foundation-on-Linux agrees with `exact` on every cross-check pair but one: it folds `ß` to `SS`
+// (full folding) where PROJECT-PLAN §5.6 chose simple folding. Pin that known divergence so a
+// change to either side is seen (.agents/memory/search.md; Phase-2.1 test review).
+#[test]
+fn exact_cross_check_differs_from_foundation_only_on_sharp_s() {
+    use linuxxy_core::search::{SearchItem, SearchMode, Section, search};
+    let expected: Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/fuse/expected.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut divergent = Vec::new();
+    for check in expected["exact_checks"].as_array().unwrap() {
+        let title = check["title"].as_str().unwrap();
+        let query = check["query"].as_str().unwrap();
+        let foundation_hit = check.get("range").is_some();
+        let items = [SearchItem {
+            id: 1,
+            title,
+            section: Section::Unpinned,
+        }];
+        let port_hit = !search(query, SearchMode::Exact, &items).is_empty();
+        if port_hit != foundation_hit {
+            divergent.push((title.to_string(), query.to_string()));
+        }
+    }
+    assert_eq!(
+        divergent,
+        vec![("Straße".to_string(), "STRASSE".to_string())]
+    );
 }
