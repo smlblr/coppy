@@ -103,7 +103,10 @@ pub fn byte_ranges(title: &str, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
 }
 
 fn search_exact(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
-    let q_folded: Vec<char> = query.chars().map(simple_fold).collect();
+    let mut q_folded = String::with_capacity(query.len());
+    for c in query.chars() {
+        push_folded(c, &mut q_folded);
+    }
     let q_ascii = query.is_ascii().then_some(query.as_bytes());
     let mut hits = Vec::new();
     for item in items {
@@ -126,36 +129,36 @@ fn search_exact(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
     hits
 }
 
-fn grapheme_matches_prefix(g: &str, q_iter: &mut std::slice::Iter<'_, char>) -> bool {
-    for ch in g.chars() {
-        match q_iter.next() {
-            Some(&q_ch) if simple_fold(ch) == q_ch => {}
-            _ => return false,
+/// A match is accepted only when it starts at a grapheme's first folded byte and ends at a
+/// grapheme's last one; otherwise the scan continues from the next folded position — so `s`
+/// cannot match half of `ß`'s two-byte fold (C-018).
+fn find_exact_grapheme_range(title: &str, q_folded: &str) -> Option<Range<usize>> {
+    let mut folded = String::with_capacity(title.len());
+    let mut grapheme_of_byte: Vec<usize> = Vec::with_capacity(title.len());
+    for (grapheme_index, grapheme) in title.graphemes(true).enumerate() {
+        for c in grapheme.chars() {
+            push_folded(c, &mut folded);
         }
+        grapheme_of_byte.resize(folded.len(), grapheme_index);
     }
-    true
-}
 
-fn find_exact_grapheme_range(title: &str, q_folded: &[char]) -> Option<Range<usize>> {
-    let mut graphemes = title.graphemes(true).enumerate();
-    while let Some((start_g, first_g)) = graphemes.next() {
-        let mut q_iter = q_folded.iter();
-        if !grapheme_matches_prefix(first_g, &mut q_iter) {
-            continue;
+    let mut search_from = 0;
+    loop {
+        let offset = folded[search_from..].find(q_folded)?;
+        let start = search_from + offset;
+        let end = start + q_folded.len();
+        let starts_on_grapheme =
+            start == 0 || grapheme_of_byte[start] != grapheme_of_byte[start - 1];
+        let ends_on_grapheme =
+            end == folded.len() || grapheme_of_byte[end] != grapheme_of_byte[end - 1];
+        if starts_on_grapheme && ends_on_grapheme {
+            return Some(grapheme_of_byte[start]..grapheme_of_byte[end - 1] + 1);
         }
-        if q_iter.len() == 0 {
-            return Some(start_g..start_g + 1);
-        }
-        for (end_g, g) in graphemes.clone() {
-            if !grapheme_matches_prefix(g, &mut q_iter) {
-                break;
-            }
-            if q_iter.len() == 0 {
-                return Some(start_g..end_g + 1);
-            }
+        search_from = start + 1;
+        while !folded.is_char_boundary(search_from) {
+            search_from += 1;
         }
     }
-    None
 }
 
 fn search_regexp(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
@@ -238,17 +241,66 @@ fn search_fuzzy(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
     hits
 }
 
-// Unicode 16.0.0 CaseFolding.txt statuses C + S; simple folding keeps scalar count 1:1 (PROJECT-PLAN §5.6).
-fn simple_fold(c: char) -> char {
+// Full case folding: statuses C + F of Unicode 16.0.0 CaseFolding.txt, as Foundation's
+// `.caseInsensitive` does (C-018). One scalar may fold to several, so callers work on strings.
+fn push_folded(c: char, out: &mut String) {
     if c.is_ascii() {
-        return c.to_ascii_lowercase();
+        out.push(c.to_ascii_lowercase());
+        return;
+    }
+    // F is consulted first: every S row of the table below is also an F row, and F wins.
+    if let Ok(idx) = CASE_FOLD_F.binary_search_by_key(&c, |&(k, _)| k) {
+        out.push_str(CASE_FOLD_F[idx].1);
+        return;
     }
     match CASE_FOLD_C_S.binary_search_by_key(&c, |&(k, _)| k) {
-        Ok(idx) => CASE_FOLD_C_S[idx].1,
-        Err(_) => c,
+        Ok(idx) => out.push(CASE_FOLD_C_S[idx].1),
+        Err(_) => out.push(c),
     }
 }
 
+// Unicode 16.0.0 CaseFolding.txt status F: the one-to-many full-fold expansions (C-018).
+#[rustfmt::skip]
+const CASE_FOLD_F: &[(char, &str)] = &[
+    ('\u{00DF}', "\u{0073}\u{0073}"), ('\u{0130}', "\u{0069}\u{0307}"), ('\u{0149}', "\u{02BC}\u{006E}"),
+    ('\u{01F0}', "\u{006A}\u{030C}"), ('\u{0390}', "\u{03B9}\u{0308}\u{0301}"), ('\u{03B0}', "\u{03C5}\u{0308}\u{0301}"),
+    ('\u{0587}', "\u{0565}\u{0582}"), ('\u{1E96}', "\u{0068}\u{0331}"), ('\u{1E97}', "\u{0074}\u{0308}"),
+    ('\u{1E98}', "\u{0077}\u{030A}"), ('\u{1E99}', "\u{0079}\u{030A}"), ('\u{1E9A}', "\u{0061}\u{02BE}"),
+    ('\u{1E9E}', "\u{0073}\u{0073}"), ('\u{1F50}', "\u{03C5}\u{0313}"), ('\u{1F52}', "\u{03C5}\u{0313}\u{0300}"),
+    ('\u{1F54}', "\u{03C5}\u{0313}\u{0301}"), ('\u{1F56}', "\u{03C5}\u{0313}\u{0342}"), ('\u{1F80}', "\u{1F00}\u{03B9}"),
+    ('\u{1F81}', "\u{1F01}\u{03B9}"), ('\u{1F82}', "\u{1F02}\u{03B9}"), ('\u{1F83}', "\u{1F03}\u{03B9}"),
+    ('\u{1F84}', "\u{1F04}\u{03B9}"), ('\u{1F85}', "\u{1F05}\u{03B9}"), ('\u{1F86}', "\u{1F06}\u{03B9}"),
+    ('\u{1F87}', "\u{1F07}\u{03B9}"), ('\u{1F88}', "\u{1F00}\u{03B9}"), ('\u{1F89}', "\u{1F01}\u{03B9}"),
+    ('\u{1F8A}', "\u{1F02}\u{03B9}"), ('\u{1F8B}', "\u{1F03}\u{03B9}"), ('\u{1F8C}', "\u{1F04}\u{03B9}"),
+    ('\u{1F8D}', "\u{1F05}\u{03B9}"), ('\u{1F8E}', "\u{1F06}\u{03B9}"), ('\u{1F8F}', "\u{1F07}\u{03B9}"),
+    ('\u{1F90}', "\u{1F20}\u{03B9}"), ('\u{1F91}', "\u{1F21}\u{03B9}"), ('\u{1F92}', "\u{1F22}\u{03B9}"),
+    ('\u{1F93}', "\u{1F23}\u{03B9}"), ('\u{1F94}', "\u{1F24}\u{03B9}"), ('\u{1F95}', "\u{1F25}\u{03B9}"),
+    ('\u{1F96}', "\u{1F26}\u{03B9}"), ('\u{1F97}', "\u{1F27}\u{03B9}"), ('\u{1F98}', "\u{1F20}\u{03B9}"),
+    ('\u{1F99}', "\u{1F21}\u{03B9}"), ('\u{1F9A}', "\u{1F22}\u{03B9}"), ('\u{1F9B}', "\u{1F23}\u{03B9}"),
+    ('\u{1F9C}', "\u{1F24}\u{03B9}"), ('\u{1F9D}', "\u{1F25}\u{03B9}"), ('\u{1F9E}', "\u{1F26}\u{03B9}"),
+    ('\u{1F9F}', "\u{1F27}\u{03B9}"), ('\u{1FA0}', "\u{1F60}\u{03B9}"), ('\u{1FA1}', "\u{1F61}\u{03B9}"),
+    ('\u{1FA2}', "\u{1F62}\u{03B9}"), ('\u{1FA3}', "\u{1F63}\u{03B9}"), ('\u{1FA4}', "\u{1F64}\u{03B9}"),
+    ('\u{1FA5}', "\u{1F65}\u{03B9}"), ('\u{1FA6}', "\u{1F66}\u{03B9}"), ('\u{1FA7}', "\u{1F67}\u{03B9}"),
+    ('\u{1FA8}', "\u{1F60}\u{03B9}"), ('\u{1FA9}', "\u{1F61}\u{03B9}"), ('\u{1FAA}', "\u{1F62}\u{03B9}"),
+    ('\u{1FAB}', "\u{1F63}\u{03B9}"), ('\u{1FAC}', "\u{1F64}\u{03B9}"), ('\u{1FAD}', "\u{1F65}\u{03B9}"),
+    ('\u{1FAE}', "\u{1F66}\u{03B9}"), ('\u{1FAF}', "\u{1F67}\u{03B9}"), ('\u{1FB2}', "\u{1F70}\u{03B9}"),
+    ('\u{1FB3}', "\u{03B1}\u{03B9}"), ('\u{1FB4}', "\u{03AC}\u{03B9}"), ('\u{1FB6}', "\u{03B1}\u{0342}"),
+    ('\u{1FB7}', "\u{03B1}\u{0342}\u{03B9}"), ('\u{1FBC}', "\u{03B1}\u{03B9}"), ('\u{1FC2}', "\u{1F74}\u{03B9}"),
+    ('\u{1FC3}', "\u{03B7}\u{03B9}"), ('\u{1FC4}', "\u{03AE}\u{03B9}"), ('\u{1FC6}', "\u{03B7}\u{0342}"),
+    ('\u{1FC7}', "\u{03B7}\u{0342}\u{03B9}"), ('\u{1FCC}', "\u{03B7}\u{03B9}"), ('\u{1FD2}', "\u{03B9}\u{0308}\u{0300}"),
+    ('\u{1FD3}', "\u{03B9}\u{0308}\u{0301}"), ('\u{1FD6}', "\u{03B9}\u{0342}"), ('\u{1FD7}', "\u{03B9}\u{0308}\u{0342}"),
+    ('\u{1FE2}', "\u{03C5}\u{0308}\u{0300}"), ('\u{1FE3}', "\u{03C5}\u{0308}\u{0301}"), ('\u{1FE4}', "\u{03C1}\u{0313}"),
+    ('\u{1FE6}', "\u{03C5}\u{0342}"), ('\u{1FE7}', "\u{03C5}\u{0308}\u{0342}"), ('\u{1FF2}', "\u{1F7C}\u{03B9}"),
+    ('\u{1FF3}', "\u{03C9}\u{03B9}"), ('\u{1FF4}', "\u{03CE}\u{03B9}"), ('\u{1FF6}', "\u{03C9}\u{0342}"),
+    ('\u{1FF7}', "\u{03C9}\u{0342}\u{03B9}"), ('\u{1FFC}', "\u{03C9}\u{03B9}"), ('\u{FB00}', "\u{0066}\u{0066}"),
+    ('\u{FB01}', "\u{0066}\u{0069}"), ('\u{FB02}', "\u{0066}\u{006C}"), ('\u{FB03}', "\u{0066}\u{0066}\u{0069}"),
+    ('\u{FB04}', "\u{0066}\u{0066}\u{006C}"), ('\u{FB05}', "\u{0073}\u{0074}"), ('\u{FB06}', "\u{0073}\u{0074}"),
+    ('\u{FB13}', "\u{0574}\u{0576}"), ('\u{FB14}', "\u{0574}\u{0565}"), ('\u{FB15}', "\u{0574}\u{056B}"),
+    ('\u{FB16}', "\u{057E}\u{0576}"), ('\u{FB17}', "\u{0574}\u{056D}"),
+];
+
+// Unicode 16.0.0 CaseFolding.txt statuses C + S; every S row is also an F row above, which is
+// consulted first — the S rows are kept as the simple-folding record (C-018).
 #[rustfmt::skip]
 const CASE_FOLD_C_S: &[(char, char)] = &[
     ('\u{00B5}', '\u{03BC}'), ('\u{00C0}', '\u{00E0}'), ('\u{00C1}', '\u{00E1}'), ('\u{00C2}', '\u{00E2}'),

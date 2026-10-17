@@ -250,9 +250,36 @@ fn exact_first_occurrence_case_folding_and_grapheme_boundaries() {
         }]
     );
 
-    // Simple folding leaves 'ß' unchanged while mapping 'ẞ' (U+1E9E) -> 'ß' (PROJECT-PLAN §5.6).
+    // Full folding (C-018): 'ß' folds to "ss", so STRASSE matches, and the range is the whole 'ß'.
     let strasse = make_items(&["Straße"]);
-    assert_eq!(search("STRASSE", SearchMode::Exact, &strasse), vec![]);
+    assert_eq!(
+        search("STRASSE", SearchMode::Exact, &strasse),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..6]
+        }]
+    );
+    assert_eq!(
+        search("ss", SearchMode::Exact, &strasse),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![4..5]
+        }]
+    );
+
+    // 's' would end inside 'ß''s two-character fold, so it does not match (C-018).
+    let sharp_s_only = make_items(&["aß"]);
+    assert_eq!(search("s", SearchMode::Exact, &sharp_s_only), vec![]);
+
+    // A ligature folds to its letters: 'ﬁ' (U+FB01) -> "fi" (C-018).
+    let ligature = make_items(&["\u{FB01}le"]);
+    assert_eq!(
+        search("FI", SearchMode::Exact, &ligature),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..1]
+        }]
+    );
 
     let capital_eszett = make_items(&["Stra\u{1E9E}e"]);
     assert_eq!(
@@ -289,7 +316,8 @@ fn exact_first_occurrence_case_folding_and_grapheme_boundaries() {
         }]
     );
 
-    // Locale-independent simple folding: 'I' -> 'i', while 'İ' (status F/T) and 'ı' stay distinct (TASK-2.1.1).
+    // Full folding is locale-independent: 'I' -> 'i'; 'İ' folds to "i\u{0307}" (one grapheme), so a
+    // bare 'i' still does not match it, and 'ı' folds to itself (C-018).
     let turkish_items = make_items(&["I", "i", "İ", "ı"]);
     assert_eq!(
         search("i", SearchMode::Exact, &turkish_items),
@@ -328,6 +356,14 @@ fn exact_first_occurrence_case_folding_and_grapheme_boundaries() {
         search("ı", SearchMode::Exact, &turkish_items),
         vec![SearchHit {
             id: 4,
+            ranges: vec![0..1]
+        }]
+    );
+    // The full fold of 'İ' is "i\u{0307}" as one grapheme, so the query that spells it out matches.
+    assert_eq!(
+        search("i\u{0307}", SearchMode::Exact, &turkish_items),
+        vec![SearchHit {
+            id: 3,
             ranges: vec![0..1]
         }]
     );

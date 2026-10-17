@@ -90,11 +90,11 @@ fn fuse_port_matches_fuse_swift_1_4_0_fixture_to_1e_9() {
     }
 }
 
-// Foundation-on-Linux agrees with `exact` on every cross-check pair but one: it folds `ß` to `SS`
-// (full folding) where PROJECT-PLAN §5.6 chose simple folding. Pin that known divergence so a
-// change to either side is seen (.agents/memory/search.md; Phase-2.1 test review).
+// Full folding (C-018, TASK-2.1.1-R1) makes `exact` agree with Foundation's
+// `range(of:options:.caseInsensitive)` on every cross-check pair: same hit/miss decision and the
+// same grapheme range. This pins that agreement.
 #[test]
-fn exact_cross_check_differs_from_foundation_only_on_sharp_s() {
+fn exact_cross_check_agrees_with_foundation_on_every_pair() {
     use linuxxy_core::search::{SearchItem, SearchMode, Section, search};
     let expected: Value = serde_json::from_str(
         &std::fs::read_to_string(concat!(
@@ -104,23 +104,32 @@ fn exact_cross_check_differs_from_foundation_only_on_sharp_s() {
         .unwrap(),
     )
     .unwrap();
-    let mut divergent = Vec::new();
     for check in expected["exact_checks"].as_array().unwrap() {
         let title = check["title"].as_str().unwrap();
         let query = check["query"].as_str().unwrap();
-        let foundation_hit = check.get("range").is_some();
+        let foundation_range = check["range"].as_array().map(|r| {
+            let lower = r[0].as_u64().unwrap() as usize;
+            let upper = r[1].as_u64().unwrap() as usize;
+            lower..upper
+        });
         let items = [SearchItem {
             id: 1,
             title,
             section: Section::Unpinned,
         }];
-        let port_hit = !search(query, SearchMode::Exact, &items).is_empty();
-        if port_hit != foundation_hit {
-            divergent.push((title.to_string(), query.to_string()));
+        let hits = search(query, SearchMode::Exact, &items);
+        match foundation_range {
+            Some(range) => assert_eq!(
+                hits.iter()
+                    .map(|h| (h.id, h.ranges.clone()))
+                    .collect::<Vec<_>>(),
+                vec![(1, vec![range])],
+                "title={title:?} query={query:?}: port disagrees with Foundation"
+            ),
+            None => assert!(
+                hits.is_empty(),
+                "title={title:?} query={query:?}: Foundation has no hit, port found {hits:?}"
+            ),
         }
     }
-    assert_eq!(
-        divergent,
-        vec![("Straße".to_string(), "STRASSE".to_string())]
-    );
 }
