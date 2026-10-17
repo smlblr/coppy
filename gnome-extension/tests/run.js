@@ -1,8 +1,9 @@
 import System from 'system';
 
+import placementTests from './placement.test.js';
 import protocolTests from './protocol.test.js';
 
-const suites = [protocolTests];
+const suites = [protocolTests, placementTests];
 let failures = 0;
 let ran = 0;
 

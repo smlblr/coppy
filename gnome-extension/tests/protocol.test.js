@@ -1,4 +1,5 @@
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 import {
     ACCESS_DENIED_ERROR,
@@ -6,14 +7,19 @@ import {
     BUS_NAME,
     INTERFACE_NAME,
     INTERFACE_XML,
+    INVALID_ARGUMENT_ERROR,
     LINUXXY_MARKER,
     OBJECT_PATH,
+    PRESENT_DEFAULTS,
     PROTOCOL_VERSION,
     STALE_ERROR,
     SerialCounter,
+    TokenCounter,
     callerAllowed,
     fromLinuxxy,
     shellVersion,
+    validatePresentRequest,
+    windowIdentity,
 } from '../linuxxy@smlblr.github.io/protocol.js';
 
 function assert(condition, message) {
@@ -48,19 +54,24 @@ export default [
             assertEq(INTERFACE_NAME, 'io.github.smlblr.Linuxxy.GnomeBridge1', 'INTERFACE_NAME');
             assertEq(STALE_ERROR, 'io.github.smlblr.Linuxxy.Error.Stale', 'STALE_ERROR');
             assertEq(ACCESS_DENIED_ERROR, 'io.github.smlblr.Linuxxy.Error.AccessDenied', 'ACCESS_DENIED_ERROR');
+            assertEq(INVALID_ARGUMENT_ERROR, 'io.github.smlblr.Linuxxy.Error.InvalidArgument', 'INVALID_ARGUMENT_ERROR');
             assertEq(LINUXXY_MARKER, 'application/x-linuxxy', 'LINUXXY_MARKER');
+            assertEq(PRESENT_DEFAULTS.mode, 'cursor', 'PRESENT_DEFAULTS.mode');
+            assertEq(PRESENT_DEFAULTS.screen, 0, 'PRESENT_DEFAULTS.screen');
+            assertEq(PRESENT_DEFAULTS.relX, 0.5, 'PRESENT_DEFAULTS.relX');
+            assertEq(PRESENT_DEFAULTS.relY, 0.8, 'PRESENT_DEFAULTS.relY');
         },
     },
     {
-        name: 'INTERFACE_XML exports exactly two properties, one signal and one method',
+        name: 'INTERFACE_XML exports exactly two properties, three signals and two methods',
         fn() {
             const node = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML);
             assertEq(node.interfaces.length, 1, 'interface count');
             const iface = node.lookup_interface(INTERFACE_NAME);
             assert(iface !== null, 'interface GnomeBridge1 not found');
             assertEq(iface.properties.length, 2, 'properties count');
-            assertEq(iface.signals.length, 1, 'signals count');
-            assertEq(iface.methods.length, 1, 'methods count');
+            assertEq(iface.signals.length, 3, 'signals count');
+            assertEq(iface.methods.length, 2, 'methods count');
 
             const protoProp = iface.lookup_property('ProtocolVersion');
             assert(protoProp !== null, 'ProtocolVersion property missing');
@@ -77,12 +88,25 @@ export default [
             assertEq(sig.args.length, 6, 'SelectionChanged args count');
             assertEq(sig.args.map(a => a.signature).join(''), 'tsasssb', 'SelectionChanged signature');
 
+            const shortcut = iface.lookup_signal('ShortcutActivated');
+            assert(shortcut !== null, 'ShortcutActivated signal missing');
+            assertEq(shortcut.args.map(a => a.signature).join(''), 'uiiss', 'ShortcutActivated signature');
+
+            const moved = iface.lookup_signal('PopupMoved');
+            assert(moved !== null, 'PopupMoved signal missing');
+            assertEq(moved.args.map(a => a.signature).join(''), 'dd', 'PopupMoved signature');
+
             const method = iface.lookup_method('ReadSelection');
             assert(method !== null, 'ReadSelection method missing');
             assertEq(method.in_args.length, 3, 'ReadSelection in_args count');
             assertEq(method.in_args.map(a => a.signature).join(''), 'tsh', 'ReadSelection in_args signature');
             assertEq(method.out_args.length, 1, 'ReadSelection out_args count');
             assertEq(method.out_args[0].signature, 't', 'ReadSelection out_args signature');
+
+            const present = iface.lookup_method('PresentPopup');
+            assert(present !== null, 'PresentPopup method missing');
+            assertEq(present.in_args.map(a => a.signature).join(''), 'a{sv}', 'PresentPopup in_args signature');
+            assertEq(present.out_args.map(a => a.signature).join(''), 's', 'PresentPopup out_args signature');
         },
     },
     {
@@ -128,6 +152,90 @@ export default [
             assertThrows(() => shellVersion(''), 'empty string');
             assertThrows(() => shellVersion('50'), 'missing minor');
             assertThrows(() => shellVersion(null), 'null value');
+        },
+    },
+    {
+        name: 'TokenCounter starts at 1, increments and wraps without ever yielding 0',
+        fn() {
+            const counter = new TokenCounter();
+            assertEq(counter.current, 0, 'initial value');
+            assertEq(counter.next(), 1, 'first token is 1');
+            assertEq(counter.next(), 2, 'second token is 2');
+            counter._current = 0xFFFFFFFF;
+            assertEq(counter.next(), 1, 'wrap past 0xFFFFFFFF is 1');
+            assertEq(counter.next(), 2, 'continues after the wrap');
+        },
+    },
+    {
+        name: 'windowIdentity prefers the GTK id, then the sandboxed id, and returns wm_class raw',
+        fn() {
+            const gtk = windowIdentity({
+                get_gtk_application_id: () => 'org.gnome.TextEditor',
+                get_sandboxed_app_id: () => 'ignored',
+                get_wm_class: () => 'org.gnome.TextEditor',
+            });
+            assertEq(gtk.appId, 'org.gnome.TextEditor', 'gtk id preferred');
+            assertEq(gtk.wmClass, 'org.gnome.TextEditor', 'wm_class raw');
+
+            const sandboxed = windowIdentity({
+                get_gtk_application_id: () => '',
+                get_sandboxed_app_id: () => 'org.mozilla.firefox',
+                get_wm_class: () => 'firefox_firefox',
+            });
+            assertEq(sandboxed.appId, 'org.mozilla.firefox', 'sandboxed fallback');
+            assertEq(sandboxed.wmClass, 'firefox_firefox', 'wm_class fallback value');
+
+            const none = windowIdentity({});
+            assertEq(none.appId, '', 'no id at all');
+            assertEq(none.wmClass, '', 'no wm_class at all');
+        },
+    },
+    {
+        name: 'validatePresentRequest applies §4.4 defaults and rejects every wrong shape',
+        fn() {
+            const empty = validatePresentRequest({});
+            assertEq(empty.ok, true, 'empty dict accepted');
+            assertEq(empty.request.mode, 'cursor', 'default mode');
+            assertEq(empty.request.screen, 0, 'default screen');
+            assertEq(empty.request.relX, 0.5, 'default rel_x');
+            assertEq(empty.request.relY, 0.8, 'default rel_y');
+            assertEq(empty.request.anchorX, 0, 'default anchor_x');
+            assertEq(empty.request.anchorY, 0, 'default anchor_y');
+
+            const full = validatePresentRequest({
+                mode: new GLib.Variant('s', 'last-position'),
+                anchor_x: new GLib.Variant('i', 10),
+                anchor_y: new GLib.Variant('i', 20),
+                screen: new GLib.Variant('i', 2),
+                rel_x: new GLib.Variant('d', 0.25),
+                rel_y: new GLib.Variant('d', 1.0),
+            });
+            assertEq(full.ok, true, 'full valid dict accepted');
+            assertEq(full.request.mode, 'last-position', 'mode kept');
+            assertEq(full.request.anchorX, 10, 'anchor_x kept');
+            assertEq(full.request.anchorY, 20, 'anchor_y kept');
+            assertEq(full.request.screen, 2, 'screen kept');
+            assertEq(full.request.relX, 0.25, 'rel_x kept');
+            assertEq(full.request.relY, 1.0, 'rel_y boundary accepted');
+
+            const rejected = [
+                ['unknown mode', {mode: new GLib.Variant('s', 'nowhere')}, 'mode'],
+                ['mode of type i', {mode: new GLib.Variant('i', 3)}, 'mode'],
+                ['rel_x -0.1', {rel_x: new GLib.Variant('d', -0.1)}, 'rel_x'],
+                ['rel_x 1.1', {rel_x: new GLib.Variant('d', 1.1)}, 'rel_x'],
+                ['rel_x NaN', {rel_x: new GLib.Variant('d', NaN)}, 'rel_x'],
+                ['screen -1', {screen: new GLib.Variant('i', -1)}, 'screen'],
+                ['anchor_x of type d', {anchor_x: new GLib.Variant('d', 0.5)}, 'anchor_x'],
+            ];
+            for (const [label, dict, key] of rejected) {
+                const result = validatePresentRequest(dict);
+                assertEq(result.ok, false, `${label} rejected`);
+                assertEq(result.key, key, `${label} names ${key}`);
+            }
+
+            const unknownKey = validatePresentRequest({future_key: new GLib.Variant('s', 'x')});
+            assertEq(unknownKey.ok, true, 'unknown keys are ignored');
+            assertEq(unknownKey.request.mode, 'cursor', 'unknown key leaves defaults');
         },
     },
 ];

@@ -1,0 +1,506 @@
+#!/usr/bin/env bash
+# Headless round-trip check for GnomeBridge1's popup members (TASK-2.2.1).
+# Proves ShortcutActivated, PresentPopup and PopupMoved under headless gnome-shell with
+# linuxxy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+TMP_DIR="$(mktemp -d -t linuxxy-popup-check.XXXXXX)"
+cleanup() {
+    rm -rf "$TMP_DIR" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+SHELL_LOG="$TMP_DIR/shell.log"
+
+# The expected-rect helper: placement.js itself computes what the extension should do, so this
+# check cannot drift from the product's arithmetic (unit tests pin the arithmetic itself).
+cat > "$TMP_DIR/expected.js" <<'EOF'
+import {computePopupPosition} from 'file://__REPO__/gnome-extension/linuxxy@smlblr.github.io/placement.js';
+const input = JSON.parse(ARGV[0]);
+const p = computePopupPosition(input);
+print(`${p.x},${p.y}`);
+EOF
+
+# Set one logical monitor's scale live through Mutter's display-config interface (what Settings
+# does): the headless shell has no monitors.xml, and the interface validates against scale 1.
+cat > "$TMP_DIR/scale.js" <<'EOF'
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+const DEST = 'org.gnome.Mutter.DisplayConfig';
+const PATH = '/org/gnome/Mutter/DisplayConfig';
+const IFACE = 'org.gnome.Mutter.DisplayConfig';
+const conn = Gio.DBus.session;
+
+function call(method, args) {
+    return conn.call_sync(DEST, PATH, IFACE, method, args, null, Gio.DBusCallFlags.NONE, -1, null);
+}
+
+const [serial, monitors, logicalMonitors] = call('GetCurrentState', null).deepUnpack();
+const currentMode = {};
+for (const entry of monitors) {
+    const info = entry[0];
+    const current = entry[1].find(mode => mode[6] && mode[6]['is-current']);
+    currentMode[info[0]] = current ? current[0] : '';
+}
+const target = Number.parseInt(ARGV[0], 10);
+const scale = Number.parseFloat(ARGV[1]);
+const newLogical = logicalMonitors.map((lm, i) => [
+    lm[0], lm[1], i === target ? scale : lm[2], lm[3], lm[4],
+    lm[5].map(ref => [ref[0], currentMode[ref[0]], {}]),
+    {},
+]);
+call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', [serial, 2, newLogical, {}]));
+print(`scale=${scale}`);
+EOF
+
+cat > "$TMP_DIR/inner.sh" <<'INNER'
+set -euo pipefail
+REPO_ROOT="__REPO__"
+TEST_DIR="__TMP__/inner"
+mkdir -p "$TEST_DIR"
+CLIENT_JS="$REPO_ROOT/tests/support/popup-client.js"
+EXPECTED_JS="__TMP__/expected.js"
+SCALE_JS="__TMP__/scale.js"
+
+TS_DEST="io.github.smlblr.LinuxxyTestSource"
+TS_OBJ="/io/github/smlblr/LinuxxyTestSource"
+TS_IFACE="io.github.smlblr.LinuxxyTestSource1"
+
+fail() {
+    echo "CHECK FAILED: $*" >&2
+    exit 1
+}
+
+ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_OBJ" --method "$TS_IFACE.$1" "${@:2}"; }
+
+ts_str() {
+    local out
+    out="$(ts "$@")"
+    out="${out#(}"
+    out="${out%)}"
+    out="${out%,}"
+    out="${out#uint32 }"
+    out="${out#\'}"
+    out="${out%\'}"
+    printf '%s' "$out"
+}
+
+LAYOUT=""
+read_layout() { LAYOUT="$(ts_str Layout)"; }
+# Fields are joined with ' ; ' by the test source: trim both ends, then strip the key.
+field() { printf '%s' "$LAYOUT" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n "s/^$1//p" | head -n1; }
+case_field() { printf '%s' "$CASE_LAYOUT" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n "s/^$1//p" | head -n1; }
+
+count_signals() { grep -c "\"signal\":\"$1\"" "$SIGNALS" 2>/dev/null || true; }
+last_signal() { grep "\"signal\":\"$1\"" "$SIGNALS" | tail -n1; }
+
+wait_for_window() {
+    for _ in $(seq 1 100); do
+        read_layout
+        printf '%s' "$LAYOUT" | grep -q "window=$1|" && return 0
+        sleep 0.1
+    done
+    fail "window $1 did not appear"
+}
+
+wait_for_no_window() {
+    for _ in $(seq 1 100); do
+        read_layout
+        printf '%s' "$LAYOUT" | grep -q "window=$1|" || return 0
+        sleep 0.1
+    done
+    fail "window $1 did not disappear"
+}
+
+wait_for_focus() {
+    for _ in $(seq 1 100); do
+        read_layout
+        [[ "$(field 'focus=' | cut -d'|' -f3)" == "$1" ]] && return 0
+        sleep 0.1
+    done
+    fail "focus did not reach $1 (focus=$(field 'focus='))"
+}
+
+# GTK windows read 0x0 until their first commit lands; centres and moves need the real size.
+wait_for_window_sized() {
+    for _ in $(seq 1 100); do
+        read_layout
+        local rect w h
+        rect="$(window_rect "$1")"
+        IFS=, read -r _x _y w h <<<"$rect"
+        [[ -n "$rect" && "$w" -gt 0 && "$h" -gt 0 ]] && return 0
+        sleep 0.1
+    done
+    fail "window $1 never got a size"
+}
+
+window_rect() { field "window=$1|" | cut -d'|' -f1 | tr 'x' ','; }
+
+center_of() {
+    local x y w h
+    IFS=, read -r x y w h <<<"$1"
+    echo "$((x + w / 2)),$((y + h / 2))"
+}
+
+# The work-area JSON of the monitor containing a point, for relativeAnchor expectations.
+work_area_json_for_point() {
+    local x="${1%,*}" y="${1#*,}" i=0 mon work wx wy ww wh
+    while mon="$(field "monitor=$i:")" && [[ -n "$mon" ]]; do
+        local mx my mw mh scale
+        IFS=, read -r mx my mw mh scale <<<"$mon"
+        if ((x >= mx && x < mx + mw && y >= my && y < my + mh)); then
+            work="$(field "work=$i:")"
+            IFS=, read -r wx wy ww wh <<<"$work"
+            printf '{"x":%s,"y":%s,"width":%s,"height":%s}' "$wx" "$wy" "$ww" "$wh"
+            return 0
+        fi
+        i=$((i + 1))
+    done
+    printf '{"x":0,"y":0,"width":1920,"height":1080}'
+}
+
+# Builds the computePopupPosition input from the layout captured in $CASE_LAYOUT.
+build_position_json() {
+    # $1 mode, $2 anchorX, $3 anchorY, $4 screen, $5 relX, $6 relY, $7 target x,y,w,h|none,
+    # $8 frameWidth, $9 frameHeight
+    local monitors="" workareas="" i=0 mon work
+    while mon="$(case_field "monitor=$i:")" && [[ -n "$mon" ]]; do
+        local mx my mw mh scale
+        IFS=, read -r mx my mw mh scale <<<"$mon"
+        monitors+="${monitors:+,}{\"x\":$mx,\"y\":$my,\"width\":$mw,\"height\":$mh}"
+        work="$(case_field "work=$i:")"
+        local wx wy ww wh
+        IFS=, read -r wx wy ww wh <<<"$work"
+        workareas+="${workareas:+,}{\"x\":$wx,\"y\":$wy,\"width\":$ww,\"height\":$wh}"
+        i=$((i + 1))
+    done
+    [[ "$i" -gt 0 ]] || fail "layout has no monitors: $CASE_LAYOUT"
+    local ptr px py pm
+    ptr="$(case_field 'pointer=')"
+    IFS=, read -r px py <<<"$ptr"
+    pm="$(case_field 'pointer_monitor=')"
+    local tf="null"
+    if [[ "$7" != none ]]; then
+        local tx ty tw th
+        IFS=, read -r tx ty tw th <<<"$7"
+        tf="{\"x\":$tx,\"y\":$ty,\"width\":$tw,\"height\":$th}"
+    fi
+    printf '{"mode":"%s","anchorX":%s,"anchorY":%s,"screen":%s,"relX":%s,"relY":%s,"pointer":[%s,%s],"pointerMonitor":%s,"monitors":[%s],"workAreas":[%s],"targetFrame":%s,"frameWidth":%s,"frameHeight":%s}' \
+        "$1" "${2:-0}" "${3:-0}" "${4:-0}" "${5:-0.5}" "${6:-0.8}" "$px" "$py" "$pm" "$monitors" "$workareas" "$tf" "$8" "$9"
+}
+
+# Runs one PresentPopup case and asserts result, zero jump and (when asked) the exact position.
+# $1 label, $2 expected result, $3 expected x,y|none, $4 mode, $5 anchorX, $6 anchorY, $7 screen,
+# $8 relX, $9 relY, ${10} target x,y,w,h|none, ${11..} extra client args
+run_present_case() {
+    local label="$1" expect_result="$2" expect_xy="$3"
+    local mode="$4" anchor_x="$5" anchor_y="$6" screen="$7" rel_x="$8" rel_y="$9" target="${10}"
+    shift 10
+    local extras=("${@}")
+    CASE_LAYOUT="$(ts_str Layout)"
+    ts ArmPopupObserver >/dev/null
+    local out="$TEST_DIR/present-$label.out"
+    gjs -m "$CLIENT_JS" present "$mode" "anchor_x=$anchor_x" "anchor_y=$anchor_y" \
+        "screen=$screen" "rel_x=$rel_x" "rel_y=$rel_y" "${extras[@]}" --stay-ms=8000 > "$out" 2>&1 &
+    LAST_CLIENT_PID=$!
+    local result=""
+    for _ in $(seq 1 100); do
+        result="$(grep -oP '^result=\K.*' "$out" || true)"
+        [[ -n "$result" ]] && break
+        sleep 0.1
+    done
+    [[ -n "$result" ]] || fail "$label: no PresentPopup result within 10 s ($(cat "$out"))"
+    [[ "$result" == "$expect_result" ]] || fail "$label: result=$result, expected $expect_result"
+
+    local report=""
+    for _ in $(seq 1 50); do
+        report="$(ts_str PopupObserverReport)"
+        [[ "$report" == first_frame=* ]] && break
+        sleep 0.1
+    done
+    [[ "$report" == first_frame=* ]] || fail "$label: observer saw no first frame ($report)"
+    sleep 0.3
+    local later_report
+    later_report="$(ts_str PopupObserverReport)"
+    local first_frame later
+    first_frame="$(sed -n 's/.*first_frame=\([^ ]*\).*/\1/p' <<<"$report")"
+    later="$(sed -n 's/.*later=\([^ ]*\).*/\1/p' <<<"$later_report")"
+    local identity
+    identity="$(sed -n 's/.*identity=\(.*\)/\1/p' <<<"$report")"
+    [[ -n "$first_frame" && "$first_frame" != none ]] || fail "$label: no first-frame rect"
+    [[ "$first_frame" == "$later" ]] || fail "$label: zero jump broken (first_frame=$first_frame later=$later)"
+    echo "    $label: result=$result first_frame=$first_frame later=$later identity=$identity"
+
+    if [[ "$expect_xy" != none ]]; then
+        local w h
+        IFS=, read -r _x _y w h < <(tr 'x' ',' <<<"$first_frame" | cut -d, -f1,2,3,4)
+        local json expected
+        json="$(build_position_json "$mode" "$anchor_x" "$anchor_y" "$screen" "$rel_x" "$rel_y" "$target" "$w" "$h")"
+        expected="$(gjs -m "$EXPECTED_JS" "$json")"
+        local fx fy f_rest ex ey e_rest
+        IFS=, read -r fx fy f_rest <<<"$first_frame"
+        IFS=, read -r ex ey e_rest <<<"$expected"
+        if [[ "$expect_xy" != any ]]; then
+            IFS=, read -r ex ey e_rest <<<"$expect_xy"
+        fi
+        if [[ $((fx - ex)) -gt 1 || $((ex - fx)) -gt 1 || $((fy - ey)) -gt 1 || $((ey - fy)) -gt 1 ]]; then
+            fail "$label: placed at $fx,$fy but placement.js predicts $ex,$ey"
+        fi
+        echo "    $label: placed $fx,$fy == placement.js $ex,$ey"
+    fi
+}
+
+kill_client() {
+    if kill -0 "$LAST_CLIENT_PID" 2>/dev/null; then
+        kill -TERM "$LAST_CLIENT_PID" 2>/dev/null || true
+        wait "$LAST_CLIENT_PID" 2>/dev/null || true
+    fi
+}
+
+SIGNALS="$TEST_DIR/signals.jsonl"
+gjs -m "$CLIENT_JS" monitor --stay-ms=0 > "$SIGNALS" 2>&1 &
+MONITOR_PID=$!
+sleep 0.3
+
+echo '  Criterion 5a: the shortcut is bound in Shell.ActionMode.NORMAL'
+mode="$(ts_str ShortcutActionMode)"
+[[ "$mode" == "1" ]] || fail "ShortcutActionMode=$mode, expected 1 (NORMAL)"
+echo '  Criterion 5a: OK'
+
+echo '  Criterion 5b: token minting, pointer and identity; a second window gets token + 1'
+gjs -m "$CLIENT_JS" window focus-one --stay-ms=0 > "$TEST_DIR/focus-one.out" 2>&1 &
+FOCUS_ONE_PID=$!
+gjs -m "$CLIENT_JS" window focus-two --stay-ms=0 > "$TEST_DIR/focus-two.out" 2>&1 &
+FOCUS_TWO_PID=$!
+wait_for_window focus-one
+wait_for_window focus-two
+wait_for_window_sized focus-one
+wait_for_window_sized focus-two
+ts MoveWindow focus-one 100 100 >/dev/null
+ts MoveWindow focus-two 1100 100 >/dev/null
+sleep 0.4
+
+before="$(count_signals ShortcutActivated)"
+# The immediate readback after a virtual move is stale (MEMORY trap): settle, then read Layout.
+ts WarpPointer "$(center_of "$(window_rect focus-one)" | cut -d, -f1)" "$(center_of "$(window_rect focus-one)" | cut -d, -f2)" >/dev/null
+sleep 0.3
+read_layout
+warp="$(field 'pointer=')"
+ts FocusWindow focus-one >/dev/null
+wait_for_focus focus-one
+ts TriggerShortcut >/dev/null
+sleep 0.3
+after="$(count_signals ShortcutActivated)"
+[[ $((after - before)) -eq 1 ]] || fail "5b: expected exactly one ShortcutActivated, got $((after - before))"
+line="$(last_signal ShortcutActivated)"
+token1="$(jq -r .token <<<"$line")"
+[[ "$token1" -gt 0 ]] || fail "5b: token $token1 is not non-zero"
+[[ "$(jq -r .pointerX <<<"$line"),$(jq -r .pointerY <<<"$line")" == "$warp" ]] || \
+    fail "5b: pointer $(jq -r '.pointerX,.pointerY' <<<"$line") != warped $warp"
+read_layout
+focus_line="$(field 'focus=')"
+[[ "${focus_line##*|}" == "focus-one" ]] || fail "5b: focus is not focus-one ($focus_line)"
+[[ "$(jq -r .appId <<<"$line")" == "${focus_line%%|*}" ]] || fail "5b: appId mismatch ($line)"
+wm_expected="$(cut -d'|' -f2 <<<"$focus_line")"
+[[ "$(jq -r .wmClass <<<"$line")" == "$wm_expected" ]] || fail "5b: wmClass mismatch ($line)"
+
+warp2_target="$(center_of "$(window_rect focus-two)")"
+ts WarpPointer "${warp2_target%,*}" "${warp2_target#*,}" >/dev/null
+sleep 0.3
+read_layout
+warp2="$(field 'pointer=')"
+ts FocusWindow focus-two >/dev/null
+wait_for_focus focus-two
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line2="$(last_signal ShortcutActivated)"
+token2="$(jq -r .token <<<"$line2")"
+[[ "$token2" -eq $((token1 + 1)) ]] || fail "5b: second token $token2 != $((token1 + 1))"
+[[ "$(jq -r .pointerX <<<"$line2"),$(jq -r .pointerY <<<"$line2")" == "$warp2" ]] || \
+    fail "5b: second pointer mismatch ($line2)"
+app2="$(jq -r .appId <<<"$line2")"
+wm2="$(jq -r .wmClass <<<"$line2")"
+echo '  Criterion 5b: OK'
+
+echo '  Criterion 5d: with no focused window the signal carries token 0'
+kill "$FOCUS_ONE_PID" "$FOCUS_TWO_PID" 2>/dev/null || true
+wait "$FOCUS_ONE_PID" "$FOCUS_TWO_PID" 2>/dev/null || true
+wait_for_no_window focus-one
+wait_for_no_window focus-two
+for _ in $(seq 1 50); do
+    read_layout
+    [[ "$(field 'focus=')" == "none" ]] && break
+    sleep 0.1
+done
+[[ "$(field 'focus=')" == "none" ]] || fail "5d: a window still has focus ($(field 'focus='))"
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line3="$(last_signal ShortcutActivated)"
+[[ "$(jq -r .token <<<"$line3")" == "0" ]] || fail "5d: expected token 0, got $line3"
+echo '  Criterion 5d: OK'
+
+echo '  Criterion 5e: placement per mode'
+ts WarpPointer 400 300 >/dev/null
+run_present_case cursor ok any cursor 0 0 0 0.5 0.8 none
+kill_client
+wait_for_no_window linuxxy-popup
+run_present_case panel-icon ok any panel-icon 500 400 0 0.5 0.8 none
+kill_client
+wait_for_no_window linuxxy-popup
+run_present_case center ok any center 0 0 1 0.5 0.8 none
+kill_client
+wait_for_no_window linuxxy-popup
+run_present_case last-position ok any last-position 0 0 1 0.25 0.3 none
+kill_client
+wait_for_no_window linuxxy-popup
+gjs -m "$CLIENT_JS" window focus-three --stay-ms=0 > "$TEST_DIR/focus-three.out" 2>&1 &
+FOCUS_THREE_PID=$!
+wait_for_window focus-three
+wait_for_window_sized focus-three
+ts WarpPointer "$(center_of "$(window_rect focus-three)" | cut -d, -f1)" "$(center_of "$(window_rect focus-three)" | cut -d, -f2)" >/dev/null
+ts FocusWindow focus-three >/dev/null
+wait_for_focus focus-three
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line3b="$(last_signal ShortcutActivated)"
+token3="$(jq -r .token <<<"$line3b")"
+app3="$(jq -r .appId <<<"$line3b")"
+wm3="$(jq -r .wmClass <<<"$line3b")"
+run_present_case window ok any window 0 0 0 0.5 0.8 "$(window_rect focus-three)"
+kill_client
+wait_for_no_window linuxxy-popup
+run_present_case center-screen2 ok any center 0 0 2 0.5 0.8 none
+echo '  Criterion 5e: OK (five modes plus screen=2 on the second monitor)'
+
+echo '  Criterion 5c: with the popup focused a trigger re-emits the previous token'
+trigger_before="$(count_signals ShortcutActivated)"
+ts TriggerShortcut >/dev/null
+sleep 0.3
+trigger_after="$(count_signals ShortcutActivated)"
+[[ $((trigger_after - trigger_before)) -eq 1 ]] || fail "5c: expected one ShortcutActivated"
+line4="$(last_signal ShortcutActivated)"
+[[ "$(jq -r .token <<<"$line4")" == "$token3" ]] || fail "5c: token $(jq -r .token <<<"$line4") != stored $token3"
+[[ "$(jq -r .appId <<<"$line4")" == "$app3" && "$(jq -r .wmClass <<<"$line4")" == "$wm3" ]] || \
+    fail "5c: identity $(jq -r '.appId,.wmClass' <<<"$line4") != stored $app3/$wm3"
+echo '  Criterion 5c: OK'
+
+echo '  Criterion 5h: a scripted drag ends with exactly one PopupMoved matching relativeAnchor'
+moved_before="$(count_signals PopupMoved)"
+ts_str DragPopup 200 100 >/dev/null
+sleep 0.5
+moved_after="$(count_signals PopupMoved)"
+[[ $((moved_after - moved_before)) -eq 1 ]] || fail "5h: expected exactly one PopupMoved, got $((moved_after - moved_before))"
+read_layout
+popup_rect="$(window_rect linuxxy-popup)"
+popup_line="$(last_signal PopupMoved)"
+# The anchor expectation is computed here, not with placement.js: comparing the extension with
+# the same module would be tautological (a swapped axis would agree with itself).
+IFS=, read -r fx fy fw fh <<<"$popup_rect"
+wa_json="$(work_area_json_for_point "$(center_of "$popup_rect")")"
+wx="$(jq -r .x <<<"$wa_json")"
+wy="$(jq -r .y <<<"$wa_json")"
+ww="$(jq -r .width <<<"$wa_json")"
+wh="$(jq -r .height <<<"$wa_json")"
+anchor_got_x="$(jq -r .relX <<<"$popup_line")"
+anchor_got_y="$(jq -r .relY <<<"$popup_line")"
+verdict="$(awk -v fx="$fx" -v fy="$fy" -v fw="$fw" -v wx="$wx" -v wy="$wy" -v ww="$ww" -v wh="$wh" \
+    -v gx="$anchor_got_x" -v gy="$anchor_got_y" 'BEGIN {
+        ex = (fx + fw / 2 - wx) / ww;
+        ey = (fy - wy) / wh;
+        if (ex < 0) ex = 0; if (ex > 1) ex = 1;
+        if (ey < 0) ey = 0; if (ey > 1) ey = 1;
+        dx = gx - ex; dy = gy - ey; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy;
+        printf "%s expected=%.6f,%.6f", (dx <= 0.02 && dy <= 0.02) ? "ok" : "bad", ex, ey;
+    }')"
+[[ "$verdict" == ok* ]] || fail "5h: anchor $anchor_got_x,$anchor_got_y != $verdict"
+echo "  Criterion 5h: OK (rel_x=$anchor_got_x rel_y=$anchor_got_y $verdict)"
+kill_client
+wait_for_no_window linuxxy-popup
+
+echo '  Criterion 5e (continues): a closed target window no longer resolves'
+kill "$FOCUS_THREE_PID" 2>/dev/null || true
+wait "$FOCUS_THREE_PID" 2>/dev/null || true
+wait_for_no_window focus-three
+run_present_case window-no-target ok any window 0 0 0 0.5 0.8 none
+kill_client
+wait_for_no_window linuxxy-popup
+
+echo '  Criterion 5f: no window within 1000 ms answers "no-window"'
+out="$TEST_DIR/present-nowindow.out"
+gjs -m "$CLIENT_JS" present cursor --no-window --stay-ms=100 > "$out" 2>&1 &
+NOPOPUP_PID=$!
+result=""
+for _ in $(seq 1 80); do
+    result="$(grep -oP '^result=\K.*' "$out" || true)"
+    [[ -n "$result" ]] && break
+    sleep 0.1
+done
+wait "$NOPOPUP_PID" 2>/dev/null || true
+[[ "$result" == "no-window" ]] || fail "5f: result=$result, expected no-window"
+echo '  Criterion 5f: OK'
+
+echo '  Criterion 5g: foreign caller and invalid arguments are refused by name'
+foreign_out="$(gjs -m "$CLIENT_JS" present --foreign cursor --no-window --stay-ms=100 2>&1 || true)"
+[[ "$foreign_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+    fail "5g: foreign caller got: $foreign_out"
+invalid_mode_out="$(gjs -m "$CLIENT_JS" present nowhere --no-window --stay-ms=100 2>&1 || true)"
+[[ "$invalid_mode_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || \
+    fail "5g: bad mode got: $invalid_mode_out"
+invalid_rel_out="$(gjs -m "$CLIENT_JS" present rel_x=2.0 --no-window --stay-ms=100 2>&1 || true)"
+[[ "$invalid_rel_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || \
+    fail "5g: bad rel_x got: $invalid_rel_out"
+echo '  Criterion 5g: OK'
+
+echo '  Criterion 6: zero jump at scale 2x'
+gjs -m "$SCALE_JS" 1 2 >/dev/null
+sleep 0.7
+read_layout
+scaled="$(field 'monitor=1:')"
+[[ "$scaled" == *"scale=2"* ]] || fail "6: monitor 1 did not take scale 2 ($scaled)"
+scale2_rect="$(cut -d, -f1-4 <<<"$scaled")"
+scale2_center="$(center_of "$scale2_rect")"
+ts WarpPointer "${scale2_center%,*}" "${scale2_center#*,}" >/dev/null
+run_present_case scale2-ok ok any cursor 0 0 0 0.5 0.8 none
+echo "  Criterion 6: scale=2 result=ok first_frame/later equal, monitor1=$scale2_rect"
+kill_client
+wait_for_no_window linuxxy-popup
+
+echo '  Criterion 6: zero jump at scale 1.25x'
+gjs -m "$SCALE_JS" 1 1.25 >/dev/null
+sleep 0.7
+read_layout
+scaled="$(field 'monitor=1:')"
+[[ "$scaled" == *"scale=1.25"* ]] || fail "6: monitor 1 did not take scale 1.25 ($scaled)"
+scale125_rect="$(cut -d, -f1-4 <<<"$scaled")"
+scale125_center="$(center_of "$scale125_rect")"
+ts WarpPointer "${scale125_center%,*}" "${scale125_center#*,}" >/dev/null
+run_present_case scale125-ok ok any cursor 0 0 0 0.5 0.8 none
+echo "  Criterion 6: scale=1.25 result=ok first_frame/later equal, monitor1=$scale125_rect"
+kill_client
+wait_for_no_window linuxxy-popup
+
+kill -TERM "$MONITOR_PID" 2>/dev/null || true
+wait "$MONITOR_PID" 2>/dev/null || true
+echo "All popup bridge criteria verified successfully."
+INNER
+
+sed -i "s|__REPO__|$REPO_ROOT|g; s|__TMP__|$TMP_DIR|g" "$TMP_DIR/inner.sh" "$TMP_DIR/expected.js"
+
+echo "=== Running check-popup-bridge (criteria 5a-h and 6) ==="
+"$SCRIPT_DIR/headless-shell.sh" \
+    --log "$SHELL_LOG" \
+    --virtual-monitor 1920x1080 \
+    --virtual-monitor 2560x1440 \
+    --extension linuxxy-test-source@smlblr.github.io \
+    -- bash "$TMP_DIR/inner.sh"
+
+if [[ "${LINUXXY_DEBUG_TIMING:-0}" == "1" ]]; then
+    echo "=== timing lines (LINUXXY_DEBUG_TIMING=1) ==="
+    grep "linuxxy: timing" "$SHELL_LOG" || true
+fi
+
+echo "=== check-popup-bridge passed ==="

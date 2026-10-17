@@ -1,0 +1,232 @@
+// Unit tests for the pure placement geometry (TASK-2.2.1, PROJECT-PLAN §5.9). Plain `gjs -m`.
+import {computePopupPosition, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
+
+function assert(condition, message) {
+    if (!condition)
+        throw new Error(message);
+}
+
+function assertEq(actual, expected, label) {
+    if (actual !== expected)
+        throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+
+function assertPosition(actual, x, y, label) {
+    assertEq(actual.x, x, `${label} x`);
+    assertEq(actual.y, y, `${label} y`);
+}
+
+// One 1920×1080 monitor at 1× with a 25 px top bar.
+const single = {
+    monitors: [{x: 0, y: 0, width: 1920, height: 1080}],
+    workAreas: [{x: 0, y: 25, width: 1920, height: 1055}],
+    pointerMonitor: 0,
+    frameWidth: 450,
+    frameHeight: 600,
+};
+
+// 1920×1080 beside 2560×1440 at 2× (logical 1280×720), top bar on both.
+const dual2x = {
+    monitors: [
+        {x: 0, y: 0, width: 1920, height: 1080},
+        {x: 1920, y: 0, width: 1280, height: 720},
+    ],
+    workAreas: [
+        {x: 0, y: 25, width: 1920, height: 1055},
+        {x: 1920, y: 25, width: 1280, height: 695},
+    ],
+    pointerMonitor: 0,
+    frameWidth: 450,
+    frameHeight: 600,
+};
+
+// 2560×1440 at 1.25× (logical 2048×1152), top bar.
+const single125 = {
+    monitors: [{x: 0, y: 0, width: 2048, height: 1152}],
+    workAreas: [{x: 0, y: 25, width: 2048, height: 1127}],
+    pointerMonitor: 0,
+    frameWidth: 450,
+    frameHeight: 600,
+};
+
+export default [
+    {
+        name: 'cursor puts the top-left at the pointer on a single monitor',
+        fn() {
+            assertPosition(
+                computePopupPosition({...single, mode: 'cursor', pointer: [500, 300]}),
+                500, 300, 'cursor'
+            );
+        },
+    },
+    {
+        name: 'cursor clamps into the work area at the bottom-right corner and below the top bar',
+        fn() {
+            assertPosition(
+                computePopupPosition({...single, mode: 'cursor', pointer: [1900, 1000]}),
+                1470, 480, 'bottom-right clamp'
+            );
+            assertPosition(
+                computePopupPosition({...single, mode: 'cursor', pointer: [100, 5]}),
+                100, 25, 'top-bar clamp'
+            );
+        },
+    },
+    {
+        name: 'panel-icon anchors the top-left at the anchor and equals cursor when both are 0',
+        fn() {
+            assertPosition(
+                computePopupPosition({...single, mode: 'panel-icon', anchorX: 300, anchorY: 400, pointer: [10, 10]}),
+                300, 400, 'panel-icon anchor'
+            );
+            const asAnchor = computePopupPosition({
+                ...single, mode: 'panel-icon', anchorX: 0, anchorY: 0, pointer: [777, 333],
+            });
+            const asCursor = computePopupPosition({...single, mode: 'cursor', pointer: [777, 333]});
+            assertPosition(asAnchor, asCursor.x, asCursor.y, 'anchor (0,0) equals cursor');
+        },
+    },
+    {
+        name: 'panel-icon picks the monitor containing the anchor, else the pointer monitor',
+        fn() {
+            const second = computePopupPosition({
+                ...dual2x, mode: 'panel-icon', anchorX: 2500, anchorY: 300, pointer: [10, 10],
+            });
+            assertPosition(second, 2500, 120, 'anchor on the second monitor clamps to its work area');
+            const stray = computePopupPosition({
+                ...dual2x, mode: 'panel-icon', anchorX: 9000, anchorY: 9000, pointer: [400, 400],
+            });
+            assertPosition(stray, 1470, 480, 'stray anchor clamps into the pointer monitor work area');
+        },
+    },
+    {
+        name: 'window centres on the target frame, with and without a target',
+        fn() {
+            const withTarget = computePopupPosition({
+                ...single, mode: 'window', pointer: [10, 10],
+                targetFrame: {x: 600, y: 200, width: 800, height: 600},
+            });
+            assertPosition(withTarget, 775, 200, 'centred on the target');
+
+            const withoutTarget = computePopupPosition({...single, mode: 'window', pointer: [10, 10]});
+            assertPosition(withoutTarget, 735, 253, 'centred in the pointer monitor work area');
+        },
+    },
+    {
+        name: 'window follows the target onto the second monitor',
+        fn() {
+            const result = computePopupPosition({
+                ...dual2x, mode: 'window', pointer: [10, 10],
+                targetFrame: {x: 2500, y: 200, width: 400, height: 300},
+            });
+            assertPosition(result, 2475, 50, 'centred on the second monitor');
+        },
+    },
+    {
+        name: 'center selects screen 0, 1, 2 and falls back to the pointer monitor for 7',
+        fn() {
+            const screen0 = computePopupPosition({...dual2x, mode: 'center', screen: 0, pointer: [10, 10]});
+            assertPosition(screen0, 735, 253, 'screen 0 is the pointer monitor');
+
+            const screen1 = computePopupPosition({...dual2x, mode: 'center', screen: 1, pointer: [2500, 300]});
+            assertPosition(screen1, 735, 253, 'screen 1 is the first monitor');
+
+            const screen2 = computePopupPosition({...dual2x, mode: 'center', screen: 2, pointer: [10, 10]});
+            assertPosition(screen2, 2335, 73, 'screen 2 is the second monitor');
+
+            const screen7 = computePopupPosition({...dual2x, mode: 'center', screen: 7, pointer: [10, 10]});
+            assertPosition(screen7, 735, 253, 'absent screen falls back to 0');
+        },
+    },
+    {
+        name: 'last-position uses the top-middle anchor of (rel_x, rel_y) on the chosen screen',
+        fn() {
+            const result = computePopupPosition({
+                ...dual2x, mode: 'last-position', screen: 2, relX: 0.5, relY: 0.5, pointer: [10, 10],
+            });
+            // Second work area 1280 wide, 695 tall: the 600 px frame leaves only 120 px of y range.
+            assertPosition(result, 2335, 120, 'top-middle anchor on the second monitor, clamped');
+
+            const screen7 = computePopupPosition({
+                ...dual2x, mode: 'last-position', screen: 7, relX: 0.25, relY: 0.1, pointer: [10, 10],
+            });
+            assertPosition(screen7, 255, 131, 'absent screen falls back to the pointer monitor');
+        },
+    },
+    {
+        name: 'last-position default (0.5, 0.8) with an 800 px frame on 1080 clamps upward',
+        fn() {
+            const result = computePopupPosition({
+                ...single, mode: 'last-position', relX: 0.5, relY: 0.8,
+                pointer: [10, 10], frameHeight: 800,
+            });
+            assertPosition(result, 735, 280, 'default anchor clamped to the work-area bottom edge');
+        },
+    },
+    {
+        name: 'a frame larger than the work area sits at the work area top-left',
+        fn() {
+            const result = computePopupPosition({
+                ...single, mode: 'cursor', pointer: [800, 500], frameWidth: 2500, frameHeight: 1200,
+            });
+            assertPosition(result, 0, 25, 'oversized frame pinned to the work area');
+        },
+    },
+    {
+        name: 'the 2× and 1.25× logical layouts centre correctly',
+        fn() {
+            const on2x = computePopupPosition({...dual2x, mode: 'center', screen: 2, pointer: [10, 10]});
+            assertPosition(on2x, 2335, 73, '2× layout centre');
+
+            const on125 = computePopupPosition({...single125, mode: 'center', screen: 1, pointer: [10, 10]});
+            assertPosition(on125, 799, 289, '1.25× layout centre');
+
+            const clamped125 = computePopupPosition({
+                ...single125, mode: 'cursor', pointer: [2000, 1100],
+            });
+            assertPosition(clamped125, 1598, 552, '1.25× bottom-right clamp');
+        },
+    },
+    {
+        name: 'monitorContaining finds the right monitor and reports misses as -1',
+        fn() {
+            assertEq(monitorContaining(dual2x.monitors, 100, 100), 0, 'first monitor');
+            assertEq(monitorContaining(dual2x.monitors, 2500, 300), 1, 'second monitor');
+            assertEq(monitorContaining(dual2x.monitors, 1920, 0), 1, 'the shared edge belongs to the second');
+            assertEq(monitorContaining(dual2x.monitors, 5000, 500), -1, 'outside every monitor');
+        },
+    },
+    {
+        name: 'relativeAnchor reports the top-middle as fractions clamped to 0..1',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const inside = relativeAnchor({x: 700, y: 300, width: 450, height: 400}, workArea);
+            assert(Math.abs(inside.relX - (700 + 225) / 1920) < 1e-9, 'relX fraction');
+            assert(Math.abs(inside.relY - (300 - 25) / 1055) < 1e-9, 'relY fraction');
+
+            const under = relativeAnchor({x: -500, y: -100, width: 450, height: 400}, workArea);
+            assertEq(under.relX, 0, 'left clamp');
+            assertEq(under.relY, 0, 'top clamp');
+
+            const beyond = relativeAnchor({x: 2200, y: 1200, width: 450, height: 400}, workArea);
+            assertEq(beyond.relX, 1, 'right clamp');
+            assertEq(beyond.relY, 1, 'bottom clamp');
+        },
+    },
+    {
+        name: 'last-position of relativeAnchor reproduces an unclamped frame within 1 px',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const frame = {x: 700, y: 300, width: 450, height: 400};
+            const rel = relativeAnchor(frame, workArea);
+            const back = computePopupPosition({
+                mode: 'last-position', relX: rel.relX, relY: rel.relY,
+                screen: 1, pointer: [0, 0], pointerMonitor: 0,
+                monitors: single.monitors, workAreas: [workArea],
+                frameWidth: frame.width, frameHeight: frame.height,
+            });
+            assert(Math.abs(back.x - frame.x) <= 1, `round-trip x: ${back.x} vs ${frame.x}`);
+            assert(Math.abs(back.y - frame.y) <= 1, `round-trip y: ${back.y} vs ${frame.y}`);
+        },
+    },
+];

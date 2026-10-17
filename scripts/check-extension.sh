@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Integration check for the GNOME Shell bridge extension inside the isolated headless shell (TASK-0.2.4, TASK-1.3.1).
-# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection (exactly four members).
+# Integration check for the GNOME Shell bridge extension inside the isolated headless shell (TASK-0.2.4, TASK-1.3.1, TASK-2.2.1).
+# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved (exactly seven).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -47,19 +47,23 @@ if (!iface) {
     printerr("Interface io.github.smlblr.Linuxxy.GnomeBridge1 missing from introspection");
     System.exit(1);
 }
-if (iface.properties.length !== 2 || iface.methods.length !== 1 || iface.signals.length !== 1) {
-    printerr(`Expected 2 properties, 1 method and 1 signal, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
+if (iface.properties.length !== 2 || iface.methods.length !== 2 || iface.signals.length !== 3) {
+    printerr(`Expected 2 properties, 2 methods and 3 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
     System.exit(1);
 }
 const propNames = iface.properties.map(p => p.name);
 const signalNames = iface.signals.map(s => s.name);
 const methodNames = iface.methods.map(m => m.name);
-if (!propNames.includes("ProtocolVersion") || !propNames.includes("ShellVersion") ||
-    !signalNames.includes("SelectionChanged") || !methodNames.includes("ReadSelection")) {
-    printerr("Member name mismatch in introspection");
-    System.exit(1);
+for (const name of ["ProtocolVersion", "ShellVersion"]) {
+    if (!propNames.includes(name)) { printerr(`Missing property ${name}`); System.exit(1); }
 }
-print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection verified (exactly four members)");
+for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved"]) {
+    if (!signalNames.includes(name)) { printerr(`Missing signal ${name}`); System.exit(1); }
+}
+for (const name of ["ReadSelection", "PresentPopup"]) {
+    if (!methodNames.includes(name)) { printerr(`Missing method ${name}`); System.exit(1); }
+}
+print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved verified (exactly seven members)");
 '\'' "$xml"
 
 # Screen lock disables and re-enables the extension; disable() must release the name and object.

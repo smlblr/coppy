@@ -3,10 +3,13 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'io.github.smlblr.LinuxxyTestSource';
 const OBJECT_PATH = '/io/github/smlblr/LinuxxyTestSource';
+const PRODUCT_UUID = 'linuxxy@smlblr.github.io';
+const POPUP_TITLE = 'linuxxy-popup';
 const SAMPLE_LIMIT = 20000;
 const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.LinuxxyTestSource1">
@@ -25,6 +28,35 @@ const INTERFACE_XML = `<node>
     <method name="StopFrameProbe">
       <arg name="intervals_ms" type="ad" direction="out"/>
     </method>
+    <method name="TriggerShortcut"/>
+    <method name="ShortcutActionMode">
+      <arg name="mode" type="u" direction="out"/>
+    </method>
+    <method name="ArmPopupObserver"/>
+    <method name="PopupObserverReport">
+      <arg name="report" type="s" direction="out"/>
+    </method>
+    <method name="WarpPointer">
+      <arg name="x" type="i" direction="in"/>
+      <arg name="y" type="i" direction="in"/>
+      <arg name="position" type="s" direction="out"/>
+    </method>
+    <method name="DragPopup">
+      <arg name="dx" type="i" direction="in"/>
+      <arg name="dy" type="i" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="Layout">
+      <arg name="layout" type="s" direction="out"/>
+    </method>
+    <method name="MoveWindow">
+      <arg name="title" type="s" direction="in"/>
+      <arg name="x" type="i" direction="in"/>
+      <arg name="y" type="i" direction="in"/>
+    </method>
+    <method name="FocusWindow">
+      <arg name="title" type="s" direction="in"/>
+    </method>
   </interface>
 </node>`;
 
@@ -42,6 +74,9 @@ export default class LinuxxyTestSourceExtension extends Extension {
         this._paintId = 0;
         this._lastPaintUs = 0;
         this._intervalsMs = [];
+        this._pointer = null;
+        this._observe = null;
+        this._observeCreatedId = 0;
 
         this._impl = {
             SetText: (mime, text) => {
@@ -73,6 +108,47 @@ export default class LinuxxyTestSourceExtension extends Extension {
             StopFrameProbe: () => {
                 return this._stopFrameProbe();
             },
+            // A headless shell delivers no keyvals (MEMORY trap): fire the binding's handler.
+            TriggerShortcut: () => {
+                const extension = Main.extensionManager.lookup(PRODUCT_UUID);
+                if (!extension?.stateObj)
+                    throw new Error('linuxxy extension is not running');
+                extension.stateObj._onShortcut();
+            },
+            ShortcutActionMode: () => {
+                return Main.wm._allowedKeybindings['popup-shortcut'] ?? 0;
+            },
+            ArmPopupObserver: () => {
+                this._armPopupObserver();
+            },
+            PopupObserverReport: () => {
+                return this._popupObserverReport();
+            },
+            WarpPointer: (x, y) => {
+                return this._warpPointer(x, y);
+            },
+            DragPopup: (dx, dy) => {
+                return this._dragPopup(dx, dy);
+            },
+            Layout: () => {
+                return this._layout();
+            },
+            MoveWindow: (title, x, y) => {
+                const window = global.display.list_all_windows()
+                    .find(win => win.get_title() === title);
+                if (!window)
+                    throw new Error(`no window titled ${title}`);
+                window.move_frame(true, x, y);
+            },
+            FocusWindow: (title) => {
+                // Sloppy-focus hover is unreliable in a headless shell; focus the window directly
+                // so `global.display.focus_window` is deterministic at TriggerShortcut time.
+                const window = global.display.list_all_windows()
+                    .find(win => win.get_title() === title);
+                if (!window)
+                    throw new Error(`no window titled ${title}`);
+                Main.activateWindow(window);
+            },
         };
 
         this._dbus = Gio.DBusExportedObject.wrapJSObject(INTERFACE_XML, this._impl);
@@ -92,6 +168,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
         this._stopFrameProbe();
         this._releaseClipboard();
         this._releasePrimary();
+        this._stopPopupObserver();
 
         if (this._nameId) {
             Gio.bus_unown_name(this._nameId);
@@ -102,6 +179,137 @@ export default class LinuxxyTestSourceExtension extends Extension {
             this._dbus = null;
         }
         this._impl = null;
+    }
+
+    _pointerDevice() {
+        if (!this._pointer) {
+            const seat = Clutter.get_default_backend().get_default_seat();
+            this._pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        }
+        return this._pointer;
+    }
+
+    /// Move the pointer; the immediate readback is stale (MEMORY trap), so warp as S1 did.
+    _warpPointer(x, y) {
+        const seat = Clutter.get_default_backend().get_default_seat();
+        this._pointerDevice().notify_absolute_motion(global.get_current_time(), x, y);
+        let [px, py] = global.get_pointer();
+        if (Math.abs(px - x) > 1 || Math.abs(py - y) > 1) {
+            seat.warp_pointer(x, y);
+            [px, py] = global.get_pointer();
+        }
+        return `${px},${py}`;
+    }
+
+    /// Watch the next created window until its actor's first frame — the zero-jump evidence.
+    _armPopupObserver() {
+        this._stopPopupObserver();
+        this._observe = {firstFrame: null, identity: '', window: null};
+        this._observeCreatedId = global.display.connect('window-created', (_display, window) => {
+            if (!this._observe || this._observe.window || window.is_override_redirect())
+                return;
+            const actor = window.get_compositor_private();
+            if (!actor)
+                return;
+            this._observe.window = window;
+            const frameId = actor.connect('first-frame', () => {
+                actor.disconnect(frameId);
+                if (!this._observe)
+                    return;
+                const rect = window.get_frame_rect();
+                const appId = window.get_gtk_application_id?.() ||
+                    window.get_sandboxed_app_id?.() || '';
+                this._observe.firstFrame = `${rect.x},${rect.y},${rect.width}x${rect.height}`;
+                this._observe.identity = `${appId}|${window.get_wm_class() ?? ''}|${window.get_title() ?? ''}`;
+            });
+        });
+    }
+
+    _stopPopupObserver() {
+        if (this._observeCreatedId) {
+            global.display.disconnect(this._observeCreatedId);
+            this._observeCreatedId = 0;
+        }
+        this._observe = null;
+    }
+
+    _popupObserverReport() {
+        if (!this._observe?.window)
+            return 'no-window';
+        const rect = this._observe.window.get_frame_rect();
+        return `first_frame=${this._observe.firstFrame ?? 'none'} ` +
+            `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
+            `identity=${this._observe.identity}`;
+    }
+
+    /// A real grab through the compositor: a virtual pointer press, motion, release. The
+    /// extension never emits PopupMoved itself, so Mutter's `grab-op-end` is what is asserted.
+    /// Each step runs the main context, or the compositor processes press and release out of order.
+    _dragPopup(dx, dy) {
+        const window = global.display.list_all_windows()
+            .find(win => win.get_title() === POPUP_TITLE);
+        if (!window)
+            throw new Error('no linuxxy-popup window');
+        const frame = window.get_frame_rect();
+        const device = this._pointerDevice();
+        const time = global.get_current_time();
+        const startX = frame.x + Math.floor(frame.width / 2);
+        const startY = frame.y + 10;
+        this._warpPointer(startX, startY);
+        this._flush(20);
+
+        device.notify_button(time, 1, Clutter.ButtonState.PRESSED);
+        for (let step = 1; step <= 8; step++) {
+            device.notify_absolute_motion(
+                time + step * 10,
+                startX + Math.round(dx * step / 8),
+                startY + Math.round(dy * step / 8)
+            );
+            this._flush(20);
+        }
+        device.notify_button(time + 100, 1, Clutter.ButtonState.RELEASED);
+        this._flush(50);
+        return `start=${startX},${startY} end=${startX + dx},${startY + dy}`;
+    }
+
+    _flush(milliseconds) {
+        const context = GLib.MainContext.default();
+        const end = GLib.get_monotonic_time() + milliseconds * 1000;
+        while (GLib.get_monotonic_time() < end) {
+            while (context.pending())
+                context.iteration(false);
+            GLib.usleep(2000);
+        }
+        while (context.pending())
+            context.iteration(false);
+    }
+
+    /// The logical monitor layout and the current pointer/focus, for the check's own assertions.
+    _layout() {
+        const parts = [];
+        const monitors = Main.layoutManager.monitors;
+        for (let i = 0; i < monitors.length; i++) {
+            const m = monitors[i];
+            const work = Main.layoutManager.getWorkAreaForMonitor(i);
+            parts.push(`monitor=${i}:${m.x},${m.y},${m.width},${m.height},scale=${global.display.get_monitor_scale(i)}`);
+            parts.push(`work=${i}:${work.x},${work.y},${work.width},${work.height}`);
+        }
+        const [px, py] = global.get_pointer();
+        parts.push(`pointer=${px},${py}`);
+        parts.push(`pointer_monitor=${global.display.get_current_monitor()}`);
+        const focus = global.display.focus_window;
+        const focusText = focus
+            ? `${focus.get_gtk_application_id?.() ?? ''}|${focus.get_wm_class() ?? ''}|${focus.get_title() ?? ''}`
+            : 'none';
+        parts.push(`focus=${focusText}`);
+        for (const window of global.display.list_all_windows()) {
+            const rect = window.get_frame_rect();
+            parts.push(
+                `window=${window.get_title() ?? ''}|${rect.x},${rect.y},${rect.width}x${rect.height}` +
+                `|${window.get_gtk_application_id?.() ?? ''}|${window.get_wm_class() ?? ''}`
+            );
+        }
+        return parts.join(' ; ');
     }
 
     _startFrameProbe() {

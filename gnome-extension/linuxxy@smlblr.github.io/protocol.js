@@ -8,7 +8,24 @@ export const INTERFACE_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge1';
 
 export const STALE_ERROR = 'io.github.smlblr.Linuxxy.Error.Stale';
 export const ACCESS_DENIED_ERROR = 'io.github.smlblr.Linuxxy.Error.AccessDenied';
+export const INVALID_ARGUMENT_ERROR = 'io.github.smlblr.Linuxxy.Error.InvalidArgument';
 export const LINUXXY_MARKER = 'application/x-linuxxy';
+
+// The popup window's identity, matched at `shown` (§5.9; at window-created both fields are empty).
+export const POPUP_TITLE = 'linuxxy-popup';
+// PresentPopup gives up waiting for the window after this (API-CONTRACT).
+export const PRESENT_TIMEOUT_MS = 1000;
+
+export const PRESENT_MODES = ['cursor', 'panel-icon', 'window', 'center', 'last-position'];
+// §4.4 defaults for an absent request key (API-CONTRACT).
+export const PRESENT_DEFAULTS = Object.freeze({
+    mode: 'cursor',
+    anchorX: 0,
+    anchorY: 0,
+    screen: 0,
+    relX: 0.5,
+    relY: 0.8,
+});
 
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
@@ -29,6 +46,21 @@ export const INTERFACE_XML = `<node>
       <arg name="fd" type="h" direction="in"/>
       <arg name="written" type="t" direction="out"/>
     </method>
+    <signal name="ShortcutActivated">
+      <arg name="focus_token" type="u"/>
+      <arg name="pointer_x" type="i"/>
+      <arg name="pointer_y" type="i"/>
+      <arg name="app_id" type="s"/>
+      <arg name="wm_class" type="s"/>
+    </signal>
+    <method name="PresentPopup">
+      <arg name="request" type="a{sv}" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <signal name="PopupMoved">
+      <arg name="rel_x" type="d"/>
+      <arg name="rel_y" type="d"/>
+    </signal>
   </interface>
 </node>`;
 
@@ -47,6 +79,85 @@ export function callerAllowed(sender, appOwner) {
         typeof appOwner === 'string' &&
         sender.length > 0 &&
         sender === appOwner;
+}
+
+/// A window's identity as SelectionChanged derives it: GTK app id, then sandboxed id, else `""`;
+/// the wm_class fallback for non-GTK/XWayland apps stays the app's job (§5.8, spike S3).
+export function windowIdentity(win) {
+    return {
+        appId: win.get_gtk_application_id?.() || win.get_sandboxed_app_id?.() || '',
+        wmClass: win.get_wm_class?.() || '',
+    };
+}
+
+/// Focus tokens are increasing u32s that never take 0 — 0 means "no target" everywhere in the
+/// contract, and only the latest token is ever kept (PHASE-2.2-PLAN §4).
+export class TokenCounter {
+    constructor() {
+        this._current = 0;
+    }
+
+    next() {
+        this._current = this._current === 0xFFFFFFFF ? 1 : this._current + 1;
+        return this._current;
+    }
+
+    get current() {
+        return this._current;
+    }
+}
+
+/// Validate a PresentPopup `a{sv}` dict whose values are still GLib.Variants (validate before
+/// unpacking further, so the type itself is checkable). Unknown keys are ignored; missing keys
+/// take the §4.4 defaults. Returns `{ok: true, request}` or `{ok: false, key}`.
+export function validatePresentRequest(dict) {
+    const request = {...PRESENT_DEFAULTS};
+    for (const [key, value] of Object.entries(dict ?? {})) {
+        const type = value?.get_type_string?.();
+        switch (key) {
+        case 'mode':
+            if (type !== 's')
+                return {ok: false, key};
+            request.mode = value.deepUnpack();
+            if (!PRESENT_MODES.includes(request.mode))
+                return {ok: false, key};
+            break;
+        case 'anchor_x':
+            if (type !== 'i')
+                return {ok: false, key};
+            request.anchorX = value.deepUnpack();
+            break;
+        case 'anchor_y':
+            if (type !== 'i')
+                return {ok: false, key};
+            request.anchorY = value.deepUnpack();
+            break;
+        case 'screen':
+            if (type !== 'i')
+                return {ok: false, key};
+            request.screen = value.deepUnpack();
+            if (request.screen < 0)
+                return {ok: false, key};
+            break;
+        case 'rel_x':
+            if (type !== 'd')
+                return {ok: false, key};
+            request.relX = value.deepUnpack();
+            if (!Number.isFinite(request.relX) || request.relX < 0 || request.relX > 1)
+                return {ok: false, key};
+            break;
+        case 'rel_y':
+            if (type !== 'd')
+                return {ok: false, key};
+            request.relY = value.deepUnpack();
+            if (!Number.isFinite(request.relY) || request.relY < 0 || request.relY > 1)
+                return {ok: false, key};
+            break;
+        default:
+            break;
+        }
+    }
+    return {ok: true, request};
 }
 
 export class SerialCounter {
