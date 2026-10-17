@@ -65,6 +65,12 @@ impl History {
         self.set_aside.as_deref()
     }
 
+    /// Applies changed `history-size`, `sort-by` or `pin-to` from the next `add` on; §4.4:
+    /// "lowering the value takes effect at the next add or start" (M1 milestone review).
+    pub fn set_settings(&mut self, settings: HistorySettings) {
+        self.settings = settings;
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }
@@ -176,7 +182,7 @@ impl History {
         // sweep, so it must not report the capture as failed (Phase-1.1 review)
         if merged || !trimmed.is_empty() {
             if let Err(error) = self.store.remove_orphans() {
-                tracing::warn!("orphan blob sweep after add failed: {error}");
+                tracing::warn!(kind = error.kind(), "orphan blob sweep after add failed");
             }
         }
         Ok(AddOutcome { merged, id })

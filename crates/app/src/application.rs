@@ -13,8 +13,7 @@ use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::{
-    CaptureWorkerHandle, StoppedWorker, start_capture_worker, store_error_kind,
-    subscribe_selection_changed,
+    CaptureWorkerHandle, StoppedWorker, start_capture_worker, subscribe_selection_changed,
 };
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
@@ -34,6 +33,11 @@ pub enum PauseKind {
 
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
+}
+
+/// Only an offer that carries a type can be a copy; the bridge also announces a cleared clipboard.
+pub fn should_forward(event: &linuxxy_core::rules::SelectionEvent) -> bool {
+    !event.mime_types.is_empty()
 }
 
 /// `XDG_CURRENT_DESKTOP` is a colon-separated list (`ubuntu:GNOME`).
@@ -189,10 +193,7 @@ impl LinuxxyApp {
                         ) {
                             Ok(pair) => pair,
                             Err(err) => {
-                                warn!(
-                                    kind = store_error_kind(&err),
-                                    "failed to start capture worker"
-                                );
+                                warn!(kind = err.kind(), "failed to start capture worker");
                                 return;
                             }
                         };
@@ -216,6 +217,14 @@ impl LinuxxyApp {
                                 };
                             futures_lite::pin!(stream);
                             while let Some(event) = stream.next().await {
+                                // An empty offer is an owner clearing the clipboard (its app
+                                // quit); it must not use up "ignore next copy" (M1 milestone review).
+                                if !should_forward(&event) {
+                                    continue;
+                                }
+                                event_tx.set_history_settings(
+                                    reader_for_events.read_history_settings(),
+                                );
                                 let settings = reader_for_events.snapshot_and_consume_ignore_next();
                                 if event_tx.send(event, settings).await.is_err() {
                                     break;

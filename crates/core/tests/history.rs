@@ -581,3 +581,59 @@ fn the_same_text_with_different_html_does_not_merge() {
     );
     assert_eq!(titles(&history).len(), 2);
 }
+
+#[test]
+fn milestone_gate_7_size_five_two_pins_eighth_copy() {
+    // MILESTONE-1-PLAN §6 item 7, with its own numbers.
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 5);
+
+    for (index, letter) in ["b", "c"].iter().enumerate() {
+        let mut item = text_item(&format!("pinned {letter}"), 100 + index as i64);
+        item.pin = Some((*letter).to_string());
+        history.add(item).unwrap();
+    }
+    for index in 0..8 {
+        history
+            .add(text_item(&format!("unpinned {index}"), 1_000 + index))
+            .unwrap();
+    }
+
+    let items = history.store().load_items(false).unwrap();
+    assert_eq!(items.iter().filter(|item| item.pin.is_some()).count(), 2);
+    let unpinned: Vec<&str> = items
+        .iter()
+        .filter(|item| item.pin.is_none())
+        .map(|item| item.title.as_str())
+        .collect();
+    assert_eq!(
+        unpinned,
+        [
+            "unpinned 3",
+            "unpinned 4",
+            "unpinned 5",
+            "unpinned 6",
+            "unpinned 7"
+        ]
+    );
+}
+
+#[test]
+fn a_lowered_history_size_applies_at_the_next_add() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 200);
+    for index in 0..4 {
+        history
+            .add(text_item(&format!("item {index}"), 1_000 + index))
+            .unwrap();
+    }
+
+    history.set_settings(settings(2));
+    history.add(text_item("item 4", 2_000)).unwrap();
+
+    let items = history.store().load_items(false).unwrap();
+    let titles: Vec<&str> = items.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(titles, ["item 3", "item 4"]);
+}

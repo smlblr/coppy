@@ -14,7 +14,7 @@ use linuxxy_desktop::BridgeState;
 use linuxxy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use zbus::interface;
 
-use crate::application::{LinuxxyApp, PauseKind, is_gnome, pause_kind};
+use crate::application::{LinuxxyApp, PauseKind, is_gnome, pause_kind, should_forward};
 use crate::capture_settings::CaptureSettingsReader;
 use crate::settings;
 
@@ -521,4 +521,20 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
         });
     })
     .unwrap();
+}
+
+#[test]
+fn an_empty_offer_is_not_forwarded_so_it_cannot_use_up_ignore_next() {
+    use linuxxy_core::rules::{Selection, SelectionEvent};
+    let mut event = SelectionEvent {
+        serial: 1,
+        selection: Selection::Clipboard,
+        mime_types: Vec::new(),
+        app_id: String::new(),
+        wm_class: String::new(),
+        from_linuxxy: false,
+    };
+    assert!(!should_forward(&event));
+    event.mime_types.push("text/plain".into());
+    assert!(should_forward(&event));
 }

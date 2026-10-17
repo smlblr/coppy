@@ -989,3 +989,98 @@ fn a_trickling_source_is_cut_at_the_deadline() {
     assert!(elapsed >= Duration::from_millis(500) && elapsed < Duration::from_millis(800));
     writer.join().unwrap();
 }
+
+#[test]
+fn history_settings_sent_with_an_event_trim_at_that_add() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"x".to_vec(),
+    ))));
+    for serial in 1..=4u64 {
+        state.lock().unwrap().behavior_map.insert(
+            (serial, "text/plain".into()),
+            ReadBehavior::Bytes(format!("copy {serial}").into_bytes()),
+        );
+    }
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+            None,
+        )
+        .unwrap();
+
+        for serial in 1..=3 {
+            worker
+                .send_blocking(text_event(serial), default_settings())
+                .unwrap();
+            let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+            assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+        }
+        let mut lowered = history_settings();
+        lowered.history_size = 1;
+        worker.event_sender().set_history_settings(lowered);
+        worker
+            .send_blocking(text_event(4), default_settings())
+            .unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        worker.stop_and_join();
+        drop(server_conn);
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        assert_eq!(store.load_items(false).unwrap().len(), 1);
+    });
+}
+
+#[test]
+fn a_store_that_cannot_open_pauses_capture_instead_of_dying() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let temp = tempfile::tempdir().unwrap();
+    {
+        let store = Store::open_in(temp.path()).unwrap();
+        store
+            .connection()
+            .execute_batch("PRAGMA user_version = 999")
+            .unwrap();
+    }
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"x".to_vec(),
+    ))));
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn,
+            trusted_name,
+            None,
+        )
+        .unwrap();
+
+        let (at_start, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(at_start, CaptureOutcome::Paused(_)));
+        worker
+            .send_blocking(text_event(1), default_settings())
+            .unwrap();
+        let (on_copy, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(on_copy, CaptureOutcome::Paused(_)));
+        assert!(
+            state.lock().unwrap().calls.is_empty(),
+            "read without a store"
+        );
+
+        worker.stop_and_join();
+        drop(server_conn);
+    });
+}

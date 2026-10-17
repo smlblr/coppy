@@ -318,9 +318,19 @@ impl StoppedWorker {
 pub struct EventSender {
     tx: async_channel::Sender<(SelectionEvent, CaptureSettings)>,
     wake: Wake,
+    history_settings: Arc<Mutex<Option<HistorySettings>>>,
 }
 
 impl EventSender {
+    /// The worker applies these before its next capture (§4.4: a lowered `history-size` takes
+    /// effect at the next add).
+    pub fn set_history_settings(&self, settings: HistorySettings) {
+        *self
+            .history_settings
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(settings);
+    }
+
     #[allow(clippy::result_large_err)]
     pub async fn send(
         &self,
@@ -412,6 +422,8 @@ pub fn start_capture_worker(
         }
     };
 
+    let latest_history = Arc::new(Mutex::new(None::<HistorySettings>));
+    let worker_latest = Arc::clone(&latest_history);
     let worker_wake = wake.clone();
     let dir = data_dir.clone();
     let join_handle = std::thread::Builder::new()
@@ -421,20 +433,37 @@ pub fn start_capture_worker(
                 previous.join();
             }
             let clock = SystemClock;
-            let mut history = match History::open(&dir, clock, history_settings) {
-                Ok(h) => h,
+            let mut current = history_settings;
+            // A store that cannot open pauses capture visibly and is retried on every copy,
+            // instead of the worker exiting silently (M1 milestone review).
+            let open =
+                |settings: &HistorySettings| match History::open(&dir, clock, settings.clone()) {
+                    Ok(h) => {
+                        // E9 waits for this line: the store has opened, so start-up recovery has run.
+                        tracing::info!("capture worker ready");
+                        Ok(h)
+                    }
+                    Err(e) => {
+                        tracing::error!(
+                            kind = e.kind(),
+                            "capture worker cannot open the history store"
+                        );
+                        Err(e)
+                    }
+                };
+            let mut history = match open(&current) {
+                Ok(h) => Some(h),
                 Err(e) => {
-                    // Never the error's text: a blob path names a content hash (§16.5).
-                    tracing::error!(
-                        kind = store_error_kind(&e),
-                        "capture worker cannot open the history store"
-                    );
-                    return;
+                    if outcome_tx
+                        .send_blocking((CaptureOutcome::Paused(e), None))
+                        .is_err()
+                    {
+                        return;
+                    }
+                    None
                 }
             };
 
-            // E9 waits for this line: the store has opened, so start-up recovery has run.
-            tracing::info!("capture worker ready");
             let mut reader =
                 GnomeReader::with_queue_check(connection, trusted_unique_name, queue_check);
             reader.wake = Some(worker_wake.clone());
@@ -458,8 +487,34 @@ pub fn start_capture_worker(
                 // `queue_check` covers any still waiting.
                 worker_wake.clear();
 
+                let latest = worker_latest
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take();
+                if let Some(latest) = latest {
+                    current = latest;
+                    if let Some(h) = history.as_mut() {
+                        h.set_settings(current.clone());
+                    }
+                }
+                if history.is_none() {
+                    match open(&current) {
+                        Ok(h) => history = Some(h),
+                        Err(e) => {
+                            if outcome_tx
+                                .send_blocking((CaptureOutcome::Paused(e), None))
+                                .is_err()
+                            {
+                                break;
+                            }
+                            continue;
+                        }
+                    }
+                }
+                let Some(h) = history.as_mut() else { continue };
+
                 let (outcome, effect) =
-                    on_selection_changed(&event, &settings, &mut reader, &mut history, &clock);
+                    on_selection_changed(&event, &settings, &mut reader, h, &clock);
 
                 if outcome_tx.send_blocking((outcome, effect)).is_err() {
                     break;
@@ -473,24 +528,13 @@ pub fn start_capture_worker(
 
     Ok((
         CaptureWorkerHandle {
-            sender: EventSender { tx: event_tx, wake },
+            sender: EventSender {
+                tx: event_tx,
+                wake,
+                history_settings: latest_history,
+            },
             join_handle: Some(join_handle),
         },
         outcome_rx,
     ))
-}
-
-/// A loggable name for a store error — its `Display` can carry a blob path, i.e. a content hash.
-pub fn store_error_kind(error: &StoreError) -> &'static str {
-    match error {
-        StoreError::Io { .. } => "io",
-        StoreError::Write { .. } => "write",
-        StoreError::Corrupt { .. } => "corrupt",
-        StoreError::Sqlite(_) => "sqlite",
-        StoreError::NotWal(_) => "not-wal",
-        StoreError::NewerSchema { .. } => "newer-schema",
-        StoreError::InvalidSchema(_) => "invalid-schema",
-        StoreError::NoDataDir => "no-data-dir",
-        StoreError::SecureDeleteOff(_) => "secure-delete-off",
-    }
 }

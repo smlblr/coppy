@@ -56,6 +56,24 @@ pub enum StoreError {
     SecureDeleteOff(i64),
 }
 
+impl StoreError {
+    /// A loggable name for the error. Its `Display` can carry a blob path, i.e. a content hash,
+    /// so logs use this instead (PROJECT-PLAN §16.5).
+    pub fn kind(&self) -> &'static str {
+        match self {
+            StoreError::Io { .. } => "io",
+            StoreError::Write { .. } => "write",
+            StoreError::Corrupt { .. } => "corrupt",
+            StoreError::Sqlite(_) => "sqlite",
+            StoreError::NotWal(_) => "not-wal",
+            StoreError::NewerSchema { .. } => "newer-schema",
+            StoreError::InvalidSchema(_) => "invalid-schema",
+            StoreError::NoDataDir => "no-data-dir",
+            StoreError::SecureDeleteOff(_) => "secure-delete-off",
+        }
+    }
+}
+
 /// An open history database, already migrated to a schema version this build understands.
 pub struct Store {
     connection: Connection,
