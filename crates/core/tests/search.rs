@@ -1,0 +1,613 @@
+#![allow(clippy::single_range_in_vec_init)]
+
+use std::time::Instant;
+
+use linuxxy_core::order::UnknownSetting;
+use linuxxy_core::search::{SearchHit, SearchItem, SearchMode, Section, byte_ranges, search};
+
+fn make_items<'a>(titles: &[&'a str]) -> Vec<SearchItem<'a>> {
+    titles
+        .iter()
+        .enumerate()
+        .map(|(idx, &title)| SearchItem {
+            id: (idx + 1) as i64,
+            title,
+            section: Section::Unpinned,
+        })
+        .collect()
+}
+
+#[test]
+fn maccy_test_simple_search_lines_15_to_73() {
+    let items = make_items(&["foo bar baz", "foo bar zaz", "xxx yyy zzz"]);
+
+    // SearchTests.swift:23
+    assert_eq!(
+        search("", SearchMode::Exact, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![]
+            },
+        ]
+    );
+
+    // SearchTests.swift:28
+    assert_eq!(
+        search("z", SearchMode::Exact, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![10..11]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![8..9]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![8..9]
+            },
+        ]
+    );
+
+    // SearchTests.swift:45
+    assert_eq!(
+        search("foo", SearchMode::Exact, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..3]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..3]
+            },
+        ]
+    );
+
+    // SearchTests.swift:57
+    assert_eq!(
+        search("za", SearchMode::Exact, &items),
+        vec![SearchHit {
+            id: 2,
+            ranges: vec![8..10]
+        }]
+    );
+
+    // SearchTests.swift:64
+    assert_eq!(
+        search("yyy", SearchMode::Exact, &items),
+        vec![SearchHit {
+            id: 3,
+            ranges: vec![4..7]
+        }]
+    );
+
+    // SearchTests.swift:71
+    assert_eq!(search("fbb", SearchMode::Exact, &items), vec![]);
+
+    // SearchTests.swift:72
+    assert_eq!(search("m", SearchMode::Exact, &items), vec![]);
+}
+
+#[test]
+fn maccy_test_regexp_search_lines_159_to_232() {
+    let items = make_items(&["foo bar baz", "foo bar zaz", "xxx yyy zzz"]);
+
+    // SearchTests.swift:167
+    assert_eq!(
+        search("", SearchMode::Regexp, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![]
+            },
+        ]
+    );
+
+    // SearchTests.swift:172
+    assert_eq!(
+        search("z+", SearchMode::Regexp, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![10..11]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![8..9]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![8..11]
+            },
+        ]
+    );
+
+    // SearchTests.swift:189
+    assert_eq!(
+        search("z*", SearchMode::Regexp, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..0]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..0]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![0..0]
+            },
+        ]
+    );
+
+    // SearchTests.swift:206
+    assert_eq!(
+        search("^foo", SearchMode::Regexp, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..3]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..3]
+            },
+        ]
+    );
+
+    // SearchTests.swift:216
+    assert_eq!(
+        search(" za", SearchMode::Regexp, &items),
+        vec![SearchHit {
+            id: 2,
+            ranges: vec![7..10]
+        }]
+    );
+
+    // SearchTests.swift:223
+    assert_eq!(
+        search("[y]+", SearchMode::Regexp, &items),
+        vec![SearchHit {
+            id: 3,
+            ranges: vec![4..7]
+        }]
+    );
+
+    // SearchTests.swift:230
+    assert_eq!(search("fbb", SearchMode::Regexp, &items), vec![]);
+
+    // SearchTests.swift:231
+    assert_eq!(search("m", SearchMode::Regexp, &items), vec![]);
+}
+
+#[test]
+fn empty_query_returns_all_items_in_input_order_without_ranges_in_all_modes() {
+    let items = vec![
+        SearchItem {
+            id: 10,
+            title: "pinned one",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 20,
+            title: "unpinned two",
+            section: Section::Unpinned,
+        },
+    ];
+    let expected = vec![
+        SearchHit {
+            id: 10,
+            ranges: vec![],
+        },
+        SearchHit {
+            id: 20,
+            ranges: vec![],
+        },
+    ];
+
+    for mode in [
+        SearchMode::Exact,
+        SearchMode::Fuzzy,
+        SearchMode::Regexp,
+        SearchMode::Mixed,
+    ] {
+        assert_eq!(search("", mode, &items), expected);
+    }
+}
+
+#[test]
+fn exact_first_occurrence_case_folding_and_grapheme_boundaries() {
+    let items = make_items(&["abcabc"]);
+    assert_eq!(
+        search("bc", SearchMode::Exact, &items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![1..3]
+        }]
+    );
+
+    // Simple folding leaves 'ß' unchanged while mapping 'ẞ' (U+1E9E) -> 'ß' (PROJECT-PLAN §5.6).
+    let strasse = make_items(&["Straße"]);
+    assert_eq!(search("STRASSE", SearchMode::Exact, &strasse), vec![]);
+
+    let capital_eszett = make_items(&["Stra\u{1E9E}e"]);
+    assert_eq!(
+        search("straße", SearchMode::Exact, &capital_eszett),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..6]
+        }]
+    );
+    assert_eq!(
+        search("\u{1E9E}", SearchMode::Exact, &strasse),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![4..5]
+        }]
+    );
+
+    // Cherokee small letters fold to uppercase in CaseFolding.txt (opposite of to_lowercase).
+    let cherokee = make_items(&["\u{13F8}"]);
+    assert_eq!(
+        search("\u{13F0}", SearchMode::Exact, &cherokee),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..1]
+        }]
+    );
+
+    let greek = make_items(&["λόγος"]);
+    assert_eq!(
+        search("Σ", SearchMode::Exact, &greek),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![4..5]
+        }]
+    );
+
+    // Locale-independent simple folding: 'I' -> 'i', while 'İ' (status F/T) and 'ı' stay distinct (TASK-2.1.1).
+    let turkish_items = make_items(&["I", "i", "İ", "ı"]);
+    assert_eq!(
+        search("i", SearchMode::Exact, &turkish_items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..1]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..1]
+            },
+        ]
+    );
+    assert_eq!(
+        search("I", SearchMode::Exact, &turkish_items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..1]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..1]
+            },
+        ]
+    );
+    assert_eq!(
+        search("İ", SearchMode::Exact, &turkish_items),
+        vec![SearchHit {
+            id: 3,
+            ranges: vec![0..1]
+        }]
+    );
+    assert_eq!(
+        search("ı", SearchMode::Exact, &turkish_items),
+        vec![SearchHit {
+            id: 4,
+            ranges: vec![0..1]
+        }]
+    );
+
+    let decomposed_only = make_items(&["caf\u{0065}\u{0301}"]);
+    assert_eq!(search("e", SearchMode::Exact, &decomposed_only), vec![]);
+
+    let decomposed_then_plain = make_items(&["\u{0065}\u{0301}e"]);
+    assert_eq!(
+        search("e", SearchMode::Exact, &decomposed_then_plain),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![1..2]
+        }]
+    );
+
+    let zwj = make_items(&["a\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}b"]);
+    assert_eq!(
+        search("b", SearchMode::Exact, &zwj),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![2..3]
+        }]
+    );
+
+    let crlf_and_multi = make_items(&["a\r\nb", "αβ αγ", "αβαβ"]);
+    assert_eq!(
+        search("b", SearchMode::Exact, &crlf_and_multi),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![2..3]
+        }]
+    );
+    assert_eq!(
+        search("αγ", SearchMode::Exact, &crlf_and_multi),
+        vec![SearchHit {
+            id: 2,
+            ranges: vec![3..5]
+        }]
+    );
+    assert_eq!(
+        search("αβ", SearchMode::Exact, &crlf_and_multi),
+        vec![
+            SearchHit {
+                id: 2,
+                ranges: vec![0..2]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![0..2]
+            },
+        ]
+    );
+}
+
+#[test]
+fn regexp_case_sensitivity_first_match_invalid_empty_and_grapheme_widening() {
+    let items = make_items(&["foo foo", "bbb", "a\u{0301}b"]);
+
+    assert_eq!(search("Foo", SearchMode::Regexp, &items), vec![]);
+    assert_eq!(
+        search("foo", SearchMode::Regexp, &items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..3]
+        }]
+    );
+    assert_eq!(search("(", SearchMode::Regexp, &items), vec![]);
+
+    let bbb_only = make_items(&["bbb"]);
+    assert_eq!(
+        search("a*", SearchMode::Regexp, &bbb_only),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..0]
+        }]
+    );
+
+    let combining = make_items(&["x a\u{0301} y"]);
+    assert_eq!(
+        search("a", SearchMode::Regexp, &combining),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![2..3]
+        }]
+    );
+    assert_eq!(
+        search("\u{0301}", SearchMode::Regexp, &combining),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![2..3]
+        }]
+    );
+}
+
+#[test]
+fn mixed_fallthrough_is_global_across_sections() {
+    let items = vec![
+        SearchItem {
+            id: 1,
+            title: "foo",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 2,
+            title: "f.o",
+            section: Section::Unpinned,
+        },
+    ];
+    assert_eq!(
+        search("f.o", SearchMode::Mixed, &items),
+        vec![SearchHit {
+            id: 2,
+            ranges: vec![0..3]
+        }]
+    );
+
+    let only_regexp = make_items(&["foo", "bar"]);
+    assert_eq!(
+        search("f.o", SearchMode::Mixed, &only_regexp),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![0..3]
+        }]
+    );
+
+    assert_eq!(search("zzz", SearchMode::Mixed, &only_regexp), vec![]);
+    assert_eq!(search("zzz", SearchMode::Fuzzy, &only_regexp), vec![]);
+}
+
+#[test]
+fn sections_preserve_pinned_and_unpinned_partition_in_both_orders() {
+    let pinned_first = vec![
+        SearchItem {
+            id: 1,
+            title: "alpha",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 2,
+            title: "match pin",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 3,
+            title: "match unpinned 1",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 4,
+            title: "beta",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 5,
+            title: "match unpinned 2",
+            section: Section::Unpinned,
+        },
+    ];
+    let hits = search("match", SearchMode::Exact, &pinned_first);
+    assert_eq!(hits.iter().map(|h| h.id).collect::<Vec<_>>(), vec![2, 3, 5]);
+
+    let unpinned_first = vec![
+        SearchItem {
+            id: 3,
+            title: "match unpinned 1",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 4,
+            title: "beta",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 5,
+            title: "match unpinned 2",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 1,
+            title: "alpha",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 2,
+            title: "match pin",
+            section: Section::Pinned,
+        },
+    ];
+    let hits_bottom = search("match", SearchMode::Exact, &unpinned_first);
+    assert_eq!(
+        hits_bottom.iter().map(|h| h.id).collect::<Vec<_>>(),
+        vec![3, 5, 2]
+    );
+}
+
+#[test]
+fn highlight_cut_truncates_crossing_500_and_drops_at_or_beyond_500() {
+    let crossing_title = format!("{}needle{}", "a".repeat(498), "b".repeat(96));
+    assert_eq!(crossing_title.chars().count(), 600);
+    let crossing_items = make_items(&[&crossing_title]);
+    assert_eq!(
+        search("needle", SearchMode::Exact, &crossing_items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![498..500]
+        }]
+    );
+
+    let beyond_title = format!("{}needle{}", "a".repeat(520), "b".repeat(74));
+    assert_eq!(beyond_title.chars().count(), 600);
+    let beyond_items = make_items(&[&beyond_title]);
+    assert_eq!(
+        search("needle", SearchMode::Exact, &beyond_items),
+        vec![SearchHit {
+            id: 1,
+            ranges: vec![]
+        }]
+    );
+}
+
+#[test]
+fn byte_ranges_maps_grapheme_offsets_to_utf8_byte_offsets() {
+    let title = "a\u{0065}\u{0301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}z";
+    assert_eq!(
+        byte_ranges(title, &[]),
+        Vec::<std::ops::Range<usize>>::new()
+    );
+
+    let br = byte_ranges(title, &[0..1, 1..2, 2..3, 3..4, 1..3]);
+    assert_eq!(title.get(br[0].clone()), Some("a"));
+    assert_eq!(title.get(br[1].clone()), Some("\u{0065}\u{0301}"));
+    assert_eq!(
+        title.get(br[2].clone()),
+        Some("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}")
+    );
+    assert_eq!(title.get(br[3].clone()), Some("z"));
+    assert_eq!(
+        title.get(br[4].clone()),
+        Some("\u{0065}\u{0301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}")
+    );
+}
+
+#[test]
+fn search_mode_from_setting_parses_known_and_rejects_unknown() {
+    assert_eq!(SearchMode::from_setting("exact"), Ok(SearchMode::Exact));
+    assert_eq!(SearchMode::from_setting("fuzzy"), Ok(SearchMode::Fuzzy));
+    assert_eq!(SearchMode::from_setting("regexp"), Ok(SearchMode::Regexp));
+    assert_eq!(SearchMode::from_setting("mixed"), Ok(SearchMode::Mixed));
+    assert_eq!(
+        SearchMode::from_setting("invalid"),
+        Err(UnknownSetting("invalid".to_owned()))
+    );
+}
+
+#[test]
+#[ignore]
+fn timing_10020_titles_exact_and_regexp() {
+    let owned: Vec<String> = (0..10_020)
+        .map(|i| format!("clipboard history entry number {i} with some extra text payload"))
+        .collect();
+    let items: Vec<SearchItem<'_>> = owned
+        .iter()
+        .enumerate()
+        .map(|(i, s)| SearchItem {
+            id: (i + 1) as i64,
+            title: s.as_str(),
+            section: if i < 20 {
+                Section::Pinned
+            } else {
+                Section::Unpinned
+            },
+        })
+        .collect();
+
+    let t0 = Instant::now();
+    let exact_hits = search("entry number 999", SearchMode::Exact, &items);
+    let exact_elapsed = t0.elapsed();
+
+    let t1 = Instant::now();
+    let regexp_hits = search("entry number 999[0-9]", SearchMode::Regexp, &items);
+    let regexp_elapsed = t1.elapsed();
+
+    assert_eq!(exact_hits.len(), 11);
+    assert_eq!(regexp_hits.len(), 10);
+    eprintln!("10,020 titles: exact={exact_elapsed:?}, regexp={regexp_elapsed:?}");
+}

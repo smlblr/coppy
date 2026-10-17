@@ -13,6 +13,7 @@ pub mod error;
 pub mod order;
 pub mod richtext;
 pub mod rules;
+pub mod search;
 pub mod store;
 pub mod title;
 
