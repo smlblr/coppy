@@ -455,6 +455,100 @@ invalid_rel_out="$(gjs -m "$CLIENT_JS" present rel_x=2.0 --no-window --stay-ms=1
     fail "5g: bad rel_x got: $invalid_rel_out"
 echo '  Criterion 5g: OK'
 
+echo '  Criteria 4a/4b: focus returns to the token window and a combo is sent'
+gjs -m "$CLIENT_JS" window focus-paste --stay-ms=0 > "$TEST_DIR/focus-paste.out" 2>&1 &
+FOCUS_PASTE_PID=$!
+wait_for_window focus-paste
+wait_for_window_sized focus-paste
+ts FocusWindow focus-paste >/dev/null
+wait_for_focus focus-paste
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line5="$(last_signal ShortcutActivated)"
+tokenP="$(jq -r .token <<<"$line5")"
+[[ "$tokenP" -gt 0 ]] || fail "4a: no live token minted ($line5)"
+# The popup takes focus, so the paste call is the only thing that can bring the target back.
+gjs -m "$CLIENT_JS" present cursor --stay-ms=0 > "$TEST_DIR/popup-for-paste.out" 2>&1 &
+PASTE_POPUP_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=ok' "$TEST_DIR/popup-for-paste.out" 2>/dev/null && break
+    sleep 0.1
+done
+read_layout
+[[ "$(field 'focus=' | cut -d'|' -f3)" == "linuxxy-popup" ]] || fail "4a: the popup did not take focus"
+
+paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" none --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=focused"* ]] || fail "4a: none answered '$paste_out'"
+wait_for_focus focus-paste
+
+paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=pasted"* ]] || fail "4b: shift-insert answered '$paste_out'"
+wait_for_focus focus-paste
+echo '  Criteria 4a/4b: OK (focused and pasted; focus asserted from the shell side)'
+
+echo '  Criterion 4c: token 0 answers no-target without touching focus'
+paste_out="$(gjs -m "$CLIENT_JS" paste 0 shift-insert --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=no-target"* ]] || fail "4c: token 0 answered '$paste_out'"
+read_layout
+[[ "$(field 'focus=' | cut -d'|' -f3)" == "focus-paste" ]] || fail "4c: focus changed ($(field 'focus='))"
+echo '  Criterion 4c: OK'
+
+echo '  Criterion 4e: an older token resolves to nothing once a newer one is minted'
+ts FocusWindow focus-paste >/dev/null
+wait_for_focus focus-paste
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line6="$(last_signal ShortcutActivated)"
+tokenP2="$(jq -r .token <<<"$line6")"
+[[ "$tokenP2" -eq $((tokenP + 1)) ]] || fail "4e: second token $tokenP2 != $((tokenP + 1))"
+paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=no-target"* ]] || fail "4e: older token answered '$paste_out'"
+echo '  Criterion 4e: OK'
+
+echo '  Criterion 4d: a closed target window answers no-target and leaves focus alone'
+kill "$FOCUS_PASTE_PID" 2>/dev/null || true
+wait "$FOCUS_PASTE_PID" 2>/dev/null || true
+wait_for_no_window focus-paste
+read_layout
+focus_before="$(field 'focus=')"
+paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP2" shift-insert --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=no-target"* ]] || fail "4d: closed target answered '$paste_out'"
+read_layout
+[[ "$(field 'focus=')" == "$focus_before" ]] || fail "4d: focus changed ($focus_before -> $(field 'focus='))"
+echo '  Criterion 4d: OK'
+
+echo '  Criteria 4f/4g: refusals by name — bad combo, foreign caller on both methods'
+paste_out="$(gjs -m "$CLIENT_JS" paste 0 ctrl+v --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "4f: ctrl+v answered '$paste_out'"
+paste_out="$(gjs -m "$CLIENT_JS" paste --foreign 1 shift-insert --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign paste answered '$paste_out'"
+terminal_out="$(gjs -m "$CLIENT_JS" terminal --foreign 1 --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign terminal answered '$terminal_out'"
+echo '  Criteria 4f/4g: OK'
+
+echo '  Criterion 4h: TargetIsTerminal is false headless and for token 0'
+gjs -m "$CLIENT_JS" window focus-term --stay-ms=0 > "$TEST_DIR/focus-term.out" 2>&1 &
+FOCUS_TERM_PID=$!
+wait_for_window focus-term
+wait_for_window_sized focus-term
+ts FocusWindow focus-term >/dev/null
+wait_for_focus focus-term
+ts TriggerShortcut >/dev/null
+sleep 0.3
+line7="$(last_signal ShortcutActivated)"
+tokenT="$(jq -r .token <<<"$line7")"
+[[ "$tokenT" -gt 0 ]] || fail "4h: no token for the terminal case"
+terminal_out="$(gjs -m "$CLIENT_JS" terminal "$tokenT" --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: live token answered '$terminal_out'"
+terminal_out="$(gjs -m "$CLIENT_JS" terminal 0 --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: token 0 answered '$terminal_out'"
+echo '  Criterion 4h: OK'
+
+kill "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
+wait "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
+wait_for_no_window focus-term
+wait_for_no_window linuxxy-popup
+
 echo '  Criterion 6: zero jump at scale 2x'
 gjs -m "$SCALE_JS" 1 2 >/dev/null
 sleep 0.7

@@ -1,6 +1,8 @@
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
+import IBus from 'gi://IBus';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
@@ -12,8 +14,10 @@ import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
     BUS_NAME,
+    FOCUS_TIMEOUT_MS,
     INTERFACE_XML,
     INVALID_ARGUMENT_ERROR,
+    KEY_COMBOS,
     OBJECT_PATH,
     POPUP_TITLE,
     PRESENT_TIMEOUT_MS,
@@ -24,7 +28,10 @@ import {
     TokenCounter,
     callerAllowed,
     fromLinuxxy,
+    isTerminal,
+    pasteResult,
     shellVersion,
+    validateKeyCombo,
     validatePresentRequest,
     windowIdentity,
 } from './protocol.js';
@@ -39,6 +46,10 @@ export default class LinuxxyExtension extends Extension {
         this._tokens = new TokenCounter();
         this._target = null;
         this._present = null;
+        this._pasting = null;
+        // One virtual keyboard for every paste, created once (§2.4; spike S3).
+        this._keyboard = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
         this._impl = {
             get ProtocolVersion() {
@@ -52,6 +63,12 @@ export default class LinuxxyExtension extends Extension {
             },
             PresentPopupAsync: (params, invocation) => {
                 this._handlePresentPopupAsync(params, invocation);
+            },
+            ReturnFocusAndPasteAsync: (params, invocation) => {
+                this._handleReturnFocusAndPasteAsync(params, invocation);
+            },
+            TargetIsTerminalAsync: (params, invocation) => {
+                this._handleTargetIsTerminalAsync(params, invocation);
             },
         };
 
@@ -110,8 +127,15 @@ export default class LinuxxyExtension extends Extension {
         }
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
         this._finishPresent('no-window');
+        // A waiting paste ends "timeout" before the keyboard goes (API-CONTRACT).
+        this._finishPaste('timeout');
         this._clearTarget();
         this._tokens = null;
+        if (this._keyboard) {
+            this._keyboard.run_dispose();
+            this._keyboard = null;
+        }
+        this._pasting = null;
 
         if (this._ownerChangedId) {
             this._selection.disconnect(this._ownerChangedId);
@@ -385,6 +409,146 @@ export default class LinuxxyExtension extends Extension {
             workArea
         );
         this._dbus.emit_signal('PopupMoved', new GLib.Variant('(dd)', [relX, relY]));
+    }
+
+    /**
+     * Re-activate the window behind the token, wait at most 500 ms for its focus-in, then press
+     * and release the combo on the one virtual keyboard (API-CONTRACT §ReturnFocusAndPaste).
+     */
+    _handleReturnFocusAndPasteAsync(params, invocation) {
+        const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: ReturnFocusAndPaste refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const [token, combo] = params;
+        if (!validateKeyCombo(combo)) {
+            invocation.return_dbus_error(INVALID_ARGUMENT_ERROR, 'Invalid argument: key_combo');
+            return;
+        }
+
+        // One wait at a time: a second call ends the first with "timeout" before anything is typed.
+        this._finishPaste('timeout');
+
+        const target = this._target;
+        const resolved = Boolean(target) && token !== 0 && token === target.token;
+        if (!resolved) {
+            invocation.return_value(
+                new GLib.Variant('(s)', [pasteResult({resolved: false, focused: false, combo})])
+            );
+            if (this._debugTiming) {
+                const dt = GLib.get_monotonic_time() - t0;
+                console.log(`linuxxy: timing ReturnFocusAndPaste result=no-target wait_us=${dt} send_us=0`);
+            }
+            return;
+        }
+
+        const state = {invocation, combo, window: target.window, t0, displayId: 0, timeoutId: 0};
+        this._pasting = state;
+        state.displayId = global.display.connect('notify::focus-window', () => {
+            if (this._pasting === state && global.display.focus_window === state.window)
+                this._sendComboAndFinish(state);
+        });
+        if (global.display.focus_window !== target.window)
+            Main.activateWindow(target.window);
+        if (global.display.focus_window === target.window) {
+            this._sendComboAndFinish(state);
+        } else {
+            state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_TIMEOUT_MS, () => {
+                state.timeoutId = 0;
+                if (this._pasting === state)
+                    this._finishPasteState(state, 'timeout', 0, 0);
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _sendComboAndFinish(state) {
+        if (this._pasting !== state)
+            return;
+        const sendStart = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const result = pasteResult({resolved: true, focused: true, combo: state.combo});
+        if (state.combo !== 'none') {
+            // Keyvals, never keycodes: Insert is layout-independent (spike S3); release in
+            // reverse order so a modifier is never lifted before the key it modifies.
+            const keys = KEY_COMBOS[state.combo].map(name => Clutter[name]);
+            const time = Clutter.get_current_event_time() ||
+                Math.floor(GLib.get_monotonic_time() / 1000);
+            for (const keyval of keys)
+                this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.PRESSED);
+            for (const keyval of [...keys].reverse())
+                this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.RELEASED);
+        }
+        const sendUs = this._debugTiming ? GLib.get_monotonic_time() - sendStart : 0;
+        this._finishPasteState(state, result, sendStart, sendUs);
+    }
+
+    /// Ends a waiting call (a superseding call or `disable()`), if any.
+    _finishPaste(result) {
+        if (this._pasting)
+            this._finishPasteState(this._pasting, result, 0, 0);
+    }
+
+    _finishPasteState(state, result, sendStart, sendUs) {
+        const waitUs = sendStart > 0
+            ? sendStart - state.t0
+            : GLib.get_monotonic_time() - state.t0;
+        this._disarmPaste(state);
+        if (this._debugTiming)
+            console.log(`linuxxy: timing ReturnFocusAndPaste result=${result} wait_us=${waitUs} send_us=${sendUs}`);
+        state.invocation.return_value(new GLib.Variant('(s)', [result]));
+    }
+
+    _disarmPaste(state) {
+        if (state.displayId) {
+            global.display.disconnect(state.displayId);
+            state.displayId = 0;
+        }
+        if (state.timeoutId) {
+            GLib.source_remove(state.timeoutId);
+            state.timeoutId = 0;
+        }
+        if (this._pasting === state)
+            this._pasting = null;
+    }
+
+    /**
+     * `true` only while the token's window is the focused one, `currentFocus` exists and
+     * `_purpose` is the terminal purpose — which holds the IBus-mapped value the shell stores
+     * (`C-019`; spike S3: the field stays stale at TERMINAL otherwise).
+     */
+    _handleTargetIsTerminalAsync(params, invocation) {
+        const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: TargetIsTerminal refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const [token] = params;
+        const target = this._target;
+        const terminal = isTerminal({
+            tokenLive: Boolean(target) && token !== 0 && token === target.token,
+            tokenWindowFocused: Boolean(target) && global.display.focus_window === target.window,
+            currentFocusNonNull: Main.inputMethod.currentFocus != null,
+            purpose: Main.inputMethod._purpose,
+            terminalPurpose: IBus.InputPurpose.TERMINAL,
+        });
+        if (this._debugTiming) {
+            const dt = GLib.get_monotonic_time() - t0;
+            console.log(`linuxxy: timing TargetIsTerminal us=${dt}`);
+        }
+        invocation.return_value(new GLib.Variant('(b)', [terminal]));
     }
 
     _handleReadSelectionAsync(params, invocation, fdList) {

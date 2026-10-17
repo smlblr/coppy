@@ -4,6 +4,7 @@
 // Prints `result=<s>` and `window=...` for the check script to parse.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import system from 'system';
 
@@ -40,7 +41,7 @@ function main() {
     const command = positional.shift();
 
     if (!command) {
-        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] | window <title> | monitor');
+        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token>');
         system.exit(2);
     }
 
@@ -82,6 +83,22 @@ function main() {
         // The name-acquired callback runs later; without a hold, a GtkApplication that created no
         // window during activate quits immediately and the callback fires into a dead main loop.
         app.hold();
+        let commandRan = false;
+        const callBridge = (method, args, replyType, printFn) => {
+            connection.call(
+                BRIDGE_DEST, BRIDGE_OBJECT_PATH, BRIDGE_IFACE, method, args,
+                replyType, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, null,
+                (conn, res) => {
+                    try {
+                        printFn(conn.call_finish(res).deepUnpack());
+                    } catch (error) {
+                        print(`ERROR ${error.message}`);
+                    }
+                    quitLater(app, stayMs);
+                }
+            );
+        };
+
         const runCommand = () => {
             if (command === 'present') {
                 const request = buildRequest(positional);
@@ -131,18 +148,75 @@ function main() {
                 return;
             }
 
+            if (command === 'paste' || command === 'canary-paste') {
+                const token = Number.parseInt(positional[0], 10);
+                const combo = positional[1];
+                const request = new GLib.Variant('(us)', [token, combo]);
+                const printResult = ([result]) => print(`result=${result}`);
+
+                if (command === 'paste') {
+                    callBridge('ReturnFocusAndPaste', request, new GLib.VariantType('(s)'), printResult);
+                    return;
+                }
+
+                // The live smoke's canary: own the clipboard while this window has focus, then ask
+                // the extension to re-activate the paste target (the token's window) and paste.
+                const text = positional[2] ?? '';
+                const window = new Gtk.Window({
+                    title: 'linuxxy-smoke',
+                    defaultWidth: 400,
+                    defaultHeight: 200,
+                });
+                app.add_window(window);
+                window.present();
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
+                    const clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD);
+                    clipboard.set_text(text, -1);
+                    print(`canary=${text}`);
+                    callBridge('ReturnFocusAndPaste', request, new GLib.VariantType('(s)'), printResult);
+                    return GLib.SOURCE_REMOVE;
+                });
+                return;
+            }
+
+            if (command === 'terminal') {
+                const token = Number.parseInt(positional[0], 10);
+                callBridge(
+                    'TargetIsTerminal', new GLib.Variant('(u)', [token]), new GLib.VariantType('(b)'),
+                    ([terminal]) => print(`terminal=${terminal}`)
+                );
+                return;
+            }
+
             printerr(`unknown command: ${command}`);
             system.exit(2);
         };
 
-        if (foreign || command !== 'present') {
-            // Only `present` needs the app name; the extension accepts the current unique owner.
+        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal'].includes(command);
+        if (foreign || !needsOwner) {
+            // Only the bridge methods need the app name; the extension accepts the current owner.
             runCommand();
             return;
         }
         ownedNameId = Gio.bus_own_name_on_connection(
-            connection, APP_BUS_NAME, Gio.BusNameOwnerFlags.NONE,
-            () => runCommand(), () => {}
+            // ALLOW_REPLACEMENT | REPLACE: the test drives present and paste from short-lived
+            // processes; each acting process becomes the owner at action time (D-Bus only lets a
+            // name be replaced when its current owner allowed it — the real app owns it outright).
+            connection, APP_BUS_NAME,
+            Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT | Gio.BusNameOwnerFlags.REPLACE,
+            () => {
+                // A replaced owner is re-queued and re-acquires the name when the replacing client
+                // exits: run the command once, or a long-lived popup would present itself again.
+                if (commandRan)
+                    return;
+                commandRan = true;
+                // Give the extension's name watch a moment to see the new owner (ADR-005 check).
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
+                    runCommand();
+                    return GLib.SOURCE_REMOVE;
+                });
+            },
+            () => print('name-lost')
         );
     });
 

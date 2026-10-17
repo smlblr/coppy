@@ -5,9 +5,11 @@ import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
     BUS_NAME,
+    FOCUS_TIMEOUT_MS,
     INTERFACE_NAME,
     INTERFACE_XML,
     INVALID_ARGUMENT_ERROR,
+    KEY_COMBOS,
     LINUXXY_MARKER,
     OBJECT_PATH,
     PRESENT_DEFAULTS,
@@ -17,7 +19,10 @@ import {
     TokenCounter,
     callerAllowed,
     fromLinuxxy,
+    isTerminal,
+    pasteResult,
     shellVersion,
+    validateKeyCombo,
     validatePresentRequest,
     windowIdentity,
 } from '../linuxxy@smlblr.github.io/protocol.js';
@@ -63,7 +68,7 @@ export default [
         },
     },
     {
-        name: 'INTERFACE_XML exports exactly two properties, three signals and two methods',
+        name: 'INTERFACE_XML exports exactly two properties, three signals and four methods',
         fn() {
             const node = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML);
             assertEq(node.interfaces.length, 1, 'interface count');
@@ -71,7 +76,7 @@ export default [
             assert(iface !== null, 'interface GnomeBridge1 not found');
             assertEq(iface.properties.length, 2, 'properties count');
             assertEq(iface.signals.length, 3, 'signals count');
-            assertEq(iface.methods.length, 2, 'methods count');
+            assertEq(iface.methods.length, 4, 'methods count');
 
             const protoProp = iface.lookup_property('ProtocolVersion');
             assert(protoProp !== null, 'ProtocolVersion property missing');
@@ -107,6 +112,16 @@ export default [
             assert(present !== null, 'PresentPopup method missing');
             assertEq(present.in_args.map(a => a.signature).join(''), 'a{sv}', 'PresentPopup in_args signature');
             assertEq(present.out_args.map(a => a.signature).join(''), 's', 'PresentPopup out_args signature');
+
+            const paste = iface.lookup_method('ReturnFocusAndPaste');
+            assert(paste !== null, 'ReturnFocusAndPaste method missing');
+            assertEq(paste.in_args.map(a => a.signature).join(''), 'us', 'ReturnFocusAndPaste in_args signature');
+            assertEq(paste.out_args.map(a => a.signature).join(''), 's', 'ReturnFocusAndPaste out_args signature');
+
+            const terminal = iface.lookup_method('TargetIsTerminal');
+            assert(terminal !== null, 'TargetIsTerminal method missing');
+            assertEq(terminal.in_args.map(a => a.signature).join(''), 'u', 'TargetIsTerminal in_args signature');
+            assertEq(terminal.out_args.map(a => a.signature).join(''), 'b', 'TargetIsTerminal out_args signature');
         },
     },
     {
@@ -236,6 +251,64 @@ export default [
             const unknownKey = validatePresentRequest({future_key: new GLib.Variant('s', 'x')});
             assertEq(unknownKey.ok, true, 'unknown keys are ignored');
             assertEq(unknownKey.request.mode, 'cursor', 'unknown key leaves defaults');
+        },
+    },
+    {
+        name: 'KEY_COMBOS maps the five wire names to keyval names in press order',
+        fn() {
+            assertEq(
+                Object.keys(KEY_COMBOS).join(','),
+                'shift-insert,ctrl-shift-insert,ctrl-v,ctrl-shift-v,none',
+                'wire names'
+            );
+            assertEq(KEY_COMBOS['shift-insert'].join(','), 'KEY_Shift_L,KEY_Insert', 'shift-insert');
+            assertEq(
+                KEY_COMBOS['ctrl-shift-insert'].join(','),
+                'KEY_Control_L,KEY_Shift_L,KEY_Insert',
+                'ctrl-shift-insert'
+            );
+            assertEq(KEY_COMBOS['ctrl-v'].join(','), 'KEY_Control_L,KEY_v', 'ctrl-v');
+            assertEq(KEY_COMBOS['ctrl-shift-v'].join(','), 'KEY_Control_L,KEY_Shift_L,KEY_v', 'ctrl-shift-v');
+            assertEq(KEY_COMBOS['none'].length, 0, 'none is empty');
+            assertEq(FOCUS_TIMEOUT_MS, 500, 'FOCUS_TIMEOUT_MS');
+        },
+    },
+    {
+        name: 'validateKeyCombo accepts the five wire names and rejects everything else',
+        fn() {
+            for (const combo of ['shift-insert', 'ctrl-shift-insert', 'ctrl-v', 'ctrl-shift-v', 'none'])
+                assertEq(validateKeyCombo(combo), true, `${combo} accepted`);
+            for (const bad of ['', 'Shift-Insert', 'ctrl+v', 'shift_insert', null, 5])
+                assertEq(validateKeyCombo(bad), false, `${bad} rejected`);
+        },
+    },
+    {
+        name: 'pasteResult maps the three facts to the four result strings',
+        fn() {
+            assertEq(pasteResult({resolved: false, focused: false, combo: 'shift-insert'}), 'no-target', 'unresolved');
+            assertEq(pasteResult({resolved: true, focused: false, combo: 'shift-insert'}), 'timeout', 'unfocused');
+            assertEq(pasteResult({resolved: true, focused: true, combo: 'none'}), 'focused', 'none');
+            assertEq(pasteResult({resolved: true, focused: true, combo: 'shift-insert'}), 'pasted', 'pasted');
+        },
+    },
+    {
+        name: 'isTerminal is false when any of its four conditions is false (S3 stale case)',
+        fn() {
+            const live = {
+                tokenLive: true,
+                tokenWindowFocused: true,
+                currentFocusNonNull: true,
+                purpose: 10,
+                terminalPurpose: 10,
+            };
+            assertEq(isTerminal(live), true, 'all four true');
+            for (const key of ['tokenLive', 'tokenWindowFocused', 'currentFocusNonNull'])
+                assertEq(isTerminal({...live, [key]: false}), false, `${key} false`);
+            // S3: `_purpose` stays TERMINAL after focus leaves for a window without a text-input context.
+            assertEq(isTerminal({...live, currentFocusNonNull: false}), false, 'stale _purpose without currentFocus');
+            assertEq(isTerminal({...live, purpose: 0}), false, 'purpose not terminal');
+            // The Clutter value (12) must not match: _purpose holds the IBus one (10) — C-019.
+            assertEq(isTerminal({...live, terminalPurpose: 12}), false, 'Clutter value must not match');
         },
     },
 ];

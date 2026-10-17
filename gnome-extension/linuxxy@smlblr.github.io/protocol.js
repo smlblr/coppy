@@ -27,6 +27,19 @@ export const PRESENT_DEFAULTS = Object.freeze({
     relY: 0.8,
 });
 
+// Wire name → keyval *names*: the extension resolves them via `Clutter[name]`, so this table
+// stays free of `gi://` imports and every combo is unit-testable (TASK-2.2.2).
+export const KEY_COMBOS = Object.freeze({
+    'shift-insert': ['KEY_Shift_L', 'KEY_Insert'],
+    'ctrl-shift-insert': ['KEY_Control_L', 'KEY_Shift_L', 'KEY_Insert'],
+    'ctrl-v': ['KEY_Control_L', 'KEY_v'],
+    'ctrl-shift-v': ['KEY_Control_L', 'KEY_Shift_L', 'KEY_v'],
+    'none': [],
+});
+
+// The paste waits this long for the target's focus-in before answering "timeout" (PROJECT-PLAN §11.3).
+export const FOCUS_TIMEOUT_MS = 500;
+
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">
@@ -61,6 +74,15 @@ export const INTERFACE_XML = `<node>
       <arg name="rel_x" type="d"/>
       <arg name="rel_y" type="d"/>
     </signal>
+    <method name="ReturnFocusAndPaste">
+      <arg name="focus_token" type="u" direction="in"/>
+      <arg name="key_combo" type="s" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="TargetIsTerminal">
+      <arg name="focus_token" type="u" direction="in"/>
+      <arg name="terminal" type="b" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
@@ -158,6 +180,30 @@ export function validatePresentRequest(dict) {
         }
     }
     return {ok: true, request};
+}
+
+/// A key_combo is valid when it is one of the five wire names; anything else is InvalidArgument.
+export function validateKeyCombo(combo) {
+    return typeof combo === 'string' && Object.hasOwn(KEY_COMBOS, combo);
+}
+
+/// Map the three facts of a paste call to its result string (API-CONTRACT).
+export function pasteResult({resolved, focused, combo}) {
+    if (!resolved)
+        return 'no-target';
+    if (!focused)
+        return 'timeout';
+    if (combo === 'none')
+        return 'focused';
+    return 'pasted';
+}
+
+/// True only when the token is the stored live one, its window is the focused one, `currentFocus`
+/// exists and `_purpose` equals the terminal purpose (the shell stores the IBus-mapped value —
+/// `C-019`). The `currentFocusNonNull` guard is S3's stale-`_purpose` rule; every caller must pass
+/// all four facts, so no branch can be skipped silently.
+export function isTerminal({tokenLive, tokenWindowFocused, currentFocusNonNull, purpose, terminalPurpose}) {
+    return tokenLive && tokenWindowFocused && currentFocusNonNull && purpose === terminalPurpose;
 }
 
 export class SerialCounter {
