@@ -28,10 +28,72 @@ pub struct AddOutcome {
     pub id: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PinOutcome {
+    Pinned(String),
+    AlreadyPinned,
+    NotFound,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ContentKinds {
+    pub text: bool,
+    pub rich_text: bool,
+    pub image: bool,
+    pub files: bool,
+}
+
+impl ContentKinds {
+    fn record(&mut self, mime_type: &str) {
+        if mime_type.starts_with("text/plain") {
+            self.text = true;
+        } else if mime_type == "text/html"
+            || mime_type == "text/rtf"
+            || mime_type == "application/rtf"
+        {
+            self.rich_text = true;
+        } else if mime_type.starts_with("image/") {
+            self.image = true;
+        } else if mime_type == crate::content::URI_LIST {
+            self.files = true;
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Summary {
+    pub id: i64,
+    pub title: String,
+    pub pin: Option<String>,
+    pub application: Option<String>,
+    pub first_copied_at: i64,
+    pub last_copied_at: i64,
+    pub number_of_copies: i64,
+    pub kinds: ContentKinds,
+}
+
+// §16.5: no log or panic message may carry clipboard contents (TASK-2.1.3).
+impl std::fmt::Debug for Summary {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Summary")
+            .field("id", &self.id)
+            .field("title", &crate::content::redacted_title(&self.title))
+            .field("pin", &self.pin)
+            .field("application", &self.application)
+            .field("first_copied_at", &self.first_copied_at)
+            .field("last_copied_at", &self.last_copied_at)
+            .field("number_of_copies", &self.number_of_copies)
+            .field("kinds", &self.kinds)
+            .finish()
+    }
+}
+
 /// Maccy's history operations over an open store.
 pub struct History {
     store: Store,
     settings: HistorySettings,
+    pin_alphabet: Vec<char>,
     set_aside: Option<PathBuf>,
 }
 
@@ -48,6 +110,7 @@ impl History {
         let mut history = Self {
             store,
             settings,
+            pin_alphabet: order::pin_alphabet(&order::DEFAULT_RESERVED_SHORTCUTS),
             set_aside,
         };
         history.repair_pin_order()?;
@@ -69,6 +132,18 @@ impl History {
     /// "lowering the value takes effect at the next add or start" (M1 milestone review).
     pub fn set_settings(&mut self, settings: HistorySettings) {
         self.settings = settings;
+    }
+
+    pub fn set_pin_alphabet(&mut self, alphabet: Vec<char>) {
+        self.pin_alphabet = alphabet;
+    }
+
+    pub fn pin_alphabet(&self) -> &[char] {
+        &self.pin_alphabet
+    }
+
+    pub fn pin_order(&self) -> Result<Vec<String>, StoreError> {
+        self.read_pin_order()
     }
 
     pub fn store(&self) -> &Store {
@@ -303,6 +378,193 @@ impl History {
         Ok(doomed.len())
     }
 
+    pub fn pin(
+        &mut self,
+        id: i64,
+        pick: &mut dyn FnMut(usize) -> usize,
+    ) -> Result<PinOutcome, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        match items::pin_of(&transaction, id)? {
+            None => return Ok(PinOutcome::NotFound),
+            Some(Some(_)) => return Ok(PinOutcome::AlreadyPinned),
+            Some(None) => {}
+        }
+        let held: Vec<String> = items::pinned_letters(&transaction)?
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+        let free = order::free_letters(&self.pin_alphabet, &held);
+        let chosen = if free.is_empty() {
+            String::new()
+        } else {
+            let idx = pick(free.len());
+            free[idx % free.len()].to_string()
+        };
+        items::update_pin(&transaction, &db_path, id, Some(&chosen))?;
+        let stored_order = read_pin_order_conn(&transaction)?;
+        let next_order = order::PinOrder::append(&stored_order, &chosen);
+        if next_order != stored_order {
+            write_pin_order(&transaction, &db_path, &next_order)?;
+        }
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        Ok(PinOutcome::Pinned(chosen))
+    }
+
+    /// Unpins `id` and drops its letter from `pin_order` only when no other pinned item still
+    /// holds it. Does not trim: Maccy trims only on `add` and at start-up (§5.4; TASK-2.1.3).
+    pub fn unpin(&mut self, id: i64) -> Result<bool, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        let Some(Some(old_letter)) = items::pin_of(&transaction, id)? else {
+            return Ok(false);
+        };
+        items::update_pin(&transaction, &db_path, id, None)?;
+        let still_held: Vec<String> = items::pinned_letters(&transaction)?
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+        let stored_order = read_pin_order_conn(&transaction)?;
+        let next_order = order::PinOrder::remove_if_unheld(&stored_order, &old_letter, &still_held);
+        if next_order != stored_order {
+            write_pin_order(&transaction, &db_path, &next_order)?;
+        }
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        Ok(true)
+    }
+
+    pub fn delete(&mut self, id: i64) -> Result<bool, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        let Some(old_pin) = items::pin_of(&transaction, id)? else {
+            return Ok(false);
+        };
+        items::delete_items(&transaction, &db_path, &[id])?;
+        if let Some(old_letter) = old_pin {
+            let still_held: Vec<String> = items::pinned_letters(&transaction)?
+                .into_iter()
+                .map(|(_, p)| p)
+                .collect();
+            let stored_order = read_pin_order_conn(&transaction)?;
+            let next_order =
+                order::PinOrder::remove_if_unheld(&stored_order, &old_letter, &still_held);
+            if next_order != stored_order {
+                write_pin_order(&transaction, &db_path, &next_order)?;
+            }
+        }
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        self.store.remove_orphans()?;
+        Ok(true)
+    }
+
+    pub fn move_pin(&mut self, from: usize, to: usize) -> Result<bool, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        let keys = items::order_keys(&transaction)?;
+        let stored_order = read_pin_order_conn(&transaction)?;
+        let mut pinned_ids = order::order_pins(&keys, &stored_order);
+        if from >= pinned_ids.len() || to >= pinned_ids.len() || from == to {
+            return Ok(false);
+        }
+        let moved = pinned_ids.remove(from);
+        pinned_ids.insert(to, moved);
+        let new_letters: Vec<String> = pinned_ids
+            .iter()
+            .filter_map(|id| {
+                keys.iter()
+                    .find(|k| k.id == *id)
+                    .and_then(|k| k.pin.clone())
+            })
+            .collect();
+        let next_order = order::PinOrder::from_letters(&new_letters);
+        write_pin_order(&transaction, &db_path, &next_order)?;
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        Ok(true)
+    }
+
+    pub fn set_pin_letter(&mut self, id: i64, letter: &str) -> Result<bool, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
+        if !set_pin_letter_in_tx(&transaction, &db_path, &self.pin_alphabet, id, letter)? {
+            return Ok(false);
+        }
+        transaction
+            .commit()
+            .map_err(|error| items::write_error(&db_path, error))?;
+        Ok(true)
+    }
+
+    /// Single query over `items` and `contents.mime_type` (never `value` or `hash`), ordered by
+    /// `display_order` under current `HistorySettings` (TASK-2.1.3).
+    pub fn summaries(&self) -> Result<Vec<Summary>, StoreError> {
+        let mut statement = self.store.connection().prepare(
+            "SELECT i.id, i.title, i.pin, i.application, i.first_copied_at, i.last_copied_at, i.number_of_copies, c.mime_type
+             FROM items i
+             LEFT JOIN contents c ON c.item_id = i.id
+             ORDER BY i.id, c.id",
+        )?;
+        let mut rows = statement.query([])?;
+        let mut by_id: Vec<Summary> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id: i64 = row.get(0)?;
+            let mime: Option<String> = row.get(7)?;
+            if let Some(last) = by_id.last_mut().filter(|s| s.id == id) {
+                if let Some(ref m) = mime {
+                    last.kinds.record(m);
+                }
+            } else {
+                let mut kinds = ContentKinds::default();
+                if let Some(ref m) = mime {
+                    kinds.record(m);
+                }
+                by_id.push(Summary {
+                    id,
+                    title: row.get(1)?,
+                    pin: row.get(2)?,
+                    application: row.get(3)?,
+                    first_copied_at: row.get(4)?,
+                    last_copied_at: row.get(5)?,
+                    number_of_copies: row.get(6)?,
+                    kinds,
+                });
+            }
+        }
+        drop(rows);
+        drop(statement);
+
+        let keys: Vec<OrderKey> = by_id
+            .iter()
+            .map(|s| OrderKey {
+                id: s.id,
+                pin: s.pin.clone(),
+                first_copied_at: s.first_copied_at,
+                last_copied_at: s.last_copied_at,
+                number_of_copies: s.number_of_copies,
+            })
+            .collect();
+        let ordered_ids = order::display_order(
+            &keys,
+            &self.read_pin_order()?,
+            self.settings.sort_by,
+            self.settings.pin_to,
+        );
+        let mut ordered = Vec::with_capacity(ordered_ids.len());
+        for id in ordered_ids {
+            if let Ok(idx) = by_id.binary_search_by_key(&id, |s| s.id) {
+                ordered.push(by_id[idx].clone());
+            }
+        }
+        Ok(ordered)
+    }
+
     /// §5.5's start-up half: drop letters no item holds, duplicates and `""`; append held
     /// letters that are missing, in id order; write back only when something changed.
     fn repair_pin_order(&mut self) -> Result<(), StoreError> {
@@ -317,25 +579,61 @@ impl History {
     }
 
     fn read_pin_order(&self) -> Result<Vec<String>, StoreError> {
-        let value: Option<String> = self
-            .store
-            .connection()
-            .query_row(
-                "SELECT value FROM meta WHERE key = 'pin_order'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?;
-        let Some(value) = value else {
-            return Ok(Vec::new());
-        };
-        match serde_json::from_str::<Vec<String>>(&value) {
-            Ok(letters) => Ok(letters),
-            Err(_) => {
-                // Malformed is repaired, never fatal — and never logged with its value (§16.5).
-                tracing::warn!("pin_order is not a JSON array of letters; repairing it");
-                Ok(Vec::new())
-            }
+        read_pin_order_conn(self.store.connection())
+    }
+}
+
+pub(crate) fn set_pin_letter_in_tx(
+    connection: &rusqlite::Connection,
+    db_path: &Path,
+    alphabet: &[char],
+    id: i64,
+    letter: &str,
+) -> Result<bool, StoreError> {
+    let mut chars = letter.chars();
+    let Some(ch) = chars.next() else {
+        return Ok(false);
+    };
+    if chars.next().is_some() || !alphabet.contains(&ch) {
+        return Ok(false);
+    }
+    let Some(Some(old_letter)) = items::pin_of(connection, id)? else {
+        return Ok(false);
+    };
+    if old_letter == letter {
+        return Ok(false);
+    }
+    let held = items::pinned_letters(connection)?;
+    if held
+        .iter()
+        .any(|(other_id, other_pin)| *other_id != id && other_pin == letter)
+    {
+        return Ok(false);
+    }
+    items::update_pin(connection, db_path, id, Some(letter))?;
+    let stored_order = read_pin_order_conn(connection)?;
+    let next_order = order::PinOrder::replace(&stored_order, Some(old_letter.as_str()), letter);
+    write_pin_order(connection, db_path, &next_order)?;
+    Ok(true)
+}
+
+fn read_pin_order_conn(connection: &rusqlite::Connection) -> Result<Vec<String>, StoreError> {
+    let value: Option<String> = connection
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'pin_order'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    match serde_json::from_str::<Vec<String>>(&value) {
+        Ok(letters) => Ok(letters),
+        Err(_) => {
+            // Malformed is repaired, never fatal — and never logged with its value (§16.5).
+            tracing::warn!("pin_order is not a JSON array of letters; repairing it");
+            Ok(Vec::new())
         }
     }
 }

@@ -116,6 +116,131 @@ pub fn repair_pin_order(stored: &[String], held: &[(i64, String)]) -> Vec<String
     repaired
 }
 
+const BASE_PIN_ALPHABET: [char; 21] = [
+    'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's', 't', 'u',
+    'x', 'y',
+];
+
+pub const DEFAULT_RESERVED_SHORTCUTS: [&str; 3] = ["<Alt>p", "<Alt>BackSpace", "<Control>space"];
+
+/// Extracts a single lowercased ASCII base letter after stripping `<…>` modifier groups
+/// without GTK (TASK-2.1.3).
+pub fn base_letter(accelerator: &str) -> Option<char> {
+    let mut rest = accelerator;
+    while rest.starts_with('<') {
+        let end = rest.find('>')?;
+        rest = &rest[end + 1..];
+    }
+    let mut chars = rest.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.is_ascii_alphabetic() => Some(c.to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+pub fn pin_alphabet(reserved: &[&str]) -> Vec<char> {
+    let removed: Vec<char> = reserved.iter().filter_map(|s| base_letter(s)).collect();
+    BASE_PIN_ALPHABET
+        .into_iter()
+        .filter(|c| !removed.contains(c))
+        .collect()
+}
+
+pub fn free_letters<S: AsRef<str>>(alphabet: &[char], held: &[S]) -> Vec<char> {
+    alphabet
+        .iter()
+        .copied()
+        .filter(|&c| {
+            !held
+                .iter()
+                .any(|h| h.as_ref().chars().eq(std::iter::once(c)))
+        })
+        .collect()
+}
+
+// RandomState per-process SipHash key avoids pulling in `rand` (TASK-2.1.3).
+pub fn random_pick() -> impl FnMut(usize) -> usize {
+    use std::collections::hash_map::RandomState;
+    use std::hash::BuildHasher;
+    let state = RandomState::new();
+    let mut counter: u64 = 0;
+    move |n: usize| {
+        if n == 0 {
+            return 0;
+        }
+        counter = counter.wrapping_add(1);
+        (state.hash_one(counter) as usize) % n
+    }
+}
+
+pub fn number_keys(visible: &[(i64, bool)]) -> Vec<(i64, u8)> {
+    visible
+        .iter()
+        .filter(|&&(_, pinned)| !pinned)
+        .take(9)
+        .enumerate()
+        .map(|(idx, &(id, _))| (id, (idx + 1) as u8))
+        .collect()
+}
+
+/// Maccy's `PinOrder` mutations (`PinManager.swift:5-49`; PROJECT-PLAN §5.5).
+pub struct PinOrder;
+
+impl PinOrder {
+    pub fn from_letters<S: AsRef<str>>(letters: &[S]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for letter in letters {
+            let s = letter.as_ref();
+            if !s.is_empty() && !out.iter().any(|existing| existing == s) {
+                out.push(s.to_string());
+            }
+        }
+        out
+    }
+
+    pub fn append(order: &[String], letter: &str) -> Vec<String> {
+        let mut out = order.to_vec();
+        if !letter.is_empty() && !out.iter().any(|existing| existing == letter) {
+            out.push(letter.to_string());
+        }
+        out
+    }
+
+    pub fn remove_if_unheld<S: AsRef<str>>(
+        order: &[String],
+        letter: &str,
+        still_held: &[S],
+    ) -> Vec<String> {
+        if still_held.iter().any(|held| held.as_ref() == letter) {
+            return order.to_vec();
+        }
+        order
+            .iter()
+            .filter(|existing| existing.as_str() != letter)
+            .cloned()
+            .collect()
+    }
+
+    pub fn replace(order: &[String], old: Option<&str>, new: &str) -> Vec<String> {
+        if new.is_empty() {
+            return order.to_vec();
+        }
+        let mut out: Vec<String> = order
+            .iter()
+            .filter(|existing| existing.as_str() != new)
+            .cloned()
+            .collect();
+        if let Some(old_letter) = old.filter(|s| !s.is_empty())
+            && let Some(idx) = out.iter().position(|existing| existing == old_letter)
+        {
+            out[idx] = new.to_string();
+        } else {
+            out.push(new.to_string());
+        }
+        out
+    }
+}
+
 fn key(item: &OrderKey, sort_by: SortBy) -> i64 {
     match sort_by {
         SortBy::LastCopiedAt => item.last_copied_at,
@@ -127,7 +252,9 @@ fn key(item: &OrderKey, sort_by: SortBy) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        OrderKey, PinTo, SortBy, UnknownSetting, display_order, order_pins, repair_pin_order,
+        DEFAULT_RESERVED_SHORTCUTS, OrderKey, PinOrder, PinTo, SortBy, UnknownSetting, base_letter,
+        display_order, free_letters, number_keys, order_pins, pin_alphabet, random_pick,
+        repair_pin_order,
     };
 
     fn key(
@@ -286,6 +413,79 @@ mod tests {
         assert_eq!(
             PinTo::from_setting("middle"),
             Err(UnknownSetting("middle".to_string()))
+        );
+    }
+
+    #[test]
+    fn base_letter_and_pin_alphabet_and_free_letters_and_random_pick() {
+        assert_eq!(base_letter("<Alt>p"), Some('p'));
+        assert_eq!(base_letter("<Alt>BackSpace"), None);
+        assert_eq!(base_letter("<Control>space"), None);
+        assert_eq!(base_letter("<Primary><Shift>K"), Some('k'));
+        assert_eq!(base_letter("F5"), None);
+        assert_eq!(base_letter(""), None);
+        assert_eq!(base_letter("<Alt"), None);
+
+        let default_alpha = pin_alphabet(&DEFAULT_RESERVED_SHORTCUTS);
+        assert_eq!(default_alpha.len(), 20);
+        assert!(!default_alpha.contains(&'p'));
+
+        let alt_k_alpha = pin_alphabet(&["<Alt>k", "<Alt>BackSpace", "<Control>space"]);
+        assert_eq!(alt_k_alpha.len(), 20);
+        assert!(alt_k_alpha.contains(&'p'));
+        assert!(!alt_k_alpha.contains(&'k'));
+
+        let free = free_letters(&default_alpha, &["b", "c", ""]);
+        assert_eq!(free.len(), 18);
+        assert_eq!(free[0], 'd');
+
+        let mut picker = random_pick();
+        assert_eq!(picker(0), 0);
+        assert!(picker(20) < 20);
+    }
+
+    #[test]
+    fn number_keys_and_pin_order_edits() {
+        let visible_top: Vec<(i64, bool)> = (1..=12).map(|id| (id, id <= 2)).collect();
+        assert_eq!(
+            number_keys(&visible_top),
+            vec![
+                (3, 1),
+                (4, 2),
+                (5, 3),
+                (6, 4),
+                (7, 5),
+                (8, 6),
+                (9, 7),
+                (10, 8),
+                (11, 9)
+            ]
+        );
+
+        let order = PinOrder::from_letters(&["b", "", "c", "b"]);
+        assert_eq!(order, vec!["b".to_string(), "c".to_string()]);
+        assert_eq!(PinOrder::append(&order, ""), order);
+        assert_eq!(PinOrder::append(&order, "b"), order);
+        let order = PinOrder::append(&order, "d");
+        assert_eq!(order, vec!["b", "c", "d"]);
+        assert_eq!(PinOrder::remove_if_unheld(&order, "c", &["c"]), order);
+        assert_eq!(
+            PinOrder::remove_if_unheld(&order, "c", &["b"]),
+            vec!["b".to_string(), "d".to_string()]
+        );
+        assert_eq!(PinOrder::replace(&order, Some("c"), ""), order);
+        assert_eq!(
+            PinOrder::replace(&order, Some("c"), "k"),
+            vec!["b".to_string(), "k".to_string(), "d".to_string()]
+        );
+        assert_eq!(
+            PinOrder::replace(&order, Some(""), "m"),
+            vec![
+                "b".to_string(),
+                "c".to_string(),
+                "d".to_string(),
+                "m".to_string()
+            ]
         );
     }
 }

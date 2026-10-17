@@ -231,6 +231,30 @@ pub(crate) fn update_title(
     Ok(())
 }
 
+pub(crate) fn update_pin(
+    connection: &Connection,
+    db_path: &Path,
+    id: i64,
+    pin: Option<&str>,
+) -> Result<(), StoreError> {
+    connection
+        .execute("UPDATE items SET pin = ?1 WHERE id = ?2", params![pin, id])
+        .map_err(|error| write_error(db_path, error))?;
+    Ok(())
+}
+
+pub(crate) fn pin_of(
+    connection: &Connection,
+    id: i64,
+) -> Result<Option<Option<String>>, StoreError> {
+    use rusqlite::OptionalExtension;
+    Ok(connection
+        .query_row("SELECT pin FROM items WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()?)
+}
+
 /// Clear: deletes every unpinned item, pins stay (TASK-1.1.4; §5.4).
 pub(crate) fn delete_unpinned(connection: &Connection, db_path: &Path) -> Result<(), StoreError> {
     connection
