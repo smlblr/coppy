@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use linuxxy_core::clock::Clock;
 use linuxxy_core::content::{Content, NewItem};
 use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{History, HistorySettings, Store, StoreError};
+use linuxxy_core::store::{Checkpoint, History, HistorySettings, Store, StoreError, blobs};
 
 /// 2023-11-14 22:13:20 UTC — fixed so the set-aside names are checkable (TASK-1.1.4).
 const FIXED_NOW_MS: i64 = 1_700_000_000_000;
@@ -28,6 +28,7 @@ fn open(dir: &Path) -> History {
         TestClock(FIXED_NOW_MS),
         HistorySettings {
             history_size: 200,
+            max_bytes: 1024 * 1_048_576,
             sort_by: SortBy::LastCopiedAt,
             pin_to: PinTo::Top,
         },
@@ -464,4 +465,263 @@ fn secure_delete_reads_back_on() {
         .query_row("PRAGMA secure_delete", [], |row| row.get(0))
         .unwrap();
     assert_eq!(on, 1);
+}
+
+#[test]
+fn blob_mode_and_fan_out_dir_mode_are_repaired_on_open_and_duplicate_write_blob() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let payload = vec![0xA5; 300_000];
+    let hash = *blake3::hash(&payload).as_bytes();
+    let blob = blob_file(&dir, &payload);
+    let fan_out = blob.parent().unwrap().to_path_buf();
+
+    {
+        let mut history = open(&dir);
+        history
+            .add(blob_item("blob-mode", 1_000, &payload))
+            .unwrap();
+    }
+    assert_eq!(
+        std::fs::metadata(&blob).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        std::fs::metadata(&fan_out).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+
+    // Loosen permissions to 0644 and 0755 and verify start-up sweep repairs both.
+    std::fs::set_permissions(&blob, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::fs::set_permissions(&fan_out, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let _history = open(&dir);
+    assert_eq!(
+        std::fs::metadata(&blob).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        std::fs::metadata(&fan_out).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+
+    // Loosen blob permission again and verify duplicate write_blob repairs it to 0600.
+    std::fs::set_permissions(&blob, std::fs::Permissions::from_mode(0o644)).unwrap();
+    blobs::write_blob(&dir, &hash, &payload).unwrap();
+    assert_eq!(
+        std::fs::metadata(&blob).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
+
+#[test]
+fn remove_orphans_mode_check_on_1000_blobs_is_fast() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let history = open(&dir);
+    let conn = history.store().connection();
+
+    conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+    for id in 1..=1_000i64 {
+        let bytes = format!("blob-seed-{id}").into_bytes();
+        let hash = *blake3::hash(&bytes).as_bytes();
+        blobs::write_blob(&dir, &hash, &bytes).unwrap();
+        conn.execute(
+            "INSERT INTO items (id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias)
+             VALUES (?1, 'app', ?1, ?1, 1, NULL, 't', 0)",
+            [id],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO contents (item_id, mime_type, hash, size, value)
+             VALUES (?1, 'application/octet-stream', ?2, 300000, NULL)",
+            rusqlite::params![id, hash.as_slice()],
+        )
+        .unwrap();
+    }
+    conn.execute_batch("COMMIT").unwrap();
+
+    let start = std::time::Instant::now();
+    history.store().remove_orphans().unwrap();
+    let elapsed = start.elapsed();
+    eprintln!("remove_orphans mode check over 1,000 blobs: {elapsed:?}");
+    assert!(
+        elapsed.as_millis() < 500,
+        "1,000-blob mode check took {elapsed:?}"
+    );
+}
+
+#[test]
+fn clear_all_reports_busy_checkpoint_while_reader_holds_wal_and_done_once_released() {
+    const CANARY: &str = "LINUXXY-BUSY-CHECKPOINT-CANARY";
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+
+    history.add(text_item(CANARY, 1_000)).unwrap();
+    assert_eq!(history.checkpoint().unwrap(), Checkpoint::Done);
+    assert!(has_bytes(
+        &std::fs::read(dir.join("history.sqlite3")).unwrap(),
+        CANARY.as_bytes()
+    ));
+
+    // Open a secondary reader connection and hold a read snapshot across the WAL.
+    let reader = Store::open_in_shared(&dir).unwrap();
+    reader.connection().execute_batch("BEGIN DEFERRED").unwrap();
+    let count: i64 = reader
+        .connection()
+        .query_row("SELECT COUNT(*) FROM items", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(count, 1);
+
+    let outcome = history.clear_all().unwrap();
+    assert_eq!(
+        outcome.checkpoint,
+        Checkpoint::Busy,
+        "active reader snapshot blocks TRUNCATE checkpoint"
+    );
+
+    // Release the reader snapshot and retry checkpoint(): now TRUNCATE succeeds and overwrites
+    // freed pages and truncates the WAL to 0.
+    reader.connection().execute_batch("ROLLBACK").unwrap();
+    drop(reader);
+
+    assert_eq!(history.checkpoint().unwrap(), Checkpoint::Done);
+    assert_eq!(wal_len(&dir), 0);
+    assert!(!has_bytes(
+        &std::fs::read(dir.join("history.sqlite3")).unwrap(),
+        CANARY.as_bytes()
+    ));
+    assert!(!has_bytes(
+        &std::fs::read(dir.join("history.sqlite3-wal")).unwrap(),
+        CANARY.as_bytes()
+    ));
+}
+
+#[test]
+fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
+    // 1. Merge under disk-full
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("linuxxy");
+        let mut history = open(&dir);
+        let large_text = "m".repeat(20_000);
+        let orig = history.add(text_item(&large_text, 1_000)).unwrap();
+
+        let pages: i64 = history
+            .store()
+            .connection()
+            .query_row("PRAGMA page_count", [], |r| r.get(0))
+            .unwrap();
+        history
+            .store()
+            .connection()
+            .pragma_update(None, "max_page_count", pages)
+            .unwrap();
+
+        match history.add(text_item(&large_text, 2_000)) {
+            Err(StoreError::Write { source, .. }) => {
+                assert_eq!(source.kind(), std::io::ErrorKind::StorageFull);
+            }
+            other => panic!("expected Write(StorageFull) on merge, got {other:?}"),
+        }
+
+        let items = history.store().load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, orig.id);
+        assert_eq!(items[0].number_of_copies, 1);
+        assert_eq!(items[0].last_copied_at, 1_000);
+        assert_eq!(
+            items[0].contents[0].value.as_deref(),
+            Some(large_text.as_bytes())
+        );
+    }
+
+    // 2. Count trim under disk-full
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("linuxxy");
+        let mut history = History::open(
+            &dir,
+            TestClock(FIXED_NOW_MS),
+            HistorySettings {
+                history_size: 2,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        history.add(text_item("keep-1", 1_000)).unwrap();
+        history.add(text_item("keep-2", 2_000)).unwrap();
+
+        let pages: i64 = history
+            .store()
+            .connection()
+            .query_row("PRAGMA page_count", [], |r| r.get(0))
+            .unwrap();
+        history
+            .store()
+            .connection()
+            .pragma_update(None, "max_page_count", pages)
+            .unwrap();
+
+        match history.add(text_item(&"c".repeat(20_000), 3_000)) {
+            Err(StoreError::Write { source, .. }) => {
+                assert_eq!(source.kind(), std::io::ErrorKind::StorageFull);
+            }
+            other => panic!("expected Write(StorageFull) on count trim, got {other:?}"),
+        }
+
+        let titles: Vec<String> = history
+            .summaries()
+            .unwrap()
+            .into_iter()
+            .map(|s| s.title)
+            .collect();
+        assert_eq!(titles, vec!["keep-2", "keep-1"]);
+    }
+
+    // 3. Byte trim under disk-full
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("linuxxy");
+        let mut history = History::open(
+            &dir,
+            TestClock(FIXED_NOW_MS),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 25_000,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        let first_text = "b".repeat(15_000);
+        history.add(text_item(&first_text, 1_000)).unwrap();
+
+        let pages: i64 = history
+            .store()
+            .connection()
+            .query_row("PRAGMA page_count", [], |r| r.get(0))
+            .unwrap();
+        history
+            .store()
+            .connection()
+            .pragma_update(None, "max_page_count", pages)
+            .unwrap();
+
+        match history.add(text_item(&"n".repeat(20_000), 2_000)) {
+            Err(StoreError::Write { source, .. }) => {
+                assert_eq!(source.kind(), std::io::ErrorKind::StorageFull);
+            }
+            other => panic!("expected Write(StorageFull) on byte trim, got {other:?}"),
+        }
+
+        let items = history.store().load_items(true).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            items[0].contents[0].value.as_deref(),
+            Some(first_text.as_bytes())
+        );
+    }
 }

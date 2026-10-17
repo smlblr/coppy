@@ -6,6 +6,11 @@
       <default>200</default>
       <summary>Maximum number of history items</summary>
     </key>
+    <key name="history-max-megabytes" type="i">
+      <range min="64" max="4096"/>
+      <default>1024</default>
+      <summary>Maximum total size of stored clipboard payloads in MiB</summary>
+    </key>
     <key name="sort-by" type="s">
       <choices>
         <choice value="last-copied-at"/>

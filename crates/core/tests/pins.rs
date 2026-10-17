@@ -30,6 +30,7 @@ impl Clock for &TestClock {
 fn default_settings() -> HistorySettings {
     HistorySettings {
         history_size: 200,
+        max_bytes: 1024 * 1_048_576,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     }
@@ -378,6 +379,7 @@ fn summaries_matches_display_order_across_30_items_and_redacts_debug() {
         for pin_to in [PinTo::Top, PinTo::Bottom] {
             history.set_settings(HistorySettings {
                 history_size: 200,
+                max_bytes: 1024 * 1_048_576,
                 sort_by,
                 pin_to,
             });

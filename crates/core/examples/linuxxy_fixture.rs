@@ -149,6 +149,7 @@ pub fn generate_fixture(config: &FixtureConfig) -> Result<(), Box<dyn std::error
     let clock = SteppingClock::new(1_700_000_000_000);
     let settings = HistorySettings {
         history_size: u16::MAX,
+        max_bytes: linuxxy_core::store::STORE_BYTES_CEILING,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     };

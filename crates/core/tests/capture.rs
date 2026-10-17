@@ -44,6 +44,7 @@ fn open(dir: &Path, clock: &TestClock) -> History {
         clock.clone(),
         HistorySettings {
             history_size: 200,
+            max_bytes: 1024 * 1_048_576,
             sort_by: SortBy::LastCopiedAt,
             pin_to: PinTo::Top,
         },

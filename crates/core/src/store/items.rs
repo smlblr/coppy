@@ -414,6 +414,37 @@ pub(crate) fn pinned_letters(connection: &Connection) -> Result<Vec<(i64, String
     Ok(held)
 }
 
+/// Total bytes across all `contents` rows, pinned and unpinned alike (§5.4, D22; TASK-2.1.5).
+pub(crate) fn total_bytes(connection: &Connection) -> Result<u64, StoreError> {
+    let total: i64 =
+        connection.query_row("SELECT COALESCE(SUM(size), 0) FROM contents", [], |row| {
+            row.get(0)
+        })?;
+    Ok(u64::try_from(total).unwrap_or(0))
+}
+
+/// Total `contents.size` per item for every unpinned item (`pin IS NULL`), keyed by `items.id`
+/// (TASK-2.1.5).
+pub(crate) fn unpinned_item_sizes(
+    connection: &Connection,
+) -> Result<std::collections::HashMap<i64, u64>, StoreError> {
+    let mut statement = connection.prepare(
+        "SELECT i.id, COALESCE(SUM(c.size), 0)
+         FROM items i
+         LEFT JOIN contents c ON c.item_id = i.id
+         WHERE i.pin IS NULL
+         GROUP BY i.id",
+    )?;
+    let sizes = statement
+        .query_map([], |row| {
+            let id: i64 = row.get(0)?;
+            let size: i64 = row.get(1)?;
+            Ok((id, u64::try_from(size).unwrap_or(0)))
+        })?
+        .collect::<Result<std::collections::HashMap<_, _>, _>>()?;
+    Ok(sizes)
+}
+
 /// An `IMMEDIATE` transaction with the same write-error mapping as every store write
 /// (TASK-1.1.3).
 pub(crate) fn begin_immediate<'a>(

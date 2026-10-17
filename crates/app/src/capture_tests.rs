@@ -223,6 +223,7 @@ fn a_full_database_pauses_as_disk_full() {
     let temp = tempfile::tempdir().unwrap();
     let settings = HistorySettings {
         history_size: 200,
+        max_bytes: 1024 * 1_048_576,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     };

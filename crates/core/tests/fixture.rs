@@ -44,6 +44,7 @@ fn fixture_generator_produces_expected_store_shape() {
         SystemClock,
         HistorySettings {
             history_size: u16::MAX,
+            max_bytes: linuxxy_core::store::STORE_BYTES_CEILING,
             sort_by: SortBy::LastCopiedAt,
             pin_to: PinTo::Top,
         },

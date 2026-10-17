@@ -26,6 +26,7 @@ impl Clock for TestClock {
 fn settings(history_size: u16) -> HistorySettings {
     HistorySettings {
         history_size,
+        max_bytes: 1024 * 1_048_576,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     }
@@ -183,6 +184,7 @@ fn the_supersede_search_prefers_a_pinned_match_under_either_pin_position() {
             TestClock::new(0),
             HistorySettings {
                 history_size: 200,
+                max_bytes: 1024 * 1_048_576,
                 sort_by: SortBy::LastCopiedAt,
                 pin_to,
             },
@@ -362,6 +364,7 @@ fn sorting_by_number_of_copies_trims_the_least_copied() {
         TestClock::new(0),
         HistorySettings {
             history_size: 2,
+            max_bytes: 1024 * 1_048_576,
             sort_by: SortBy::NumberOfCopies,
             pin_to: PinTo::Top,
         },

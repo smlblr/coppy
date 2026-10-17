@@ -75,8 +75,11 @@ impl CaptureSettingsReader {
             }
         };
 
+        let max_bytes = self.read_max_bytes_gsettings();
+
         HistorySettings {
             history_size,
+            max_bytes,
             sort_by,
             pin_to,
         }
@@ -92,6 +95,20 @@ impl CaptureSettingsReader {
             200
         } else {
             size_raw.min(u16::MAX as i32) as u16
+        }
+    }
+
+    fn read_max_bytes_gsettings(&self) -> u64 {
+        let mb_raw = self.settings.int("history-max-megabytes");
+        if !(64..=4096).contains(&mb_raw) {
+            tracing::warn!(
+                key = "history-max-megabytes",
+                val = mb_raw,
+                "invalid history-max-megabytes outside 64..=4096; falling back to 1024"
+            );
+            1024 * 1_048_576
+        } else {
+            (mb_raw as u64 * 1_048_576).min(linuxxy_core::store::STORE_BYTES_CEILING)
         }
     }
 
@@ -243,11 +260,15 @@ mod tests {
 
         let default_hs = reader.read_history_settings();
         assert_eq!(default_hs.history_size, 200);
+        assert_eq!(default_hs.max_bytes, 1024 * 1_048_576);
         assert_eq!(default_hs.sort_by, SortBy::LastCopiedAt);
         assert_eq!(default_hs.pin_to, PinTo::Top);
 
         settings.set_int("history-size", 75).unwrap();
         assert_eq!(reader.read_history_settings().history_size, 75);
+
+        settings.set_int("history-max-megabytes", 512).unwrap();
+        assert_eq!(reader.read_history_settings().max_bytes, 512 * 1_048_576);
 
         // A hand-edited dconf or raw variant bypasses schema choices/range.
         // If set_string enforces schema choices, set_value can be tested or fallback tested.

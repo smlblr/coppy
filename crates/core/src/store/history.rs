@@ -11,13 +11,31 @@ use crate::content::{Content, NewItem, TRANSIENT};
 use crate::order::{self, OrderKey, PinTo, SortBy};
 use crate::title;
 
+/// Hard ceiling (4 GiB) on the total stored payload bytes across all items (§4.4, §5.4, §5.13
+/// D22, C-017; TASK-2.1.5).
+pub const STORE_BYTES_CEILING: u64 = 4 * 1024 * 1024 * 1024;
+
 /// The settings `History` runs on — a snapshot, never GSettings (MILESTONE-1-PLAN §4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistorySettings {
     /// `history-size`, 1–999 (PROJECT-PLAN §4.4); pins are exempt and uncounted (§5.4).
     pub history_size: u16,
+    /// `history-max-megabytes * 1_048_576`, clamped to [`STORE_BYTES_CEILING`] (§4.4, D22;
+    /// TASK-2.1.5).
+    pub max_bytes: u64,
     pub sort_by: SortBy,
     pub pin_to: PinTo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Checkpoint {
+    Done,
+    Busy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClearOutcome {
+    pub checkpoint: Checkpoint,
 }
 
 /// What `add` produced: whether it merged into an existing row and the id it created. Replaces
@@ -135,7 +153,8 @@ pub struct History {
 impl History {
     /// Opens the store — a corrupt database is set aside and a fresh one opens (§15 item 11) —
     /// then runs the start-up half of §5.4/§5.5 in order: pin-order repair, trim to
-    /// `history_size` (no `- 1` — nothing is being inserted), orphan cleanup (TASK-1.1.3).
+    /// `history_size` (no `- 1` — nothing is being inserted) and `max_bytes`, orphan cleanup
+    /// (TASK-1.1.3, TASK-2.1.5).
     pub fn open(
         dir: &Path,
         clock: impl Clock,
@@ -150,9 +169,11 @@ impl History {
         };
         history.repair_pin_order()?;
         let cap = history.settings.history_size;
+        let count_trimmed = history.limit_unpinned(cap)?;
+        let byte_trimmed = history.limit_bytes()?;
         // `Store::open_in` already swept once (and skips a fresh database); sweep again only for
         // what the trim deleted (Phase-1.1 review).
-        if history.limit_unpinned(cap)? > 0 {
+        if count_trimmed > 0 || byte_trimmed > 0 {
             history.store.remove_orphans()?;
         }
         Ok(history)
@@ -163,8 +184,8 @@ impl History {
         self.set_aside.as_deref()
     }
 
-    /// Applies changed `history-size`, `sort-by` or `pin-to` from the next `add` on; §4.4:
-    /// "lowering the value takes effect at the next add or start" (M1 milestone review).
+    /// Applies changed `history-size`, `max_bytes`, `sort-by` or `pin-to` from the next `add` on;
+    /// §4.4: "lowering the value takes effect at the next add or start" (M1 milestone review).
     pub fn set_settings(&mut self, settings: HistorySettings) {
         self.settings = settings;
     }
@@ -187,8 +208,8 @@ impl History {
 
     /// **Clear**: deletes the unpinned items — pins and `pin_order` stay — then sweeps orphan
     /// blobs and checkpoints the WAL. Asking first and touching the system clipboard are the
-    /// caller's job (TASK-1.1.4; §5.4).
-    pub fn clear(&mut self) -> Result<(), StoreError> {
+    /// caller's job (TASK-1.1.4, TASK-2.1.5; §5.4).
+    pub fn clear(&mut self) -> Result<ClearOutcome, StoreError> {
         let db_path = self.store.dir().join(DB_FILENAME);
         let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
         items::delete_unpinned(&transaction, &db_path)?;
@@ -199,12 +220,15 @@ impl History {
         // the WAL (Phase-1.1 review)
         let swept = self.store.remove_orphans();
         let checkpointed = self.checkpoint();
-        swept.and(checkpointed)
+        swept?;
+        Ok(ClearOutcome {
+            checkpoint: checkpointed?,
+        })
     }
 
     /// **Clear all**: deletes everything and empties the pin order in one transaction, then
-    /// sweeps orphan blobs and checkpoints the WAL (TASK-1.1.4; §5.4).
-    pub fn clear_all(&mut self) -> Result<(), StoreError> {
+    /// sweeps orphan blobs and checkpoints the WAL (TASK-1.1.4, TASK-2.1.5; §5.4).
+    pub fn clear_all(&mut self) -> Result<ClearOutcome, StoreError> {
         let db_path = self.store.dir().join(DB_FILENAME);
         let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
         items::delete_all(&transaction, &db_path)?;
@@ -216,13 +240,16 @@ impl History {
         // the WAL (Phase-1.1 review)
         let swept = self.store.remove_orphans();
         let checkpointed = self.checkpoint();
-        swept.and(checkpointed)
+        swept?;
+        Ok(ClearOutcome {
+            checkpoint: checkpointed?,
+        })
     }
 
-    /// `PRAGMA wal_checkpoint(TRUNCATE)` after a clear (§11.3; §14 keeps the WAL ≤ 16 MB). A
-    /// busy checkpoint is fine — the data is already deleted, and the next clear tries again
-    /// (TASK-1.1.4).
-    fn checkpoint(&self) -> Result<(), StoreError> {
+    /// `PRAGMA wal_checkpoint(TRUNCATE)` (§11.3; §14 keeps the WAL ≤ 16 MB). Returns
+    /// [`Checkpoint::Busy`] when an active reader snapshots the WAL so the caller can retry once
+    /// the reader finishes (TASK-1.1.4, TASK-2.1.5).
+    pub fn checkpoint(&self) -> Result<Checkpoint, StoreError> {
         let (busy, _wal, _checkpointed): (i64, i64, i64) =
             self.store
                 .connection()
@@ -230,14 +257,16 @@ impl History {
                     Ok((row.get(0)?, row.get(1)?, row.get(2)?))
                 })?;
         if busy != 0 {
-            tracing::debug!("WAL checkpoint is busy; the next clear will checkpoint again");
+            Ok(Checkpoint::Busy)
+        } else {
+            Ok(Checkpoint::Done)
         }
-        Ok(())
     }
 
     /// §5.2's `add` in one `IMMEDIATE` transaction: supersede search (pinned first regardless of
-    /// `pin-to`) → merge as delete + row copy → trim the unpinned tail → insert. Blobs the merge
-    /// or the trim discarded are swept after the commit, never inside it.
+    /// `pin-to`) → merge as delete + row copy → trim the unpinned tail by count and byte budget
+    /// → insert. Blobs the merge or the trim discarded are swept after the commit, never inside
+    /// it.
     pub fn add(&mut self, mut new: NewItem) -> Result<AddOutcome, StoreError> {
         debug_assert!(
             new.contents
@@ -284,13 +313,14 @@ impl History {
             items::delete_items(&transaction, &db_path, &[old_id])?;
         }
         items::delete_items(&transaction, &db_path, &trimmed)?;
+        let byte_trimmed = self.trim_bytes(&transaction, &db_path, Some(id))?;
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
 
         // the item is committed: a failed sweep only leaves orphans for the next start-up's
         // sweep, so it must not report the capture as failed (Phase-1.1 review)
-        if merged || !trimmed.is_empty() {
+        if merged || !trimmed.is_empty() || byte_trimmed > 0 {
             if let Err(error) = self.store.remove_orphans() {
                 tracing::warn!(kind = error.kind(), "orphan blob sweep after add failed");
             }
@@ -409,6 +439,51 @@ impl History {
         if !doomed.is_empty() {
             let db_path = self.store.dir().join(DB_FILENAME);
             items::delete_items(self.store.connection(), &db_path, &doomed)?;
+        }
+        Ok(doomed.len())
+    }
+
+    fn limit_bytes(&mut self) -> Result<usize, StoreError> {
+        let db_path = self.store.dir().join(DB_FILENAME);
+        self.trim_bytes(self.store.connection(), &db_path, None)
+    }
+
+    /// Enforces `max_bytes.min(STORE_BYTES_CEILING)` by deleting the oldest unpinned items in the
+    /// current sort order (`except` protects the item just inserted/merged in `add`). Pinned items
+    /// count toward `total_bytes` but are never deleted (§5.4, D22; TASK-2.1.5).
+    fn trim_bytes(
+        &self,
+        connection: &rusqlite::Connection,
+        db_path: &Path,
+        except: Option<i64>,
+    ) -> Result<usize, StoreError> {
+        let budget = self.settings.max_bytes.min(STORE_BYTES_CEILING);
+        let mut total = items::total_bytes(connection)?;
+        if total <= budget {
+            return Ok(0);
+        }
+        let mut keys = items::order_keys(connection)?;
+        keys.retain(|key| key.pin.is_none() && Some(key.id) != except);
+        let ordered = order::display_order(&keys, &[], self.settings.sort_by, PinTo::Top);
+        let sizes = items::unpinned_item_sizes(connection)?;
+        let mut doomed = Vec::new();
+        for id in ordered.into_iter().rev() {
+            if total <= budget {
+                break;
+            }
+            let item_bytes = sizes.get(&id).copied().unwrap_or(0);
+            doomed.push(id);
+            total = total.saturating_sub(item_bytes);
+        }
+        if !doomed.is_empty() {
+            items::delete_items(connection, db_path, &doomed)?;
+        }
+        if total > budget {
+            tracing::warn!(
+                total_bytes = total,
+                budget_bytes = budget,
+                "history exceeds byte budget after trimming all eligible unpinned items"
+            );
         }
         Ok(doomed.len())
     }

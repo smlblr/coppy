@@ -7,8 +7,8 @@ mod items;
 mod migrations;
 
 pub use history::{
-    AddOutcome, ContentKinds, Edit, EditOutcome, History, HistorySettings, PinOutcome, Reason,
-    Summary,
+    AddOutcome, Checkpoint, ClearOutcome, ContentKinds, Edit, EditOutcome, History,
+    HistorySettings, PinOutcome, Reason, STORE_BYTES_CEILING, Summary,
 };
 pub use items::{StoredContent, StoredItem};
 

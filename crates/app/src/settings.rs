@@ -45,6 +45,7 @@ mod tests {
         "delete-shortcut",
         "enabled-types",
         "highlight-match",
+        "history-max-megabytes",
         "history-size",
         "ignore-all-apps-except-listed",
         "ignore-events",
@@ -84,10 +85,11 @@ mod tests {
     ];
 
     /// Every key → its default as GVariant text, from PROJECT-PLAN §4.4 (TASK-1.2.1, the M0
-    /// review carry-over). A row is never edited to match the schema file: a mismatch is a spec
-    /// conflict to report.
+    /// review carry-over; C-017, TASK-2.1.5). A row is never edited to match the schema file: a
+    /// mismatch is a spec conflict to report.
     const EXPECTED_DEFAULTS: &[(&str, &str)] = &[
         ("history-size", "200"),
+        ("history-max-megabytes", "1024"),
         ("sort-by", "'last-copied-at'"),
         ("enabled-types", "['text', 'images', 'files']"),
         ("search-mode", "'exact'"),
@@ -138,13 +140,13 @@ mod tests {
     }
 
     #[test]
-    fn schema_has_exact_41_keys_and_defaults() {
+    fn schema_has_exact_42_keys_and_defaults() {
         let (schema, settings) = memory_settings();
         let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
         keys.sort();
-        assert_eq!(keys.len(), 41);
+        assert_eq!(keys.len(), 42);
         assert_eq!(keys, EXPECTED_KEYS);
-        assert_eq!(EXPECTED_DEFAULTS.len(), 41);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 42);
 
         for &(key, text) in EXPECTED_DEFAULTS {
             let value_type = schema.key(key).value_type();
@@ -156,6 +158,13 @@ mod tests {
         let history_size_key = schema.key("history-size");
         assert!(history_size_key.range_check(&200i32.to_variant()));
         assert!(!history_size_key.range_check(&1000i32.to_variant()));
+
+        let max_mb_key = schema.key("history-max-megabytes");
+        assert!(max_mb_key.range_check(&64i32.to_variant()));
+        assert!(max_mb_key.range_check(&1024i32.to_variant()));
+        assert!(max_mb_key.range_check(&4096i32.to_variant()));
+        assert!(!max_mb_key.range_check(&63i32.to_variant()));
+        assert!(!max_mb_key.range_check(&4097i32.to_variant()));
 
         let (kind, choices) = schema
             .key("search-mode")

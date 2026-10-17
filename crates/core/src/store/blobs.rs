@@ -49,6 +49,7 @@ pub fn write_blob(data_dir: &Path, hash: &[u8; 32], bytes: &[u8]) -> Result<(), 
     let fan_out = dir(data_dir).join(&hex[..2]);
     let path = fan_out.join(&hex);
     if path.is_file() {
+        ensure_mode(&path, FILE_MODE).map_err(|source| write_err(&path, source))?;
         return Ok(());
     }
     create_dir(&fan_out)?;
@@ -87,9 +88,10 @@ pub fn read_blob(data_dir: &Path, hash: &[u8; 32]) -> Result<Vec<u8>, StoreError
 }
 
 /// Deletes every file under `blobs/*/` whose name is not the hex of a `contents` row with
-/// `value IS NULL`, and every leftover temp file. The referenced set is queried once
-/// (TASK-1.1.2); the callers run it after a commit, never inside a transaction. Unlinked blocks
-/// stay on disk — `secure_delete` does not reach blob files (C-004, known limit).
+/// `value IS NULL`, and every leftover temp file, and tightens kept fan-out directories (`0700`)
+/// and blob files (`0600`) (TASK-1.1.2, TASK-2.1.5). The referenced set is queried once; the
+/// callers run it after a commit, never inside a transaction. Unlinked blocks stay on disk —
+/// `secure_delete` does not reach blob files (C-004, known limit).
 pub fn remove_orphans(connection: &Connection, data_dir: &Path) -> Result<(), StoreError> {
     let mut statement =
         connection.prepare("SELECT DISTINCT hash FROM contents WHERE value IS NULL")?;
@@ -115,6 +117,7 @@ pub fn remove_orphans(connection: &Connection, data_dir: &Path) -> Result<(), St
         {
             continue;
         }
+        ensure_mode(&fan_out_path, DIR_MODE).map_err(|source| io_err(&fan_out_path, source))?;
         for file in fs::read_dir(&fan_out_path).map_err(|source| io_err(&fan_out_path, source))? {
             let file = file.map_err(|source| io_err(&fan_out_path, source))?;
             let path = file.path();
@@ -129,10 +132,20 @@ pub fn remove_orphans(connection: &Connection, data_dir: &Path) -> Result<(), St
                 .file_name()
                 .to_str()
                 .is_some_and(|name| name.len() == 64 && referenced.contains(name));
-            if !keep {
+            if keep {
+                ensure_mode(&path, FILE_MODE).map_err(|source| io_err(&path, source))?;
+            } else {
                 fs::remove_file(&path).map_err(|source| io_err(&path, source))?;
             }
         }
+    }
+    Ok(())
+}
+
+fn ensure_mode(path: &Path, mode: u32) -> std::io::Result<()> {
+    let current = fs::metadata(path)?.permissions().mode() & 0o777;
+    if current != mode {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
     }
     Ok(())
 }

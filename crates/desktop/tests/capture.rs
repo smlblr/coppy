@@ -253,6 +253,7 @@ fn default_settings() -> CaptureSettings {
 fn history_settings() -> HistorySettings {
     HistorySettings {
         history_size: 100,
+        max_bytes: 1024 * 1_048_576,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     }
