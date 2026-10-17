@@ -230,9 +230,10 @@ impl PinOrder {
             .filter(|existing| existing.as_str() != new)
             .cloned()
             .collect();
-        if let Some(old_letter) = old.filter(|s| !s.is_empty())
-            && let Some(idx) = out.iter().position(|existing| existing == old_letter)
-        {
+        let position = old
+            .filter(|s| !s.is_empty())
+            .and_then(|old_letter| out.iter().position(|existing| existing == old_letter));
+        if let Some(idx) = position {
             out[idx] = new.to_string();
         } else {
             out.push(new.to_string());

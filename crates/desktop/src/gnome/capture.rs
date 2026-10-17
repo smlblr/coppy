@@ -18,6 +18,7 @@ use rustix::pipe::{PipeFlags, pipe_with};
 use zbus::names::UniqueName;
 
 use super::BRIDGE_OBJECT_PATH;
+use crate::boundary;
 
 /// No byte for this long ends a read with "timeout" (spike S4 outcome B; TASK-1.3.2).
 pub const READ_STALL: Duration = Duration::from_secs(2);
@@ -281,6 +282,16 @@ pub async fn subscribe_selection_changed(
             String,
             bool,
         ) = msg.body().deserialize().ok()?;
+        // Drop the event whole on any violation — never truncate, never repair (TASK-2.2.3).
+        let violations = [
+            boundary::check_id("app_id", &app_id),
+            boundary::check_id("wm_class", &wm_class),
+            boundary::check_mime_types(&mime_types),
+        ];
+        if let Some(violation) = violations.into_iter().find_map(|result| result.err()) {
+            boundary::warn_rejected("SelectionChanged", violation);
+            return None;
+        }
         // API-CONTRACT: "clipboard" | "primary"; anything else is treated as not-CLIPBOARD.
         let selection = if sel_str.eq_ignore_ascii_case("clipboard") {
             Selection::Clipboard

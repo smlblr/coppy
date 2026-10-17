@@ -1,0 +1,288 @@
+//! GNOME popup backend: trusted-sender subscriptions, the five bridge calls, and the boundary
+//! checks on every value (TASK-2.2.3; ADR-005, API-CONTRACT).
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use futures_lite::{Stream, StreamExt, future, stream};
+use zbus::names::UniqueName;
+use zbus::zvariant::{OwnedValue, Str};
+
+use super::{BRIDGE_OBJECT_PATH, GnomeBridge1Proxy};
+use crate::boundary::{self, Violation};
+use crate::popup::{
+    Combo, FocusToken, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome, PresentRequest,
+    ShortcutEvent, Target,
+};
+
+/// `present` waits the extension's own 1,000 ms plus slack; `paste` its 500 ms focus wait plus
+/// slack; `TargetIsTerminal` is a quick property-style read.
+const CALL_PRESENT: Duration = Duration::from_secs(2);
+const CALL_PASTE: Duration = Duration::from_secs(2);
+const CALL_TERMINAL: Duration = Duration::from_millis(500);
+
+/// The GNOME `PopupBackend`. Construct only from a [`crate::Probe`] whose state is
+/// [`crate::BridgeState::Ok`]: `trusted_unique_name` is the connection `gnome::probe` verified as
+/// GNOME Shell's own, and every call and subscription goes to that name, never the well-known one.
+#[derive(Clone)]
+pub struct GnomePopup {
+    connection: zbus::Connection,
+    trusted_unique_name: UniqueName<'static>,
+}
+
+impl GnomePopup {
+    pub fn new(connection: zbus::Connection, trusted_unique_name: UniqueName<'static>) -> Self {
+        Self {
+            connection,
+            trusted_unique_name,
+        }
+    }
+
+    async fn proxy(&self) -> zbus::Result<GnomeBridge1Proxy<'static>> {
+        GnomeBridge1Proxy::builder(&self.connection)
+            .destination(self.trusted_unique_name.clone())?
+            .cache_properties(zbus::proxy::CacheProperties::No)
+            .build()
+            .await
+    }
+
+    /// `TargetIsTerminal`, bounded; on timeout or failure the answer is `false` — the
+    /// `KNOWN_TERMINALS` list still catches the listed terminals (§5.8).
+    async fn target_is_terminal(&self, token: FocusToken) -> bool {
+        let Ok(proxy) = self.proxy().await else {
+            return false;
+        };
+        let call = async { proxy.target_is_terminal(token.0).await.ok() };
+        let timed = future::or(call, async {
+            async_io::Timer::after(CALL_TERMINAL).await;
+            None
+        });
+        timed.await.unwrap_or(false)
+    }
+
+    async fn subscribe(&self, member: &str) -> Option<zbus::MessageStream> {
+        let rule = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .sender(self.trusted_unique_name.as_str())
+            .ok()?
+            .interface("io.github.smlblr.Linuxxy.GnomeBridge1")
+            .ok()?
+            .member(member)
+            .ok()?
+            .path(BRIDGE_OBJECT_PATH)
+            .ok()?
+            .build();
+        zbus::MessageStream::for_match_rule(rule, &self.connection, None)
+            .await
+            .ok()
+    }
+}
+
+/// One decoded, boundary-clean `ShortcutActivated`, before the terminal answer is attached.
+struct RawShortcut {
+    token: u32,
+    pointer: (i32, i32),
+    app_id: String,
+    wm_class: String,
+}
+
+/// The per-message sender re-check beside the match rule's `.sender(...)`: a match rule requests
+/// filtering, it does not guarantee it, so the sender is checked on every message (as
+/// `subscribe_selection_changed` does).
+fn from_trusted(message: &zbus::Message, trusted: &str) -> bool {
+    message.header().sender().map(|sender| sender.as_str()) == Some(trusted)
+}
+
+fn decode_shortcut(message: &zbus::Message, trusted: &str) -> Option<RawShortcut> {
+    if !from_trusted(message, trusted) {
+        return None;
+    }
+    let (token, pointer_x, pointer_y, app_id, wm_class): (u32, i32, i32, String, String) =
+        message.body().deserialize().ok()?;
+    let violations = [
+        boundary::check_id("app_id", &app_id),
+        boundary::check_id("wm_class", &wm_class),
+        boundary::check_coord("pointer_x", pointer_x),
+        boundary::check_coord("pointer_y", pointer_y),
+    ];
+    if let Some(violation) = violations.into_iter().find_map(|result| result.err()) {
+        boundary::warn_rejected("ShortcutActivated", violation);
+        return None;
+    }
+    Some(RawShortcut {
+        token,
+        pointer: (pointer_x, pointer_y),
+        app_id,
+        wm_class,
+    })
+}
+
+fn decode_moved(message: &zbus::Message, trusted: &str) -> Option<(f64, f64)> {
+    if !from_trusted(message, trusted) {
+        return None;
+    }
+    let (rel_x, rel_y): (f64, f64) = message.body().deserialize().ok()?;
+    if let Err(violation) = boundary::check_rel("rel_x", rel_x) {
+        boundary::warn_rejected("PopupMoved", violation);
+        return None;
+    }
+    if let Err(violation) = boundary::check_rel("rel_y", rel_y) {
+        boundary::warn_rejected("PopupMoved", violation);
+        return None;
+    }
+    Some((rel_x, rel_y))
+}
+
+impl PopupBackend for GnomePopup {
+    fn shortcut_events(&self) -> impl Stream<Item = ShortcutEvent> {
+        let trusted = self.trusted_unique_name.as_str().to_owned();
+        let subscriber = self.clone();
+        let asker = self.clone();
+        // The last token's terminal answer: a press that re-sends the stored token (the popup was
+        // focused, §5.10) must keep it — asking again would answer false, the popup having focus.
+        let last = std::rc::Rc::new(std::cell::Cell::new((0u32, false)));
+        stream::once(())
+            .then(move |()| {
+                let subscriber = subscriber.clone();
+                async move { subscriber.subscribe("ShortcutActivated").await }
+            })
+            .filter_map(|subscription| subscription)
+            .flatten()
+            .filter_map(|message| message.ok())
+            .filter_map(move |message| decode_shortcut(&message, &trusted))
+            .then(move |raw| {
+                let asker = asker.clone();
+                let last = std::rc::Rc::clone(&last);
+                async move {
+                    let is_terminal = if raw.token == 0 {
+                        false
+                    } else if last.get().0 == raw.token {
+                        last.get().1
+                    } else {
+                        let answer = asker.target_is_terminal(FocusToken(raw.token)).await;
+                        last.set((raw.token, answer));
+                        answer
+                    };
+                    ShortcutEvent {
+                        target: Target {
+                            token: FocusToken(raw.token),
+                            app_id: raw.app_id,
+                            wm_class: raw.wm_class,
+                            is_terminal,
+                        },
+                        pointer: raw.pointer,
+                    }
+                }
+            })
+    }
+
+    fn moved_events(&self) -> impl Stream<Item = (f64, f64)> {
+        let trusted = self.trusted_unique_name.as_str().to_owned();
+        let subscriber = self.clone();
+        stream::once(())
+            .then(move |()| {
+                let subscriber = subscriber.clone();
+                async move { subscriber.subscribe("PopupMoved").await }
+            })
+            .filter_map(|subscription| subscription)
+            .flatten()
+            .filter_map(|message| message.ok())
+            .filter_map(move |message| decode_moved(&message, &trusted))
+    }
+
+    async fn present(&self, request: &PresentRequest) -> PresentOutcome {
+        let dict = match present_dict(request) {
+            Ok(dict) => dict,
+            Err(violation) => {
+                // The extension would answer InvalidArgument; refuse before the caller does.
+                boundary::warn_rejected("PresentPopup", violation);
+                return PresentOutcome::Failed;
+            }
+        };
+        let Ok(proxy) = self.proxy().await else {
+            return PresentOutcome::Failed;
+        };
+        let call = async { proxy.present_popup(dict).await };
+        let timed = future::or(async { Some(call.await) }, async {
+            async_io::Timer::after(CALL_PRESENT).await;
+            None
+        });
+        match timed.await {
+            Some(Ok(result)) => match result.as_str() {
+                "ok" => PresentOutcome::Placed,
+                "no-window" => PresentOutcome::NoWindow,
+                "degraded" => PresentOutcome::Degraded,
+                other => {
+                    tracing::warn!(result = ?other, "PresentPopup answered an unknown result");
+                    PresentOutcome::Failed
+                }
+            },
+            Some(Err(error)) => {
+                tracing::warn!(error = ?error, "PresentPopup failed");
+                PresentOutcome::Failed
+            }
+            None => {
+                tracing::warn!("PresentPopup timed out");
+                PresentOutcome::Failed
+            }
+        }
+    }
+
+    async fn paste(&self, target: &Target, combo: Combo) -> PasteOutcome {
+        let Ok(proxy) = self.proxy().await else {
+            return PasteOutcome::Failed;
+        };
+        let wire = combo.as_wire();
+        let call = async { proxy.return_focus_and_paste(target.token.0, wire).await };
+        let timed = future::or(async { Some(call.await) }, async {
+            async_io::Timer::after(CALL_PASTE).await;
+            None
+        });
+        match timed.await {
+            Some(Ok(result)) => match result.as_str() {
+                "pasted" => PasteOutcome::Pasted,
+                "focused" => PasteOutcome::Focused,
+                "no-target" => PasteOutcome::NoTarget,
+                "timeout" => PasteOutcome::Timeout,
+                other => {
+                    tracing::warn!(result = ?other, "ReturnFocusAndPaste answered an unknown result");
+                    PasteOutcome::Failed
+                }
+            },
+            Some(Err(error)) => {
+                tracing::warn!(error = ?error, "ReturnFocusAndPaste failed");
+                PasteOutcome::Failed
+            }
+            None => {
+                tracing::warn!("ReturnFocusAndPaste timed out");
+                PasteOutcome::Failed
+            }
+        }
+    }
+}
+
+/// The `a{sv}` request, validated before sending: `screen` must fit the wire's `i`, and the
+/// fractions must be finite and within 0..=1 (the extension would answer InvalidArgument anyway).
+fn present_dict(request: &PresentRequest) -> Result<HashMap<String, OwnedValue>, Violation> {
+    let screen = i32::try_from(request.screen).map_err(|_| Violation::range("screen"))?;
+    boundary::check_rel("rel_x", request.rel.0)?;
+    boundary::check_rel("rel_y", request.rel.1)?;
+    boundary::check_coord("anchor_x", request.anchor.0)?;
+    boundary::check_coord("anchor_y", request.anchor.1)?;
+
+    let mode = match request.position {
+        PopupPosition::Cursor => "cursor",
+        PopupPosition::PanelIcon => "panel-icon",
+        PopupPosition::Window => "window",
+        PopupPosition::Center => "center",
+        PopupPosition::LastPosition => "last-position",
+    };
+    let mut dict: HashMap<String, OwnedValue> = HashMap::new();
+    dict.insert("mode".into(), OwnedValue::from(Str::from(mode)));
+    dict.insert("anchor_x".into(), OwnedValue::from(request.anchor.0));
+    dict.insert("anchor_y".into(), OwnedValue::from(request.anchor.1));
+    dict.insert("screen".into(), OwnedValue::from(screen));
+    dict.insert("rel_x".into(), OwnedValue::from(request.rel.0));
+    dict.insert("rel_y".into(), OwnedValue::from(request.rel.1));
+    Ok(dict)
+}

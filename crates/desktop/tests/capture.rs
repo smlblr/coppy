@@ -259,6 +259,127 @@ fn history_settings() -> HistorySettings {
     }
 }
 
+#[test]
+fn boundary_violating_selection_events_are_dropped_whole_and_the_stream_survives() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
+        b"valid".to_vec(),
+    ))));
+    zbus::block_on(async {
+        let (server_conn, trusted_name) = fake_bridge(Arc::clone(&state)).await;
+        let client_conn = zbus::Connection::session().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let (worker, outcome_rx) = start_capture_worker(
+            temp.path().to_path_buf(),
+            history_settings(),
+            client_conn.clone(),
+            trusted_name.clone(),
+            None,
+        )
+        .unwrap();
+
+        let stream = subscribe_selection_changed(&client_conn, &trusted_name)
+            .await
+            .unwrap();
+        futures_lite::pin!(stream);
+
+        // 33 MIME names: dropped whole — truncation could cut the secret hint (§2.3).
+        let many: Vec<String> = (0..33).map(|i| format!("type/{i}")).collect();
+        let many_refs: Vec<&str> = many.iter().map(String::as_str).collect();
+        emit_selection_changed(
+            &server_conn,
+            1,
+            "CLIPBOARD",
+            &many_refs,
+            "app",
+            "app",
+            false,
+        )
+        .await;
+        // A 256-byte MIME name.
+        let long_name = "x".repeat(256);
+        emit_selection_changed(
+            &server_conn,
+            2,
+            "CLIPBOARD",
+            &[&long_name],
+            "app",
+            "app",
+            false,
+        )
+        .await;
+        // A non-ASCII app id.
+        emit_selection_changed(
+            &server_conn,
+            3,
+            "CLIPBOARD",
+            &["text/plain"],
+            "café",
+            "café",
+            false,
+        )
+        .await;
+
+        let none = futures_lite::future::or(
+            async {
+                use futures_lite::StreamExt;
+                stream.next().await
+            },
+            async {
+                async_io::Timer::after(Duration::from_millis(500)).await;
+                None
+            },
+        )
+        .await;
+        assert!(none.is_none(), "boundary-violating events must not surface");
+
+        // A valid event after them is still delivered: the stream did not end.
+        emit_selection_changed(
+            &server_conn,
+            9,
+            "CLIPBOARD",
+            &["text/plain"],
+            "app",
+            "app",
+            false,
+        )
+        .await;
+        let event = futures_lite::future::or(
+            async {
+                use futures_lite::StreamExt;
+                stream.next().await
+            },
+            async {
+                async_io::Timer::after(Duration::from_secs(2)).await;
+                None
+            },
+        )
+        .await
+        .expect("the valid event after the violations");
+        assert_eq!(event.serial, 9);
+
+        worker.send_blocking(event, default_settings()).unwrap();
+        let (outcome, _) = outcome_rx.recv_blocking().unwrap();
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+        worker.stop_and_join();
+        drop(server_conn);
+
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        assert_eq!(
+            store.load_items(true).unwrap().len(),
+            1,
+            "exactly the valid row"
+        );
+        assert_eq!(
+            state.lock().unwrap().calls,
+            vec![(9, "text/plain".to_string())],
+            "only the valid event was read"
+        );
+    });
+}
+
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
 

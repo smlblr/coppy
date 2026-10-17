@@ -1,5 +1,6 @@
-//! The GNOME bridge client: `GnomeBridge1`'s two properties, probed once at start-up and then
-//! tracked through `NameOwnerChanged` (TASK-0.3.1; PROJECT-PLAN §2.4).
+//! The GNOME bridge client: `GnomeBridge1`'s properties, probed once at start-up and then
+//! tracked through `NameOwnerChanged` (TASK-0.3.1; PROJECT-PLAN §2.4); the popup members'
+//! proxy surface joined in TASK-2.2.3.
 
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use zbus::proxy;
 use crate::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify};
 
 pub mod capture;
+pub mod popup;
 
 /// `GnomeBridge1`'s well-known name (PROJECT-PLAN §2.4).
 pub const BRIDGE_BUS_NAME: &str = "io.github.smlblr.Linuxxy.GnomeBridge";
@@ -60,6 +62,28 @@ pub(crate) trait GnomeBridge1 {
         mime_type: &str,
         fd: zbus::zvariant::Fd<'_>,
     ) -> zbus::Result<u64>;
+
+    #[zbus(signal)]
+    fn shortcut_activated(
+        &self,
+        focus_token: u32,
+        pointer_x: i32,
+        pointer_y: i32,
+        app_id: String,
+        wm_class: String,
+    ) -> zbus::Result<()>;
+
+    fn present_popup(
+        &self,
+        request: std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+    ) -> zbus::Result<String>;
+
+    fn return_focus_and_paste(&self, focus_token: u32, key_combo: &str) -> zbus::Result<String>;
+
+    fn target_is_terminal(&self, focus_token: u32) -> zbus::Result<bool>;
+
+    #[zbus(signal)]
+    fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
 }
 
 /// Probe the bridge once. It is trusted only when GNOME Shell's own connection owns
