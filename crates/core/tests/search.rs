@@ -1,4 +1,8 @@
-#![allow(clippy::single_range_in_vec_init)]
+#![allow(
+    clippy::single_range_in_vec_init,
+    clippy::unwrap_used,
+    clippy::expect_used
+)]
 
 use std::time::Instant;
 
@@ -420,6 +424,148 @@ fn regexp_case_sensitivity_first_match_invalid_empty_and_grapheme_widening() {
 }
 
 #[test]
+fn maccy_test_fuzzy_search_lines_75_to_157() {
+    let titles = ["foo bar baz", "foo bar zaz", "xxx yyy zzz"];
+    let items = make_items(&titles);
+
+    let assert_score = |query: &str, title_idx: usize, expected: f64| {
+        let pat = linuxxy_core::search::fuse::create_pattern(query);
+        let res = linuxxy_core::search::fuse::search(pat.as_ref(), titles[title_idx]).unwrap();
+        assert!(
+            (res.score - expected).abs() < 1e-9,
+            "query={query:?} title_idx={title_idx}: expected {expected}, got {}",
+            res.score
+        );
+    };
+
+    // SearchTests.swift:83
+    assert_eq!(
+        search("", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![]
+            },
+        ]
+    );
+
+    // SearchTests.swift:88
+    assert_eq!(
+        search("z", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 2,
+                ranges: vec![8..9, 10..11]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![8..11]
+            },
+            SearchHit {
+                id: 1,
+                ranges: vec![10..11]
+            },
+        ]
+    );
+    assert_score("z", 1, 0.08);
+    assert_score("z", 2, 0.08);
+    assert_score("z", 0, 0.1);
+
+    // SearchTests.swift:105
+    assert_eq!(
+        search("foo", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..3]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..3]
+            },
+        ]
+    );
+    assert_score("foo", 0, 0.0);
+    assert_score("foo", 1, 0.0);
+
+    // SearchTests.swift:117
+    assert_eq!(
+        search("za", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 2,
+                ranges: vec![5..6, 8..10]
+            },
+            SearchHit {
+                id: 1,
+                ranges: vec![5..6, 9..11]
+            },
+            SearchHit {
+                id: 3,
+                ranges: vec![8..11]
+            },
+        ]
+    );
+    assert_score("za", 1, 0.08);
+    assert_score("za", 0, 0.54);
+    assert_score("za", 2, 0.58);
+
+    // SearchTests.swift:134
+    assert_eq!(
+        search("yyy", SearchMode::Fuzzy, &items),
+        vec![SearchHit {
+            id: 3,
+            ranges: vec![4..7]
+        }]
+    );
+    assert_score("yyy", 2, 0.04);
+
+    // SearchTests.swift:141
+    assert_eq!(
+        search("fbb", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..1, 4..5, 8..9]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..1, 4..5]
+            },
+        ]
+    );
+    assert_score("fbb", 0, 0.6666666666666666);
+    assert_score("fbb", 1, 0.6666666666666666);
+
+    // SearchTests.swift:156
+    assert_eq!(search("m", SearchMode::Fuzzy, &items), vec![]);
+
+    assert_eq!(
+        search("foo bar baz", SearchMode::Fuzzy, &items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..11]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..11]
+            },
+        ]
+    );
+    assert!(linuxxy_core::search::fuse::create_pattern("").is_none());
+    assert_eq!(linuxxy_core::search::fuse::search(None, "foo"), None);
+}
+
+#[test]
 fn mixed_fallthrough_is_global_across_sections() {
     let items = vec![
         SearchItem {
@@ -450,8 +596,21 @@ fn mixed_fallthrough_is_global_across_sections() {
         }]
     );
 
-    assert_eq!(search("zzz", SearchMode::Mixed, &only_regexp), vec![]);
-    assert_eq!(search("zzz", SearchMode::Fuzzy, &only_regexp), vec![]);
+    let maccy_items = make_items(&["foo bar baz", "foo bar zaz", "xxx yyy zzz"]);
+    assert_eq!(
+        search("fbb", SearchMode::Mixed, &maccy_items),
+        vec![
+            SearchHit {
+                id: 1,
+                ranges: vec![0..1, 4..5, 8..9]
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..1, 4..5]
+            },
+        ]
+    );
+    assert_eq!(search("m", SearchMode::Mixed, &maccy_items), vec![]);
 }
 
 #[test]
@@ -517,6 +676,39 @@ fn sections_preserve_pinned_and_unpinned_partition_in_both_orders() {
     assert_eq!(
         hits_bottom.iter().map(|h| h.id).collect::<Vec<_>>(),
         vec![3, 5, 2]
+    );
+
+    let fuzzy_sections = vec![
+        SearchItem {
+            id: 10,
+            title: "foo bar baz",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 20,
+            title: "foo bar zaz",
+            section: Section::Pinned,
+        },
+        SearchItem {
+            id: 30,
+            title: "foo bar baz",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 40,
+            title: "foo bar zaz",
+            section: Section::Unpinned,
+        },
+        SearchItem {
+            id: 50,
+            title: "xxx yyy zzz",
+            section: Section::Unpinned,
+        },
+    ];
+    let fuzzy_hits = search("z", SearchMode::Fuzzy, &fuzzy_sections);
+    assert_eq!(
+        fuzzy_hits.iter().map(|h| h.id).collect::<Vec<_>>(),
+        vec![20, 10, 40, 50, 30]
     );
 }
 
@@ -607,7 +799,14 @@ fn timing_10020_titles_exact_and_regexp() {
     let regexp_hits = search("entry number 999[0-9]", SearchMode::Regexp, &items);
     let regexp_elapsed = t1.elapsed();
 
+    let t2 = Instant::now();
+    let fuzzy_hits = search("entry 999", SearchMode::Fuzzy, &items);
+    let fuzzy_elapsed = t2.elapsed();
+
     assert_eq!(exact_hits.len(), 11);
     assert_eq!(regexp_hits.len(), 10);
-    eprintln!("10,020 titles: exact={exact_elapsed:?}, regexp={regexp_elapsed:?}");
+    assert!(!fuzzy_hits.is_empty());
+    eprintln!(
+        "10,020 titles: exact={exact_elapsed:?}, regexp={regexp_elapsed:?}, fuzzy={fuzzy_elapsed:?}"
+    );
 }

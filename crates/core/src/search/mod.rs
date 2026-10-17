@@ -1,3 +1,5 @@
+pub mod fuse;
+
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -188,9 +190,40 @@ fn cut_highlight_range(range: Range<usize>) -> Option<Range<usize>> {
     Some(range.start..range.end.min(HIGHLIGHT_GRAPHEME_LIMIT))
 }
 
-// TASK-2.1.2
-fn search_fuzzy(_query: &str, _items: &[SearchItem<'_>]) -> Vec<SearchHit> {
-    Vec::new()
+fn search_fuzzy(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
+    let pattern = fuse::create_pattern(query);
+    let mut hits = Vec::new();
+    let mut start = 0;
+    while start < items.len() {
+        let sec = items[start].section;
+        let end = start
+            + items[start..]
+                .iter()
+                .take_while(|it| it.section == sec)
+                .count();
+        let mut section_hits: Vec<(f64, SearchHit)> = Vec::new();
+        for item in &items[start..end] {
+            let candidate = fuse::truncate_to_fuzzy_limit(item.title);
+            if let Some(res) = fuse::search(pattern.as_ref(), candidate) {
+                let ranges = res
+                    .ranges
+                    .into_iter()
+                    .filter_map(|r| cut_highlight_range(*r.start()..(*r.end() + 1)))
+                    .collect();
+                section_hits.push((
+                    res.score,
+                    SearchHit {
+                        id: item.id,
+                        ranges,
+                    },
+                ));
+            }
+        }
+        section_hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+        hits.extend(section_hits.into_iter().map(|(_, h)| h));
+        start = end;
+    }
+    hits
 }
 
 // Unicode 16.0.0 CaseFolding.txt statuses C + S; simple folding keeps scalar count 1:1 (PROJECT-PLAN §5.6).

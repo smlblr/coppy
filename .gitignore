@@ -6,4 +6,5 @@ gnome-extension/**/gschemas.compiled
 spikes/s2-selection/fixtures/image-5mb.png
 spikes/s4-stream/fixtures/
 tests/support/**/target/
-
+tests/fixtures/fuse/.build/
+tests/fixtures/fuse/Package.resolved
