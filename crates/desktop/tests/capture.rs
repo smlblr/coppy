@@ -284,6 +284,7 @@ fn boundary_violating_selection_events_are_dropped_whole_and_the_stream_survives
             .await
             .unwrap();
         futures_lite::pin!(stream);
+        let log = global_log();
 
         // 33 MIME names: dropped whole — truncation could cut the secret hint (§2.3).
         let many: Vec<String> = (0..33).map(|i| format!("type/{i}")).collect();
@@ -334,6 +335,19 @@ fn boundary_violating_selection_events_are_dropped_whole_and_the_stream_survives
         )
         .await;
         assert!(none.is_none(), "boundary-violating events must not surface");
+        // The drops came from the boundary check, not from a missed subscription.
+        let text = String::from_utf8_lossy(&log.0.lock().unwrap()).into_owned();
+        let rejected = text
+            .lines()
+            .filter(|line| {
+                line.contains("bridge value rejected") && line.contains("SelectionChanged")
+            })
+            .count();
+        assert!(
+            rejected >= 3,
+            "one rejection line per violating event, got: {text}"
+        );
+        assert!(!text.contains("café") && !text.contains(&long_name));
 
         // A valid event after them is still delivered: the stream did not end.
         emit_selection_changed(
@@ -367,21 +381,29 @@ fn boundary_violating_selection_events_are_dropped_whole_and_the_stream_survives
         drop(server_conn);
 
         let store = Store::open_in_shared(temp.path()).unwrap();
-        assert_eq!(
-            store.load_items(true).unwrap().len(),
-            1,
-            "exactly the valid row"
-        );
-        assert_eq!(
-            state.lock().unwrap().calls,
-            vec![(9, "text/plain".to_string())],
-            "only the valid event was read"
-        );
+        assert_eq!(store.load_items(true).unwrap().len(), 1);
     });
 }
 
 #[derive(Clone, Default)]
 struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+/// One global subscriber per test binary: `try_init` succeeds only once, so every test that reads
+/// log lines shares this buffer instead of installing its own (capture-pipeline.md recipe).
+fn global_log() -> Buffer {
+    static LOG: std::sync::OnceLock<Buffer> = std::sync::OnceLock::new();
+    let buffer = LOG
+        .get_or_init(|| {
+            let buffer = Buffer::default();
+            let _ = tracing_subscriber::fmt()
+                .with_writer(buffer.clone())
+                .try_init();
+            buffer
+        })
+        .clone();
+    tracing::callsite::rebuild_interest_cache();
+    buffer
+}
 
 impl std::io::Write for Buffer {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -680,11 +702,7 @@ fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
         DrainOutcome::Success(_) => panic!("expected OverCap, got Success"),
     }
 
-    let buffer = Buffer::default();
-    let _ = tracing_subscriber::fmt()
-        .with_writer(buffer.clone())
-        .try_init();
-    tracing::callsite::rebuild_interest_cache();
+    let buffer = global_log();
 
     let state = Arc::new(Mutex::new(FakeBridgeState::new(ReadBehavior::Bytes(
         b"text".to_vec(),

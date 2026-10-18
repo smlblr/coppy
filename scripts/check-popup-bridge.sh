@@ -77,6 +77,20 @@ fail() {
 
 ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_OBJ" --method "$TS_IFACE.$1" "${@:2}"; }
 
+# Each answered owner call is counted so the timing lines can be matched one per call.
+paste_call() {
+    local out
+    out="$(gjs -m "$CLIENT_JS" paste "$@" 2>&1 || true)"
+    if [[ "$out" == *result=* ]]; then echo x >> "$TEST_DIR/paste.calls"; fi
+    printf '%s' "$out"
+}
+terminal_call() {
+    local out
+    out="$(gjs -m "$CLIENT_JS" terminal "$@" 2>&1 || true)"
+    if [[ "$out" == *terminal=* ]]; then echo x >> "$TEST_DIR/terminal.calls"; fi
+    printf '%s' "$out"
+}
+
 ts_str() {
     local out
     out="$(ts "$@")"
@@ -272,9 +286,9 @@ mode="$(ts_str ShortcutActionMode)"
 echo '  Criterion 5a: OK'
 
 echo '  Criterion 5b: token minting, pointer and identity; a second window gets token + 1'
-gjs -m "$CLIENT_JS" window focus-one --stay-ms=0 > "$TEST_DIR/focus-one.out" 2>&1 &
+gjs -m "$CLIENT_JS" window focus-one --app-id=io.github.smlblr.LinuxxyTestOne --stay-ms=0 > "$TEST_DIR/focus-one.out" 2>&1 &
 FOCUS_ONE_PID=$!
-gjs -m "$CLIENT_JS" window focus-two --stay-ms=0 > "$TEST_DIR/focus-two.out" 2>&1 &
+gjs -m "$CLIENT_JS" window focus-two --app-id=io.github.smlblr.LinuxxyTestTwo --stay-ms=0 > "$TEST_DIR/focus-two.out" 2>&1 &
 FOCUS_TWO_PID=$!
 wait_for_window focus-one
 wait_for_window focus-two
@@ -304,7 +318,7 @@ token1="$(jq -r .token <<<"$line")"
 read_layout
 focus_line="$(field 'focus=')"
 [[ "${focus_line##*|}" == "focus-one" ]] || fail "5b: focus is not focus-one ($focus_line)"
-[[ "$(jq -r .appId <<<"$line")" == "${focus_line%%|*}" ]] || fail "5b: appId mismatch ($line)"
+[[ "$(jq -r .appId <<<"$line")" == "io.github.smlblr.LinuxxyTestOne" ]] || fail "5b: appId mismatch ($line)"
 wm_expected="$(cut -d'|' -f2 <<<"$focus_line")"
 [[ "$(jq -r .wmClass <<<"$line")" == "$wm_expected" ]] || fail "5b: wmClass mismatch ($line)"
 
@@ -324,6 +338,9 @@ token2="$(jq -r .token <<<"$line2")"
     fail "5b: second pointer mismatch ($line2)"
 app2="$(jq -r .appId <<<"$line2")"
 wm2="$(jq -r .wmClass <<<"$line2")"
+# Each window carries its own identity: a stale identity riding a fresh token would fail here.
+[[ "$app2" == "io.github.smlblr.LinuxxyTestTwo" ]] || fail "5b: second appId $app2"
+[[ -n "$wm2" && "$wm2" != "$(jq -r .wmClass <<<"$line")" ]] || fail "5b: second wmClass $wm2"
 echo '  Criterion 5b: OK'
 
 echo '  Criterion 5d: with no focused window the signal carries token 0'
@@ -429,6 +446,12 @@ run_present_case window-no-target ok any window 0 0 0 0.5 0.8 none
 kill_client
 wait_for_no_window linuxxy-popup
 
+echo '  Criterion 5e (continues): a second present while the popup is mapped places it at once'
+again_out="$(gjs -m "$CLIENT_JS" present cursor --again --stay-ms=300 2>&1 || true)"
+[[ "$again_out" == *"result=ok"* && "$again_out" == *"result2=ok"* ]] || fail "5e: re-present answered '$again_out'"
+wait_for_no_window linuxxy-popup
+echo '  Criterion 5e (continues): OK'
+
 echo '  Criterion 5f: no window within 1000 ms answers "no-window"'
 out="$TEST_DIR/present-nowindow.out"
 gjs -m "$CLIENT_JS" present cursor --no-window --stay-ms=100 > "$out" 2>&1 &
@@ -477,17 +500,24 @@ done
 read_layout
 [[ "$(field 'focus=' | cut -d'|' -f3)" == "linuxxy-popup" ]] || fail "4a: the popup did not take focus"
 
-paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" none --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call "$tokenP" none --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=focused"* ]] || fail "4a: none answered '$paste_out'"
 wait_for_focus focus-paste
 
-paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
+ts FocusWindow linuxxy-popup >/dev/null
+wait_for_focus linuxxy-popup
+paste_out="$(paste_call "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=pasted"* ]] || fail "4b: shift-insert answered '$paste_out'"
 wait_for_focus focus-paste
+if [[ "${LINUXXY_DEBUG_TIMING:-}" == "1" ]]; then
+    # Keys are invisible headless; the shell logs whom focus was on when it sent them.
+    [[ "$(grep 'linuxxy: paste focus=' "$LINUXXY_SHELL_LOG" | tail -n1)" == *"focus=target" ]] || \
+        fail "4b: the combo was sent while focus was not on the target"
+fi
 echo '  Criteria 4a/4b: OK (focused and pasted; focus asserted from the shell side)'
 
 echo '  Criterion 4c: token 0 answers no-target without touching focus'
-paste_out="$(gjs -m "$CLIENT_JS" paste 0 shift-insert --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call 0 shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=no-target"* ]] || fail "4c: token 0 answered '$paste_out'"
 read_layout
 [[ "$(field 'focus=' | cut -d'|' -f3)" == "focus-paste" ]] || fail "4c: focus changed ($(field 'focus='))"
@@ -501,7 +531,7 @@ sleep 0.3
 line6="$(last_signal ShortcutActivated)"
 tokenP2="$(jq -r .token <<<"$line6")"
 [[ "$tokenP2" -eq $((tokenP + 1)) ]] || fail "4e: second token $tokenP2 != $((tokenP + 1))"
-paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=no-target"* ]] || fail "4e: older token answered '$paste_out'"
 echo '  Criterion 4e: OK'
 
@@ -511,18 +541,18 @@ wait "$FOCUS_PASTE_PID" 2>/dev/null || true
 wait_for_no_window focus-paste
 read_layout
 focus_before="$(field 'focus=')"
-paste_out="$(gjs -m "$CLIENT_JS" paste "$tokenP2" shift-insert --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call "$tokenP2" shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=no-target"* ]] || fail "4d: closed target answered '$paste_out'"
 read_layout
 [[ "$(field 'focus=')" == "$focus_before" ]] || fail "4d: focus changed ($focus_before -> $(field 'focus='))"
 echo '  Criterion 4d: OK'
 
 echo '  Criteria 4f/4g: refusals by name — bad combo, foreign caller on both methods'
-paste_out="$(gjs -m "$CLIENT_JS" paste 0 ctrl+v --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call 0 ctrl+v --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "4f: ctrl+v answered '$paste_out'"
-paste_out="$(gjs -m "$CLIENT_JS" paste --foreign 1 shift-insert --stay-ms=100 2>&1 || true)"
+paste_out="$(paste_call --foreign 1 shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign paste answered '$paste_out'"
-terminal_out="$(gjs -m "$CLIENT_JS" terminal --foreign 1 --stay-ms=100 2>&1 || true)"
+terminal_out="$(terminal_call --foreign 1 --stay-ms=100 2>&1 || true)"
 [[ "$terminal_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign terminal answered '$terminal_out'"
 echo '  Criteria 4f/4g: OK'
 
@@ -538,10 +568,21 @@ sleep 0.3
 line7="$(last_signal ShortcutActivated)"
 tokenT="$(jq -r .token <<<"$line7")"
 [[ "$tokenT" -gt 0 ]] || fail "4h: no token for the terminal case"
-terminal_out="$(gjs -m "$CLIENT_JS" terminal "$tokenT" --stay-ms=100 2>&1 || true)"
+terminal_out="$(terminal_call "$tokenT" --stay-ms=100 2>&1 || true)"
 [[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: live token answered '$terminal_out'"
-terminal_out="$(gjs -m "$CLIENT_JS" terminal 0 --stay-ms=100 2>&1 || true)"
+terminal_out="$(terminal_call 0 --stay-ms=100 2>&1 || true)"
 [[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: token 0 answered '$terminal_out'"
+# C-019: the shell maps Clutter TERMINAL (12) to IBus TERMINAL (10); only the IBus compare is true.
+ts SimulateInputPurpose 12 true >/dev/null
+terminal_out="$(terminal_call "$tokenT" --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"terminal=true"* ]] || fail "4h: a terminal purpose answered '$terminal_out'"
+ts SimulateInputPurpose 12 false >/dev/null
+terminal_out="$(terminal_call "$tokenT" --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: stale purpose without focus answered '$terminal_out'"
+ts SimulateInputPurpose 0 true >/dev/null
+terminal_out="$(terminal_call "$tokenT" --stay-ms=100 2>&1 || true)"
+[[ "$terminal_out" == *"terminal=false"* ]] || fail "4h: a normal purpose answered '$terminal_out'"
+ts SimulateInputPurpose 0 false >/dev/null
 echo '  Criterion 4h: OK'
 
 kill "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
@@ -585,16 +626,34 @@ INNER
 sed -i "s|__REPO__|$REPO_ROOT|g; s|__TMP__|$TMP_DIR|g" "$TMP_DIR/inner.sh" "$TMP_DIR/expected.js"
 
 echo "=== Running check-popup-bridge (criteria 5a-h and 6) ==="
-"$SCRIPT_DIR/headless-shell.sh" \
+LINUXXY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$SHELL_LOG" \
     --virtual-monitor 1920x1080 \
     --virtual-monitor 2560x1440 \
     --extension linuxxy-test-source@smlblr.github.io \
     -- bash "$TMP_DIR/inner.sh"
 
-if [[ "${LINUXXY_DEBUG_TIMING:-0}" == "1" ]]; then
-    echo "=== timing lines (LINUXXY_DEBUG_TIMING=1) ==="
-    grep "linuxxy: timing" "$SHELL_LOG" || true
-fi
+echo "=== timing lines: one per call with LINUXXY_DEBUG_TIMING=1 (TASK-2.2.1, TASK-2.2.2 criterion 6) ==="
+count_lines() { grep -c "$1" "$SHELL_LOG" || true; }
+want_short="$(grep -c '"signal":"ShortcutActivated"' "$TMP_DIR/inner/signals.jsonl" || true)"
+want_paste="$(wc -l < "$TMP_DIR/inner/paste.calls")"
+want_term="$(wc -l < "$TMP_DIR/inner/terminal.calls")"
+[[ "$(count_lines 'linuxxy: timing ShortcutActivated ')" -eq "$want_short" ]] || { echo "FAIL: ShortcutActivated timing lines != $want_short"; exit 1; }
+[[ "$(count_lines 'linuxxy: timing ReturnFocusAndPaste .*send_us=')" -eq "$want_paste" ]] || { echo "FAIL: ReturnFocusAndPaste timing lines != $want_paste"; exit 1; }
+[[ "$(count_lines 'linuxxy: timing TargetIsTerminal ')" -eq "$want_term" ]] || { echo "FAIL: TargetIsTerminal timing lines != $want_term"; exit 1; }
+[[ "$(count_lines 'linuxxy: timing PresentPopup ')" -ge 1 ]] || { echo "FAIL: no PresentPopup timing line"; exit 1; }
+echo "  OK: $want_short shortcut, $want_paste paste, $want_term terminal lines"
+
+echo "=== without LINUXXY_DEBUG_TIMING: no timing line ==="
+QUIET_LOG="$TMP_DIR/quiet.log"
+cat > "$TMP_DIR/quiet.sh" <<QUIET
+set -euo pipefail
+gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.TriggerShortcut >/dev/null
+gjs -m "$REPO_ROOT/tests/support/popup-client.js" terminal 0 --stay-ms=100 | grep -q terminal=
+QUIET
+LINUXXY_DEBUG_TIMING= "$SCRIPT_DIR/headless-shell.sh" --log "$QUIET_LOG" \
+    --extension linuxxy-test-source@smlblr.github.io -- bash "$TMP_DIR/quiet.sh"
+if grep -q 'linuxxy: timing' "$QUIET_LOG"; then echo "FAIL: timing lines without the variable"; exit 1; fi
+echo "  OK"
 
 echo "=== check-popup-bridge passed ==="

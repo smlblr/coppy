@@ -36,6 +36,10 @@ import {
     windowIdentity,
 } from './protocol.js';
 
+// Outlives disable()/enable() (every screen lock): a token value is never reused within one shell
+// process, so an app-side answer cached for a pre-lock token cannot match a new window.
+const TOKENS = new TokenCounter();
+
 export default class LinuxxyExtension extends Extension {
     enable() {
         this._serial = new SerialCounter();
@@ -43,7 +47,8 @@ export default class LinuxxyExtension extends Extension {
         this._appOwner = null;
         this._appAlive = false;
         this._transfers = new Set();
-        this._tokens = new TokenCounter();
+        this._tokens = TOKENS;
+        this._appPid = null;
         this._target = null;
         this._present = null;
         this._pasting = null;
@@ -91,10 +96,13 @@ export default class LinuxxyExtension extends Extension {
             Gio.BusNameWatcherFlags.NONE,
             (_conn, _name, nameOwner) => {
                 this._appOwner = nameOwner;
+                this._appPid = null;
+                this._learnAppPid(nameOwner);
                 this._setAppAlive(true);
             },
             () => {
                 this._appOwner = null;
+                this._appPid = null;
                 this._setAppAlive(false);
             }
         );
@@ -253,14 +261,35 @@ export default class LinuxxyExtension extends Extension {
     }
 
     _clearTarget() {
+        // A paste still waiting for the old target expires with it (API-CONTRACT: a newer token
+        // expires the older one).
+        this._finishPaste('timeout');
         if (this._target?.unmanagedId)
             this._target.window.disconnect(this._target.unmanagedId);
         this._target = null;
     }
 
+    /// App id and title are client-chosen; the pid ties the window to the app name's owner, so
+    /// another client cannot pass for the popup (Phase-2.2 security review, finding 3).
     _isPopup(window) {
         const {appId} = windowIdentity(window);
-        return appId === APP_BUS_NAME && window.get_title() === POPUP_TITLE;
+        return appId === APP_BUS_NAME && window.get_title() === POPUP_TITLE &&
+            this._appPid !== null && window.get_pid() === this._appPid;
+    }
+
+    _learnAppPid(owner) {
+        Gio.DBus.session.call(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'GetConnectionUnixProcessID', new GLib.Variant('(s)', [owner]),
+            new GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, -1, null,
+            (conn, res) => {
+                try {
+                    const [pid] = conn.call_finish(res).deepUnpack();
+                    if (this._appOwner === owner)
+                        this._appPid = pid;
+                } catch (_) {}
+            }
+        );
     }
 
     _handlePresentPopupAsync(params, invocation) {
@@ -473,17 +502,31 @@ export default class LinuxxyExtension extends Extension {
         if (this._pasting !== state)
             return;
         const sendStart = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        // A shell modal (polkit, run dialog) can rise during the wait while focus_window stays
+        // the target: keys would land in its entry, so the binding's own gate applies here too.
+        if (Main.actionMode !== Shell.ActionMode.NORMAL) {
+            this._finishPasteState(state, 'timeout', 0, 0);
+            return;
+        }
         const result = pasteResult({resolved: true, focused: true, combo: state.combo});
+        if (this._debugTiming)
+            console.log(`linuxxy: paste focus=${global.display.focus_window === state.window ? 'target' : 'other'}`);
         if (state.combo !== 'none') {
             // Keyvals, never keycodes: Insert is layout-independent (spike S3); release in
             // reverse order so a modifier is never lifted before the key it modifies.
             const keys = KEY_COMBOS[state.combo].map(name => Clutter[name]);
             const time = Clutter.get_current_event_time() ||
                 Math.floor(GLib.get_monotonic_time() / 1000);
-            for (const keyval of keys)
-                this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.PRESSED);
-            for (const keyval of [...keys].reverse())
-                this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.RELEASED);
+            const pressed = [];
+            try {
+                for (const keyval of keys) {
+                    this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.PRESSED);
+                    pressed.push(keyval);
+                }
+            } finally {
+                for (const keyval of pressed.reverse())
+                    this._keyboard.notify_keyval(time, keyval, Clutter.KeyState.RELEASED);
+            }
         }
         const sendUs = this._debugTiming ? GLib.get_monotonic_time() - sendStart : 0;
         this._finishPasteState(state, result, sendStart, sendUs);

@@ -128,6 +128,19 @@ struct FakeBridge {
     state: Arc<Mutex<FakeState>>,
 }
 
+/// `"<signature>:<value>"`, so a test can assert both the contract's type and the value sent.
+fn recorded(value: &zbus::zvariant::OwnedValue) -> String {
+    let signature = value.value_signature().to_string();
+    let shown = match signature.as_str() {
+        "s" => value.downcast_ref::<&str>().map(str::to_owned),
+        "i" => value.downcast_ref::<i32>().map(|v| v.to_string()),
+        "d" => value.downcast_ref::<f64>().map(|v| v.to_string()),
+        _ => Ok("?".to_owned()),
+    }
+    .unwrap_or_else(|_| "?".to_owned());
+    format!("{signature}:{shown}")
+}
+
 async fn answer(behavior: &Behavior) -> Result<String, BridgeError> {
     match behavior {
         Behavior::Answer(result) => Ok((*result).to_string()),
@@ -166,7 +179,7 @@ impl FakeBridge {
             let mut state = self.state.lock().unwrap();
             let record = request
                 .iter()
-                .map(|(key, value)| (key.clone(), value.value_signature().to_string()))
+                .map(|(key, value)| (key.clone(), recorded(value)))
                 .collect();
             state.present_calls.push(record);
             state.present.clone()
@@ -441,6 +454,19 @@ fn signal_from_an_impostor_connection_is_ignored() {
         })
         .await;
         assert!(none.is_none(), "the impostor's signal must not appear");
+
+        // Positive control: the same stream still delivers the trusted bridge's signal.
+        emit_shortcut(
+            &server,
+            10,
+            1,
+            1,
+            "org.gnome.TextEditor",
+            "org.gnome.TextEditor",
+        )
+        .await;
+        let event = next_event(&mut events).await.expect("trusted signal");
+        assert_eq!(event.target.token, FocusToken(10));
         drop(server);
     });
 }
@@ -497,16 +523,52 @@ fn present_maps_every_result_string_and_error_to_an_outcome() {
             assert_eq!(outcome, expected, "case {label}");
         }
 
-        // The request reached the fake with the contract's variant types.
+        assert_eq!(state.lock().unwrap().present_calls.len(), 7);
+        drop(server);
+    });
+}
+
+#[test]
+fn present_sends_each_mode_and_value_with_the_contract_types() {
+    assert_private_bus();
+    let _guard = bus_lock();
+
+    let state = Arc::new(Mutex::new(FakeState::new(
+        Behavior::Answer("ok"),
+        Behavior::Answer("pasted"),
+    )));
+    zbus::block_on(async {
+        let (server, trusted) = fake_bridge(Arc::clone(&state)).await;
+        let client = zbus::Connection::session().await.unwrap();
+        let backend = GnomePopup::new(client, trusted);
+        let modes = [
+            (PopupPosition::Cursor, "cursor"),
+            (PopupPosition::PanelIcon, "panel-icon"),
+            (PopupPosition::Window, "window"),
+            (PopupPosition::Center, "center"),
+            (PopupPosition::LastPosition, "last-position"),
+        ];
+        for (position, _) in modes {
+            let request = PresentRequest {
+                position,
+                anchor: (11, -22),
+                screen: 3,
+                rel: (0.25, 0.75),
+            };
+            assert_eq!(backend.present(&request).await, PresentOutcome::Placed);
+        }
+
         let calls = state.lock().unwrap().present_calls.clone();
-        assert_eq!(calls.len(), 7);
-        let last = &calls[6];
-        assert_eq!(last.get("mode").map(String::as_str), Some("s"));
-        assert_eq!(last.get("anchor_x").map(String::as_str), Some("i"));
-        assert_eq!(last.get("anchor_y").map(String::as_str), Some("i"));
-        assert_eq!(last.get("screen").map(String::as_str), Some("i"));
-        assert_eq!(last.get("rel_x").map(String::as_str), Some("d"));
-        assert_eq!(last.get("rel_y").map(String::as_str), Some("d"));
+        assert_eq!(calls.len(), modes.len());
+        for (call, (_, wire)) in calls.iter().zip(modes) {
+            let get = |key: &str| call.get(key).cloned().unwrap_or_default();
+            assert_eq!(get("mode"), format!("s:{wire}"));
+            assert_eq!(get("anchor_x"), "i:11");
+            assert_eq!(get("anchor_y"), "i:-22");
+            assert_eq!(get("screen"), "i:3");
+            assert_eq!(get("rel_x"), "d:0.25");
+            assert_eq!(get("rel_y"), "d:0.75");
+        }
         drop(server);
     });
 }
@@ -567,15 +629,24 @@ fn present_can_be_polled_concurrently_with_other_work() {
             rel: (0.5, 0.8),
         };
 
-        // TASK-2.3.2's shape: the window is shown while the present future is in flight.
-        let present = backend.present(&request);
-        let other_work = async {
-            async_io::Timer::after(Duration::from_millis(100)).await;
-            "work done"
+        // TASK-2.3.2's shape: the window is shown while the present future is in flight, so the
+        // other work must finish well before the bridge's 300 ms answer.
+        let start = std::time::Instant::now();
+        let present = async {
+            let outcome = backend.present(&request).await;
+            (outcome, start.elapsed())
         };
-        let (outcome, other) = future::zip(present, other_work).await;
-        assert_eq!(other, "work done");
+        let other_work = async {
+            async_io::Timer::after(Duration::from_millis(50)).await;
+            start.elapsed()
+        };
+        let ((outcome, present_done), other_done) = future::zip(present, other_work).await;
         assert_eq!(outcome, PresentOutcome::Placed);
+        assert!(
+            other_done < Duration::from_millis(200),
+            "other work waited: {other_done:?}"
+        );
+        assert!(other_done < present_done, "present blocked the other work");
         drop(server);
     });
 }

@@ -213,7 +213,7 @@ impl PopupBackend for GnomePopup {
                 "no-window" => PresentOutcome::NoWindow,
                 "degraded" => PresentOutcome::Degraded,
                 other => {
-                    tracing::warn!(result = ?other, "PresentPopup answered an unknown result");
+                    tracing::warn!(len = other.len(), "PresentPopup answered an unknown result");
                     PresentOutcome::Failed
                 }
             },
@@ -245,7 +245,10 @@ impl PopupBackend for GnomePopup {
                 "no-target" => PasteOutcome::NoTarget,
                 "timeout" => PasteOutcome::Timeout,
                 other => {
-                    tracing::warn!(result = ?other, "ReturnFocusAndPaste answered an unknown result");
+                    tracing::warn!(
+                        len = other.len(),
+                        "ReturnFocusAndPaste answered an unknown result"
+                    );
                     PasteOutcome::Failed
                 }
             },
@@ -285,4 +288,29 @@ fn present_dict(request: &PresentRequest) -> Result<HashMap<String, OwnedValue>,
     dict.insert("rel_x".into(), OwnedValue::from(request.rel.0));
     dict.insert("rel_y".into(), OwnedValue::from(request.rel.1));
     Ok(dict)
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+
+    fn signal_from(sender: &str) -> zbus::Message {
+        zbus::Message::signal(
+            BRIDGE_OBJECT_PATH,
+            "io.github.smlblr.Linuxxy.GnomeBridge1",
+            "PopupMoved",
+        )
+        .and_then(|builder| builder.sender(sender))
+        .and_then(|builder| builder.build(&(0.5f64, 0.5f64)))
+        .expect("message")
+    }
+
+    // The match rule's `.sender()` and this re-check each stand alone: a test of the stream
+    // passes while either one holds, so this pins the re-check by itself.
+    #[test]
+    fn from_trusted_accepts_only_the_trusted_sender() {
+        assert!(from_trusted(&signal_from(":1.7"), ":1.7"));
+        assert!(!from_trusted(&signal_from(":1.8"), ":1.7"));
+    }
 }

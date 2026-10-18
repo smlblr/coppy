@@ -247,7 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn choose_combo_by_wm_class_falls_to_ctrl_shift_insert_for_xterm() {
+    fn choose_combo_looks_up_the_override_by_wm_class() {
         let overrides = HashMap::from([("XTerm".to_string(), "ctrl-v".to_string())]);
         assert_eq!(
             choose_combo(&target("", "XTerm", false), &overrides),
@@ -275,7 +275,7 @@ mod tests {
             Combo::CtrlShiftInsert
         );
         assert_eq!(
-            choose_combo(&target("XTerm", "", false), &HashMap::new()),
+            choose_combo(&target("", "XTerm", false), &HashMap::new()),
             Combo::CtrlShiftInsert
         );
         assert_eq!(

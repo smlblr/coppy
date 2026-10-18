@@ -57,6 +57,10 @@ const INTERFACE_XML = `<node>
     <method name="FocusWindow">
       <arg name="title" type="s" direction="in"/>
     </method>
+    <method name="SimulateInputPurpose">
+      <arg name="clutter_purpose" type="u" direction="in"/>
+      <arg name="focused" type="b" direction="in"/>
+    </method>
   </interface>
 </node>`;
 
@@ -148,6 +152,12 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 if (!window)
                     throw new Error(`no window titled ${title}`);
                 Main.activateWindow(window);
+            },
+            SimulateInputPurpose: (clutterPurpose, focused) => {
+                // Runs the shell's own Clutter→IBus purpose mapping (C-019), which no headless
+                // client triggers; `focused` stands in for a text-input context.
+                Main.inputMethod.vfunc_update_content_purpose(clutterPurpose);
+                Main.inputMethod._currentFocus = focused ? global.stage : null;
             },
         };
 

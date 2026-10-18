@@ -36,6 +36,9 @@ function main() {
     const argv = [...ARGV];
     const foreign = argv.includes('--foreign');
     const noWindow = argv.includes('--no-window');
+    // A second PresentPopup from the same process while the popup is mapped (the "existing" path).
+    const again = argv.includes('--again');
+    const appId = argv.find(a => a.startsWith('--app-id='))?.split('=')[1] ?? APP_BUS_NAME;
     const stayMs = Number.parseInt(argv.find(a => a.startsWith('--stay-ms='))?.split('=')[1] ?? '2500', 10);
     const positional = argv.filter(a => !a.startsWith('--'));
     const command = positional.shift();
@@ -72,7 +75,7 @@ function main() {
     }
 
     const app = new Gtk.Application({
-        application_id: APP_BUS_NAME,
+        application_id: appId,
         flags: Gio.ApplicationFlags.NON_UNIQUE,
     });
 
@@ -124,6 +127,11 @@ function main() {
                         }
                         if (window)
                             print(`window=${window.get_width()}x${window.get_height()}`);
+                        if (again) {
+                            callBridge('PresentPopup', buildRequest(['center']),
+                                new GLib.VariantType('(s)'), ([result2]) => print(`result2=${result2}`));
+                            return;
+                        }
                         quitLater(app, stayMs);
                     }
                 );

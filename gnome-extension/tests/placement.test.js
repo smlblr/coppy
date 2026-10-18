@@ -51,6 +51,28 @@ const single125 = {
 
 export default [
     {
+        name: 'with the pointer on the second monitor, every pointer-monitor fallback follows it',
+        fn() {
+            const onSecond = {...dual2x, pointerMonitor: 1, pointer: [2500, 300]};
+            // Work area 1920,25 1280×695; frame 450×600.
+            assertPosition(computePopupPosition({...onSecond, mode: 'center', screen: 0}),
+                2335, 73, 'center screen 0');
+            assertPosition(computePopupPosition({...onSecond, mode: 'center', screen: 7}),
+                2335, 73, 'center screen 7 (absent)');
+            assertPosition(computePopupPosition({...onSecond, mode: 'window'}),
+                2335, 73, 'window without a target');
+            assertPosition(
+                computePopupPosition({...onSecond, mode: 'panel-icon', anchorX: 99999, anchorY: 99999}),
+                2750, 120, 'panel-icon stray anchor');
+            assertPosition(
+                computePopupPosition({...onSecond, mode: 'last-position', screen: 0, relX: 0.5, relY: 0}),
+                2335, 25, 'last-position screen 0');
+            assertPosition(
+                computePopupPosition({...onSecond, mode: 'last-position', screen: 1, relX: 0.5, relY: 0}),
+                735, 25, 'last-position screen 1');
+        },
+    },
+    {
         name: 'cursor puts the top-left at the pointer on a single monitor',
         fn() {
             assertPosition(
