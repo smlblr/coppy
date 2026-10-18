@@ -47,6 +47,8 @@ pub struct PopupSettings {
     pub show_special_symbols: bool,
     pub pin_alphabet: Vec<char>,
     pub image_label: String,
+    pub suppress_clear_alert: bool,
+    pub clear_system_clipboard: bool,
 }
 
 impl Default for PopupSettings {
@@ -77,6 +79,8 @@ impl Default for PopupSettings {
             show_special_symbols: true,
             pin_alphabet: ('a'..='z').chain('0'..='9').collect(),
             image_label: "image".to_string(),
+            suppress_clear_alert: false,
+            clear_system_clipboard: false,
         }
     }
 }
@@ -200,6 +204,8 @@ impl PopupSettings {
             prev_key.as_str(),
         ]);
         let image_label = gettext("image");
+        let suppress_clear_alert = settings.boolean("suppress-clear-alert");
+        let clear_system_clipboard = settings.boolean("clear-system-clipboard");
 
         Self {
             show_title,
@@ -222,6 +228,8 @@ impl PopupSettings {
             show_special_symbols,
             pin_alphabet,
             image_label,
+            suppress_clear_alert,
+            clear_system_clipboard,
         }
     }
 }

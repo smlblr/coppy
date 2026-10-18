@@ -443,6 +443,56 @@ fn test_popup_ui_frames_criterion_4() {
         controller.set_dialog_open(false);
         drain_main_context(5);
 
+        // --- SCR-04 Clear Confirmation Dialog Frames (TASK-2.3.6) ---
+        let scr04_archive_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../verification-archive/2026-10-18_TASK-2.3.6");
+        let _ = std::fs::create_dir_all(&scr04_archive_dir);
+
+        // 1. Clear confirmation alert (app.clear)
+        let _ = gtk4::prelude::WidgetExt::activate_action(&controller.window(), "app.clear", None);
+        drain_main_context(15);
+        assert!(
+            controller.0.borrow().dialog_open,
+            "Dialog must be open for clear"
+        );
+
+        let proceed =
+            controller.handle_key_pressed(gtk4::gdk::Key::Return, gtk4::gdk::ModifierType::empty());
+        assert_eq!(proceed, glib::Propagation::Proceed);
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr04_archive_dir.join("headless-scr-04-default-light.png"),
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr04_archive_dir.join("headless-scr-04-default-dark.png"),
+        );
+
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
+        // 2. Clear all confirmation alert (app.clear-all)
+        let _ =
+            gtk4::prelude::WidgetExt::activate_action(&controller.window(), "app.clear-all", None);
+        drain_main_context(15);
+        assert!(
+            controller.0.borrow().dialog_open,
+            "Dialog must be open for clear-all"
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr04_archive_dir.join("headless-scr-04-clear-all-light.png"),
+        );
+
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
         application.quit();
     });
 

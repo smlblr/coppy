@@ -1,5 +1,6 @@
 //! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3, TASK-2.3.4).
 
+pub mod clear;
 pub mod editor;
 pub mod footer;
 pub mod keys;
@@ -145,6 +146,7 @@ struct PopupState {
     is_composing: Rc<Cell<bool>>,
     keyboard_navigating: Rc<Cell<bool>>,
     notification_sink: Option<NotificationSink>,
+    gsettings: gio::Settings,
 }
 
 #[derive(Clone)]
@@ -466,6 +468,26 @@ impl PopupController {
         });
         window.add_action(&action_edit_item);
 
+        let action_clear = gio::SimpleAction::new("clear", None);
+        let c_ac = ctrl_cell.clone();
+        action_clear.connect_activate(move |_, _| {
+            if let Some(ref c) = *c_ac.borrow() {
+                c.open_clear_dialog(false);
+            }
+        });
+        app.add_action(&action_clear);
+        window.add_action(&action_clear);
+
+        let action_clear_all = gio::SimpleAction::new("clear-all", None);
+        let c_aca = ctrl_cell.clone();
+        action_clear_all.connect_activate(move |_, _| {
+            if let Some(ref c) = *c_aca.borrow() {
+                c.open_clear_dialog(true);
+            }
+        });
+        app.add_action(&action_clear_all);
+        window.add_action(&action_clear_all);
+
         let search_controller = SearchController::new();
 
         let is_composing = Rc::new(Cell::new(false));
@@ -539,6 +561,7 @@ impl PopupController {
             is_composing: is_composing.clone(),
             keyboard_navigating,
             notification_sink: None,
+            gsettings: gsettings.clone(),
         }));
 
         let controller = Self(state);
@@ -570,6 +593,13 @@ impl PopupController {
         let c_rel = controller.clone();
         key_controller.connect_key_released(move |_, keyval, _keycode, _state| {
             c_rel.handle_key_released(keyval);
+        });
+
+        let c_mod = controller.clone();
+        key_controller.connect_modifiers(move |_, state| {
+            let shift = state.contains(gdk::ModifierType::SHIFT_MASK);
+            c_mod.0.borrow_mut().footer.update_shift_state(shift);
+            glib::Propagation::Proceed
         });
 
         window.add_controller(key_controller);
@@ -917,6 +947,78 @@ impl PopupController {
             special_symbols,
             img_label,
         );
+    }
+
+    pub fn open_clear_dialog(&self, clear_all: bool) {
+        let (suppress_clear_alert, clear_system_clipboard, worker, window) = {
+            let s = self.0.borrow();
+            (
+                s.current_settings.suppress_clear_alert,
+                s.current_settings.clear_system_clipboard,
+                s.worker.clone(),
+                s.window.clone(),
+            )
+        };
+
+        if clear::should_suppress_alert(suppress_clear_alert) {
+            let this = self.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                clear::clear_system_clipboard_if_needed(clear_system_clipboard, &window);
+                if let Some(worker) = worker {
+                    let res = if clear_all {
+                        worker.clear_all().await
+                    } else {
+                        worker.clear().await
+                    };
+                    if let Err(err) = res {
+                        tracing::error!(kind = ?err, "clear error");
+                    }
+                }
+                this.hide();
+            });
+            return;
+        }
+
+        self.0.borrow_mut().dialog_open = true;
+
+        let (alert, check) = clear::build_clear_alert();
+        let this = self.clone();
+        let gsettings = self.0.borrow().gsettings.clone();
+        let win = window.clone();
+
+        alert.choose(Some(&window), gio::Cancellable::NONE, move |response| {
+            this.0.borrow_mut().dialog_open = false;
+            let decision = clear::handle_dialog_response(response.as_str(), check.is_active());
+            match decision {
+                clear::ClearOutcomeDecision::Execute {
+                    write_suppress_setting,
+                } => {
+                    if write_suppress_setting {
+                        let _ = gsettings.set_boolean("suppress-clear-alert", true);
+                        this.0.borrow_mut().current_settings.suppress_clear_alert = true;
+                    }
+                    let worker = worker.clone();
+                    let this_close = this.clone();
+                    glib::MainContext::ref_thread_default().spawn_local(async move {
+                        clear::clear_system_clipboard_if_needed(clear_system_clipboard, &win);
+                        if let Some(worker) = worker {
+                            let res = if clear_all {
+                                worker.clear_all().await
+                            } else {
+                                worker.clear().await
+                            };
+                            if let Err(err) = res {
+                                tracing::error!(kind = ?err, "clear error");
+                            }
+                        }
+                        this_close.hide();
+                    });
+                }
+                clear::ClearOutcomeDecision::Dismiss => {
+                    this.focus_search_entry();
+                }
+            }
+        });
     }
 
     pub fn toggle_preview(&self, by_hand: bool) {
@@ -1470,9 +1572,13 @@ impl PopupController {
         if let SelectionTarget::Footer(idx) = target {
             match idx {
                 0 => {
-                    // Clear
+                    // Clear / Clear all
                     let win = self.window();
-                    let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.clear", None);
+                    let action = match clear::determine_clear_kind(modifiers.shift) {
+                        clear::ClearKind::ClearAll => "app.clear-all",
+                        clear::ClearKind::Clear => "app.clear",
+                    };
+                    let _ = gtk4::prelude::WidgetExt::activate_action(&win, action, None);
                 }
                 3 => {
                     // Quit
