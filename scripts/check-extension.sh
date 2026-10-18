@@ -47,8 +47,8 @@ if (!iface) {
     printerr("Interface io.github.smlblr.Linuxxy.GnomeBridge1 missing from introspection");
     System.exit(1);
 }
-if (iface.properties.length !== 2 || iface.methods.length !== 4 || iface.signals.length !== 3) {
-    printerr(`Expected 2 properties, 4 methods and 3 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
+if (iface.properties.length !== 2 || iface.methods.length !== 5 || iface.signals.length !== 3) {
+    printerr(`Expected 2 properties, 5 methods and 3 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
     System.exit(1);
 }
 const propNames = iface.properties.map(p => p.name);
@@ -60,10 +60,10 @@ for (const name of ["ProtocolVersion", "ShellVersion"]) {
 for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved"]) {
     if (!signalNames.includes(name)) { printerr(`Missing signal ${name}`); System.exit(1); }
 }
-for (const name of ["ReadSelection", "PresentPopup", "ReturnFocusAndPaste", "TargetIsTerminal"]) {
+for (const name of ["ReadSelection", "PresentPopup", "ReturnFocusAndPaste", "TargetIsTerminal", "SlidePopup"]) {
     if (!methodNames.includes(name)) { printerr(`Missing method ${name}`); System.exit(1); }
 }
-print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal verified (exactly nine members)");
+print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup verified (exactly ten members)");
 '\'' "$xml"
 
 # Screen lock disables and re-enables the extension; disable() must release the name and object.

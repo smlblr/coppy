@@ -82,6 +82,8 @@ pub(crate) trait GnomeBridge1 {
 
     fn target_is_terminal(&self, focus_token: u32) -> zbus::Result<bool>;
 
+    fn slide_popup(&self, extra_width: i32) -> zbus::Result<String>;
+
     #[zbus(signal)]
     fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
 }

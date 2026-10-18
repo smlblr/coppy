@@ -83,6 +83,10 @@ export const INTERFACE_XML = `<node>
       <arg name="focus_token" type="u" direction="in"/>
       <arg name="terminal" type="b" direction="out"/>
     </method>
+    <method name="SlidePopup">
+      <arg name="extra_width" type="i" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
@@ -223,5 +227,11 @@ export class SerialCounter {
     reset(start = 0) {
         this._current = Number(start);
     }
+}
+
+export function validateSlideExtraWidth(extraWidth) {
+    if (typeof extraWidth !== 'number' || !Number.isInteger(extraWidth) || extraWidth === 0 || extraWidth < -32767 || extraWidth > 32767)
+        throw new Error(`Invalid extra_width: ${String(extraWidth)}`);
+    return extraWidth;
 }
 

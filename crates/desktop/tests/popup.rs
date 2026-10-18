@@ -13,7 +13,7 @@ use linuxxy_desktop::gnome::popup::GnomePopup;
 use linuxxy_desktop::gnome::{self, BRIDGE_OBJECT_PATH};
 use linuxxy_desktop::popup::{
     Combo, FocusToken, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome, PresentRequest,
-    Target, deliver_paste,
+    SlideOutcome, Target, deliver_paste,
 };
 use zbus::interface;
 
@@ -104,9 +104,11 @@ enum Behavior {
 struct FakeState {
     present: Behavior,
     paste: Behavior,
+    slide: Behavior,
     terminal_answer: bool,
     present_calls: Vec<HashMap<String, String>>,
     paste_calls: Vec<(u32, String)>,
+    slide_calls: Vec<i32>,
     terminal_calls: Vec<u32>,
 }
 
@@ -115,9 +117,11 @@ impl FakeState {
         Self {
             present,
             paste,
+            slide: Behavior::Answer("right"),
             terminal_answer: false,
             present_calls: Vec::new(),
             paste_calls: Vec::new(),
+            slide_calls: Vec::new(),
             terminal_calls: Vec::new(),
         }
     }
@@ -207,6 +211,15 @@ impl FakeBridge {
             state.terminal_answer
         };
         Ok(answer)
+    }
+
+    async fn slide_popup(&self, extra_width: i32) -> Result<String, BridgeError> {
+        let behavior = {
+            let mut state = self.state.lock().unwrap();
+            state.slide_calls.push(extra_width);
+            state.slide.clone()
+        };
+        answer(&behavior).await
     }
 }
 
@@ -894,4 +907,56 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Buffer {
     fn make_writer(&'a self) -> Self::Writer {
         self.clone()
     }
+}
+
+#[test]
+fn slide_outcomes_map_expected_bridge_answers() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    zbus::block_on(async {
+        for (wire, expected) in [
+            ("right", SlideOutcome::Right),
+            ("left", SlideOutcome::Left),
+            ("no-window", SlideOutcome::NoWindow),
+            ("bogus", SlideOutcome::Failed),
+        ] {
+            let state = Arc::new(Mutex::new(FakeState::new(
+                Behavior::Answer("ok"),
+                Behavior::Answer("pasted"),
+            )));
+            state.lock().unwrap().slide = Behavior::Answer(wire);
+            let (server, unique) = fake_bridge(state.clone()).await;
+            let client = zbus::Connection::session().await.unwrap();
+            let backend = GnomePopup::new(client, unique);
+            let outcome = backend.slide(411).await;
+            assert_eq!(outcome, expected, "wire={wire}");
+            assert_eq!(state.lock().unwrap().slide_calls, vec![411]);
+            drop(server);
+        }
+    });
+}
+
+#[test]
+fn slide_errors_and_timeout_map_to_failed() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    zbus::block_on(async {
+        for behavior in [
+            Behavior::InvalidArgument,
+            Behavior::AccessDenied,
+            Behavior::NoReply,
+        ] {
+            let state = Arc::new(Mutex::new(FakeState::new(
+                Behavior::Answer("ok"),
+                Behavior::Answer("pasted"),
+            )));
+            state.lock().unwrap().slide = behavior;
+            let (server, unique) = fake_bridge(state.clone()).await;
+            let client = zbus::Connection::session().await.unwrap();
+            let backend = GnomePopup::new(client, unique);
+            let outcome = backend.slide(411).await;
+            assert_eq!(outcome, SlideOutcome::Failed);
+            drop(server);
+        }
+    });
 }

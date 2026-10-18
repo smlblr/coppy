@@ -89,3 +89,33 @@ separator.divider {
 .disabled {
     opacity: 0.4;
 }
+
+/* Preview pane (SCR-02) */
+.preview-pane {
+    background-color: transparent;
+}
+
+.preview-body-text {
+    color: @linuxxy_on_surface;
+}
+
+.preview-image {
+    border-radius: 5px;
+}
+
+.preview-metadata-label {
+    color: @linuxxy_on_surface_dim;
+    font-size: 0.82em;
+    font-weight: 700;
+}
+
+.preview-metadata-value {
+    color: @linuxxy_on_surface;
+    font-size: 0.82em;
+    font-weight: 400;
+}
+
+.header-icon-button.active,
+.header-icon-button:checked {
+    color: @linuxxy_selected;
+}

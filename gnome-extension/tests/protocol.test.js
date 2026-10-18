@@ -24,6 +24,7 @@ import {
     shellVersion,
     validateKeyCombo,
     validatePresentRequest,
+    validateSlideExtraWidth,
     windowIdentity,
 } from '../linuxxy@smlblr.github.io/protocol.js';
 
@@ -76,7 +77,7 @@ export default [
             assert(iface !== null, 'interface GnomeBridge1 not found');
             assertEq(iface.properties.length, 2, 'properties count');
             assertEq(iface.signals.length, 3, 'signals count');
-            assertEq(iface.methods.length, 4, 'methods count');
+            assertEq(iface.methods.length, 5, 'methods count');
 
             const protoProp = iface.lookup_property('ProtocolVersion');
             assert(protoProp !== null, 'ProtocolVersion property missing');
@@ -122,6 +123,11 @@ export default [
             assert(terminal !== null, 'TargetIsTerminal method missing');
             assertEq(terminal.in_args.map(a => a.signature).join(''), 'u', 'TargetIsTerminal in_args signature');
             assertEq(terminal.out_args.map(a => a.signature).join(''), 'b', 'TargetIsTerminal out_args signature');
+
+            const slide = iface.lookup_method('SlidePopup');
+            assert(slide !== null, 'SlidePopup method missing');
+            assertEq(slide.in_args.map(a => a.signature).join(''), 'i', 'SlidePopup in_args signature');
+            assertEq(slide.out_args.map(a => a.signature).join(''), 's', 'SlidePopup out_args signature');
         },
     },
     {
@@ -309,6 +315,22 @@ export default [
             assertEq(isTerminal({...live, purpose: 0}), false, 'purpose not terminal');
             // The Clutter value (12) must not match: _purpose holds the IBus one (10) — C-019.
             assertEq(isTerminal({...live, terminalPurpose: 12}), false, 'Clutter value must not match');
+        },
+    },
+    {
+        name: 'validateSlideExtraWidth accepts non-zero i16 and rejects zero or out of range',
+        fn() {
+            assertEq(validateSlideExtraWidth(400), 400, '400');
+            assertEq(validateSlideExtraWidth(-400), -400, '-400');
+            assertEq(validateSlideExtraWidth(32767), 32767, '32767');
+            assertEq(validateSlideExtraWidth(-32767), -32767, '-32767');
+
+            assertThrows(() => validateSlideExtraWidth(0), '0 rejected');
+            assertThrows(() => validateSlideExtraWidth(32768), '32768 rejected');
+            assertThrows(() => validateSlideExtraWidth(-32768), '-32768 rejected');
+            assertThrows(() => validateSlideExtraWidth(10.5), 'float rejected');
+            assertThrows(() => validateSlideExtraWidth('400'), 'string rejected');
+            assertThrows(() => validateSlideExtraWidth(null), 'null rejected');
         },
     },
 ];

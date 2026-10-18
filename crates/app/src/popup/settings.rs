@@ -40,6 +40,9 @@ pub struct PopupSettings {
     pub paste_by_default: bool,
     pub remove_formatting_by_default: bool,
     pub paste_key_overrides: HashMap<String, String>,
+    pub open_preview_automatically: bool,
+    pub preview_delay: u32,
+    pub preview_width: i32,
 }
 
 impl Default for PopupSettings {
@@ -64,6 +67,9 @@ impl Default for PopupSettings {
             paste_by_default: false,
             remove_formatting_by_default: false,
             paste_key_overrides: HashMap::new(),
+            open_preview_automatically: true,
+            preview_delay: 1500,
+            preview_width: 400,
         }
     }
 }
@@ -171,6 +177,12 @@ impl PopupSettings {
             map
         };
 
+        let open_preview_automatically = settings.boolean("open-preview-automatically");
+        let raw_delay = settings.int("preview-delay");
+        let preview_delay = (raw_delay as u32).clamp(200, 100_000);
+        let raw_preview_width = settings.int("preview-width");
+        let preview_width = raw_preview_width.max(200);
+
         Self {
             show_title,
             show_search,
@@ -186,6 +198,9 @@ impl PopupSettings {
             paste_by_default,
             remove_formatting_by_default,
             paste_key_overrides,
+            open_preview_automatically,
+            preview_delay,
+            preview_width,
         }
     }
 }

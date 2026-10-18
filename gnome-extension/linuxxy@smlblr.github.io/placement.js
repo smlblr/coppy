@@ -111,3 +111,27 @@ export function relativeAnchor(frame, workArea) {
         relY: clampAxis((frame.y - workArea.y) / workArea.height, 0, 1),
     };
 }
+
+export function computeSlide(frame, workArea, extraWidth, lastSide = null) {
+    const width = frame.width + extraWidth;
+    let x = frame.x;
+    let side = 'right';
+
+    if (extraWidth > 0) {
+        if (frame.x + frame.width + extraWidth <= workArea.x + workArea.width) {
+            side = 'right';
+            x = frame.x;
+        } else {
+            side = 'left';
+            x = Math.max(workArea.x, frame.x - extraWidth);
+        }
+    } else if (extraWidth < 0) {
+        if (lastSide === 'left')
+            x = frame.x - extraWidth;
+        else
+            x = frame.x;
+        side = lastSide || 'right';
+    }
+
+    return {x, y: frame.y, width, height: frame.height, side};
+}

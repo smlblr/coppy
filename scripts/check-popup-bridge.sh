@@ -90,6 +90,11 @@ terminal_call() {
     if [[ "$out" == *terminal=* ]]; then echo x >> "$TEST_DIR/terminal.calls"; fi
     printf '%s' "$out"
 }
+slide_call() {
+    local out
+    out="$(gjs -m "$CLIENT_JS" slide "$@" 2>&1 || true)"
+    printf '%s' "$out"
+}
 
 ts_str() {
     local out
@@ -618,6 +623,86 @@ echo "  Criterion 6: scale=1.25 result=ok first_frame/later equal, monitor1=$sca
 kill_client
 wait_for_no_window linuxxy-popup
 
+echo '=== Criterion 7: SlidePopup (TASK-2.3.4) ==='
+echo '  SlidePopup: foreign caller refused'
+slide_foreign="$(slide_call --foreign 411 2>&1 || true)"
+[[ "$slide_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "SlidePopup foreign caller was not rejected: $slide_foreign"
+
+echo '  SlidePopup: no popup returns no-window'
+slide_nowin="$(slide_call 411 2>&1 || true)"
+[[ "$slide_nowin" == *"result=no-window"* ]] || fail "SlidePopup without popup: $slide_nowin"
+
+echo '  SlidePopup: invalid extra_width (0) returns InvalidArgument'
+slide_zero="$(slide_call 0 2>&1 || true)"
+[[ "$slide_zero" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "SlidePopup 0: $slide_zero"
+
+echo '  SlidePopup: right edge moves left with x - extra_width and width + extra_width, then restores'
+gjs -m "$CLIENT_JS" present panel-icon anchor_x=1800 anchor_y=300 screen=0 \
+    --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-right.out" 2>&1 &
+SLIDE_POPUP_PID=$!
+wait_for_window linuxxy-popup
+wait_for_window_sized linuxxy-popup
+read_layout
+rect_before="$(window_rect linuxxy-popup)"
+IFS=, read -r bx by bw bh <<<"$rect_before"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=411 ' "$TEST_DIR/slide-popup-right.out" 2>/dev/null && break
+    sleep 0.05
+done
+res1="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-right.out" | head -n1)"
+[[ "$res1" == *"result=left"* ]] || fail "SlidePopup right edge expected left, got $res1"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_after="$(window_rect linuxxy-popup)"
+IFS=, read -r ax ay aw ah <<<"$rect_after"
+[[ "$ax" -eq $((bx - 411)) ]] || fail "SlidePopup left: ax=$ax != $((bx - 411))"
+[[ "$aw" -eq $((bw + 411)) ]] || fail "SlidePopup left: aw=$aw != $((bw + 411))"
+
+echo '  SlidePopup: narrowing restore restores original rect'
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=-411 ' "$TEST_DIR/slide-popup-right.out" 2>/dev/null && break
+    sleep 0.05
+done
+res2="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-right.out" | head -n1)"
+[[ "$res2" == *"result=left"* ]] || fail "SlidePopup restore expected left, got $res2"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_restored="$(window_rect linuxxy-popup)"
+IFS=, read -r rx ry rw rh <<<"$rect_restored"
+[[ "$rx" -eq "$bx" ]] || fail "SlidePopup restore: rx=$rx != $bx"
+[[ "$rw" -eq "$bw" ]] || fail "SlidePopup restore: rw=$rw != $bw"
+
+wait "$SLIDE_POPUP_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+
+echo '  SlidePopup: left edge slides right (x unchanged, width + extra_width)'
+gjs -m "$CLIENT_JS" present panel-icon anchor_x=100 anchor_y=300 screen=0 \
+    --slide-steps=411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-left.out" 2>&1 &
+SLIDE_POPUP_LEFT_PID=$!
+wait_for_window linuxxy-popup
+wait_for_window_sized linuxxy-popup
+read_layout
+rect_before_l="$(window_rect linuxxy-popup)"
+IFS=, read -r bx_l by_l bw_l bh_l <<<"$rect_before_l"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=411 ' "$TEST_DIR/slide-popup-left.out" 2>/dev/null && break
+    sleep 0.05
+done
+res3="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-left.out" | head -n1)"
+[[ "$res3" == *"result=right"* ]] || fail "SlidePopup expected right, got $res3"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_after_l="$(window_rect linuxxy-popup)"
+IFS=, read -r ax_l ay_l aw_l ah_l <<<"$rect_after_l"
+[[ "$ax_l" -eq "$bx_l" ]] || fail "SlidePopup right: ax=$ax_l != $bx_l"
+[[ "$aw_l" -eq $((bw_l + 411)) ]] || fail "SlidePopup right: aw=$aw_l != $((bw_l + 411))"
+
+wait "$SLIDE_POPUP_LEFT_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+echo '  Criterion 7: OK'
+
 kill -TERM "$MONITOR_PID" 2>/dev/null || true
 wait "$MONITOR_PID" 2>/dev/null || true
 echo "All popup bridge criteria verified successfully."
@@ -638,11 +723,13 @@ count_lines() { grep -c "$1" "$SHELL_LOG" || true; }
 want_short="$(grep -c '"signal":"ShortcutActivated"' "$TMP_DIR/inner/signals.jsonl" || true)"
 want_paste="$(wc -l < "$TMP_DIR/inner/paste.calls")"
 want_term="$(wc -l < "$TMP_DIR/inner/terminal.calls")"
+want_slide="$(wc -l < "$TMP_DIR/inner/slide.calls")"
 [[ "$(count_lines 'linuxxy: timing ShortcutActivated ')" -eq "$want_short" ]] || { echo "FAIL: ShortcutActivated timing lines != $want_short"; exit 1; }
 [[ "$(count_lines 'linuxxy: timing ReturnFocusAndPaste .*send_us=')" -eq "$want_paste" ]] || { echo "FAIL: ReturnFocusAndPaste timing lines != $want_paste"; exit 1; }
 [[ "$(count_lines 'linuxxy: timing TargetIsTerminal ')" -eq "$want_term" ]] || { echo "FAIL: TargetIsTerminal timing lines != $want_term"; exit 1; }
+[[ "$(count_lines 'linuxxy: timing SlidePopup ')" -eq "$want_slide" ]] || { echo "FAIL: SlidePopup timing lines != $want_slide"; exit 1; }
 [[ "$(count_lines 'linuxxy: timing PresentPopup ')" -ge 1 ]] || { echo "FAIL: no PresentPopup timing line"; exit 1; }
-echo "  OK: $want_short shortcut, $want_paste paste, $want_term terminal lines"
+echo "  OK: $want_short shortcut, $want_paste paste, $want_term terminal, $want_slide slide lines"
 
 echo "=== without LINUXXY_DEBUG_TIMING: no timing line ==="
 QUIET_LOG="$TMP_DIR/quiet.log"

@@ -1,8 +1,9 @@
-//! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3).
+//! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3, TASK-2.3.4).
 
 pub mod footer;
 pub mod keys;
 pub mod list;
+pub mod preview;
 pub mod row;
 pub mod search;
 pub mod select;
@@ -27,7 +28,7 @@ use linuxxy_core::select::{Modifiers, write_back_offer};
 use linuxxy_desktop::gnome::popup::GnomePopup;
 use linuxxy_desktop::popup::{
     Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PresentOutcome, PresentRequest,
-    Target, choose_combo,
+    SlideOutcome, Target, choose_combo,
 };
 use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
@@ -37,6 +38,7 @@ use self::keys::{CycleOutcome, KeyAction, KeyConfig, ShortcutCycleMachine, class
 use self::list::{
     RowCallbacks, RowObject, SelectionTarget, create_row_factory, decide_initial_selection,
 };
+use self::preview::{PREVIEW_SLIDE_EXTRA_WIDTH, PreviewSide, PreviewWidget, decide_side};
 use self::search::SearchController;
 use self::select::{
     LinuxxyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
@@ -57,12 +59,15 @@ pub type AsyncPresentFn = Rc<
 pub type AsyncPasteFn = Rc<
     dyn Fn(&Target, Combo) -> std::pin::Pin<Box<dyn std::future::Future<Output = PasteOutcome>>>,
 >;
+pub type AsyncSlideFn =
+    Rc<dyn Fn(i32) -> std::pin::Pin<Box<dyn std::future::Future<Output = SlideOutcome>>>>;
 pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
 
 #[derive(Clone)]
 pub struct BackendInvoker {
     pub present: AsyncPresentFn,
     pub paste: AsyncPasteFn,
+    pub slide: AsyncSlideFn,
 }
 
 impl BackendInvoker {
@@ -82,6 +87,13 @@ impl BackendInvoker {
                     let p = p.clone();
                     let target = target.clone();
                     Box::pin(async move { p.paste(&target, combo).await })
+                })
+            },
+            slide: {
+                let p = p.clone();
+                Rc::new(move |extra_width| {
+                    let p = p.clone();
+                    Box::pin(async move { p.slide(extra_width).await })
                 })
             },
         }
@@ -107,6 +119,13 @@ struct PopupState {
     footer: FooterWidget,
     header_box: gtk4::Box,
     title_label: gtk4::Label,
+    preview_toggle: gtk4::Button,
+    content_box: gtk4::Box,
+    list_column_box: gtk4::Box,
+    preview_divider: gtk4::Separator,
+    preview: PreviewWidget,
+    preview_side: Cell<PreviewSide>,
+    preview_open: Cell<bool>,
     search_controller: SearchController,
     current_snapshot: Option<Arc<Snapshot>>,
     current_settings: PopupSettings,
@@ -145,7 +164,7 @@ impl PopupController {
 
         window.set_accessible_role(gtk4::AccessibleRole::Dialog);
 
-        let main_box = gtk4::Box::builder()
+        let list_column_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .spacing(5)
             .css_classes(["popup-content"])
@@ -153,6 +172,7 @@ impl PopupController {
             .margin_bottom(5)
             .margin_start(5)
             .margin_end(5)
+            .width_request(current_settings.window_size.0.max(MIN_POPUP_WIDTH))
             .build();
 
         // 1. Header row: Title (Linuxxy) -> Search field -> Preview toggle
@@ -189,14 +209,14 @@ impl PopupController {
             .build();
         header_box.append(&preview_toggle);
 
-        main_box.append(&header_box);
+        list_column_box.append(&header_box);
 
         // 2. Banner slot (SCR-01 reserved)
         let banner = adw::Banner::builder()
             .revealed(false)
             .css_classes(["banner-slot"])
             .build();
-        main_box.append(&banner);
+        list_column_box.append(&banner);
 
         // Callbacks placeholder cell
         let ctrl_cell: Rc<RefCell<Option<PopupController>>> = Rc::new(RefCell::new(None));
@@ -313,8 +333,8 @@ impl PopupController {
             .visible(false)
             .build();
 
-        main_box.append(&pins_box);
-        main_box.append(&pins_divider);
+        list_column_box.append(&pins_box);
+        list_column_box.append(&pins_divider);
 
         // 4. History list section (scrollable)
         let history_store = gio::ListStore::new::<RowObject>();
@@ -337,7 +357,7 @@ impl PopupController {
             .vexpand(true)
             .child(&history_list_view)
             .build();
-        main_box.append(&history_scrolled);
+        list_column_box.append(&history_scrolled);
 
         // 5. Footer divider
         let footer_divider = gtk4::Separator::builder()
@@ -348,7 +368,7 @@ impl PopupController {
             .margin_start(6)
             .margin_end(6)
             .build();
-        main_box.append(&footer_divider);
+        list_column_box.append(&footer_divider);
 
         // 6. Footer
         let footer = FooterWidget::new();
@@ -375,15 +395,66 @@ impl PopupController {
         let on_footer_hover = Rc::new(move |idx: usize| {
             if let Some(ref c) = *c_fhover.borrow() {
                 if !c.0.borrow().keyboard_navigating.get() {
+                    c.close_preview(false);
                     c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
                     c.apply_selection_target(SelectionTarget::Footer(idx));
                 }
             }
         });
         footer.setup_events(on_footer_click, on_footer_hover);
-        main_box.append(&footer.container);
+        list_column_box.append(&footer.container);
 
-        window.set_content(Some(&main_box));
+        // 7. Preview pane and container assembly (SCR-02)
+        let content_box = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Horizontal)
+            .spacing(0)
+            .build();
+
+        let preview_divider = gtk4::Separator::builder()
+            .orientation(gtk4::Orientation::Vertical)
+            .css_classes(["divider"])
+            .margin_start(5)
+            .margin_end(5)
+            .visible(false)
+            .build();
+
+        let c_pin_btn = ctrl_cell.clone();
+        let on_pin_toggle = Rc::new(move |_id: i64, _is_pinned: bool| {
+            if let Some(ref c) = *c_pin_btn.borrow() {
+                c.toggle_pin_selected();
+            }
+        });
+
+        let c_del_btn = ctrl_cell.clone();
+        let on_delete = Rc::new(move |_id: i64| {
+            if let Some(ref c) = *c_del_btn.borrow() {
+                c.delete_selected();
+            }
+        });
+
+        let preview = PreviewWidget::new(on_pin_toggle, on_delete);
+
+        content_box.append(&list_column_box);
+        content_box.append(&preview_divider);
+        content_box.append(preview.revealer());
+
+        window.set_content(Some(&content_box));
+
+        let c_pt = ctrl_cell.clone();
+        preview_toggle.connect_clicked(move |_| {
+            if let Some(ref c) = *c_pt.borrow() {
+                c.toggle_preview(true);
+            }
+        });
+
+        let action_toggle_preview = gio::SimpleAction::new("toggle-preview", None);
+        let c_atp = ctrl_cell.clone();
+        action_toggle_preview.connect_activate(move |_, _| {
+            if let Some(ref c) = *c_atp.borrow() {
+                c.toggle_preview(true);
+            }
+        });
+        window.add_action(&action_toggle_preview);
 
         let search_controller = SearchController::new();
 
@@ -433,6 +504,13 @@ impl PopupController {
             footer,
             header_box,
             title_label,
+            preview_toggle: preview_toggle.clone(),
+            content_box,
+            list_column_box,
+            preview_divider,
+            preview,
+            preview_side: Cell::new(PreviewSide::Right),
+            preview_open: Cell::new(false),
             search_controller,
             current_snapshot: None,
             current_settings,
@@ -702,17 +780,197 @@ impl PopupController {
             SelectionTarget::Footer(idx) => s.footer.set_selected_index(Some(idx)),
             _ => s.footer.set_selected_index(None),
         }
+
+        // Preview update & Auto-open trigger (SCR-02, PROJECT-PLAN §5.9)
+        let selected_id = match target {
+            SelectionTarget::Pin(idx) => s
+                .pins_store
+                .item(idx as u32)
+                .and_downcast::<RowObject>()
+                .map(|r| r.id()),
+            SelectionTarget::History(idx) => s
+                .history_store
+                .item(idx as u32)
+                .and_downcast::<RowObject>()
+                .map(|r| r.id()),
+            _ => None,
+        };
+
+        if let Some(id) = selected_id {
+            let summary = s
+                .current_snapshot
+                .as_ref()
+                .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned());
+            if s.preview_open.get() {
+                s.preview
+                    .update_content(summary.as_ref(), s.reader.as_ref());
+            } else if s.current_settings.open_preview_automatically {
+                let should_schedule = s
+                    .preview
+                    .auto_open
+                    .borrow_mut()
+                    .on_selection_changed(Some(id), false);
+                if should_schedule {
+                    let delay = s.current_settings.preview_delay;
+                    let c = self.clone();
+                    s.preview.schedule_auto_open(
+                        delay,
+                        Rc::new(move || {
+                            c.open_preview();
+                        }),
+                    );
+                } else {
+                    s.preview.cancel_auto_open();
+                }
+            }
+        } else {
+            s.preview.cancel_auto_open();
+            s.preview
+                .auto_open
+                .borrow_mut()
+                .on_selection_changed(None, s.preview_open.get());
+        }
     }
 
     pub fn update_window_height(&self) {
         let s = self.0.borrow();
         let total_items = s.pins_store.n_items() + s.history_store.n_items();
 
-        // Calculate clamped content height
+        // Calculate clamped content height; minimum 150 floor while preview is open (§5.9)
         let base_h = 50 + 24 * (total_items as i32).min(30) + 120;
         let clamped_h = base_h.clamp(150, s.current_settings.window_size.1);
+        let width = if s.preview_open.get() {
+            s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
+        } else {
+            s.current_settings.window_size.0
+        };
+        s.window.set_default_size(width, clamped_h);
+    }
+
+    pub fn toggle_preview(&self, by_hand: bool) {
+        let is_open = self.0.borrow().preview_open.get();
+        if is_open {
+            self.close_preview(by_hand);
+        } else {
+            self.open_preview();
+        }
+    }
+
+    pub fn open_preview(&self) {
+        let (backend, current_width) = {
+            let s = self.0.borrow();
+            (s.backend.clone(), s.current_settings.window_size.0)
+        };
+
+        let this = self.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            let slide_outcome = if let Some(ref b) = backend {
+                Some((b.slide)(PREVIEW_SLIDE_EXTRA_WIDTH).await)
+            } else {
+                None
+            };
+
+            let (side, need_client_resize) = decide_side(slide_outcome);
+            {
+                let s = this.0.borrow();
+                s.preview_open.set(true);
+                s.preview_side.set(side);
+                s.preview_toggle.add_css_class("active");
+                s.preview.set_transition_side(side);
+                s.preview_divider.set_visible(true);
+
+                // Arrange container children according to side
+                match side {
+                    PreviewSide::Right => {
+                        s.content_box
+                            .reorder_child_after(&s.list_column_box, None::<&gtk4::Widget>);
+                        s.content_box
+                            .reorder_child_after(&s.preview_divider, Some(&s.list_column_box));
+                        s.content_box
+                            .reorder_child_after(s.preview.revealer(), Some(&s.preview_divider));
+                    }
+                    PreviewSide::Left => {
+                        s.content_box
+                            .reorder_child_after(s.preview.revealer(), None::<&gtk4::Widget>);
+                        s.content_box
+                            .reorder_child_after(&s.preview_divider, Some(s.preview.revealer()));
+                        s.content_box
+                            .reorder_child_after(&s.list_column_box, Some(&s.preview_divider));
+                    }
+                }
+
+                if need_client_resize {
+                    s.window.set_default_size(
+                        current_width + PREVIEW_SLIDE_EXTRA_WIDTH,
+                        s.window.default_height(),
+                    );
+                }
+
+                // Update preview content with currently selected item
+                let current_item = match s.selected_target {
+                    SelectionTarget::Pin(idx) => s
+                        .pins_store
+                        .item(idx as u32)
+                        .and_downcast::<RowObject>()
+                        .map(|r| r.id()),
+                    SelectionTarget::History(idx) => s
+                        .history_store
+                        .item(idx as u32)
+                        .and_downcast::<RowObject>()
+                        .map(|r| r.id()),
+                    _ => None,
+                };
+                let summary = current_item.and_then(|id| {
+                    s.current_snapshot
+                        .as_ref()
+                        .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned())
+                });
+                s.preview
+                    .update_content(summary.as_ref(), s.reader.as_ref());
+                s.preview.reveal(true);
+            }
+            this.update_window_height();
+        });
+    }
+
+    pub fn close_preview(&self, by_hand: bool) {
+        let (backend, current_width) = {
+            let s = self.0.borrow();
+            s.preview_open.set(false);
+            s.preview.reveal(false);
+            s.preview_divider.set_visible(false);
+            s.preview_toggle.remove_css_class("active");
+            if by_hand {
+                s.preview.auto_open.borrow_mut().on_hand_close();
+            } else {
+                s.preview.auto_open.borrow_mut().on_footer_hover_close();
+            }
+            (s.backend.clone(), s.current_settings.window_size.0)
+        };
+
+        let this = self.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            if let Some(ref b) = backend {
+                let _ = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+            }
+            this.0
+                .borrow()
+                .window
+                .set_default_size(current_width, this.0.borrow().window.default_height());
+            this.update_window_height();
+        });
+    }
+
+    pub fn close_preview_now(&self) {
+        let s = self.0.borrow();
+        s.preview_open.set(false);
+        s.preview.reveal(false);
+        s.preview_divider.set_visible(false);
+        s.preview_toggle.remove_css_class("active");
+        s.preview.cancel_auto_open();
+        let current_width = s.current_settings.window_size.0;
         s.window
-            .set_default_size(s.current_settings.window_size.0, clamped_h);
+            .set_default_size(current_width, s.window.default_height());
     }
 
     pub fn handle_key_pressed(
@@ -1363,6 +1621,12 @@ impl PopupController {
                 .set_default_size(settings.window_size.0, settings.window_size.1);
         }
 
+        self.close_preview_now();
+        {
+            let s = self.0.borrow();
+            s.preview.auto_open.borrow_mut().on_popup_shown(None);
+        }
+
         self.refresh_list();
 
         let window = self.window();
@@ -1388,6 +1652,14 @@ impl PopupController {
 
     #[allow(dead_code)]
     pub fn hide(&self) {
+        self.close_preview_now();
+        self.0.borrow().preview.cancel_auto_open();
+        self.0
+            .borrow()
+            .preview
+            .auto_open
+            .borrow_mut()
+            .on_popup_hidden();
         self.0.borrow().window.set_visible(false);
     }
 
