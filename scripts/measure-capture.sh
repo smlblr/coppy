@@ -360,7 +360,7 @@ fi
 echo '  Waiting 5 s after start-up before 60 s idle CPU check...'
 for _ in $(seq 1 40); do
     comms="$(cat /proc/$APP_PID/task/*/comm 2>/dev/null || true)"
-    if grep -Fqx 'linuxxy-capture' <<<"$comms"; then
+    if grep -Fqx 'linuxxy-store' <<<"$comms"; then
         break
     fi
     sleep 0.05

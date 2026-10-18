@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use futures_lite::stream::StreamExt;
 use gettextrs::gettext;
@@ -12,9 +13,8 @@ use libadwaita as adw;
 use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
 use linuxxy_core::store::{Store, StoreError};
-use linuxxy_desktop::gnome::capture::{
-    CaptureWorkerHandle, StoppedWorker, start_capture_worker, subscribe_selection_changed,
-};
+use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
+use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
@@ -65,11 +65,12 @@ pub struct LinuxxyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
-    active_worker: Rc<RefCell<Option<CaptureWorkerHandle>>>,
-    stopped_worker: Rc<RefCell<Option<StoppedWorker>>>,
+    active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
     active_unique: Rc<RefCell<Option<UniqueName<'static>>>>,
     bus: zbus::Connection,
     settings_reader: Rc<CaptureSettingsReader>,
+    #[allow(dead_code)]
     data_dir: Option<PathBuf>,
 }
 
@@ -93,12 +94,117 @@ impl LinuxxyApp {
 
         app.connect_activate(build_ui);
 
+        let data_dir_resolved = data_dir.clone().or_else(Store::data_dir);
+        let active_worker = Rc::new(RefCell::new(None));
+        let latest_snapshot = Rc::new(RefCell::new(None));
+        let capture_paused = Rc::new(RefCell::new(None));
+
+        if let Some(dir) = data_dir_resolved {
+            let history_settings = settings_reader.read_history_settings();
+            match start_store_worker(dir, history_settings) {
+                Ok((worker, receivers)) => {
+                    worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
+                    let snap_rx = receivers.snapshot_rx;
+                    let snap_cell = latest_snapshot.clone();
+                    let ctx_snap = glib::MainContext::ref_thread_default();
+                    ctx_snap.spawn_local(async move {
+                        while let Ok(snap) = snap_rx.recv().await {
+                            *snap_cell.borrow_mut() = Some(snap);
+                        }
+                    });
+
+                    let outcome_rx = receivers.capture_rx;
+                    let paused_cell = capture_paused.clone();
+                    let reader_for_outcomes = settings_reader.clone();
+                    let ctx_out = glib::MainContext::ref_thread_default();
+                    ctx_out.spawn_local(async move {
+                        while let Ok((outcome, effect)) = outcome_rx.recv().await {
+                            if let Some(eff) = effect {
+                                reader_for_outcomes.apply_effect(eff);
+                            }
+                            let monotonic_us = glib::monotonic_time();
+                            match outcome {
+                                CaptureOutcome::Stored { id, merged } => {
+                                    if paused_cell.borrow().is_some() {
+                                        *paused_cell.borrow_mut() = None;
+                                        info!("capture resumed");
+                                    }
+                                    info!(id, merged, monotonic_us, "clipboard item stored");
+                                }
+                                CaptureOutcome::Skipped(reason) => {
+                                    info!(?reason, monotonic_us, "clipboard event skipped");
+                                }
+                                CaptureOutcome::Aborted(_) => {
+                                    info!(monotonic_us, "clipboard capture aborted (stale)");
+                                }
+                                CaptureOutcome::Paused(err) => {
+                                    let kind = pause_kind(&err);
+                                    let is_new = paused_cell.borrow().as_ref() != Some(&kind);
+                                    if is_new {
+                                        *paused_cell.borrow_mut() = Some(kind);
+                                        warn!(kind = err.kind(), "capture paused on write failure");
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    let w_sort = worker.clone();
+                    let r_sort = settings_reader.clone();
+                    settings_reader
+                        .settings()
+                        .connect_changed(Some("sort-by"), move |_, _| {
+                            w_sort.set_history_settings(r_sort.read_history_settings());
+                        });
+                    let w_pin = worker.clone();
+                    let r_pin = settings_reader.clone();
+                    settings_reader
+                        .settings()
+                        .connect_changed(Some("pin-to"), move |_, _| {
+                            w_pin.set_history_settings(r_pin.read_history_settings());
+                        });
+
+                    let w_s1 = worker.clone();
+                    let r_s1 = settings_reader.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("pin-shortcut"),
+                        move |_, _| {
+                            w_s1.set_pin_alphabet(r_s1.read_pin_alphabet());
+                        },
+                    );
+                    let w_s2 = worker.clone();
+                    let r_s2 = settings_reader.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("delete-shortcut"),
+                        move |_, _| {
+                            w_s2.set_pin_alphabet(r_s2.read_pin_alphabet());
+                        },
+                    );
+                    let w_s3 = worker.clone();
+                    let r_s3 = settings_reader.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("toggle-preview-shortcut"),
+                        move |_, _| {
+                            w_s3.set_pin_alphabet(r_s3.read_pin_alphabet());
+                        },
+                    );
+
+                    *active_worker.borrow_mut() = Some(worker);
+                }
+                Err(err) => {
+                    warn!(kind = err.kind(), "failed to start store worker");
+                }
+            }
+        } else {
+            warn!("cannot resolve data directory; store worker not started");
+        }
+
         Self {
             app,
             bridge_state: Rc::new(RefCell::new(BridgeState::Missing)),
-            capture_paused: Rc::new(RefCell::new(None)),
-            active_worker: Rc::new(RefCell::new(None)),
-            stopped_worker: Rc::new(RefCell::new(None)),
+            capture_paused,
+            active_worker,
+            latest_snapshot,
             active_unique: Rc::new(RefCell::new(None)),
             bus,
             settings_reader,
@@ -117,8 +223,13 @@ impl LinuxxyApp {
     }
 
     #[allow(dead_code)]
-    pub fn active_worker(&self) -> Rc<RefCell<Option<CaptureWorkerHandle>>> {
+    pub fn active_worker(&self) -> Rc<RefCell<Option<StoreWorkerHandle>>> {
         self.active_worker.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn latest_snapshot(&self) -> Rc<RefCell<Option<Arc<Snapshot>>>> {
+        self.latest_snapshot.clone()
     }
 
     #[allow(dead_code)]
@@ -140,16 +251,12 @@ impl LinuxxyApp {
 
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();
-        let capture_paused = self.capture_paused.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
-        let stopped = self.stopped_worker.clone();
         let settings_reader = self.settings_reader.clone();
-        let data_dir_opt = self.data_dir.clone();
 
         let main_ctx = glib::MainContext::ref_thread_default();
         let ctx_for_sub = main_ctx.clone();
-        let ctx_for_out = main_ctx.clone();
 
         main_ctx.spawn_local(async move {
             let conn_for_track = connection.clone();
@@ -167,47 +274,20 @@ impl LinuxxyApp {
                         if current_unique.as_ref() == Some(&unique) {
                             return;
                         }
-
-                        let previous = active_worker
-                            .borrow_mut()
-                            .take()
-                            .map(|w| w.stop())
-                            .or_else(|| stopped.borrow_mut().take());
                         *active_unique.borrow_mut() = Some(unique.clone());
 
-                        let data_dir = match data_dir_opt.clone().or_else(Store::data_dir) {
-                            Some(dir) => dir,
-                            None => {
-                                warn!("cannot resolve data directory; capture not started");
-                                return;
-                            }
-                        };
-
-                        let history_settings = settings_reader.read_history_settings();
-                        let (worker, outcome_rx) = match start_capture_worker(
-                            data_dir,
-                            history_settings,
-                            connection.clone(),
-                            unique.clone(),
-                            previous,
-                        ) {
-                            Ok(pair) => pair,
-                            Err(err) => {
-                                warn!(kind = err.kind(), "failed to start capture worker");
-                                return;
-                            }
-                        };
-
-                        let event_tx = worker.event_sender();
-                        *active_worker.borrow_mut() = Some(worker);
-
-                        let reader_for_events = settings_reader.clone();
-                        let conn_for_sub = connection.clone();
-                        let unique_for_sub = unique.clone();
-                        ctx_for_sub.spawn_local(async move {
-                            let stream =
-                                match subscribe_selection_changed(&conn_for_sub, &unique_for_sub)
-                                    .await
+                        if let Some(ref worker) = *active_worker.borrow() {
+                            worker.attach_gnome_reader(connection.clone(), unique.clone());
+                            let event_tx = worker.event_sender();
+                            let reader_for_events = settings_reader.clone();
+                            let conn_for_sub = connection.clone();
+                            let unique_for_sub = unique.clone();
+                            ctx_for_sub.spawn_local(async move {
+                                let stream = match subscribe_selection_changed(
+                                    &conn_for_sub,
+                                    &unique_for_sub,
+                                )
+                                .await
                                 {
                                     Ok(s) => s,
                                     Err(err) => {
@@ -215,70 +295,29 @@ impl LinuxxyApp {
                                         return;
                                     }
                                 };
-                            futures_lite::pin!(stream);
-                            while let Some(event) = stream.next().await {
-                                // An empty offer is an owner clearing the clipboard (its app
-                                // quit); it must not use up "ignore next copy" (M1 milestone review).
-                                if !should_forward(&event) {
-                                    continue;
-                                }
-                                event_tx.set_history_settings(
-                                    reader_for_events.read_history_settings(),
-                                );
-                                let settings = reader_for_events.snapshot_and_consume_ignore_next();
-                                if event_tx.send(event, settings).await.is_err() {
-                                    break;
-                                }
-                            }
-                        });
-
-                        let reader_for_outcomes = settings_reader.clone();
-                        let paused_ref = capture_paused.clone();
-                        ctx_for_out.spawn_local(async move {
-                            while let Ok((outcome, effect)) = outcome_rx.recv().await {
-                                if let Some(eff) = effect {
-                                    reader_for_outcomes.apply_effect(eff);
-                                }
-                                let monotonic_us = glib::monotonic_time();
-                                match outcome {
-                                    CaptureOutcome::Stored { id, merged } => {
-                                        if paused_ref.borrow().is_some() {
-                                            *paused_ref.borrow_mut() = None;
-                                            info!("capture resumed");
-                                        }
-                                        info!(id, merged, monotonic_us, "clipboard item stored");
+                                futures_lite::pin!(stream);
+                                while let Some(event) = stream.next().await {
+                                    // An empty offer is an owner clearing the clipboard (its app
+                                    // quit); it must not use up "ignore next copy" (M1 milestone review).
+                                    if !should_forward(&event) {
+                                        continue;
                                     }
-                                    CaptureOutcome::Skipped(reason) => {
-                                        info!(
-                                            reason = ?reason,
-                                            monotonic_us,
-                                            "clipboard event skipped"
-                                        );
-                                    }
-                                    CaptureOutcome::Aborted(_) => {
-                                        info!(monotonic_us, "clipboard capture aborted: stale");
-                                    }
-                                    CaptureOutcome::Paused(err) => {
-                                        let kind = pause_kind(&err);
-                                        *paused_ref.borrow_mut() = Some(kind);
-                                        match kind {
-                                            PauseKind::DiskFull => {
-                                                warn!("capture paused: disk full")
-                                            }
-                                            PauseKind::WriteFailed => {
-                                                warn!("capture paused: write failed")
-                                            }
-                                        }
+                                    event_tx.set_history_settings(
+                                        reader_for_events.read_history_settings(),
+                                    );
+                                    let settings =
+                                        reader_for_events.snapshot_and_consume_ignore_next();
+                                    if event_tx.send(event, settings).await.is_err() {
+                                        break;
                                     }
                                 }
-                            }
-                        });
+                            });
+                        }
                     }
                     _ => {
                         *active_unique.borrow_mut() = None;
-                        // Not joined here: the next worker joins it on its own thread.
-                        if let Some(w) = active_worker.borrow_mut().take() {
-                            *stopped.borrow_mut() = Some(w.stop());
+                        if let Some(ref worker) = *active_worker.borrow() {
+                            worker.detach_reader();
                         }
                     }
                 }

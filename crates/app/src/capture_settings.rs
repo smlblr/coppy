@@ -85,6 +85,14 @@ impl CaptureSettingsReader {
         }
     }
 
+    /// Builds the active pin alphabet from shortcut keys (TASK-2.3.1; PROJECT-PLAN §5.5).
+    pub fn read_pin_alphabet(&self) -> Vec<char> {
+        let pin = self.settings.string("pin-shortcut");
+        let del = self.settings.string("delete-shortcut");
+        let prev = self.settings.string("toggle-preview-shortcut");
+        linuxxy_core::order::pin_alphabet(&[pin.as_str(), del.as_str(), prev.as_str()])
+    }
+
     fn read_history_size_gsettings(&self) -> u16 {
         let size_raw = self.settings.int("history-size");
         if size_raw <= 0 {

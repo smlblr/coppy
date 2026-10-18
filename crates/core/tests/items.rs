@@ -331,3 +331,43 @@ fn crash_child(dir: &Path) {
     // Exits on its own if the parent dies before killing it.
     std::thread::sleep(Duration::from_secs(60));
 }
+
+#[test]
+fn load_item_matches_load_items_and_handles_unknown_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let store = Store::open_in(&dir).unwrap();
+
+    let inline_payload = b"hello inline".to_vec();
+    let blob_payload = vec![0x42; BLOB_SIZE];
+    let id = store
+        .insert_item(&item(vec![
+            content("text/plain", inline_payload.clone()),
+            content("application/octet-stream", blob_payload.clone()),
+        ]))
+        .unwrap();
+
+    assert!(store.load_item(999_999, false).unwrap().is_none());
+    assert!(store.load_item(999_999, true).unwrap().is_none());
+
+    let item_no_values = store.load_item(id, false).unwrap().expect("item exists");
+    for c in &item_no_values.contents {
+        assert!(c.value.is_none());
+    }
+    let all_no_values = store.load_items(false).unwrap();
+    assert_eq!(all_no_values.len(), 1);
+    assert_eq!(item_no_values, all_no_values[0]);
+
+    let item_with_values = store.load_item(id, true).unwrap().expect("item exists");
+    assert_eq!(
+        item_with_values.contents[0].value.as_deref(),
+        Some(inline_payload.as_slice())
+    );
+    assert_eq!(
+        item_with_values.contents[1].value.as_deref(),
+        Some(blob_payload.as_slice())
+    );
+    let all_with_values = store.load_items(true).unwrap();
+    assert_eq!(all_with_values.len(), 1);
+    assert_eq!(item_with_values, all_with_values[0]);
+}
