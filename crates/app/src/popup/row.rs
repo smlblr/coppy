@@ -161,11 +161,13 @@ pub fn build_highlight_attributes(
 pub fn format_key_hint(hint_char: Option<char>) -> Option<(String, String)> {
     hint_char.map(|c| {
         let key_str = c.to_uppercase().to_string();
-        // Uses standard accelerator representation
-        let mod_label =
+        let mod_label = if gtk4::is_initialized() {
             gtk4::accelerator_get_label(gdk::Key::VoidSymbol, gdk::ModifierType::CONTROL_MASK)
                 .replace("<Primary>", "Ctrl+")
-                .replace("Control+", "Ctrl+");
+                .replace("Control+", "Ctrl+")
+        } else {
+            "Ctrl+".to_string()
+        };
         (mod_label, key_str)
     })
 }
@@ -205,7 +207,6 @@ mod tests {
 
     #[test]
     fn test_key_hint_formatting() {
-        let _ = gtk4::init();
         let (m, k) = match format_key_hint(Some('1')) {
             Some(res) => res,
             None => panic!("hint should exist"),

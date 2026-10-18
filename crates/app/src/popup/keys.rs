@@ -230,7 +230,11 @@ pub fn classify_key(
 /// Mode of shortcut activation while the popup is visible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShortcutMode {
+    /// Opened with Alt held, no second press yet.
+    OpenedWithAlt,
+    /// Second press occurred with Alt still held; releasing Alt will select current.
     Cycle,
+    /// Standard toggle mode: shortcut press closes, Alt release does nothing.
     Toggle,
 }
 
@@ -253,7 +257,7 @@ impl ShortcutCycleMachine {
     pub fn new(alt_held_at_open: bool) -> Self {
         Self {
             mode: if alt_held_at_open {
-                ShortcutMode::Cycle
+                ShortcutMode::OpenedWithAlt
             } else {
                 ShortcutMode::Toggle
             },
@@ -273,13 +277,20 @@ impl ShortcutCycleMachine {
 
     pub fn on_shortcut_activated(&mut self) -> CycleOutcome {
         match self.mode {
-            ShortcutMode::Cycle => CycleOutcome::NextWithWrap,
+            ShortcutMode::OpenedWithAlt | ShortcutMode::Cycle => {
+                self.mode = ShortcutMode::Cycle;
+                CycleOutcome::NextWithWrap
+            }
             ShortcutMode::Toggle => CycleOutcome::Close,
         }
     }
 
     pub fn on_alt_released(&mut self) -> CycleOutcome {
         match self.mode {
+            ShortcutMode::OpenedWithAlt => {
+                self.mode = ShortcutMode::Toggle;
+                CycleOutcome::None
+            }
             ShortcutMode::Cycle => {
                 self.mode = ShortcutMode::Toggle;
                 CycleOutcome::SelectCurrent
@@ -648,12 +659,13 @@ mod tests {
 
     #[test]
     fn test_cycle_toggle_state_machine() {
-        // Alt held at opening -> cycle mode
+        // Case 1: opened-with-Alt -> press -> NextWithWrap -> release -> SelectCurrent
         let mut sm = ShortcutCycleMachine::new(true);
-        assert_eq!(sm.mode(), ShortcutMode::Cycle);
+        assert_eq!(sm.mode(), ShortcutMode::OpenedWithAlt);
 
-        // Second press while Alt held -> next with wrap
+        // Second press while Alt held -> transitions to cycle mode and next with wrap
         assert_eq!(sm.on_shortcut_activated(), CycleOutcome::NextWithWrap);
+        assert_eq!(sm.mode(), ShortcutMode::Cycle);
 
         // Releasing Alt in cycle mode -> select current and transition to toggle mode
         assert_eq!(sm.on_alt_released(), CycleOutcome::SelectCurrent);
@@ -665,12 +677,14 @@ mod tests {
         // Subsequent press in toggle mode -> close
         assert_eq!(sm.on_shortcut_activated(), CycleOutcome::Close);
 
-        // If Alt was released before second press:
+        // Case 2: opened-with-Alt -> release before second press -> None, then press -> Close
         let mut sm2 = ShortcutCycleMachine::new(true);
-        assert_eq!(sm2.on_alt_released(), CycleOutcome::SelectCurrent);
+        assert_eq!(sm2.mode(), ShortcutMode::OpenedWithAlt);
+        assert_eq!(sm2.on_alt_released(), CycleOutcome::None);
+        assert_eq!(sm2.mode(), ShortcutMode::Toggle);
         assert_eq!(sm2.on_shortcut_activated(), CycleOutcome::Close);
 
-        // TogglePopup opening -> toggle mode
+        // Case 3: TogglePopup opening -> toggle mode
         let mut sm_toggle = ShortcutCycleMachine::for_toggle_popup();
         assert_eq!(sm_toggle.mode(), ShortcutMode::Toggle);
         assert_eq!(sm_toggle.on_shortcut_activated(), CycleOutcome::Close);

@@ -227,6 +227,12 @@ pub struct StoreReaderHandle {
 }
 
 impl StoreReaderHandle {
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn new_mock(tx: Sender<ReaderRequest>) -> Self {
+        Self { tx }
+    }
+
     pub async fn load_item(
         &self,
         id: i64,

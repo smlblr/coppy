@@ -111,7 +111,7 @@ mod imp {
             &self,
             mime_type: &str,
             stream: &gio::OutputStream,
-            io_priority: glib::Priority,
+            _io_priority: glib::Priority,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), glib::Error>> + 'static>>
         {
             let entry = self
@@ -145,8 +145,8 @@ mod imp {
                                 "no reader or item id for stored content",
                             ));
                         };
-                        reader.read_content(id, &stored_mime).await.map_err(|e| {
-                            glib::Error::new(gio::IOErrorEnum::Failed, &e.to_string())
+                        reader.read_content(id, &stored_mime).await.map_err(|_e| {
+                            glib::Error::new(gio::IOErrorEnum::Failed, "item unavailable")
                         })?
                     }
                     OfferSource::GnomeCopiedFilesFrom {
@@ -158,18 +158,14 @@ mod imp {
                                 "no reader or item id for gnome copied files",
                             ));
                         };
-                        let raw = reader.read_content(id, &stored_mime).await.map_err(|e| {
-                            glib::Error::new(gio::IOErrorEnum::Failed, &e.to_string())
+                        let raw = reader.read_content(id, &stored_mime).await.map_err(|_e| {
+                            glib::Error::new(gio::IOErrorEnum::Failed, "item unavailable")
                         })?;
                         linuxxy_core::select::gnome_copied_files(&raw)
                     }
                 };
 
-                match stream.write_all_future(bytes, io_priority).await {
-                    Ok((_, _, None)) => Ok(()),
-                    Ok((_, _, Some(err))) => Err(err),
-                    Err((_, err)) => Err(err),
-                }
+                stream.write_all(&bytes, gio::Cancellable::NONE).map(|_| ())
             })
         }
     }
@@ -219,6 +215,7 @@ pub fn send_paste_failed_notification(app: &adw::Application) {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
     struct TestRow {
         id: i64,
@@ -236,10 +233,16 @@ mod tests {
 
     #[test]
     fn test_selection_decision_20_cells() {
-        let rows = vec![TestRow {
-            id: 101,
-            is_pinned: false,
-        }];
+        let rows = vec![
+            TestRow {
+                id: 101,
+                is_pinned: true,
+            },
+            TestRow {
+                id: 102,
+                is_pinned: false,
+            },
+        ];
 
         let combos = [
             // (ctrl, alt, shift)
@@ -262,16 +265,30 @@ mod tests {
         for &(ctrl, alt, shift) in &combos {
             for &(pbd, rfd) in &settings_combos {
                 let mods = Modifiers { ctrl, alt, shift };
-                let decision =
-                    decide_selection(SelectionTarget::History(0), &rows, "", mods, pbd, rfd);
                 let expected_action = action_for(mods, pbd, rfd);
+
+                // Resolving pinned target
+                let decision_pinned =
+                    decide_selection(SelectionTarget::Pin(0), &rows, "", mods, pbd, rfd);
                 assert_eq!(
-                    decision,
+                    decision_pinned,
                     SelectionDecision::Item {
                         id: 101,
-                        action: expected_action
+                        action: expected_action,
                     }
                 );
+
+                // Resolving history target
+                let decision_history =
+                    decide_selection(SelectionTarget::History(0), &rows, "", mods, pbd, rfd);
+                assert_eq!(
+                    decision_history,
+                    SelectionDecision::Item {
+                        id: 102,
+                        action: expected_action,
+                    }
+                );
+
                 count += 1;
             }
         }
@@ -339,5 +356,197 @@ mod tests {
             decide_paste_delivery(Some(PasteOutcome::Pasted), true),
             PasteDelivery::Delivered
         );
+    }
+
+    #[test]
+    fn test_content_provider_suite() {
+        use linuxxy_core::select::write_back_offer;
+        use linuxxy_core::store::{StoredContent, StoredItem};
+
+        // 1. Formats and order
+        let item = StoredItem {
+            id: 42,
+            application: None,
+            first_copied_at: 1_000,
+            last_copied_at: 1_000,
+            number_of_copies: 1,
+            pin: None,
+            title: "sample".to_string(),
+            title_is_alias: false,
+            contents: vec![
+                StoredContent {
+                    mime_type: "text/plain;charset=utf-8".to_string(),
+                    hash: [0u8; 32],
+                    size: 5,
+                    value: Some(b"hello".to_vec()),
+                },
+                StoredContent {
+                    mime_type: "text/html".to_string(),
+                    hash: [0u8; 32],
+                    size: 12,
+                    value: Some(b"<b>hello</b>".to_vec()),
+                },
+            ],
+        };
+        let offer = write_back_offer(&item, false);
+        let provider = LinuxxyContentProvider::new(offer.clone(), Some(42), None);
+        let formats = provider.formats();
+        let mime_types = formats.mime_types();
+        let expected_mimes: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
+        assert_eq!(mime_types, expected_mimes);
+
+        // 2. Zero reads before request
+        let (reader_tx, reader_rx) = async_channel::unbounded();
+        let reader = StoreReaderHandle::new_mock(reader_tx);
+        let offer2 = vec![OfferEntry {
+            mime_type: "text/plain".to_string(),
+            source: OfferSource::Stored {
+                mime_type: "text/plain".to_string(),
+            },
+        }];
+        let _provider2 = LinuxxyContentProvider::new(offer2, Some(42), Some(reader));
+        assert!(
+            reader_rx.is_empty(),
+            "provider must not read before a request"
+        );
+
+        // 3. Write sources (Stored, Derived, GnomeCopiedFilesFrom, Marker)
+        let (reader_tx3, reader_rx3) = async_channel::unbounded();
+        let reader3 = StoreReaderHandle::new_mock(reader_tx3);
+
+        let offer3 = vec![
+            OfferEntry {
+                mime_type: "text/plain".to_string(),
+                source: OfferSource::Stored {
+                    mime_type: "text/plain".to_string(),
+                },
+            },
+            OfferEntry {
+                mime_type: "text/plain;charset=utf-8".to_string(),
+                source: OfferSource::Derived(b"derived-utf8".to_vec()),
+            },
+            OfferEntry {
+                mime_type: "x-special/gnome-copied-files".to_string(),
+                source: OfferSource::GnomeCopiedFilesFrom {
+                    mime_type: "text/uri-list".to_string(),
+                },
+            },
+            OfferEntry {
+                mime_type: LINUXXY_MARKER.to_string(),
+                source: OfferSource::Marker,
+            },
+        ];
+
+        let provider3 = LinuxxyContentProvider::new(offer3, Some(10), Some(reader3));
+
+        let responder_thread = std::thread::spawn(move || {
+            for _ in 0..2 {
+                if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+                    id,
+                    mime_type,
+                    reply,
+                }) = reader_rx3.recv_blocking()
+                {
+                    assert_eq!(id, 10);
+                    if mime_type == "text/plain" {
+                        let _ = reply.send_blocking(Ok(b"stored-plain-content".to_vec()));
+                    } else if mime_type == "text/uri-list" {
+                        let _ = reply.send_blocking(Ok(b"file:///home/user/file.txt\r\n".to_vec()));
+                    } else {
+                        let _ = reply.send_blocking(Err(linuxxy_core::store::StoreError::Io {
+                            path: std::path::PathBuf::from("store"),
+                            source: std::io::Error::new(std::io::ErrorKind::NotFound, "not found"),
+                        }));
+                    }
+                }
+            }
+        });
+
+        let main_context = glib::MainContext::default();
+        main_context.block_on(async {
+            // Stored
+            let stream = gio::MemoryOutputStream::new_resizable();
+            let res = provider3
+                .write_mime_type_future("text/plain", &stream, glib::Priority::default())
+                .await;
+            assert!(res.is_ok());
+            stream.close(gio::Cancellable::NONE).unwrap();
+            let bytes = stream.steal_as_bytes();
+            assert_eq!(bytes.as_ref(), b"stored-plain-content");
+
+            // Derived
+            let stream_derived = gio::MemoryOutputStream::new_resizable();
+            let res_derived = provider3
+                .write_mime_type_future(
+                    "text/plain;charset=utf-8",
+                    &stream_derived,
+                    glib::Priority::default(),
+                )
+                .await;
+            assert!(res_derived.is_ok());
+            stream_derived.close(gio::Cancellable::NONE).unwrap();
+            assert_eq!(stream_derived.steal_as_bytes().as_ref(), b"derived-utf8");
+
+            // GnomeCopiedFilesFrom
+            let stream_files = gio::MemoryOutputStream::new_resizable();
+            let res_files = provider3
+                .write_mime_type_future(
+                    "x-special/gnome-copied-files",
+                    &stream_files,
+                    glib::Priority::default(),
+                )
+                .await;
+            assert!(res_files.is_ok());
+            stream_files.close(gio::Cancellable::NONE).unwrap();
+            let expected_gnome =
+                linuxxy_core::select::gnome_copied_files(b"file:///home/user/file.txt\r\n");
+            assert_eq!(
+                stream_files.steal_as_bytes().as_ref(),
+                expected_gnome.as_slice()
+            );
+
+            // Marker
+            let stream_marker = gio::MemoryOutputStream::new_resizable();
+            let res_marker = provider3
+                .write_mime_type_future(LINUXXY_MARKER, &stream_marker, glib::Priority::default())
+                .await;
+            assert!(res_marker.is_ok());
+            stream_marker.close(gio::Cancellable::NONE).unwrap();
+            assert_eq!(stream_marker.steal_as_bytes().as_ref(), b"");
+        });
+        let _ = responder_thread.join();
+
+        // 4. Vanished item error
+        let (reader_tx4, reader_rx4) = async_channel::unbounded();
+        let reader4 = StoreReaderHandle::new_mock(reader_tx4);
+        let offer4 = vec![OfferEntry {
+            mime_type: "text/plain".to_string(),
+            source: OfferSource::Stored {
+                mime_type: "text/plain".to_string(),
+            },
+        }];
+        let provider4 = LinuxxyContentProvider::new(offer4, Some(999), Some(reader4));
+
+        let responder_thread4 = std::thread::spawn(move || {
+            if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent { reply, .. }) =
+                reader_rx4.recv_blocking()
+            {
+                let _ = reply.send_blocking(Err(linuxxy_core::store::StoreError::Io {
+                    path: std::path::PathBuf::from("store"),
+                    source: std::io::Error::new(std::io::ErrorKind::NotFound, "vanished item"),
+                }));
+            }
+        });
+
+        main_context.block_on(async {
+            let stream = gio::MemoryOutputStream::new_resizable();
+            let res = provider4
+                .write_mime_type_future("text/plain", &stream, glib::Priority::default())
+                .await;
+            assert!(res.is_err());
+            let err = res.unwrap_err();
+            assert_eq!(err.message(), "item unavailable");
+        });
+        let _ = responder_thread4.join();
     }
 }

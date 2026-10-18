@@ -499,3 +499,18 @@ fn test_popup_ui_frames_criterion_4() {
     let empty_args: [&str; 0] = [];
     app.run_with_args(&empty_args);
 }
+
+#[test]
+fn test_on_toggle_handler_never_blocks() {
+    let (toggle_tx, _toggle_rx) = async_channel::bounded(1);
+    let on_toggle = move || {
+        let _ = toggle_tx.try_send(());
+    };
+
+    // Calling three times with an undrained receiver must not block and return immediately.
+    let start = std::time::Instant::now();
+    on_toggle();
+    on_toggle();
+    on_toggle();
+    assert!(start.elapsed() < Duration::from_millis(50));
+}

@@ -43,7 +43,7 @@ async fn start_bus() -> StartupOutcome<(zbus::Connection, async_channel::Receive
     };
     let (toggle_tx, toggle_rx) = async_channel::bounded(1);
     let on_toggle = move || {
-        let _ = toggle_tx.send_blocking(());
+        let _ = toggle_tx.try_send(());
     };
     match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle).await) {
         StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx)),

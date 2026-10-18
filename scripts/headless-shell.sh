@@ -203,6 +203,10 @@ if [[ "$NO_EXTENSION" -eq 0 ]]; then
     "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
     ENABLED_UUIDS+=("$UUID")
 fi
+if [[ -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" ]]; then
+    mkdir -p "$XDG_DATA_HOME/applications"
+    cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" "$XDG_DATA_HOME/applications/"
+fi
 for uuid in "${EXTENSIONS[@]}"; do
     source_dir="$REPO_ROOT/gnome-extension/$uuid"
     [[ -d "$source_dir" ]] || source_dir="$REPO_ROOT/spikes/gnome-extension/$uuid"
@@ -229,7 +233,7 @@ set +e
 # isolated shell or the test command. Only PATH, HOME, LANG, XDG_* and the harness' own
 # LINUXXY_* contract cross the boundary.
 env -i \
-    PATH="$PATH" \
+    PATH="$("$REPO_ROOT/scripts/target-dir.sh")/debug:$PATH" \
     HOME="$HOME" \
     LANG="${LANG:-C.UTF-8}" \
     XDG_DATA_HOME="$XDG_DATA_HOME" \
