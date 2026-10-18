@@ -13,6 +13,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+async-channel = "2.3.1"
 futures-lite = "2.6.0"
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
 gtk4 = { version = "0.10.3", features = ["v4_14"] }
@@ -22,6 +23,7 @@ linuxxy-desktop = { path = "../desktop" }
 tracing = "0.1.44"
 tracing-journald = "0.3.2"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+unicode-segmentation = "1.12"
 zbus = "5.13.2"
 
 [dev-dependencies]

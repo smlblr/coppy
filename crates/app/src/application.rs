@@ -4,8 +4,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_lite::stream::StreamExt;
-use gettextrs::gettext;
-use gtk4 as gtk;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -14,15 +12,19 @@ use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
+use linuxxy_desktop::gnome::popup::GnomePopup;
+use linuxxy_desktop::popup::PopupBackend;
 use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
 
 use crate::capture_settings::CaptureSettingsReader;
+use crate::popup::PopupController;
 use crate::settings;
 
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
+#[allow(dead_code)]
 pub const POPUP_TITLE: &str = "linuxxy-popup";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,8 +70,11 @@ pub struct LinuxxyApp {
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
     active_unique: Rc<RefCell<Option<UniqueName<'static>>>>,
+    popup_controller: Rc<RefCell<Option<PopupController>>>,
+    popup_backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
     bus: zbus::Connection,
     settings_reader: Rc<CaptureSettingsReader>,
+    _hold: gio::ApplicationHoldGuard,
     #[allow(dead_code)]
     data_dir: Option<PathBuf>,
 }
@@ -93,11 +98,37 @@ impl LinuxxyApp {
             .build();
 
         app.connect_activate(build_ui);
+        // Keep the application alive without an open window (TASK-2.3.2; §5.12)
+        let hold_guard = app.hold();
+
+        let popup_controller: Rc<RefCell<Option<PopupController>>> = if gtk4::is_initialized() {
+            Rc::new(RefCell::new(Some(PopupController::new(
+                &app,
+                settings_reader.settings(),
+            ))))
+        } else {
+            Rc::new(RefCell::new(None))
+        };
+        let popup_backend = Rc::new(RefCell::new(None));
 
         let data_dir_resolved = data_dir.clone().or_else(Store::data_dir);
         let active_worker = Rc::new(RefCell::new(None));
-        let latest_snapshot = Rc::new(RefCell::new(None));
+        let latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>> = Rc::new(RefCell::new(None));
         let capture_paused = Rc::new(RefCell::new(None));
+
+        let app_for_startup = app.clone();
+        let popup_ctrl_for_startup = popup_controller.clone();
+        let gsettings_for_startup = settings_reader.settings().clone();
+        let snap_cell_for_startup = latest_snapshot.clone();
+        app.connect_startup(move |_| {
+            if popup_ctrl_for_startup.borrow().is_none() && gtk4::is_initialized() {
+                let p = PopupController::new(&app_for_startup, &gsettings_for_startup);
+                if let Some(ref snap) = *snap_cell_for_startup.borrow() {
+                    p.set_snapshot(snap.clone());
+                }
+                *popup_ctrl_for_startup.borrow_mut() = Some(p);
+            }
+        });
 
         if let Some(dir) = data_dir_resolved {
             let history_settings = settings_reader.read_history_settings();
@@ -106,9 +137,13 @@ impl LinuxxyApp {
                     worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
                     let snap_rx = receivers.snapshot_rx;
                     let snap_cell = latest_snapshot.clone();
+                    let popup_ctrl_for_snap = popup_controller.clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
                     ctx_snap.spawn_local(async move {
                         while let Ok(snap) = snap_rx.recv().await {
+                            if let Some(ref p) = *popup_ctrl_for_snap.borrow() {
+                                p.set_snapshot(snap.clone());
+                            }
                             *snap_cell.borrow_mut() = Some(snap);
                         }
                     });
@@ -206,8 +241,11 @@ impl LinuxxyApp {
             active_worker,
             latest_snapshot,
             active_unique: Rc::new(RefCell::new(None)),
+            popup_controller,
+            popup_backend,
             bus,
             settings_reader,
+            _hold: hold_guard,
             data_dir,
         }
     }
@@ -233,6 +271,18 @@ impl LinuxxyApp {
     }
 
     #[allow(dead_code)]
+    pub fn popup_controller(&self) -> Rc<RefCell<Option<PopupController>>> {
+        if self.popup_controller.borrow().is_none() && gtk4::is_initialized() {
+            let p = PopupController::new(&self.app, self.settings_reader.settings());
+            if let Some(ref snap) = *self.latest_snapshot.borrow() {
+                p.set_snapshot(snap.clone());
+            }
+            *self.popup_controller.borrow_mut() = Some(p);
+        }
+        self.popup_controller.clone()
+    }
+
+    #[allow(dead_code)]
     pub fn settings_reader(&self) -> Rc<CaptureSettingsReader> {
         self.settings_reader.clone()
     }
@@ -254,6 +304,11 @@ impl LinuxxyApp {
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
         let settings_reader = self.settings_reader.clone();
+        let popup_ctrl = self.popup_controller.clone();
+        let popup_backend = self.popup_backend.clone();
+        let gsettings_for_popup = self.settings_reader.settings().clone();
+        let app_for_tracking = self.app.clone();
+        let snap_for_tracking = self.latest_snapshot.clone();
 
         let main_ctx = glib::MainContext::ref_thread_default();
         let ctx_for_sub = main_ctx.clone();
@@ -313,9 +368,60 @@ impl LinuxxyApp {
                                 }
                             });
                         }
+
+                        if gtk4::is_initialized() {
+                            let backend: Rc<GnomePopup> =
+                                Rc::new(GnomePopup::new(connection.clone(), unique.clone()));
+                            *popup_backend.borrow_mut() = Some(backend.clone());
+
+                            let p_for_shortcut = popup_ctrl.clone();
+                            let b_for_shortcut = backend.clone();
+                            let s_for_shortcut = gsettings_for_popup.clone();
+                            let app_for_shortcut = app_for_tracking.clone();
+                            let snap_for_shortcut = snap_for_tracking.clone();
+                            let ctx_shortcut = ctx_for_sub.clone();
+                            ctx_shortcut.spawn_local(async move {
+                                let stream = b_for_shortcut.shortcut_events();
+                                futures_lite::pin!(stream);
+                                while let Some(_event) = stream.next().await {
+                                    let popup = {
+                                        let mut p_cell = p_for_shortcut.borrow_mut();
+                                        if p_cell.is_none() && gtk4::is_initialized() {
+                                            let p = PopupController::new(
+                                                &app_for_shortcut,
+                                                &s_for_shortcut,
+                                            );
+                                            if let Some(ref snap) = *snap_for_shortcut.borrow() {
+                                                p.set_snapshot(snap.clone());
+                                            }
+                                            *p_cell = Some(p);
+                                        }
+                                        p_cell.clone()
+                                    };
+                                    if let Some(p) = popup {
+                                        if !p.window().is_visible() {
+                                            p.open(Some(b_for_shortcut.as_ref()), &s_for_shortcut)
+                                                .await;
+                                        }
+                                    }
+                                }
+                            });
+
+                            let b_for_moved = backend.clone();
+                            let s_for_moved = gsettings_for_popup.clone();
+                            let ctx_moved = ctx_for_sub.clone();
+                            ctx_moved.spawn_local(async move {
+                                let stream = b_for_moved.moved_events();
+                                futures_lite::pin!(stream);
+                                while let Some((rel_x, rel_y)) = stream.next().await {
+                                    let _ = s_for_moved.set("window-position", (rel_x, rel_y));
+                                }
+                            });
+                        }
                     }
                     _ => {
                         *active_unique.borrow_mut() = None;
+                        *popup_backend.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
                             worker.detach_reader();
                         }
@@ -335,20 +441,6 @@ impl LinuxxyApp {
     }
 }
 
-fn build_ui(app: &adw::Application) {
-    if let Some(window) = app.active_window() {
-        window.present();
-        return;
-    }
-
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title(POPUP_TITLE)
-        .content(&content)
-        .build();
-    window.update_property(&[gtk::accessible::Property::Label(&gettext(
-        "Clipboard history",
-    ))]);
-    window.present();
+fn build_ui(_app: &adw::Application) {
+    // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
 }

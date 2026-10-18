@@ -1,0 +1,219 @@
+//! Popup settings snapshot and PresentRequest mapping (TASK-2.3.2).
+
+use gtk4::gio;
+use gtk4::gio::prelude::SettingsExt;
+use linuxxy_core::search::SearchMode;
+use linuxxy_desktop::popup::{PopupPosition, PresentRequest};
+
+/// How the search field is displayed in the popup (SCR-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SearchVisibility {
+    #[default]
+    Always,
+    DuringSearch,
+}
+
+/// How matched search terms are highlighted in the row title (SCR-01, DESIGN-COMPONENTS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HighlightMatch {
+    #[default]
+    Bold,
+    Italic,
+    Underline,
+    Color,
+}
+
+/// An immutable snapshot of settings used when opening the popup.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopupSettings {
+    pub show_title: bool,
+    pub show_search: bool,
+    pub search_visibility: SearchVisibility,
+    pub show_footer: bool,
+    pub show_application_icons: bool,
+    pub show_hex_color_swatch: bool,
+    pub highlight_match: HighlightMatch,
+    pub image_max_height: u32,
+    pub search_mode: SearchMode,
+    pub window_size: (i32, i32),
+    pub present_request: PresentRequest,
+}
+
+impl Default for PopupSettings {
+    fn default() -> Self {
+        Self {
+            show_title: true,
+            show_search: true,
+            search_visibility: SearchVisibility::Always,
+            show_footer: true,
+            show_application_icons: true,
+            show_hex_color_swatch: true,
+            highlight_match: HighlightMatch::Bold,
+            image_max_height: 40,
+            search_mode: SearchMode::Exact,
+            window_size: (450, 800),
+            present_request: PresentRequest {
+                position: PopupPosition::Cursor,
+                screen: 0,
+                rel: (0.0, 0.0),
+                anchor: (0, 0),
+            },
+        }
+    }
+}
+
+/// Pure conversion from GSettings values to a [`PresentRequest`] (TASK-2.3.2).
+pub fn build_present_request(
+    position_str: &str,
+    screen_val: i32,
+    rel_pos: (f64, f64),
+    anchor: (i32, i32),
+) -> PresentRequest {
+    let position = match position_str {
+        "panel-icon" => PopupPosition::PanelIcon,
+        "window" => PopupPosition::Window,
+        "center" => PopupPosition::Center,
+        "last-position" => PopupPosition::LastPosition,
+        _ => PopupPosition::Cursor,
+    };
+
+    let screen = if screen_val < 0 { 0 } else { screen_val as u32 };
+
+    let rel = (
+        if rel_pos.0.is_finite() {
+            rel_pos.0.clamp(0.0, 1.0)
+        } else {
+            0.5
+        },
+        if rel_pos.1.is_finite() {
+            rel_pos.1.clamp(0.0, 1.0)
+        } else {
+            0.8
+        },
+    );
+
+    PresentRequest {
+        position,
+        anchor,
+        screen,
+        rel,
+    }
+}
+
+impl PopupSettings {
+    /// Reads current settings from GSettings.
+    pub fn from_settings(settings: &gio::Settings) -> Self {
+        let show_title = settings.boolean("show-title");
+        let show_search = settings.boolean("show-search");
+        let search_vis_str = settings.string("search-visibility");
+        let search_visibility = match search_vis_str.as_str() {
+            "during-search" => SearchVisibility::DuringSearch,
+            _ => SearchVisibility::Always,
+        };
+        let show_footer = settings.boolean("show-footer");
+        let show_application_icons = settings.boolean("show-application-icons");
+        let show_hex_color_swatch = settings.boolean("show-hex-color-swatch");
+
+        let highlight_str = settings.string("highlight-match");
+        let highlight_match = match highlight_str.as_str() {
+            "italic" => HighlightMatch::Italic,
+            "underline" => HighlightMatch::Underline,
+            "color" => HighlightMatch::Color,
+            _ => HighlightMatch::Bold,
+        };
+
+        let raw_max_height = settings.int("image-max-height");
+        let image_max_height = (raw_max_height as u32).clamp(1, 200);
+
+        let search_mode_str = settings.string("search-mode");
+        let search_mode = match search_mode_str.as_str() {
+            "fuzzy" => SearchMode::Fuzzy,
+            "regexp" => SearchMode::Regexp,
+            "mixed" => SearchMode::Mixed,
+            _ => SearchMode::Exact,
+        };
+
+        let size_v = settings.value("window-size");
+        let window_size = size_v
+            .get::<(i32, i32)>()
+            .map(|(w, h)| (w.max(200), h.max(100)))
+            .unwrap_or((450, 800));
+
+        let pos_str = settings.string("popup-position");
+        let screen_val = settings.int("popup-screen");
+        let win_pos_v = settings.value("window-position");
+        let rel_pos = win_pos_v.get::<(f64, f64)>().unwrap_or((0.5, 0.8));
+
+        let present_request = build_present_request(pos_str.as_str(), screen_val, rel_pos, (0, 0));
+
+        Self {
+            show_title,
+            show_search,
+            search_visibility,
+            show_footer,
+            show_application_icons,
+            show_hex_color_swatch,
+            highlight_match,
+            image_max_height,
+            search_mode,
+            window_size,
+            present_request,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_present_request_five_positions() {
+        let req = build_present_request("cursor", 0, (0.5, 0.8), (0, 0));
+        assert_eq!(req.position, PopupPosition::Cursor);
+
+        let req = build_present_request("panel-icon", 0, (0.5, 0.8), (10, 20));
+        assert_eq!(req.position, PopupPosition::PanelIcon);
+        assert_eq!(req.anchor, (10, 20));
+
+        let req = build_present_request("window", 0, (0.5, 0.8), (0, 0));
+        assert_eq!(req.position, PopupPosition::Window);
+
+        let req = build_present_request("center", 1, (0.5, 0.8), (0, 0));
+        assert_eq!(req.position, PopupPosition::Center);
+        assert_eq!(req.screen, 1);
+
+        let req = build_present_request("last-position", 2, (0.2, 0.7), (0, 0));
+        assert_eq!(req.position, PopupPosition::LastPosition);
+        assert_eq!(req.screen, 2);
+        assert_eq!(req.rel, (0.2, 0.7));
+
+        // Invalid falls back to Cursor
+        let req = build_present_request("unknown", 0, (0.5, 0.8), (0, 0));
+        assert_eq!(req.position, PopupPosition::Cursor);
+    }
+
+    #[test]
+    fn test_popup_screen_negative_maps_to_zero() {
+        let req = build_present_request("cursor", -1, (0.5, 0.8), (0, 0));
+        assert_eq!(req.screen, 0);
+
+        let req = build_present_request("cursor", -99, (0.5, 0.8), (0, 0));
+        assert_eq!(req.screen, 0);
+
+        let req = build_present_request("cursor", 3, (0.5, 0.8), (0, 0));
+        assert_eq!(req.screen, 3);
+    }
+
+    #[test]
+    fn test_window_position_passed_through() {
+        let req = build_present_request("last-position", 0, (0.123, 0.456), (0, 0));
+        assert_eq!(req.rel, (0.123, 0.456));
+
+        // Clamping non-finite or out-of-range
+        let req = build_present_request("last-position", 0, (-0.5, 1.5), (0, 0));
+        assert_eq!(req.rel, (0.0, 1.0));
+
+        let req = build_present_request("last-position", 0, (f64::NAN, f64::INFINITY), (0, 0));
+        assert_eq!(req.rel, (0.5, 0.8));
+    }
+}

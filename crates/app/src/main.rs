@@ -2,6 +2,7 @@ mod application;
 mod capture_settings;
 #[cfg(test)]
 mod capture_tests;
+mod popup;
 mod settings;
 #[cfg(test)]
 mod stylesheet_rules;

@@ -8,3 +8,84 @@
 @define-color linuxxy_match_highlight #f6d32d;
 @define-color linuxxy_on_match_highlight #000000;
 @define-color linuxxy_accent_bg @accent_bg_color;
+
+/* Popup window and layout */
+window.popup-window {
+    background-color: @linuxxy_surface;
+    color: @linuxxy_on_surface;
+    border-radius: 12px;
+}
+
+.header-row {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.header-title {
+    color: @linuxxy_on_surface_dim;
+}
+
+.search-field {
+    background-color: alpha(currentColor, 0.1);
+    color: @linuxxy_on_surface;
+    border-radius: 6px;
+    border: none;
+}
+
+.search-field:focus {
+    outline: none;
+}
+
+.header-icon-button {
+    background: none;
+    border: none;
+    color: @linuxxy_on_surface_dim;
+}
+
+.header-icon-button:hover {
+    color: @linuxxy_on_surface;
+}
+
+separator.divider {
+    background-color: alpha(currentColor, 0.15);
+    min-height: 1px;
+}
+
+/* Rows */
+.row-item {
+    min-height: 24px;
+    border-radius: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.row-item.selected {
+    background-color: @linuxxy_selected;
+    color: @linuxxy_on_selected;
+}
+
+.row-item.selected .on-surface-dim {
+    color: @linuxxy_on_selected;
+}
+
+.row-title {
+    color: inherit;
+}
+
+.hint {
+    margin-left: 12px;
+}
+
+.on-surface-dim {
+    color: @linuxxy_on_surface_dim;
+}
+
+.color-swatch {
+    border-radius: 2px;
+    border: 1px solid alpha(currentColor, 0.15);
+    margin-right: 5px;
+}
+
+.disabled {
+    opacity: 0.4;
+}
