@@ -52,20 +52,27 @@ run_case() {
     # $1 app label, $2 expected app_id, $3 combo, $4 expected terminal answer
     local label="$1" expect_app="$2" combo="$3" terminal_expected="$4"
     step "$label — Alt+V, TargetIsTerminal, $combo"
-    echo "  1) Focus $label  2) press Alt+V once  3) come back to this terminal" | tee -a "$LOG"
-    read -r -p "Press Enter after pressing Alt+V: "
-    sleep 1
+    local before
+    before="$(wc -l < "$SIGNALS")"
+    echo "  1) Focus $label  2) press Alt+V once  3) do NOT come back here — the script continues by itself" | tee -a "$LOG"
+    echo "  waiting for the shortcut (up to 2 min)..." | tee -a "$LOG"
+    for _ in $(seq 1 480); do
+        [[ "$(wc -l < "$SIGNALS")" -gt "$before" ]] && break
+        sleep 0.25
+    done
 
     local line token app
     line="$(grep ShortcutActivated "$SIGNALS" | tail -n1 || true)"
-    [[ -n "$line" ]] || fail "$label: no ShortcutActivated observed"
+    [[ -n "$line" && "$(wc -l < "$SIGNALS")" -gt "$before" ]] || \
+        fail "$label: no ShortcutActivated observed — focus $label and press Alt+V once"
     token="$(jq -r .token <<<"$line")"
     app="$(jq -r .appId <<<"$line")"
     [[ "$token" != "0" ]] || fail "$label: token 0 — was a window focused at the press?"
     [[ "$app" == "$expect_app" ]] || fail "$label: app_id=$app, expected $expect_app"
     echo "  signal: $line" | tee -a "$LOG"
 
-    # The answer is only meaningful while the token's window still has focus (API-CONTRACT).
+    # The answer is only meaningful while the token's window still has focus — the user is still
+    # in the app, so ask now, before any window of ours takes focus.
     local terminal_out
     terminal_out="$(gjs -m "$CLIENT_JS" terminal "$token" --stay-ms=100 2>&1)"
     echo "  $terminal_out" | tee -a "$LOG"

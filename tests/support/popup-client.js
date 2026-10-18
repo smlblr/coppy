@@ -161,6 +161,7 @@ function main() {
 
                 // The live smoke's canary: own the clipboard while this window has focus, then ask
                 // the extension to re-activate the paste target (the token's window) and paste.
+                // GTK4 has no Gtk.Clipboard — the clipboard is GDK's (GdkClipboard).
                 const text = positional[2] ?? '';
                 const window = new Gtk.Window({
                     title: 'linuxxy-smoke',
@@ -169,10 +170,20 @@ function main() {
                 });
                 app.add_window(window);
                 window.present();
+                // Never let a live run hang: if anything below wedges, the client still exits.
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 15000, () => {
+                    print('ERROR canary-paste did not finish within 15 s');
+                    app.quit();
+                    return GLib.SOURCE_REMOVE;
+                });
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
-                    const clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD);
-                    clipboard.set_text(text, -1);
-                    print(`canary=${text}`);
+                    try {
+                        const clipboard = Gdk.Display.get_default().get_clipboard();
+                        clipboard.set_content(Gdk.ContentProvider.new_for_value(text));
+                        print(`canary=${text}`);
+                    } catch (error) {
+                        print(`ERROR canary: ${error.message}`);
+                    }
                     callBridge('ReturnFocusAndPaste', request, new GLib.VariantType('(s)'), printResult);
                     return GLib.SOURCE_REMOVE;
                 });
