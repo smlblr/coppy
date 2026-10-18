@@ -926,6 +926,7 @@ dependencies = [
  "async-io",
  "futures-lite",
  "linuxxy-core",
+ "linuxxy-desktop",
  "rustix",
  "tempfile",
  "tracing",

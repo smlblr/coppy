@@ -133,10 +133,14 @@ pub struct EventSender {
 
 impl EventSender {
     pub fn set_history_settings(&self, settings: HistorySettings) {
-        *self
+        let mut guard = self
             .history_settings
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(settings.clone());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if guard.as_ref() == Some(&settings) {
+            return;
+        }
+        *guard = Some(settings.clone());
         let _ = self
             .tx
             .send_blocking(WorkerRequest::SetHistorySettings(settings));
@@ -190,6 +194,7 @@ pub enum ReaderRequest {
         mime_type: String,
         reply: Sender<Result<Vec<u8>, StoreError>>,
     },
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     ExecuteForTest {
         sql: String,
@@ -280,6 +285,7 @@ impl StoreReaderHandle {
         reply_rx.recv_blocking().map_err(|_| channel_closed())?
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn execute_for_test(&self, sql: &str) -> Result<usize, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
@@ -687,11 +693,8 @@ pub fn start_store_worker(
 
             while let Ok(req) = reader_rx.recv_blocking() {
                 if store.is_none() {
-                    match Store::open_in_shared(&reader_dir) {
+                    match Store::open_reader(&reader_dir) {
                         Ok(s) => {
-                            if let Err(e) = s.connection().pragma_update(None, "query_only", true) {
-                                tracing::warn!(kind = %e, "failed to set query_only on reader");
-                            }
                             store = Some(s);
                         }
                         Err(e) => {
@@ -702,6 +705,7 @@ pub fn start_store_worker(
                                 ReaderRequest::ReadContent { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
+                                #[cfg(any(test, feature = "test-support"))]
                                 ReaderRequest::ExecuteForTest { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
@@ -728,6 +732,7 @@ pub fn start_store_worker(
                         ReaderRequest::ReadContent { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
+                        #[cfg(any(test, feature = "test-support"))]
                         ReaderRequest::ExecuteForTest { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
@@ -751,6 +756,7 @@ pub fn start_store_worker(
                         let result = s.read_content(id, &mime_type);
                         let _ = reply.send_blocking(result);
                     }
+                    #[cfg(any(test, feature = "test-support"))]
                     ReaderRequest::ExecuteForTest { sql, reply } => {
                         let result = s.connection().execute(&sql, []).map_err(StoreError::Sqlite);
                         let _ = reply.send_blocking(result);
@@ -888,23 +894,27 @@ pub fn start_store_worker(
                             _ => false,
                         };
 
-                        let _ = reply.send_blocking(res);
                         if mutated {
                             publish_snapshot(h, &mut generation, &worker_snapshot_tx);
                         }
+                        let _ = reply.send_blocking(res);
                     }
                     WorkerRequest::SetHistorySettings(new_settings) => {
-                        current_settings = new_settings;
-                        if let Some(h) = history.as_mut() {
-                            h.set_settings(current_settings.clone());
-                            publish_snapshot(h, &mut generation, &worker_snapshot_tx);
+                        if current_settings != new_settings {
+                            current_settings = new_settings;
+                            if let Some(h) = history.as_mut() {
+                                h.set_settings(current_settings.clone());
+                                publish_snapshot(h, &mut generation, &worker_snapshot_tx);
+                            }
                         }
                     }
                     WorkerRequest::SetPinAlphabet(new_alphabet) => {
-                        alphabet = new_alphabet.clone();
-                        if let Some(h) = history.as_mut() {
-                            h.set_pin_alphabet(new_alphabet);
-                            publish_snapshot(h, &mut generation, &worker_snapshot_tx);
+                        if alphabet != new_alphabet {
+                            alphabet = new_alphabet.clone();
+                            if let Some(h) = history.as_mut() {
+                                h.set_pin_alphabet(new_alphabet);
+                                publish_snapshot(h, &mut generation, &worker_snapshot_tx);
+                            }
                         }
                     }
                     WorkerRequest::AttachReader(factory) => {

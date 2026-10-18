@@ -131,6 +131,7 @@ impl LinuxxyApp {
             let popup_ctrl_for_toggle = popup_controller.clone();
             let backend_cell_for_toggle = popup_backend.clone();
             let gsettings_for_toggle = settings_reader.settings().clone();
+            let snap_cell_for_toggle = latest_snapshot.clone();
             let ctx = glib::MainContext::ref_thread_default();
             ctx.spawn_local(async move {
                 while let Ok(()) = toggle_rx.recv().await {
@@ -140,6 +141,9 @@ impl LinuxxyApp {
                         if is_visible {
                             p.hide();
                         } else {
+                            if let Some(ref snap) = *snap_cell_for_toggle.borrow() {
+                                p.set_snapshot(snap.clone());
+                            }
                             let backend_opt = backend_cell_for_toggle.borrow().clone();
                             let gnome_ref: Option<&GnomePopup> = backend_opt.as_deref();
                             p.open(gnome_ref, &gsettings_for_toggle).await;
@@ -183,9 +187,14 @@ impl LinuxxyApp {
                     let popup_ctrl_for_snap = popup_controller.clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
                     ctx_snap.spawn_local(async move {
-                        while let Ok(snap) = snap_rx.recv().await {
+                        while let Ok(mut snap) = snap_rx.recv().await {
+                            while let Ok(newer) = snap_rx.try_recv() {
+                                snap = newer;
+                            }
                             if let Some(ref p) = *popup_ctrl_for_snap.borrow() {
-                                p.set_snapshot(snap.clone());
+                                if p.window().is_visible() {
+                                    p.set_snapshot(snap.clone());
+                                }
                             }
                             *snap_cell.borrow_mut() = Some(snap);
                         }
@@ -453,6 +462,9 @@ impl LinuxxyApp {
                                         if p.window().is_visible() {
                                             p.on_shortcut_activated();
                                         } else {
+                                            if let Some(ref snap) = *snap_for_shortcut.borrow() {
+                                                p.set_snapshot(snap.clone());
+                                            }
                                             p.open_with_target(
                                                 Some(BackendInvoker::from_gnome(
                                                     (*b_for_shortcut).clone(),

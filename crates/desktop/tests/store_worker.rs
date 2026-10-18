@@ -332,12 +332,14 @@ fn test_3d_snapshots() {
     let mut init_settings = history_settings();
     init_settings.pin_to = PinTo::Top;
 
-    let (worker, rx) = create_worker(temp_dir.path(), init_settings);
+    let (worker, rx) = create_worker(temp_dir.path(), init_settings.clone());
 
-    // Initial snapshot
+    // Initial snapshot: rows must equal History::summaries() of the fixture (TASK-2.3.1-R1 criterion 4)
     let snap1 = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
     assert_eq!(snap1.generation, 1);
-    assert_eq!(snap1.rows.len(), 2);
+    let fixture_history =
+        History::open(temp_dir.path(), SystemClock, init_settings).expect("open history");
+    assert_eq!(snap1.rows, fixture_history.summaries().expect("summaries"));
 
     // Pin id1
     let pin_res = worker.pin_blocking(id1).expect("pin id1");
@@ -387,6 +389,20 @@ fn test_3d_snapshots() {
     assert!(
         rx.snapshot_rx.try_recv().is_err(),
         "NotFound must publish no snapshot"
+    );
+
+    // Followed by a mutating command: next snapshot has generation exactly one higher (generation 5)
+    // and only yields that command's snapshot, not an extra one
+    let unpin_res = worker.unpin_blocking(id1).expect("unpin id1");
+    assert!(unpin_res);
+    let snap5 = rx
+        .snapshot_rx
+        .recv_blocking()
+        .expect("snapshot after unpin");
+    assert_eq!(snap5.generation, 5);
+    assert!(
+        rx.snapshot_rx.try_recv().is_err(),
+        "must yield only that command's snapshot, not an extra one"
     );
 
     worker.stop_and_join();
@@ -559,9 +575,9 @@ fn test_3g_reader_no_sweep_and_no_writes() {
 fn test_3h_checkpoint_retry_after_reader_finished() {
     let temp_dir = TempDir::new().expect("temp dir");
     let canary = "CANARY_SECRET_STRING_TO_BE_CLEARED";
-    let _id = add_fixture_item(temp_dir.path(), canary);
 
-    let (worker, _) = create_worker(temp_dir.path(), history_settings());
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    let _ = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
 
     // Open separate connection holding open read transaction
     let store_shared = Store::open_in_shared(temp_dir.path()).expect("open shared store");
@@ -569,6 +585,34 @@ fn test_3h_checkpoint_retry_after_reader_finished() {
         .connection()
         .execute_batch("BEGIN; SELECT count(*) FROM items;")
         .expect("begin read transaction");
+
+    // While reader holds read transaction, capture an item with the canary via the worker.
+    // This writes the canary into the WAL file while WAL checkpoint is blocked by the reader.
+    let mock_reader = MockReader::new();
+    let event = make_text_event(1, canary, &mock_reader);
+    worker.attach_reader(Box::new(mock_reader));
+    worker
+        .send_blocking(event, default_settings())
+        .expect("capture canary item");
+    let _ = rx.capture_rx.recv_blocking().expect("capture outcome");
+    let _ = rx
+        .snapshot_rx
+        .recv_blocking()
+        .expect("snapshot after capture");
+
+    // Verify WAL file exists and contains the canary bytes
+    let wal_path = temp_dir.path().join("history.sqlite3-wal");
+    assert!(
+        wal_path.exists(),
+        "WAL file must exist after capture while reader transaction is open"
+    );
+    let wal_bytes_before = fs::read(&wal_path).expect("read wal");
+    assert!(
+        wal_bytes_before
+            .windows(canary.len())
+            .any(|w| w == canary.as_bytes()),
+        "WAL must contain canary before clear_all"
+    );
 
     let start = Instant::now();
     let clear_res = worker.clear_all_blocking().expect("clear all");
@@ -593,7 +637,6 @@ fn test_3h_checkpoint_retry_after_reader_finished() {
     worker.notify_reader_finished();
 
     // Check WAL file shrinks to 0 bytes and canary is absent
-    let wal_path = temp_dir.path().join("history.sqlite3-wal");
     let retry_start = Instant::now();
     let mut wal_cleaned = false;
 
@@ -666,12 +709,62 @@ fn test_3i_unreadable_data_dir_recovers_without_worker_exit() {
 
 /// Criterion 4:
 /// A debug-build unit test calls the command executor from a thread not named `linuxxy-store`
-/// and panics (#[should_panic]).
+/// and panics (#[should_panic]). Skipped in release builds (#[cfg(debug_assertions)]).
 #[test]
+#[cfg(debug_assertions)]
 #[should_panic(expected = "Store commands must only execute on the linuxxy-store thread")]
 fn test_criterion_4_execute_command_panics_on_wrong_thread() {
     let temp_dir = TempDir::new().expect("temp dir");
     let mut history =
         History::open(temp_dir.path(), SystemClock, history_settings()).expect("open history");
     let _ = execute_command(&mut history, StoreCommand::Pin(1), &[]);
+}
+
+/// Criterion 2:
+/// Reproduces the E1 slowdown mechanism: redundant set_history_settings calls do not trigger duplicate
+/// snapshot publications, and sequential captures with redundant settings updates do not blow up generation.
+#[test]
+fn test_e1_regression_redundant_settings_do_not_republish_snapshots() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let init_settings = history_settings();
+    let (worker, rx) = create_worker(temp_dir.path(), init_settings.clone());
+    let snap1 = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
+    assert_eq!(snap1.generation, 1);
+
+    // Call set_history_settings with unchanged settings multiple times
+    for _ in 0..5 {
+        worker.set_history_settings(init_settings.clone());
+    }
+
+    // No extra snapshots should be published because settings did not change!
+    thread::sleep(Duration::from_millis(50));
+    assert!(
+        rx.snapshot_rx.try_recv().is_err(),
+        "redundant set_history_settings must not publish snapshots (E1 regression)"
+    );
+
+    // Sequential captures while redundantly calling set_history_settings before each
+    for i in 1..=10 {
+        worker.set_history_settings(init_settings.clone());
+        let text = format!("item-{i}");
+        let (event_reader, event) = {
+            let r = MockReader::new();
+            let ev = make_text_event(i as u64, &text, &r);
+            (r, ev)
+        };
+        worker.attach_reader(Box::new(event_reader));
+        worker
+            .send_blocking(event, default_settings())
+            .expect("send capture");
+
+        let (outcome, _) = rx.capture_rx.recv_blocking().expect("capture rx");
+        assert!(matches!(outcome, CaptureOutcome::Stored { .. }));
+
+        let snap = rx.snapshot_rx.recv_blocking().expect("snapshot rx");
+        // Generation must be exactly 1 + i, not 1 + 2*i
+        assert_eq!(snap.generation, 1 + i as u64);
+        assert!(rx.snapshot_rx.try_recv().is_err());
+    }
+
+    worker.stop_and_join();
 }

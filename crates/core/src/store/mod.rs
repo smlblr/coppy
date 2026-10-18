@@ -16,7 +16,7 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 use crate::clock::Clock;
 
@@ -104,6 +104,23 @@ impl Store {
     /// connection is never deleted.
     pub fn open_in_shared(dir: &Path) -> Result<Self, StoreError> {
         Self::open_in_internal(dir, false)
+    }
+
+    /// Opens the store strictly read-only for secondary readers (TASK-2.3.1-R1).
+    /// Does not sweep orphans, does not run migrations, and does not chmod.
+    pub fn open_reader(dir: &Path) -> Result<Self, StoreError> {
+        let db_path = dir.join(DB_FILENAME);
+        let connection = Connection::open_with_flags(
+            &db_path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(|error| corrupt_or(&db_path, error))?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.pragma_update(None, "query_only", true)?;
+        Ok(Self {
+            connection,
+            dir: dir.to_path_buf(),
+        })
     }
 
     fn open_in_internal(dir: &Path, sweep_orphans: bool) -> Result<Self, StoreError> {

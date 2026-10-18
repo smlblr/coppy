@@ -370,4 +370,29 @@ fn load_item_matches_load_items_and_handles_unknown_id() {
     let all_with_values = store.load_items(true).unwrap();
     assert_eq!(all_with_values.len(), 1);
     assert_eq!(item_with_values, all_with_values[0]);
+
+    // Test load_item with two items, loading the second (TASK-2.3.1-R1 criterion 5)
+    let second_payload = b"second item payload".to_vec();
+    let id2 = store
+        .insert_item(&item(vec![content("text/plain", second_payload.clone())]))
+        .unwrap();
+
+    let all_two_no_values = store.load_items(false).unwrap();
+    assert_eq!(all_two_no_values.len(), 2);
+    let item2_no_values = store.load_item(id2, false).unwrap().expect("item2 exists");
+    let expected2_no_values = all_two_no_values.into_iter().find(|i| i.id == id2).unwrap();
+    assert_eq!(item2_no_values, expected2_no_values);
+
+    let all_two_with_values = store.load_items(true).unwrap();
+    assert_eq!(all_two_with_values.len(), 2);
+    let item2_with_values = store.load_item(id2, true).unwrap().expect("item2 exists");
+    let expected2_with_values = all_two_with_values
+        .into_iter()
+        .find(|i| i.id == id2)
+        .unwrap();
+    assert_eq!(item2_with_values, expected2_with_values);
+    assert_eq!(
+        item2_with_values.contents[0].value.as_deref(),
+        Some(second_payload.as_slice())
+    );
 }
