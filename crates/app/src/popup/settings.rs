@@ -1,4 +1,4 @@
-//! Popup settings snapshot and PresentRequest mapping (TASK-2.3.2).
+use std::collections::HashMap;
 
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
@@ -37,6 +37,9 @@ pub struct PopupSettings {
     pub search_mode: SearchMode,
     pub window_size: (i32, i32),
     pub present_request: PresentRequest,
+    pub paste_by_default: bool,
+    pub remove_formatting_by_default: bool,
+    pub paste_key_overrides: HashMap<String, String>,
 }
 
 impl Default for PopupSettings {
@@ -58,6 +61,9 @@ impl Default for PopupSettings {
                 rel: (0.0, 0.0),
                 anchor: (0, 0),
             },
+            paste_by_default: false,
+            remove_formatting_by_default: false,
+            paste_key_overrides: HashMap::new(),
         }
     }
 }
@@ -146,6 +152,25 @@ impl PopupSettings {
 
         let present_request = build_present_request(pos_str.as_str(), screen_val, rel_pos, (0, 0));
 
+        let paste_by_default = settings.boolean("paste-by-default");
+        let remove_formatting_by_default = settings.boolean("remove-formatting-by-default");
+        let paste_key_overrides = {
+            let mut map = HashMap::new();
+            let val = settings.value("paste-key-overrides");
+            for i in 0..val.n_children() {
+                let entry = val.child_value(i);
+                if entry.n_children() >= 2 {
+                    if let (Some(k), Some(v)) = (
+                        entry.child_value(0).get::<String>(),
+                        entry.child_value(1).get::<String>(),
+                    ) {
+                        map.insert(k, v);
+                    }
+                }
+            }
+            map
+        };
+
         Self {
             show_title,
             show_search,
@@ -158,6 +183,9 @@ impl PopupSettings {
             search_mode,
             window_size,
             present_request,
+            paste_by_default,
+            remove_formatting_by_default,
+            paste_key_overrides,
         }
     }
 }

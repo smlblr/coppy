@@ -20,7 +20,7 @@ use tracing::{info, warn};
 use zbus::names::UniqueName;
 
 use crate::capture_settings::CaptureSettingsReader;
-use crate::popup::PopupController;
+use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
 
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
@@ -80,16 +80,17 @@ pub struct LinuxxyApp {
 }
 
 impl LinuxxyApp {
-    pub fn new(bus: zbus::Connection) -> Self {
+    pub fn new(bus: zbus::Connection, toggle_rx: Option<async_channel::Receiver<()>>) -> Self {
         let gsettings = settings::settings();
         let settings_reader = Rc::new(CaptureSettingsReader::new(gsettings));
-        Self::new_with_config(bus, Store::data_dir(), settings_reader)
+        Self::new_with_config(bus, Store::data_dir(), settings_reader, toggle_rx)
     }
 
     pub fn new_with_config(
         bus: zbus::Connection,
         data_dir: Option<PathBuf>,
         settings_reader: Rc<CaptureSettingsReader>,
+        toggle_rx: Option<async_channel::Receiver<()>>,
     ) -> Self {
         // NON_UNIQUE so GApplication does not claim io.github.smlblr.Linuxxy and collide with zbus (PHASE-0.2-PLAN §4).
         let app = adw::Application::builder()
@@ -98,6 +99,15 @@ impl LinuxxyApp {
             .build();
 
         app.connect_activate(build_ui);
+
+        // App actions (§5.10 footer Quit)
+        let quit_action = gio::SimpleAction::new("quit", None);
+        let app_for_quit = app.clone();
+        quit_action.connect_activate(move |_, _| {
+            app_for_quit.quit();
+        });
+        app.add_action(&quit_action);
+
         // Keep the application alive without an open window (TASK-2.3.2; §5.12)
         let hold_guard = app.hold();
 
@@ -112,19 +122,47 @@ impl LinuxxyApp {
         let popup_backend = Rc::new(RefCell::new(None));
 
         let data_dir_resolved = data_dir.clone().or_else(Store::data_dir);
-        let active_worker = Rc::new(RefCell::new(None));
+        let active_worker: Rc<RefCell<Option<StoreWorkerHandle>>> = Rc::new(RefCell::new(None));
         let latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>> = Rc::new(RefCell::new(None));
         let capture_paused = Rc::new(RefCell::new(None));
+
+        // Wire D-Bus App1.TogglePopup channel
+        if let Some(toggle_rx) = toggle_rx {
+            let popup_ctrl_for_toggle = popup_controller.clone();
+            let backend_cell_for_toggle = popup_backend.clone();
+            let gsettings_for_toggle = settings_reader.settings().clone();
+            let ctx = glib::MainContext::ref_thread_default();
+            ctx.spawn_local(async move {
+                while let Ok(()) = toggle_rx.recv().await {
+                    let popup = popup_ctrl_for_toggle.borrow().clone();
+                    if let Some(p) = popup {
+                        let is_visible = p.window().is_visible();
+                        if is_visible {
+                            p.hide();
+                        } else {
+                            let backend_opt = backend_cell_for_toggle.borrow().clone();
+                            let gnome_ref: Option<&GnomePopup> = backend_opt.as_deref();
+                            p.open(gnome_ref, &gsettings_for_toggle).await;
+                        }
+                    }
+                }
+            });
+        }
 
         let app_for_startup = app.clone();
         let popup_ctrl_for_startup = popup_controller.clone();
         let gsettings_for_startup = settings_reader.settings().clone();
         let snap_cell_for_startup = latest_snapshot.clone();
+        let worker_cell_for_startup = active_worker.clone();
         app.connect_startup(move |_| {
             if popup_ctrl_for_startup.borrow().is_none() && gtk4::is_initialized() {
                 let p = PopupController::new(&app_for_startup, &gsettings_for_startup);
                 if let Some(ref snap) = *snap_cell_for_startup.borrow() {
                     p.set_snapshot(snap.clone());
+                }
+                if let Some(ref w) = *worker_cell_for_startup.borrow() {
+                    p.set_worker(w.clone());
+                    p.set_reader(w.reader().clone());
                 }
                 *popup_ctrl_for_startup.borrow_mut() = Some(p);
             }
@@ -135,6 +173,11 @@ impl LinuxxyApp {
             match start_store_worker(dir, history_settings) {
                 Ok((worker, receivers)) => {
                     worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
+                    *active_worker.borrow_mut() = Some(worker.clone());
+                    if let Some(ref p) = *popup_controller.borrow() {
+                        p.set_worker(worker.clone());
+                        p.set_reader(worker.reader().clone());
+                    }
                     let snap_rx = receivers.snapshot_rx;
                     let snap_cell = latest_snapshot.clone();
                     let popup_ctrl_for_snap = popup_controller.clone();
@@ -355,6 +398,7 @@ impl LinuxxyApp {
                                     // An empty offer is an owner clearing the clipboard (its app
                                     // quit); it must not use up "ignore next copy" (M1 milestone review).
                                     if !should_forward(&event) {
+                                        info!("event skipped by should_forward");
                                         continue;
                                     }
                                     event_tx.set_history_settings(
@@ -362,10 +406,12 @@ impl LinuxxyApp {
                                     );
                                     let settings =
                                         reader_for_events.snapshot_and_consume_ignore_next();
-                                    if event_tx.send(event, settings).await.is_err() {
+                                    if let Err(e) = event_tx.send(event, settings).await {
+                                        warn!("event_tx send failed: {e:?}");
                                         break;
                                     }
                                 }
+                                info!("selection changed stream ended");
                             });
                         }
 
@@ -379,11 +425,12 @@ impl LinuxxyApp {
                             let s_for_shortcut = gsettings_for_popup.clone();
                             let app_for_shortcut = app_for_tracking.clone();
                             let snap_for_shortcut = snap_for_tracking.clone();
+                            let worker_for_shortcut = active_worker.clone();
                             let ctx_shortcut = ctx_for_sub.clone();
                             ctx_shortcut.spawn_local(async move {
                                 let stream = b_for_shortcut.shortcut_events();
                                 futures_lite::pin!(stream);
-                                while let Some(_event) = stream.next().await {
+                                while let Some(event) = stream.next().await {
                                     let popup = {
                                         let mut p_cell = p_for_shortcut.borrow_mut();
                                         if p_cell.is_none() && gtk4::is_initialized() {
@@ -394,14 +441,27 @@ impl LinuxxyApp {
                                             if let Some(ref snap) = *snap_for_shortcut.borrow() {
                                                 p.set_snapshot(snap.clone());
                                             }
+                                            if let Some(ref w) = *worker_for_shortcut.borrow() {
+                                                p.set_worker(w.clone());
+                                                p.set_reader(w.reader().clone());
+                                            }
                                             *p_cell = Some(p);
                                         }
                                         p_cell.clone()
                                     };
                                     if let Some(p) = popup {
-                                        if !p.window().is_visible() {
-                                            p.open(Some(b_for_shortcut.as_ref()), &s_for_shortcut)
-                                                .await;
+                                        if p.window().is_visible() {
+                                            p.on_shortcut_activated();
+                                        } else {
+                                            p.open_with_target(
+                                                Some(BackendInvoker::from_gnome(
+                                                    (*b_for_shortcut).clone(),
+                                                )),
+                                                event.target,
+                                                false,
+                                                &s_for_shortcut,
+                                            )
+                                            .await;
                                         }
                                     }
                                 }

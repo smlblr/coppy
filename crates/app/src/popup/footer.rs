@@ -183,6 +183,44 @@ impl FooterWidget {
         Self { container, items }
     }
 
+    pub fn setup_events(
+        &self,
+        on_click: std::rc::Rc<dyn Fn(FooterItemId, linuxxy_core::select::Modifiers)>,
+        on_hover: std::rc::Rc<dyn Fn(usize)>,
+    ) {
+        for (idx, item) in self.items.iter().enumerate() {
+            let id = item.id;
+            let click = gtk4::GestureClick::builder().button(1).build();
+            let on_c = on_click.clone();
+            click.connect_pressed(move |gesture, _n_press, _x, _y| {
+                let clean_mods = gesture
+                    .current_event()
+                    .map(|e| e.modifier_state())
+                    .unwrap_or_else(gdk::ModifierType::empty)
+                    & (gdk::ModifierType::CONTROL_MASK
+                        | gdk::ModifierType::ALT_MASK
+                        | gdk::ModifierType::SHIFT_MASK);
+                let ctrl = clean_mods.contains(gdk::ModifierType::CONTROL_MASK);
+                let alt = clean_mods.contains(gdk::ModifierType::ALT_MASK);
+                let shift = clean_mods.contains(gdk::ModifierType::SHIFT_MASK);
+                on_c(id, linuxxy_core::select::Modifiers { ctrl, alt, shift });
+            });
+            item.container.add_controller(click);
+
+            let motion = gtk4::EventControllerMotion::new();
+            let on_h = on_hover.clone();
+            let last_pos = std::rc::Rc::new(std::cell::Cell::new((-1.0, -1.0)));
+            motion.connect_motion(move |_, x, y| {
+                let (lx, ly) = last_pos.get();
+                if (x - lx).abs() > 0.5 || (y - ly).abs() > 0.5 {
+                    last_pos.set((x, y));
+                    on_h(idx);
+                }
+            });
+            item.container.add_controller(motion);
+        }
+    }
+
     #[allow(dead_code)]
     pub fn update_shift_state(&mut self, shift_held: bool) {
         if let Some(item) = self.items.get_mut(0) {

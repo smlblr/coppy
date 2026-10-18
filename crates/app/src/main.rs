@@ -36,13 +36,17 @@ pub fn startup_outcome<T>(result: zbus::Result<T>) -> StartupOutcome<T> {
     }
 }
 
-async fn start_bus() -> StartupOutcome<zbus::Connection> {
+async fn start_bus() -> StartupOutcome<(zbus::Connection, async_channel::Receiver<()>)> {
     let connection = match zbus::Connection::session().await {
         Ok(connection) => connection,
         Err(err) => return StartupOutcome::BusError(err.to_string()),
     };
-    match startup_outcome(linuxxy_core::app1::serve(&connection).await) {
-        StartupOutcome::Run(()) => StartupOutcome::Run(connection),
+    let (toggle_tx, toggle_rx) = async_channel::bounded(1);
+    let on_toggle = move || {
+        let _ = toggle_tx.send_blocking(());
+    };
+    match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle).await) {
+        StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx)),
         StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
         // A taken name means "already running" only when the owner speaks App1. A squatter that
         // owns the name without serving App1 must fail visibly, not exit 0 as the second instance
@@ -55,6 +59,26 @@ async fn start_bus() -> StartupOutcome<zbus::Connection> {
             }
         }
     }
+}
+
+/// Call `App1.TogglePopup` bounded by 2 seconds (§5.10 / TASK-2.3.3 Criterion 5).
+async fn call_toggle_popup(connection: &zbus::Connection) {
+    let call = connection.call_method(
+        Some(linuxxy_core::app1::BUS_NAME),
+        linuxxy_core::app1::OBJECT_PATH,
+        Some(linuxxy_core::app1::INTERFACE),
+        "TogglePopup",
+        &(),
+    );
+    let _ = future::or(
+        async {
+            let _ = call.await;
+        },
+        async {
+            glib::timeout_future(Duration::from_secs(2)).await;
+        },
+    )
+    .await;
 }
 
 /// Read `App1.Version` from the current owner of the app's bus name through
@@ -118,9 +142,14 @@ fn main() -> ExitCode {
     init_gettext();
     init_logging();
 
-    let connection = match glib::MainContext::default().block_on(start_bus()) {
-        StartupOutcome::Run(connection) => connection,
+    let (connection, toggle_rx) = match glib::MainContext::default().block_on(start_bus()) {
+        StartupOutcome::Run((connection, toggle_rx)) => (connection, Some(toggle_rx)),
         StartupOutcome::AlreadyRunning(msg) => {
+            if let Ok(connection) =
+                glib::MainContext::default().block_on(zbus::Connection::session())
+            {
+                glib::MainContext::default().block_on(call_toggle_popup(&connection));
+            }
             eprintln!("{msg}");
             return ExitCode::SUCCESS;
         }
@@ -139,7 +168,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let app = LinuxxyApp::new(connection);
+    let app = LinuxxyApp::new(connection, toggle_rx);
     app.start_bridge_tracking();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS

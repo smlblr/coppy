@@ -146,13 +146,30 @@ impl RowObject {
         self.imp().data.borrow().is_selected
     }
 
+    pub fn pin_char(&self) -> Option<char> {
+        self.imp().data.borrow().pin_char
+    }
+
     pub fn set_key_hint_digit(&self, digit: Option<char>) {
         self.imp().data.borrow_mut().key_hint_digit = digit;
+    }
+
+    pub fn key_hint_digit(&self) -> Option<char> {
+        self.imp().data.borrow().key_hint_digit
     }
 
     pub fn set_ranges(&self, ranges: Vec<Range<usize>>) {
         self.imp().data.borrow_mut().ranges = ranges;
     }
+}
+
+pub type RowClickCallback = std::rc::Rc<dyn Fn(&RowObject, linuxxy_core::select::Modifiers)>;
+pub type RowHoverCallback = std::rc::Rc<dyn Fn(&RowObject)>;
+
+#[derive(Clone)]
+pub struct RowCallbacks {
+    pub on_click: RowClickCallback,
+    pub on_hover: RowHoverCallback,
 }
 
 /// Creates a shared `GtkSignalListItemFactory` for both pins and history rows.
@@ -161,6 +178,7 @@ pub fn create_row_factory(
     match_color: Option<RGBA>,
     on_match_color: Option<RGBA>,
     show_app_icons: bool,
+    callbacks: Option<RowCallbacks>,
 ) -> gtk4::SignalListItemFactory {
     let factory = gtk4::SignalListItemFactory::new();
 
@@ -218,6 +236,49 @@ pub fn create_row_factory(
         hint_box.append(&hint_mod);
         hint_box.append(&hint_key);
         container.append(&hint_box);
+
+        if let Some(ref cb) = callbacks {
+            let click = gtk4::GestureClick::builder().button(1).build();
+            let cb_click = cb.on_click.clone();
+            let item_weak = list_item.downgrade();
+            click.connect_pressed(move |gesture, _n, _x, _y| {
+                let Some(item_obj) = item_weak.upgrade() else {
+                    return;
+                };
+                let Some(row) = item_obj.item().and_downcast::<RowObject>() else {
+                    return;
+                };
+                let clean_mods = gesture
+                    .current_event()
+                    .map(|e| e.modifier_state())
+                    .unwrap_or_else(gtk4::gdk::ModifierType::empty)
+                    & (gtk4::gdk::ModifierType::CONTROL_MASK
+                        | gtk4::gdk::ModifierType::ALT_MASK
+                        | gtk4::gdk::ModifierType::SHIFT_MASK);
+                let ctrl = clean_mods.contains(gtk4::gdk::ModifierType::CONTROL_MASK);
+                let alt = clean_mods.contains(gtk4::gdk::ModifierType::ALT_MASK);
+                let shift = clean_mods.contains(gtk4::gdk::ModifierType::SHIFT_MASK);
+                cb_click(&row, linuxxy_core::select::Modifiers { ctrl, alt, shift });
+            });
+            container.add_controller(click);
+
+            let motion = gtk4::EventControllerMotion::new();
+            let cb_hover = cb.on_hover.clone();
+            let item_weak2 = list_item.downgrade();
+            let last_pos = std::rc::Rc::new(std::cell::Cell::new((-1.0, -1.0)));
+            motion.connect_motion(move |_, x, y| {
+                let (lx, ly) = last_pos.get();
+                if (x - lx).abs() > 0.5 || (y - ly).abs() > 0.5 {
+                    last_pos.set((x, y));
+                    if let Some(item_obj) = item_weak2.upgrade() {
+                        if let Some(row) = item_obj.item().and_downcast::<RowObject>() {
+                            cb_hover(&row);
+                        }
+                    }
+                }
+            });
+            container.add_controller(motion);
+        }
 
         list_item.set_child(Some(&container));
     });

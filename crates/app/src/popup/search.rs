@@ -157,6 +157,26 @@ impl SearchController {
         None
     }
 
+    /// Takes any pending search job without blocking, for D19 flush.
+    pub fn take_pending(
+        &mut self,
+    ) -> Option<(SearchJob, Sender<SearchJob>, Receiver<SearchResults>)> {
+        if let Some(source) = self.pending_source.take() {
+            source.destroy();
+        }
+        let (query, mode, snapshot) = self.pending_query.take()?;
+        let generation = self.latest_dispatched;
+        let (tx, rx) = async_channel::bounded(1);
+        let job = SearchJob {
+            generation,
+            query,
+            mode,
+            snapshot,
+            reply: tx,
+        };
+        Some((job, self.job_tx.clone(), rx))
+    }
+
     /// D19 flush: immediately dispatches any pending search and returns the results.
     #[allow(dead_code)]
     pub async fn flush(&mut self) -> Option<SearchResults> {

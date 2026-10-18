@@ -299,22 +299,32 @@ pub struct StoreWorkerReceivers {
     pub capture_rx: Receiver<(CaptureOutcome, Option<SettingsEffect>)>,
 }
 
-/// Handle to the running store worker thread.
-#[derive(Clone)]
-pub struct StoreWorkerHandle {
+struct StoreWorkerInner {
     tx: Sender<WorkerRequest>,
     event_sender: EventSender,
     reader: StoreReaderHandle,
-    join_handle: Arc<Mutex<Option<std::thread::JoinHandle<()>>>>,
+    join_handle: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
+
+impl Drop for StoreWorkerInner {
+    fn drop(&mut self) {
+        self.reader.tx.close();
+        self.tx.close();
+        self.event_sender.wake.signal();
+    }
+}
+
+/// Handle to the running store worker thread.
+#[derive(Clone)]
+pub struct StoreWorkerHandle(Arc<StoreWorkerInner>);
 
 impl StoreWorkerHandle {
     pub fn event_sender(&self) -> EventSender {
-        self.event_sender.clone()
+        self.0.event_sender.clone()
     }
 
     pub fn reader(&self) -> &StoreReaderHandle {
-        &self.reader
+        &self.0.reader
     }
 
     #[allow(clippy::result_large_err)]
@@ -323,12 +333,13 @@ impl StoreWorkerHandle {
         event: SelectionEvent,
         settings: CaptureSettings,
     ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
-        self.event_sender.send_blocking(event, settings)
+        self.0.event_sender.send_blocking(event, settings)
     }
 
     pub async fn pin(&self, id: i64) -> Result<PinOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::Pin(id),
                 reply: reply_tx,
@@ -344,7 +355,8 @@ impl StoreWorkerHandle {
 
     pub fn pin_blocking(&self, id: i64) -> Result<PinOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::Pin(id),
                 reply: reply_tx,
@@ -359,7 +371,8 @@ impl StoreWorkerHandle {
 
     pub async fn unpin(&self, id: i64) -> Result<bool, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::Unpin(id),
                 reply: reply_tx,
@@ -375,7 +388,8 @@ impl StoreWorkerHandle {
 
     pub fn unpin_blocking(&self, id: i64) -> Result<bool, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::Unpin(id),
                 reply: reply_tx,
@@ -390,7 +404,8 @@ impl StoreWorkerHandle {
 
     pub async fn delete(&self, id: i64) -> Result<bool, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::Delete(id),
                 reply: reply_tx,
@@ -406,7 +421,8 @@ impl StoreWorkerHandle {
 
     pub fn delete_blocking(&self, id: i64) -> Result<bool, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::Delete(id),
                 reply: reply_tx,
@@ -427,7 +443,8 @@ impl StoreWorkerHandle {
         image_label: String,
     ) -> Result<EditOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::Edit {
                     id,
@@ -454,7 +471,8 @@ impl StoreWorkerHandle {
         image_label: String,
     ) -> Result<EditOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::Edit {
                     id,
@@ -474,7 +492,8 @@ impl StoreWorkerHandle {
 
     pub async fn clear(&self) -> Result<ClearOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::Clear,
                 reply: reply_tx,
@@ -490,7 +509,8 @@ impl StoreWorkerHandle {
 
     pub fn clear_blocking(&self) -> Result<ClearOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::Clear,
                 reply: reply_tx,
@@ -505,7 +525,8 @@ impl StoreWorkerHandle {
 
     pub async fn clear_all(&self) -> Result<ClearOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send(WorkerRequest::Command {
                 command: StoreCommand::ClearAll,
                 reply: reply_tx,
@@ -521,7 +542,8 @@ impl StoreWorkerHandle {
 
     pub fn clear_all_blocking(&self) -> Result<ClearOutcome, StoreError> {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
-        self.tx
+        self.0
+            .tx
             .send_blocking(WorkerRequest::Command {
                 command: StoreCommand::ClearAll,
                 reply: reply_tx,
@@ -535,18 +557,22 @@ impl StoreWorkerHandle {
     }
 
     pub fn set_history_settings(&self, settings: HistorySettings) {
-        self.event_sender.set_history_settings(settings);
+        self.0.event_sender.set_history_settings(settings);
     }
 
     pub fn set_pin_alphabet(&self, alphabet: Vec<char>) {
         let _ = self
+            .0
             .tx
             .send_blocking(WorkerRequest::SetPinAlphabet(alphabet));
     }
 
     pub fn attach_reader(&self, reader: Box<dyn SelectionReader + Send>) {
         let factory: ReaderFactory = Box::new(move |_| reader);
-        let _ = self.tx.send_blocking(WorkerRequest::AttachReader(factory));
+        let _ = self
+            .0
+            .tx
+            .send_blocking(WorkerRequest::AttachReader(factory));
     }
 
     pub fn attach_reader_with_queue_check<F, R>(&self, factory: F)
@@ -555,7 +581,10 @@ impl StoreWorkerHandle {
         R: SelectionReader + Send + 'static,
     {
         let factory: ReaderFactory = Box::new(move |check| Box::new(factory(check)));
-        let _ = self.tx.send_blocking(WorkerRequest::AttachReader(factory));
+        let _ = self
+            .0
+            .tx
+            .send_blocking(WorkerRequest::AttachReader(factory));
     }
 
     pub fn attach_gnome_reader(
@@ -563,25 +592,26 @@ impl StoreWorkerHandle {
         connection: zbus::Connection,
         trusted_unique_name: UniqueName<'static>,
     ) {
-        let _ = self.tx.send_blocking(WorkerRequest::AttachGnomeReader {
+        let _ = self.0.tx.send_blocking(WorkerRequest::AttachGnomeReader {
             connection,
             trusted_unique_name,
         });
     }
 
     pub fn detach_reader(&self) {
-        let _ = self.tx.send_blocking(WorkerRequest::DetachReader);
+        let _ = self.0.tx.send_blocking(WorkerRequest::DetachReader);
     }
 
     pub fn notify_reader_finished(&self) {
-        let _ = self.tx.send_blocking(WorkerRequest::NotifyReaderFinished);
+        let _ = self.0.tx.send_blocking(WorkerRequest::NotifyReaderFinished);
     }
 
-    pub fn stop(self) -> StoppedWorker {
-        self.reader.tx.close();
-        self.tx.close();
-        self.event_sender.wake.signal();
+    pub fn stop(&self) -> StoppedWorker {
+        self.0.reader.tx.close();
+        self.0.tx.close();
+        self.0.event_sender.wake.signal();
         let handle = self
+            .0
             .join_handle
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -589,7 +619,7 @@ impl StoreWorkerHandle {
         StoppedWorker(handle)
     }
 
-    pub fn stop_and_join(self) {
+    pub fn stop_and_join(&self) {
         self.stop().join();
     }
 }
@@ -602,14 +632,6 @@ impl StoppedWorker {
         if let Some(handle) = self.0.take() {
             let _ = handle.join();
         }
-    }
-}
-
-impl Drop for StoreWorkerHandle {
-    fn drop(&mut self) {
-        self.reader.tx.close();
-        self.tx.close();
-        self.event_sender.wake.signal();
     }
 }
 
@@ -960,12 +982,12 @@ pub fn start_store_worker(
     };
 
     Ok((
-        StoreWorkerHandle {
+        StoreWorkerHandle(Arc::new(StoreWorkerInner {
             tx: worker_tx,
             event_sender,
             reader: StoreReaderHandle { tx: reader_tx },
-            join_handle: Arc::new(Mutex::new(Some(join_handle))),
-        },
+            join_handle: Mutex::new(Some(join_handle)),
+        })),
         StoreWorkerReceivers {
             snapshot_rx,
             capture_rx,

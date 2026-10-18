@@ -47,7 +47,11 @@ struct BufferWriter(Arc<Mutex<Vec<u8>>>);
 
 impl io::Write for BufferWriter {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
+        let mut guard = match self.0.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        guard.extend_from_slice(buf);
         Ok(buf.len())
     }
     fn flush(&mut self) -> io::Result<()> {
@@ -277,7 +281,7 @@ fn paused_state_disk_full_and_resumes_when_space_restored() {
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(settings));
 
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader);
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
 
         assert!(
@@ -387,7 +391,13 @@ fn paused_state_disk_full_and_resumes_when_space_restored() {
 fn log_redaction_contains_no_canary_nor_content_hashes() {
     let _lock = bus_lock();
     let log_buf = init_test_logging();
-    log_buf.0.lock().unwrap().clear();
+    {
+        let mut guard = match log_buf.0.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        guard.clear();
+    }
 
     let ctx = glib::MainContext::new();
     ctx.with_thread_default(|| {
@@ -406,7 +416,7 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(settings));
 
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader);
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
 
         assert!(
@@ -439,12 +449,13 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
             false,
         ));
 
-        assert!(
-            wait_for(&ctx, Duration::from_secs(5), || {
-                store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
-            }),
-            "event1 not stored"
-        );
+        if !wait_for(&ctx, Duration::from_secs(5), || {
+            store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
+        }) {
+            let guard = log_buf.0.lock().unwrap();
+            let logs = String::from_utf8_lossy(&guard);
+            panic!("event1 not stored, logs:\n{logs}");
+        }
 
         // 2. Capture with failed text/html read
         *fake_bridge.fail_mime.lock().unwrap() = Some("text/html".to_string());

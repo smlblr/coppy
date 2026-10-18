@@ -1,32 +1,47 @@
-//! The SCR-01 Popup Controller: window, layout, search, list and footer (TASK-2.3.2).
+//! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3).
 
 pub mod footer;
+pub mod keys;
 pub mod list;
 pub mod row;
 pub mod search;
+pub mod select;
 pub mod settings;
 #[cfg(test)]
 pub mod ui_tests;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gettextrs::{gettext, ngettext};
+use gtk4::gdk;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 use linuxxy_core::order::PinTo;
+use linuxxy_core::select::{Modifiers, write_back_offer};
 use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::{PopupBackend, PresentOutcome};
-use linuxxy_desktop::store_worker::Snapshot;
+use linuxxy_desktop::popup::{
+    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PresentOutcome, PresentRequest,
+    Target, choose_combo,
+};
+use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
 
-use self::footer::FooterWidget;
-use self::list::{RowObject, SelectionTarget, create_row_factory, decide_initial_selection};
+use self::footer::{FooterItemId, FooterWidget};
+use self::keys::{CycleOutcome, KeyAction, KeyConfig, ShortcutCycleMachine, classify_key};
+use self::list::{
+    RowCallbacks, RowObject, SelectionTarget, create_row_factory, decide_initial_selection,
+};
 use self::search::SearchController;
+use self::select::{
+    LinuxxyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
+    send_paste_failed_notification,
+};
 use self::settings::PopupSettings;
 
 pub const POPUP_TITLE: &str = "linuxxy-popup";
@@ -35,6 +50,43 @@ pub const MIN_POPUP_WIDTH: i32 = 200;
 pub const DEFAULT_POPUP_WIDTH: i32 = 450;
 #[allow(dead_code)]
 pub const DEFAULT_POPUP_HEIGHT: i32 = 800;
+
+pub type AsyncPresentFn = Rc<
+    dyn Fn(&PresentRequest) -> std::pin::Pin<Box<dyn std::future::Future<Output = PresentOutcome>>>,
+>;
+pub type AsyncPasteFn = Rc<
+    dyn Fn(&Target, Combo) -> std::pin::Pin<Box<dyn std::future::Future<Output = PasteOutcome>>>,
+>;
+pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
+
+#[derive(Clone)]
+pub struct BackendInvoker {
+    pub present: AsyncPresentFn,
+    pub paste: AsyncPasteFn,
+}
+
+impl BackendInvoker {
+    pub fn from_gnome(p: GnomePopup) -> Self {
+        Self {
+            present: {
+                let p = p.clone();
+                Rc::new(move |req| {
+                    let p = p.clone();
+                    let req = req.clone();
+                    Box::pin(async move { p.present(&req).await })
+                })
+            },
+            paste: {
+                let p = p.clone();
+                Rc::new(move |target, combo| {
+                    let p = p.clone();
+                    let target = target.clone();
+                    Box::pin(async move { p.paste(&target, combo).await })
+                })
+            },
+        }
+    }
+}
 
 /// Shared state of the popup window.
 struct PopupState {
@@ -63,6 +115,16 @@ struct PopupState {
     dialog_open: bool,
     was_active: bool,
     pin_to: PinTo,
+    app: Option<adw::Application>,
+    backend: Option<BackendInvoker>,
+    target: Target,
+    worker: Option<StoreWorkerHandle>,
+    reader: Option<StoreReaderHandle>,
+    key_config: KeyConfig,
+    cycle_machine: ShortcutCycleMachine,
+    is_composing: Rc<Cell<bool>>,
+    keyboard_navigating: Rc<Cell<bool>>,
+    notification_sink: Option<NotificationSink>,
 }
 
 #[derive(Clone)]
@@ -136,6 +198,89 @@ impl PopupController {
             .build();
         main_box.append(&banner);
 
+        // Callbacks placeholder cell
+        let ctrl_cell: Rc<RefCell<Option<PopupController>>> = Rc::new(RefCell::new(None));
+
+        let c_click = ctrl_cell.clone();
+        let on_row_click = Rc::new(move |row: &RowObject, mods: Modifiers| {
+            if let Some(ref c) = *c_click.borrow() {
+                let row_id = row.id();
+                let is_pin = row.is_pinned();
+                {
+                    let mut s = c.0.borrow_mut();
+                    s.keyboard_navigating.set(false);
+                    if is_pin {
+                        for i in 0..s.pins_store.n_items() {
+                            if let Some(r) = s.pins_store.item(i).and_downcast::<RowObject>() {
+                                if r.id() == row_id {
+                                    s.selected_target = SelectionTarget::Pin(i as usize);
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        for i in 0..s.history_store.n_items() {
+                            if let Some(r) = s.history_store.item(i).and_downcast::<RowObject>() {
+                                if r.id() == row_id {
+                                    s.selected_target = SelectionTarget::History(i as usize);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                let target = c.0.borrow().selected_target;
+                c.apply_selection_target(target);
+                let c_exec = c.clone();
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    c_exec.execute_selection(mods).await;
+                });
+            }
+        });
+
+        let c_hover = ctrl_cell.clone();
+        let on_row_hover = Rc::new(move |row: &RowObject| {
+            if let Some(ref c) = *c_hover.borrow() {
+                if c.0.borrow().keyboard_navigating.get() {
+                    return;
+                }
+                let row_id = row.id();
+                let is_pin = row.is_pinned();
+                let mut target = SelectionTarget::None;
+                {
+                    let s = c.0.borrow();
+                    if is_pin {
+                        for i in 0..s.pins_store.n_items() {
+                            if let Some(r) = s.pins_store.item(i).and_downcast::<RowObject>() {
+                                if r.id() == row_id {
+                                    target = SelectionTarget::Pin(i as usize);
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        for i in 0..s.history_store.n_items() {
+                            if let Some(r) = s.history_store.item(i).and_downcast::<RowObject>() {
+                                if r.id() == row_id {
+                                    target = SelectionTarget::History(i as usize);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if target != SelectionTarget::None {
+                    c.0.borrow_mut().selected_target = target;
+                    c.apply_selection_target(target);
+                }
+            }
+        });
+
+        let row_callbacks = RowCallbacks {
+            on_click: on_row_click,
+            on_hover: on_row_hover,
+        };
+
         // 3. Pins section
         let pins_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
@@ -149,6 +294,7 @@ impl PopupController {
             None,
             None,
             current_settings.show_application_icons,
+            Some(row_callbacks.clone()),
         );
         let pins_list_view = gtk4::ListView::new(
             Some(gtk4::NoSelection::new(Some(pins_store.clone()))),
@@ -177,6 +323,7 @@ impl PopupController {
             None,
             None,
             current_settings.show_application_icons,
+            Some(row_callbacks),
         );
         let history_list_view = gtk4::ListView::new(
             Some(gtk4::NoSelection::new(Some(history_store.clone()))),
@@ -205,11 +352,71 @@ impl PopupController {
 
         // 6. Footer
         let footer = FooterWidget::new();
+
+        let c_fclick = ctrl_cell.clone();
+        let on_footer_click = Rc::new(move |id: FooterItemId, mods: Modifiers| {
+            if let Some(ref c) = *c_fclick.borrow() {
+                let idx = match id {
+                    FooterItemId::Clear => 0,
+                    FooterItemId::Preferences => 1,
+                    FooterItemId::About => 2,
+                    FooterItemId::Quit => 3,
+                };
+                c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
+                c.apply_selection_target(SelectionTarget::Footer(idx));
+                let c_exec = c.clone();
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    c_exec.execute_selection(mods).await;
+                });
+            }
+        });
+
+        let c_fhover = ctrl_cell.clone();
+        let on_footer_hover = Rc::new(move |idx: usize| {
+            if let Some(ref c) = *c_fhover.borrow() {
+                if !c.0.borrow().keyboard_navigating.get() {
+                    c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
+                    c.apply_selection_target(SelectionTarget::Footer(idx));
+                }
+            }
+        });
+        footer.setup_events(on_footer_click, on_footer_hover);
         main_box.append(&footer.container);
 
         window.set_content(Some(&main_box));
 
         let search_controller = SearchController::new();
+
+        let is_composing = Rc::new(Cell::new(false));
+        let keyboard_navigating = Rc::new(Cell::new(false));
+
+        // Composing tracking on search entry delegate
+        if let Some(delegate) = search_entry.delegate() {
+            if let Ok(text) = delegate.downcast::<gtk4::Text>() {
+                let is_comp = is_composing.clone();
+                text.connect_closure(
+                    "preedit-changed",
+                    false,
+                    glib::closure_local!(move |_text: gtk4::Text, preedit: &str| {
+                        is_comp.set(!preedit.is_empty());
+                    }),
+                );
+            }
+        }
+
+        let key_config = KeyConfig::new(
+            &gsettings.string("pin-shortcut"),
+            &gsettings.string("delete-shortcut"),
+            &gsettings.string("toggle-preview-shortcut"),
+            gsettings.boolean("paste-by-default"),
+        );
+
+        let default_target = Target {
+            token: FocusToken(0),
+            app_id: String::new(),
+            wm_class: String::new(),
+            is_terminal: false,
+        };
 
         let state = Rc::new(RefCell::new(PopupState {
             window: window.clone(),
@@ -234,9 +441,20 @@ impl PopupController {
             dialog_open: false,
             was_active: false,
             pin_to: PinTo::Top,
+            app: Some(app.clone()),
+            backend: None,
+            target: default_target,
+            worker: None,
+            reader: None,
+            key_config,
+            cycle_machine: ShortcutCycleMachine::for_toggle_popup(),
+            is_composing: is_composing.clone(),
+            keyboard_navigating,
+            notification_sink: None,
         }));
 
         let controller = Self(state);
+        *ctrl_cell.borrow_mut() = Some(controller.clone());
 
         // Connect focus-loss hide
         let c_active = controller.clone();
@@ -251,6 +469,22 @@ impl PopupController {
                 s.was_active = false;
             }
         });
+
+        // Key controller in Capture phase (§5.10)
+        let key_controller = gtk4::EventControllerKey::new();
+        key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+
+        let c_key = controller.clone();
+        key_controller.connect_key_pressed(move |_, keyval, _keycode, state| {
+            c_key.handle_key_pressed(keyval, state)
+        });
+
+        let c_rel = controller.clone();
+        key_controller.connect_key_released(move |_, keyval, _keycode, _state| {
+            c_rel.handle_key_released(keyval);
+        });
+
+        window.add_controller(key_controller);
 
         // Connect search text changed
         let c_search = controller.clone();
@@ -274,6 +508,46 @@ impl PopupController {
 
     pub fn window(&self) -> adw::ApplicationWindow {
         self.0.borrow().window.clone()
+    }
+
+    pub fn set_worker(&self, worker: StoreWorkerHandle) {
+        self.0.borrow_mut().worker = Some(worker);
+    }
+
+    pub fn set_reader(&self, reader: StoreReaderHandle) {
+        self.0.borrow_mut().reader = Some(reader);
+    }
+
+    #[allow(dead_code)]
+    pub fn set_notification_sink(&self, sink: Option<NotificationSink>) {
+        self.0.borrow_mut().notification_sink = sink;
+    }
+
+    #[allow(dead_code)]
+    pub fn set_composing(&self, composing: bool) {
+        self.0.borrow().is_composing.set(composing);
+    }
+
+    #[allow(dead_code)]
+    pub fn is_composing(&self) -> bool {
+        self.0.borrow().is_composing.get()
+    }
+
+    #[allow(dead_code)]
+    pub fn set_dialog_open(&self, open: bool) {
+        self.0.borrow_mut().dialog_open = open;
+    }
+
+    #[allow(dead_code)]
+    pub fn set_key_config(&self, config: KeyConfig) {
+        self.0.borrow_mut().key_config = config;
+    }
+
+    #[allow(dead_code)]
+    pub fn set_backend_and_target(&self, backend: Option<BackendInvoker>, target: Target) {
+        let mut s = self.0.borrow_mut();
+        s.backend = backend;
+        s.target = target;
     }
 
     pub fn set_snapshot(&self, snapshot: Arc<Snapshot>) {
@@ -441,15 +715,633 @@ impl PopupController {
             .set_default_size(s.current_settings.window_size.0, clamped_h);
     }
 
-    /// Presents the popup window according to the opening sequence (TASK-2.3.2).
-    ///
-    /// The window is presented first, then `backend.present()` is awaited concurrently.
+    pub fn handle_key_pressed(
+        &self,
+        keyval: gdk::Key,
+        modifiers: gdk::ModifierType,
+    ) -> glib::Propagation {
+        let (config, is_comp, dialog_open) = {
+            let s = self.0.borrow();
+            (s.key_config.clone(), s.is_composing.get(), s.dialog_open)
+        };
+
+        if dialog_open || is_comp {
+            return glib::Propagation::Proceed;
+        }
+
+        let action = classify_key(keyval, modifiers, &config, false);
+        match action {
+            KeyAction::Proceed => glib::Propagation::Proceed,
+            KeyAction::Close => {
+                self.hide();
+                self.0.borrow().search_entry.set_text("");
+                glib::Propagation::Stop
+            }
+            KeyAction::NextItem => {
+                self.move_selection_next();
+                glib::Propagation::Stop
+            }
+            KeyAction::PreviousItem => {
+                self.move_selection_previous();
+                glib::Propagation::Stop
+            }
+            KeyAction::FirstItem => {
+                self.select_first_item();
+                glib::Propagation::Stop
+            }
+            KeyAction::LastItem => {
+                self.select_last_item();
+                glib::Propagation::Stop
+            }
+            KeyAction::SelectCurrent { modifiers: mods } => {
+                let this = self.clone();
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    this.execute_selection(mods).await;
+                });
+                glib::Propagation::Stop
+            }
+            KeyAction::SelectItemKey {
+                key,
+                modifiers: mods,
+            } => {
+                self.select_by_key_hint(key, mods);
+                glib::Propagation::Stop
+            }
+            KeyAction::PinItem => {
+                self.toggle_pin_selected();
+                glib::Propagation::Stop
+            }
+            KeyAction::DeleteItem => {
+                self.delete_selected();
+                glib::Propagation::Stop
+            }
+            KeyAction::TogglePreview => {
+                let win = self.window();
+                let _ = gtk4::prelude::WidgetExt::activate_action(&win, "win.toggle-preview", None);
+                glib::Propagation::Stop
+            }
+            KeyAction::Clear => {
+                let win = self.window();
+                let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.clear", None);
+                glib::Propagation::Stop
+            }
+            KeyAction::ClearAll => {
+                let win = self.window();
+                let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.clear-all", None);
+                glib::Propagation::Stop
+            }
+            KeyAction::Preferences => {
+                let win = self.window();
+                let _ =
+                    gtk4::prelude::WidgetExt::activate_action(&win, "app.show-preferences", None);
+                glib::Propagation::Stop
+            }
+            KeyAction::Quit => {
+                let win = self.window();
+                let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.quit", None);
+                glib::Propagation::Stop
+            }
+        }
+    }
+
+    pub fn handle_key_released(&self, keyval: gdk::Key) {
+        if keyval == gdk::Key::Alt_L || keyval == gdk::Key::Alt_R {
+            let outcome = self.0.borrow_mut().cycle_machine.on_alt_released();
+            if outcome == CycleOutcome::SelectCurrent {
+                let this = self.clone();
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    this.execute_selection(Modifiers::default()).await;
+                });
+            }
+        }
+    }
+
+    pub fn on_shortcut_activated(&self) {
+        let outcome = self.0.borrow_mut().cycle_machine.on_shortcut_activated();
+        match outcome {
+            CycleOutcome::NextWithWrap => {
+                self.move_selection_next_wrap();
+            }
+            CycleOutcome::Close => {
+                self.hide();
+                self.0.borrow().search_entry.set_text("");
+            }
+            _ => {}
+        }
+    }
+
+    pub fn move_selection_next(&self) {
+        let mut s = self.0.borrow_mut();
+        s.keyboard_navigating.set(true);
+        let pin_count = s.pins_store.n_items() as usize;
+        let hist_count = s.history_store.n_items() as usize;
+        let pin_to = s.pin_to;
+
+        let next_target = match s.selected_target {
+            SelectionTarget::None => {
+                if pin_to == PinTo::Top && pin_count > 0 {
+                    SelectionTarget::Pin(0)
+                } else if hist_count > 0 {
+                    SelectionTarget::History(0)
+                } else if pin_count > 0 {
+                    SelectionTarget::Pin(0)
+                } else {
+                    SelectionTarget::Footer(0)
+                }
+            }
+            SelectionTarget::Pin(idx) => {
+                if pin_to == PinTo::Top {
+                    if idx + 1 < pin_count {
+                        SelectionTarget::Pin(idx + 1)
+                    } else if hist_count > 0 {
+                        SelectionTarget::History(0)
+                    } else {
+                        SelectionTarget::Footer(0)
+                    }
+                } else if idx + 1 < pin_count {
+                    SelectionTarget::Pin(idx + 1)
+                } else {
+                    SelectionTarget::Footer(0)
+                }
+            }
+            SelectionTarget::History(idx) => {
+                if pin_to == PinTo::Top {
+                    if idx + 1 < hist_count {
+                        SelectionTarget::History(idx + 1)
+                    } else {
+                        SelectionTarget::Footer(0)
+                    }
+                } else if idx + 1 < hist_count {
+                    SelectionTarget::History(idx + 1)
+                } else if pin_count > 0 {
+                    SelectionTarget::Pin(0)
+                } else {
+                    SelectionTarget::Footer(0)
+                }
+            }
+            SelectionTarget::Footer(idx) => {
+                if idx + 1 < 4 {
+                    SelectionTarget::Footer(idx + 1)
+                } else {
+                    SelectionTarget::Footer(3)
+                }
+            }
+        };
+
+        s.selected_target = next_target;
+        drop(s);
+        self.apply_selection_target(next_target);
+    }
+
+    pub fn move_selection_previous(&self) {
+        let mut s = self.0.borrow_mut();
+        s.keyboard_navigating.set(true);
+        let pin_count = s.pins_store.n_items() as usize;
+        let hist_count = s.history_store.n_items() as usize;
+        let pin_to = s.pin_to;
+
+        let prev_target = match s.selected_target {
+            SelectionTarget::None => SelectionTarget::Footer(0),
+            SelectionTarget::Pin(idx) => {
+                if pin_to == PinTo::Top {
+                    if idx > 0 {
+                        SelectionTarget::Pin(idx - 1)
+                    } else {
+                        SelectionTarget::Pin(0)
+                    }
+                } else if idx > 0 {
+                    SelectionTarget::Pin(idx - 1)
+                } else if hist_count > 0 {
+                    SelectionTarget::History(hist_count - 1)
+                } else {
+                    SelectionTarget::Pin(0)
+                }
+            }
+            SelectionTarget::History(idx) => {
+                if pin_to == PinTo::Top {
+                    if idx > 0 {
+                        SelectionTarget::History(idx - 1)
+                    } else if pin_count > 0 {
+                        SelectionTarget::Pin(pin_count - 1)
+                    } else {
+                        SelectionTarget::History(0)
+                    }
+                } else if idx > 0 {
+                    SelectionTarget::History(idx - 1)
+                } else {
+                    SelectionTarget::History(0)
+                }
+            }
+            SelectionTarget::Footer(idx) => {
+                if idx > 0 {
+                    SelectionTarget::Footer(idx - 1)
+                } else if pin_to == PinTo::Bottom && pin_count > 0 {
+                    SelectionTarget::Pin(pin_count - 1)
+                } else if hist_count > 0 {
+                    SelectionTarget::History(hist_count - 1)
+                } else if pin_count > 0 {
+                    SelectionTarget::Pin(pin_count - 1)
+                } else {
+                    SelectionTarget::Footer(0)
+                }
+            }
+        };
+
+        s.selected_target = prev_target;
+        drop(s);
+        self.apply_selection_target(prev_target);
+    }
+
+    pub fn select_first_item(&self) {
+        let mut s = self.0.borrow_mut();
+        s.keyboard_navigating.set(true);
+        let pin_count = s.pins_store.n_items() as usize;
+        let hist_count = s.history_store.n_items() as usize;
+        let pin_to = s.pin_to;
+
+        let target = if pin_to == PinTo::Top {
+            if pin_count > 0 {
+                SelectionTarget::Pin(0)
+            } else if hist_count > 0 {
+                SelectionTarget::History(0)
+            } else {
+                SelectionTarget::Footer(0)
+            }
+        } else if hist_count > 0 {
+            SelectionTarget::History(0)
+        } else if pin_count > 0 {
+            SelectionTarget::Pin(0)
+        } else {
+            SelectionTarget::Footer(0)
+        };
+
+        s.selected_target = target;
+        drop(s);
+        self.apply_selection_target(target);
+    }
+
+    pub fn select_last_item(&self) {
+        let mut s = self.0.borrow_mut();
+        s.keyboard_navigating.set(true);
+        let pin_count = s.pins_store.n_items() as usize;
+        let hist_count = s.history_store.n_items() as usize;
+        let pin_to = s.pin_to;
+
+        let target = if pin_to == PinTo::Bottom {
+            if pin_count > 0 {
+                SelectionTarget::Pin(pin_count - 1)
+            } else if hist_count > 0 {
+                SelectionTarget::History(hist_count - 1)
+            } else {
+                SelectionTarget::Footer(0)
+            }
+        } else if hist_count > 0 {
+            SelectionTarget::History(hist_count - 1)
+        } else if pin_count > 0 {
+            SelectionTarget::Pin(pin_count - 1)
+        } else {
+            SelectionTarget::Footer(0)
+        };
+
+        s.selected_target = target;
+        drop(s);
+        self.apply_selection_target(target);
+    }
+
+    pub fn move_selection_next_wrap(&self) {
+        let mut s = self.0.borrow_mut();
+        let pin_count = s.pins_store.n_items() as usize;
+        let hist_count = s.history_store.n_items() as usize;
+        let pin_to = s.pin_to;
+        let total_list = pin_count + hist_count;
+        if total_list == 0 {
+            return;
+        }
+
+        let curr_linear = match s.selected_target {
+            SelectionTarget::Pin(idx) => {
+                if pin_to == PinTo::Top {
+                    idx
+                } else {
+                    hist_count + idx
+                }
+            }
+            SelectionTarget::History(idx) => {
+                if pin_to == PinTo::Top {
+                    pin_count + idx
+                } else {
+                    idx
+                }
+            }
+            SelectionTarget::Footer(_) | SelectionTarget::None => 0,
+        };
+
+        let next_linear = (curr_linear + 1) % total_list;
+
+        let next_target = if pin_to == PinTo::Top {
+            if next_linear < pin_count {
+                SelectionTarget::Pin(next_linear)
+            } else {
+                SelectionTarget::History(next_linear - pin_count)
+            }
+        } else if next_linear < hist_count {
+            SelectionTarget::History(next_linear)
+        } else {
+            SelectionTarget::Pin(next_linear - hist_count)
+        };
+
+        s.selected_target = next_target;
+        drop(s);
+        self.apply_selection_target(next_target);
+    }
+
+    pub fn select_by_key_hint(&self, key: char, modifiers: Modifiers) {
+        let (pin_rows, history_rows) = {
+            let s = self.0.borrow();
+            let mut pr = Vec::new();
+            let mut hr = Vec::new();
+            for i in 0..s.pins_store.n_items() {
+                if let Some(r) = s.pins_store.item(i).and_downcast::<RowObject>() {
+                    pr.push((i as usize, r));
+                }
+            }
+            for i in 0..s.history_store.n_items() {
+                if let Some(r) = s.history_store.item(i).and_downcast::<RowObject>() {
+                    hr.push((i as usize, r));
+                }
+            }
+            (pr, hr)
+        };
+
+        let target_found = pin_rows
+            .iter()
+            .find_map(|(idx, r)| {
+                if r.pin_char().map(|c| c.to_ascii_lowercase()) == Some(key) {
+                    Some(SelectionTarget::Pin(*idx))
+                } else {
+                    None
+                }
+            })
+            .or_else(|| {
+                history_rows.iter().find_map(|(idx, r)| {
+                    if r.key_hint_digit() == Some(key) {
+                        Some(SelectionTarget::History(*idx))
+                    } else {
+                        None
+                    }
+                })
+            });
+
+        if let Some(target) = target_found {
+            self.0.borrow_mut().selected_target = target;
+            self.apply_selection_target(target);
+
+            let this = self.clone();
+            glib::timeout_add_local_once(Duration::from_millis(50), move || {
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    this.execute_selection(modifiers).await;
+                });
+            });
+        }
+    }
+
+    pub async fn flush_search_if_pending(&self) {
+        let pending = {
+            let mut s = self.0.borrow_mut();
+            s.search_controller.take_pending()
+        };
+        if let Some((job, job_tx, rx)) = pending {
+            if job_tx.send(job).await.is_ok() {
+                if let Ok(res) = rx.recv().await {
+                    self.apply_search_results(res);
+                }
+            }
+        }
+    }
+
+    pub async fn execute_selection(&self, modifiers: Modifiers) {
+        // 1. Flush pending search (D19)
+        self.flush_search_if_pending().await;
+
+        let (target, query, pbd, rfd, reader, backend, target_info) = {
+            let s = self.0.borrow();
+            (
+                s.selected_target,
+                s.search_entry.text().to_string(),
+                s.current_settings.paste_by_default,
+                s.current_settings.remove_formatting_by_default,
+                s.reader.clone(),
+                s.backend.clone(),
+                s.target.clone(),
+            )
+        };
+
+        // If footer is selected:
+        if let SelectionTarget::Footer(idx) = target {
+            match idx {
+                0 => {
+                    // Clear
+                    let win = self.window();
+                    let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.clear", None);
+                }
+                3 => {
+                    // Quit
+                    let win = self.window();
+                    let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.quit", None);
+                }
+                _ => {} // Preferences and About are disabled in M2
+            }
+            return;
+        }
+
+        let all_rows = {
+            let s = self.0.borrow();
+            let mut rows = Vec::new();
+            for i in 0..s.pins_store.n_items() {
+                if let Some(r) = s.pins_store.item(i).and_downcast::<RowObject>() {
+                    rows.push(r);
+                }
+            }
+            for i in 0..s.history_store.n_items() {
+                if let Some(r) = s.history_store.item(i).and_downcast::<RowObject>() {
+                    rows.push(r);
+                }
+            }
+            rows
+        };
+
+        let decision = decide_selection(target, &all_rows, &query, modifiers, pbd, rfd);
+
+        match decision {
+            SelectionDecision::Item { id, action } => {
+                let Some(reader) = reader else {
+                    return;
+                };
+                let Ok(Some(item)) = reader.load_item(id, false).await else {
+                    return;
+                };
+                let offer = write_back_offer(&item, action.plain);
+                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()));
+
+                // Set clipboard while popup still has focus (§2.2 F)
+                let display = gdk::Display::default();
+                if let Some(disp) = display {
+                    let _ = disp.clipboard().set_content(Some(&provider));
+                }
+
+                // Hide popup
+                self.hide();
+
+                // Deliver paste if requested
+                if action.paste {
+                    let overrides = self.0.borrow().current_settings.paste_key_overrides.clone();
+                    let combo = choose_combo(&target_info, &overrides);
+
+                    let outcome = if let Some(ref b) = backend {
+                        if target_info.token.0 != 0 {
+                            Some((b.paste)(&target_info, combo).await)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+
+                    let delivery = decide_paste_delivery(outcome, target_info.token.0 != 0);
+                    if delivery == PasteDelivery::NotifyFailed {
+                        self.trigger_paste_failed_notification();
+                    }
+                }
+
+                self.0.borrow().search_entry.set_text("");
+            }
+            SelectionDecision::CopyQuery { query } => {
+                let provider = LinuxxyContentProvider::for_query(&query);
+                let display = gdk::Display::default();
+                if let Some(disp) = display {
+                    let _ = disp.clipboard().set_content(Some(&provider));
+                }
+
+                self.hide();
+                self.0.borrow().search_entry.set_text("");
+            }
+            SelectionDecision::None => {}
+        }
+    }
+
+    pub fn trigger_paste_failed_notification(&self) {
+        let (sink, app) = {
+            let s = self.0.borrow();
+            (s.notification_sink.clone(), s.app.clone())
+        };
+        if let Some(sink) = sink {
+            sink("paste-failed", "Copied — press Ctrl+V to paste");
+        } else if let Some(app) = app {
+            send_paste_failed_notification(&app);
+        }
+    }
+
+    pub fn toggle_pin_selected(&self) {
+        let (worker, target, all_rows) = {
+            let s = self.0.borrow();
+            (
+                s.worker.clone(),
+                s.selected_target,
+                s.all_row_objects.clone(),
+            )
+        };
+        let Some(worker) = worker else {
+            return;
+        };
+        match target {
+            SelectionTarget::Pin(idx) => {
+                let pin_rows: Vec<_> = all_rows.into_iter().filter(|r| r.is_pinned()).collect();
+                if let Some(row) = pin_rows.get(idx) {
+                    let id = row.id();
+                    let worker = worker.clone();
+                    glib::spawn_future_local(async move {
+                        let _ = worker.unpin(id).await;
+                    });
+                    self.0.borrow().search_entry.set_text("");
+                }
+            }
+            SelectionTarget::History(idx) => {
+                let hist_rows: Vec<_> = all_rows.into_iter().filter(|r| !r.is_pinned()).collect();
+                if let Some(row) = hist_rows.get(idx) {
+                    let id = row.id();
+                    let worker = worker.clone();
+                    glib::spawn_future_local(async move {
+                        let _ = worker.pin(id).await;
+                    });
+                    self.0.borrow().search_entry.set_text("");
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn delete_selected(&self) {
+        let (worker, target, all_rows) = {
+            let s = self.0.borrow();
+            (
+                s.worker.clone(),
+                s.selected_target,
+                s.all_row_objects.clone(),
+            )
+        };
+        let Some(worker) = worker else {
+            return;
+        };
+        let id_opt = match target {
+            SelectionTarget::Pin(idx) => {
+                let pin_rows: Vec<_> = all_rows.into_iter().filter(|r| r.is_pinned()).collect();
+                pin_rows.get(idx).map(|r| r.id())
+            }
+            SelectionTarget::History(idx) => {
+                let hist_rows: Vec<_> = all_rows.into_iter().filter(|r| !r.is_pinned()).collect();
+                hist_rows.get(idx).map(|r| r.id())
+            }
+            _ => None,
+        };
+        if let Some(id) = id_opt {
+            let worker = worker.clone();
+            glib::spawn_future_local(async move {
+                let _ = worker.delete(id).await;
+            });
+        }
+    }
+
     pub async fn open(&self, backend: Option<&GnomePopup>, gsettings: &gio::Settings) {
+        let default_target = Target {
+            token: FocusToken(0),
+            app_id: String::new(),
+            wm_class: String::new(),
+            is_terminal: false,
+        };
+        self.open_with_target(
+            backend.map(|b| BackendInvoker::from_gnome(b.clone())),
+            default_target,
+            false,
+            gsettings,
+        )
+        .await;
+    }
+
+    pub async fn open_with_target(
+        &self,
+        backend: Option<BackendInvoker>,
+        target: Target,
+        alt_held: bool,
+        gsettings: &gio::Settings,
+    ) {
         let settings = PopupSettings::from_settings(gsettings);
 
         {
             let mut s = self.0.borrow_mut();
             s.current_settings = settings.clone();
+            s.backend = backend.clone();
+            s.target = target;
+            s.cycle_machine = ShortcutCycleMachine::new(alt_held);
 
             // Apply settings visibility
             s.title_label.set_visible(settings.show_title);
@@ -476,9 +1368,9 @@ impl PopupController {
         let window = self.window();
         window.present();
 
-        if let Some(b) = backend {
+        if let Some(ref b) = backend {
             let req = settings.present_request;
-            let outcome = b.present(&req).await;
+            let outcome = (b.present)(&req).await;
             match outcome {
                 PresentOutcome::Placed => {}
                 PresentOutcome::Degraded => {
