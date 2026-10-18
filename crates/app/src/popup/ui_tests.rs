@@ -231,6 +231,218 @@ fn test_popup_ui_frames_criterion_4() {
             archive_dir_clone.join("headless-scr-01-large-font-light.png"),
         );
 
+        // --- SCR-03 Item Editor Headless Verification (TASK-2.3.5; Criterion 3) ---
+        let scr03_archive_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../..")
+            .join("verification-archive")
+            .join("2026-10-18_TASK-2.3.5");
+
+        let pinned_text = Summary {
+            id: 101,
+            title: "Pinned text item - Standup notes".to_string(),
+            pin: Some("p1".to_string()),
+            application: None,
+            first_copied_at: 1000,
+            last_copied_at: 1000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: false,
+                image: false,
+                files: false,
+            },
+        };
+
+        let rich_text = Summary {
+            id: 102,
+            title: "Rich text sample with formatting".to_string(),
+            pin: None,
+            application: None,
+            first_copied_at: 2000,
+            last_copied_at: 2000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: true,
+                image: false,
+                files: false,
+            },
+        };
+
+        let image_item = Summary {
+            id: 103,
+            title: "Screenshot 2026-10-18.png".to_string(),
+            pin: Some("p2".to_string()),
+            application: None,
+            first_copied_at: 3000,
+            last_copied_at: 3000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: false,
+                rich_text: false,
+                image: true,
+                files: false,
+            },
+        };
+
+        let unpinned_text = Summary {
+            id: 104,
+            title: "Unpinned normal plain text item".to_string(),
+            pin: None,
+            application: None,
+            first_copied_at: 4000,
+            last_copied_at: 4000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: false,
+                image: false,
+                files: false,
+            },
+        };
+
+        let oversized_text = Summary {
+            id: 105,
+            title: format!("Oversized item - {}", "x".repeat(10_005)),
+            pin: None,
+            application: None,
+            first_copied_at: 5000,
+            last_copied_at: 5000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: false,
+                image: false,
+                files: false,
+            },
+        };
+
+        let editor_snapshot = Arc::new(Snapshot {
+            generation: 2,
+            rows: vec![
+                pinned_text.clone(),
+                rich_text.clone(),
+                image_item.clone(),
+                unpinned_text.clone(),
+                oversized_text.clone(),
+            ],
+        });
+
+        controller.set_snapshot(editor_snapshot);
+        drain_main_context(10);
+
+        // 1. Default State: Pinned text item editor (Light & Dark)
+        controller.select_first_item();
+        drain_main_context(5);
+
+        // Activate win.edit-item action
+        let _ =
+            gtk4::prelude::WidgetExt::activate_action(&controller.window(), "win.edit-item", None);
+        drain_main_context(15);
+        assert!(controller.0.borrow().dialog_open, "Dialog must be open");
+
+        // Verify key controller stand-down: keypress returns Proceed while dialog is open
+        let proceed =
+            controller.handle_key_pressed(gtk4::gdk::Key::Return, gtk4::gdk::ModifierType::empty());
+        assert_eq!(proceed, glib::Propagation::Proceed);
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-default-light.png"),
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-default-dark.png"),
+        );
+
+        // Close dialog
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
+        // 2. Rich-text state
+        super::editor::open_item_editor(
+            controller.clone(),
+            rich_text.id,
+            rich_text,
+            None,
+            None,
+            None,
+            vec!['a', 'b', 'c'],
+            true,
+            "image".to_string(),
+        );
+        drain_main_context(15);
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-rich-text-light.png"),
+        );
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
+        // 3. Image state
+        super::editor::open_item_editor(
+            controller.clone(),
+            image_item.id,
+            image_item,
+            None,
+            None,
+            None,
+            vec!['a', 'b', 'c'],
+            true,
+            "image".to_string(),
+        );
+        drain_main_context(15);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-image-light.png"),
+        );
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
+        // 4. Unpinned state
+        super::editor::open_item_editor(
+            controller.clone(),
+            unpinned_text.id,
+            unpinned_text,
+            None,
+            None,
+            None,
+            vec!['a', 'b', 'c'],
+            true,
+            "image".to_string(),
+        );
+        drain_main_context(15);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-unpinned-light.png"),
+        );
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
+        // 5. Oversized state
+        super::editor::open_item_editor(
+            controller.clone(),
+            oversized_text.id,
+            oversized_text,
+            None,
+            None,
+            None,
+            vec!['a', 'b', 'c'],
+            true,
+            "image".to_string(),
+        );
+        drain_main_context(15);
+        let _ = save_window_screenshot(
+            &controller.window(),
+            scr03_archive_dir.join("headless-scr-03-oversized-light.png"),
+        );
+        controller.set_dialog_open(false);
+        drain_main_context(5);
+
         application.quit();
     });
 

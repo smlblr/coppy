@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use gettextrs::gettext;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
 use linuxxy_core::search::SearchMode;
@@ -43,6 +44,9 @@ pub struct PopupSettings {
     pub open_preview_automatically: bool,
     pub preview_delay: u32,
     pub preview_width: i32,
+    pub show_special_symbols: bool,
+    pub pin_alphabet: Vec<char>,
+    pub image_label: String,
 }
 
 impl Default for PopupSettings {
@@ -70,6 +74,9 @@ impl Default for PopupSettings {
             open_preview_automatically: true,
             preview_delay: 1500,
             preview_width: 400,
+            show_special_symbols: true,
+            pin_alphabet: ('a'..='z').chain('0'..='9').collect(),
+            image_label: "image".to_string(),
         }
     }
 }
@@ -183,6 +190,17 @@ impl PopupSettings {
         let raw_preview_width = settings.int("preview-width");
         let preview_width = raw_preview_width.max(200);
 
+        let show_special_symbols = settings.boolean("show-special-symbols");
+        let pin_key = settings.string("pin-shortcut");
+        let del_key = settings.string("delete-shortcut");
+        let prev_key = settings.string("toggle-preview-shortcut");
+        let pin_alphabet = linuxxy_core::order::pin_alphabet(&[
+            pin_key.as_str(),
+            del_key.as_str(),
+            prev_key.as_str(),
+        ]);
+        let image_label = gettext("image");
+
         Self {
             show_title,
             show_search,
@@ -201,6 +219,9 @@ impl PopupSettings {
             open_preview_automatically,
             preview_delay,
             preview_width,
+            show_special_symbols,
+            pin_alphabet,
+            image_label,
         }
     }
 }

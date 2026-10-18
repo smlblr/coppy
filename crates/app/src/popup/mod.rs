@@ -1,5 +1,6 @@
 //! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3, TASK-2.3.4).
 
+pub mod editor;
 pub mod footer;
 pub mod keys;
 pub mod list;
@@ -456,6 +457,15 @@ impl PopupController {
         });
         window.add_action(&action_toggle_preview);
 
+        let action_edit_item = gio::SimpleAction::new("edit-item", None);
+        let c_aei = ctrl_cell.clone();
+        action_edit_item.connect_activate(move |_, _| {
+            if let Some(ref c) = *c_aei.borrow() {
+                c.open_editor();
+            }
+        });
+        window.add_action(&action_edit_item);
+
         let search_controller = SearchController::new();
 
         let is_composing = Rc::new(Cell::new(false));
@@ -836,15 +846,77 @@ impl PopupController {
         let s = self.0.borrow();
         let total_items = s.pins_store.n_items() + s.history_store.n_items();
 
-        // Calculate clamped content height; minimum 150 floor while preview is open (§5.9)
+        // Minimum 150 floor while preview is open (§5.9), or minimum 420 floor while a dialog is open (TASK-2.3.5)
+        let min_floor = if s.dialog_open { 420 } else { 150 };
         let base_h = 50 + 24 * (total_items as i32).min(30) + 120;
-        let clamped_h = base_h.clamp(150, s.current_settings.window_size.1);
+        let clamped_h = base_h.clamp(min_floor, s.current_settings.window_size.1.max(min_floor));
         let width = if s.preview_open.get() {
             s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
         } else {
             s.current_settings.window_size.0
         };
         s.window.set_default_size(width, clamped_h);
+    }
+
+    pub fn focus_search_entry(&self) {
+        self.0.borrow().search_entry.grab_focus();
+    }
+
+    pub fn open_editor(&self) {
+        let (summary, worker, reader, snapshot, alphabet, special_symbols, img_label) = {
+            let s = self.0.borrow();
+            let current_id = match s.selected_target {
+                SelectionTarget::Pin(idx) => s
+                    .pins_store
+                    .item(idx as u32)
+                    .and_downcast::<RowObject>()
+                    .map(|r| r.id()),
+                SelectionTarget::History(idx) => s
+                    .history_store
+                    .item(idx as u32)
+                    .and_downcast::<RowObject>()
+                    .map(|r| r.id()),
+                _ => None,
+            };
+            let Some(id) = current_id else {
+                return;
+            };
+            let summary = s
+                .current_snapshot
+                .as_ref()
+                .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned());
+            let Some(sum) = summary else {
+                return;
+            };
+
+            let worker = s.worker.clone();
+            let reader = s.reader.clone();
+            let snapshot = s.current_snapshot.clone();
+            let alphabet = s.current_settings.pin_alphabet.clone();
+            let special_symbols = s.current_settings.show_special_symbols;
+            let img_label = s.current_settings.image_label.clone();
+            (
+                sum,
+                worker,
+                reader,
+                snapshot,
+                alphabet,
+                special_symbols,
+                img_label,
+            )
+        };
+
+        editor::open_item_editor(
+            self.clone(),
+            summary.id,
+            summary,
+            worker,
+            reader,
+            snapshot,
+            alphabet,
+            special_symbols,
+            img_label,
+        );
     }
 
     pub fn toggle_preview(&self, by_hand: bool) {
