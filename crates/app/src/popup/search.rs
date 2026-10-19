@@ -177,37 +177,6 @@ impl SearchController {
         Some((job, self.job_tx.clone(), rx))
     }
 
-    /// D19 flush: immediately dispatches any pending search and returns the results.
-    #[allow(dead_code)]
-    pub async fn flush(&mut self) -> Option<SearchResults> {
-        if let Some(source) = self.pending_source.take() {
-            source.destroy();
-        }
-
-        if let Some((query, mode, snapshot)) = self.pending_query.take() {
-            let generation = self.latest_dispatched;
-            let (tx, rx) = async_channel::bounded(1);
-            let _ = self
-                .job_tx
-                .send(SearchJob {
-                    generation,
-                    query,
-                    mode,
-                    snapshot,
-                    reply: tx,
-                })
-                .await;
-
-            if let Ok(res) = rx.recv().await {
-                if res.generation >= self.latest_applied {
-                    self.latest_applied = res.generation;
-                    return Some(res);
-                }
-            }
-        }
-        None
-    }
-
     /// Checks whether an arriving search result should be applied.
     pub fn should_apply(&mut self, generation: u64) -> bool {
         if generation >= self.latest_applied {
@@ -240,6 +209,7 @@ impl Drop for SearchController {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use linuxxy_core::store::Summary;
 
@@ -260,9 +230,10 @@ mod tests {
     }
 
     #[test]
-    fn test_debounce_state_logic() {
+    fn test_debounce_cancels_previous_and_emits_single_job() {
         let ctx = glib::MainContext::new();
-        let _ = ctx.with_thread_default(|| {
+        let _guard = ctx.acquire().unwrap();
+        ctx.with_thread_default(|| {
             let mut controller = SearchController::new();
             let rows = vec![Summary {
                 id: 1,
@@ -282,24 +253,67 @@ mod tests {
                 rows,
             });
 
-            // 1. Keystroke schedules
-            let instant1 =
-                controller.schedule_search("git".to_string(), SearchMode::Exact, snapshot.clone());
-            assert!(instant1.is_none());
+            // 1. First keystroke
+            assert!(
+                controller
+                    .schedule_search("git".to_string(), SearchMode::Exact, snapshot.clone())
+                    .is_none()
+            );
+            assert!(controller.pending_source.is_some());
+
+            // 2. Second keystroke immediately cancels first
+            assert!(
+                controller
+                    .schedule_search("git l".to_string(), SearchMode::Exact, snapshot.clone())
+                    .is_none()
+            );
+            assert!(controller.pending_source.is_some());
+
+            // Wait for debounce timer (200ms) to fire in this MainContext
+            std::thread::sleep(Duration::from_millis(250));
+            while ctx.iteration(false) {}
+
+            // Result receiver should receive exactly one result with the second query
+            let rx = controller.result_receiver();
+            let res = rx.recv_blocking().expect("should receive search result");
+            assert_eq!(res.query, "git l");
+            // Give time for any unexpected extra jobs, then assert no further jobs arrived
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(
+                rx.try_recv().is_err(),
+                "only one job should have been dispatched"
+            );
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn test_take_pending_clears_timer_and_returns_job() {
+        let ctx = glib::MainContext::new();
+        let _guard = ctx.acquire().unwrap();
+        ctx.with_thread_default(|| {
+            let mut controller = SearchController::new();
+            let snapshot = Arc::new(Snapshot {
+                generation: 1,
+                rows: Vec::new(),
+            });
+
+            controller.schedule_search("pending".to_string(), SearchMode::Exact, snapshot);
             assert!(controller.pending_source.is_some());
             assert!(controller.pending_query.is_some());
-            let first_gen = controller.latest_dispatched;
 
-            // 2. Second cancels the first
-            let instant2 = controller.schedule_search(
-                "git l".to_string(),
-                SearchMode::Exact,
-                snapshot.clone(),
-            );
-            assert!(instant2.is_none());
-            assert!(controller.pending_source.is_some());
-            let second_gen = controller.latest_dispatched;
-            assert!(second_gen > first_gen);
-        });
+            let taken = controller.take_pending();
+            assert!(taken.is_some());
+            let (job, _tx, _rx) = taken.unwrap();
+            assert_eq!(job.query, "pending");
+
+            // Source and pending_query must be cleared
+            assert!(controller.pending_source.is_none());
+            assert!(controller.pending_query.is_none());
+
+            // Second call returns None
+            assert!(controller.take_pending().is_none());
+        })
+        .unwrap();
     }
 }

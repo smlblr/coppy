@@ -319,6 +319,30 @@ mod tests {
     }
 
     #[test]
+    fn test_selection_decision_empty_history_empty_query() {
+        let rows: Vec<TestRow> = vec![];
+        let decision = decide_selection(
+            SelectionTarget::None,
+            &rows,
+            "",
+            Modifiers::default(),
+            false,
+            false,
+        );
+        assert_eq!(decision, SelectionDecision::None);
+
+        let _ = gtk4::init();
+        let provider = LinuxxyContentProvider::for_query("search query");
+        let offer = provider.imp().offer.borrow();
+        assert!(offer.iter().any(|e| e.mime_type == "application/x-linuxxy"));
+        assert!(
+            offer
+                .iter()
+                .any(|e| e.mime_type == "text/plain;charset=utf-8")
+        );
+    }
+
+    #[test]
     fn test_decide_paste_delivery_outcomes() {
         // Focused -> NotifyFailed
         assert_eq!(

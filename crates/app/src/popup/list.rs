@@ -8,6 +8,7 @@ use gtk4::gdk::RGBA;
 use gtk4::glib;
 use gtk4::prelude::*;
 use linuxxy_core::order::PinTo;
+use linuxxy_core::search::SearchHit;
 use linuxxy_core::store::Summary;
 
 use super::row::{build_highlight_attributes, cut_display_title, format_key_hint, parse_hex_color};
@@ -33,32 +34,29 @@ pub fn decide_initial_selection(
     history_count: usize,
     pin_to: PinTo,
 ) -> SelectionTarget {
+    if pin_count == 0 && history_count == 0 {
+        return SelectionTarget::None;
+    }
     if is_empty_query {
         if history_count > 0 {
             SelectionTarget::History(0)
-        } else if pin_count > 0 {
-            SelectionTarget::Pin(0)
         } else {
-            SelectionTarget::Footer(0)
+            SelectionTarget::Pin(0)
         }
     } else {
         match pin_to {
             PinTo::Top => {
                 if pin_count > 0 {
                     SelectionTarget::Pin(0)
-                } else if history_count > 0 {
-                    SelectionTarget::History(0)
                 } else {
-                    SelectionTarget::Footer(0)
+                    SelectionTarget::History(0)
                 }
             }
             PinTo::Bottom => {
                 if history_count > 0 {
                     SelectionTarget::History(0)
-                } else if pin_count > 0 {
-                    SelectionTarget::Pin(0)
                 } else {
-                    SelectionTarget::Footer(0)
+                    SelectionTarget::Pin(0)
                 }
             }
         }
@@ -135,7 +133,16 @@ impl RowObject {
     }
 
     pub fn is_pinned(&self) -> bool {
-        self.imp().data.borrow().pin.is_some()
+        self.imp()
+            .data
+            .borrow()
+            .pin
+            .as_deref()
+            .is_some_and(|p| !p.is_empty())
+    }
+
+    pub fn pin(&self) -> Option<String> {
+        self.imp().data.borrow().pin.clone()
     }
 
     pub fn set_selected(&self, selected: bool) {
@@ -160,6 +167,62 @@ impl RowObject {
 
     pub fn set_ranges(&self, ranges: Vec<Range<usize>>) {
         self.imp().data.borrow_mut().ranges = ranges;
+    }
+
+    pub fn title(&self) -> String {
+        self.imp().data.borrow().title.clone()
+    }
+
+    pub fn display_title(&self) -> String {
+        self.imp().data.borrow().display_title.clone()
+    }
+
+    pub fn ranges(&self) -> Vec<Range<usize>> {
+        self.imp().data.borrow().ranges.clone()
+    }
+}
+
+/// Swatch predicate: true if title parses as a hex color swatch (§5.13 D7).
+#[allow(dead_code)]
+pub fn is_swatch_title(title: &str) -> bool {
+    parse_hex_color(title).is_some()
+}
+
+/// Separates and orders pinned and unpinned rows strictly following the hits order (§5.6).
+pub fn order_search_rows(
+    all_rows: &[RowObject],
+    hits: &[SearchHit],
+) -> (Vec<RowObject>, Vec<RowObject>) {
+    let obj_map: std::collections::HashMap<i64, &RowObject> =
+        all_rows.iter().map(|r| (r.id(), r)).collect();
+
+    let mut pin_rows = Vec::new();
+    let mut history_rows = Vec::new();
+
+    for hit in hits {
+        if let Some(obj) = obj_map.get(&hit.id) {
+            obj.set_ranges(hit.ranges.clone());
+            if obj.is_pinned() {
+                pin_rows.push((*obj).clone());
+            } else {
+                history_rows.push((*obj).clone());
+            }
+        }
+    }
+
+    (pin_rows, history_rows)
+}
+
+/// Assigns 1..=9 digit key hints to visible unpinned rows (§5.5).
+/// The tenth row and beyond get None. A row with a pin (or empty pin "") gets None.
+pub fn assign_key_hints(history_rows: &[RowObject]) {
+    for (i, row) in history_rows.iter().enumerate() {
+        if i < 9 && !row.is_pinned() {
+            let digit = char::from_digit((i + 1) as u32, 10);
+            row.set_key_hint_digit(digit);
+        } else {
+            row.set_key_hint_digit(None);
+        }
     }
 }
 
@@ -371,10 +434,17 @@ pub fn create_row_factory(
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::single_range_in_vec_init)]
     use super::*;
 
     #[test]
     fn test_selection_rule() {
+        // 0. Empty list -> None
+        let sel = decide_initial_selection(true, 0, 0, PinTo::Top);
+        assert_eq!(sel, SelectionTarget::None);
+        let sel = decide_initial_selection(false, 0, 0, PinTo::Top);
+        assert_eq!(sel, SelectionTarget::None);
+
         // 1. Empty query -> first unpinned
         let sel = decide_initial_selection(true, 2, 5, PinTo::Top);
         assert_eq!(sel, SelectionTarget::History(0));
@@ -393,5 +463,100 @@ mod tests {
         // 4. Non-empty with pin-to bottom and no history match -> matching pin
         let sel = decide_initial_selection(false, 1, 0, PinTo::Bottom);
         assert_eq!(sel, SelectionTarget::Pin(0));
+    }
+
+    #[test]
+    fn test_order_search_rows_keeps_hit_order() {
+        let make_summary = |id: i64, title: &str, pin: Option<String>| Summary {
+            id,
+            title: title.to_string(),
+            pin,
+            application: None,
+            first_copied_at: 100,
+            last_copied_at: 100,
+            number_of_copies: 1,
+            kinds: linuxxy_core::store::ContentKinds {
+                text: true,
+                ..Default::default()
+            },
+        };
+
+        let row_a = RowObject::new(&make_summary(1, "apple", None), None, false);
+        let row_b = RowObject::new(&make_summary(2, "banana", None), None, false);
+        let row_c = RowObject::new(&make_summary(3, "cherry", None), None, false);
+        let row_pin = RowObject::new(
+            &make_summary(4, "pinned_item", Some("p".to_string())),
+            Some('p'),
+            false,
+        );
+
+        let all_rows = vec![row_a, row_b, row_c, row_pin];
+
+        // Hits arrived in order: cherry (3), apple (1), pinned (4), banana (2)
+        let hits = vec![
+            SearchHit {
+                id: 3,
+                ranges: vec![0..1],
+            },
+            SearchHit {
+                id: 1,
+                ranges: vec![0..1],
+            },
+            SearchHit {
+                id: 4,
+                ranges: vec![0..1],
+            },
+            SearchHit {
+                id: 2,
+                ranges: vec![0..1],
+            },
+        ];
+
+        let (pins, history) = order_search_rows(&all_rows, &hits);
+
+        assert_eq!(pins.len(), 1);
+        assert_eq!(pins[0].id(), 4);
+
+        assert_eq!(history.len(), 3);
+        assert_eq!(history[0].id(), 3);
+        assert_eq!(history[1].id(), 1);
+        assert_eq!(history[2].id(), 2);
+    }
+
+    #[test]
+    fn test_assign_key_hints() {
+        let make_row = |id: i64, pin: Option<String>| {
+            let summary = Summary {
+                id,
+                title: format!("item {id}"),
+                pin,
+                application: None,
+                first_copied_at: 100,
+                last_copied_at: 100,
+                number_of_copies: 1,
+                kinds: linuxxy_core::store::ContentKinds {
+                    text: true,
+                    ..Default::default()
+                },
+            };
+            RowObject::new(&summary, None, false)
+        };
+
+        // 12 history rows, row 1 has empty string pin "", row 2 has None
+        let mut rows = Vec::new();
+        for i in 1..=12 {
+            let pin = if i == 1 { Some("".to_string()) } else { None };
+            rows.push(make_row(i, pin));
+        }
+
+        assign_key_hints(&rows);
+
+        // Row 1 (i=0) has pin "" -> unpinned, so it receives hint '1'
+        assert_eq!(rows[0].key_hint_digit(), Some('1'));
+        assert_eq!(rows[1].key_hint_digit(), Some('2'));
+        assert_eq!(rows[8].key_hint_digit(), Some('9'));
+        // Row 10 (i=9) and beyond receive None
+        assert_eq!(rows[9].key_hint_digit(), None);
+        assert_eq!(rows[10].key_hint_digit(), None);
     }
 }

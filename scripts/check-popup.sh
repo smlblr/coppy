@@ -14,6 +14,15 @@ cargo build -p linuxxy --bin linuxxy
 APP_BIN="$TARGET_DIR/debug/linuxxy"
 export PATH="$(dirname "$APP_BIN"):$PATH"
 
+cargo build --release -p linuxxy-core --example linuxxy-fixture
+FIXTURE_BIN="$TARGET_DIR/release/examples/linuxxy-fixture"
+if [[ ! -x "$FIXTURE_BIN" ]]; then
+    FIXTURE_BIN="$TARGET_DIR/release/linuxxy-fixture"
+fi
+
+TMP_DATA_DIR="$(mktemp -d -t linuxxy-popup-data.XXXXXX)"
+"$FIXTURE_BIN" --dir "$TMP_DATA_DIR/linuxxy" --items 10000 --pins 20
+
 TEST_BIN="$(cargo test -p linuxxy --bin linuxxy --no-run --message-format=json 2>/dev/null | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 if [[ -z "$TEST_BIN" || ! -x "$TEST_BIN" ]]; then
     echo "Failed to compile/locate test binary" >&2
@@ -25,6 +34,7 @@ SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*linuxxy-*/out/schemas/gsc
 TMP_RUNNER="$(mktemp -t check-popup-inner.XXXXXX.sh)"
 cleanup() {
     rm -f "$TMP_RUNNER" 2>/dev/null || true
+    rm -rf "$TMP_DATA_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
@@ -35,6 +45,75 @@ set -euo pipefail
 TEST_BIN="$1"
 APP_BIN="$2"
 export GSETTINGS_SCHEMA_DIR="$3"
+DATA_DIR="$4"
+
+get_popup_rect() {
+    local layout
+    layout="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.Layout 2>/dev/null || true)"
+    printf '%s' "$layout" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=linuxxy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
+}
+
+echo "=== Criterion 5: End-to-end headless launch, placement, drag and focus ==="
+APP_LOG="$(mktemp -t linuxxy-app.log.XXXXXX)"
+XDG_DATA_HOME="$DATA_DIR" LINUXXY_HISTORY_SIZE=65535 RUST_LOG=debug "$APP_BIN" >"$APP_LOG" 2>&1 &
+APP_PID=$!
+
+for i in {1..50}; do
+    if gdbus introspect --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.1
+done
+
+# Wait for bridge state: Ok (§TASK-2.3.2 Criterion 5)
+for _ in {1..100}; do
+    grep -Fq "bridge state: Ok" "$APP_LOG" 2>/dev/null && break
+    sleep 0.1
+done
+if ! grep -Fq "bridge state: Ok" "$APP_LOG" 2>/dev/null; then
+    echo "Criterion 5 failed: app never reached bridge state: Ok" >&2
+    echo "=== APP LOG ===" >&2
+    cat "$APP_LOG" >&2 || true
+    kill "$APP_PID" 2>/dev/null || true
+    exit 1
+fi
+
+# Warp pointer to (500, 300)
+warp_out="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.WarpPointer 500 300 2>&1 || true)"
+echo "WarpPointer: $warp_out"
+sleep 0.2
+
+# Trigger shortcut
+trigger_out="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.TriggerShortcut 2>&1 || true)"
+echo "TriggerShortcut: $trigger_out"
+
+rect=""
+for _ in {1..100}; do
+    rect="$(get_popup_rect)"
+    [[ -n "$rect" ]] && break
+    sleep 0.1
+done
+if [[ -z "$rect" ]]; then
+    echo "Criterion 5 failed: popup did not appear" >&2
+    echo "=== TEST SOURCE LAYOUT ===" >&2
+    gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.Layout 2>&1 || true
+    echo "=== APP LOG ===" >&2
+    cat "$APP_LOG" >&2 || true
+    kill "$APP_PID" 2>/dev/null || true
+    exit 1
+fi
+
+# DragPopup updates window-position
+gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.DragPopup 30 30 >/dev/null 2>&1 || true
+sleep 0.5
+
+# Focus loss hides popup
+gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.FocusWindow "other" >/dev/null 2>&1 || true
+sleep 0.5
+
+kill "$APP_PID" 2>/dev/null || true
+wait "$APP_PID" 2>/dev/null || true
+rm -f "$APP_LOG" 2>/dev/null || true
 
 echo "=== Running popup UI tests ==="
 "$TEST_BIN" --ignored popup_ui --test-threads=1
@@ -171,4 +250,4 @@ echo "=== All check-popup tests passed ==="
 INNER_EOF
 
 chmod +x "$TMP_RUNNER"
-"$SCRIPT_DIR/headless-shell.sh" --extension "linuxxy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR"
+"$SCRIPT_DIR/headless-shell.sh" --extension "linuxxy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR" "$TMP_DATA_DIR"

@@ -623,7 +623,35 @@ impl PopupController {
             }
         });
 
+        // Apply initial settings and listen for gsettings changes
+        controller.apply_settings(gsettings);
+        let c_set = controller.clone();
+        gsettings.connect_changed(None, move |gset, _| {
+            c_set.apply_settings(gset);
+        });
+
         controller
+    }
+
+    pub fn apply_settings(&self, gsettings: &gio::Settings) {
+        let settings = PopupSettings::from_settings(gsettings);
+        let mut s = self.0.borrow_mut();
+        s.current_settings = settings.clone();
+
+        s.title_label.set_visible(settings.show_title);
+        s.footer.container.set_visible(settings.show_footer);
+        s.footer_divider.set_visible(settings.show_footer);
+
+        match settings.search_visibility {
+            settings::SearchVisibility::Always => {
+                s.header_box.set_visible(settings.show_search);
+            }
+            settings::SearchVisibility::DuringSearch => {
+                s.header_box.set_visible(!s.search_entry.text().is_empty());
+            }
+        }
+        s.window
+            .set_default_size(settings.window_size.0, settings.window_size.1);
     }
 
     pub fn window(&self) -> adw::ApplicationWindow {
@@ -636,6 +664,56 @@ impl PopupController {
 
     pub fn set_reader(&self, reader: StoreReaderHandle) {
         self.0.borrow_mut().reader = Some(reader);
+    }
+
+    #[allow(dead_code)]
+    pub fn selected_target(&self) -> SelectionTarget {
+        self.0.borrow().selected_target
+    }
+
+    #[allow(dead_code)]
+    pub fn pins_count(&self) -> u32 {
+        self.0.borrow().pins_store.n_items()
+    }
+
+    #[allow(dead_code)]
+    pub fn history_count(&self) -> u32 {
+        self.0.borrow().history_store.n_items()
+    }
+
+    #[allow(dead_code)]
+    pub fn pins_store(&self) -> gio::ListStore {
+        self.0.borrow().pins_store.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn history_store(&self) -> gio::ListStore {
+        self.0.borrow().history_store.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn banner(&self) -> adw::Banner {
+        self.0.borrow().banner.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn search_entry(&self) -> gtk4::SearchEntry {
+        self.0.borrow().search_entry.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn header_box(&self) -> gtk4::Box {
+        self.0.borrow().header_box.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn pins_box(&self) -> gtk4::Box {
+        self.0.borrow().pins_box.clone()
+    }
+
+    #[allow(dead_code)]
+    pub fn footer_box(&self) -> gtk4::Box {
+        self.0.borrow().footer.container.clone()
     }
 
     #[allow(dead_code)]
@@ -726,44 +804,14 @@ impl PopupController {
         }
 
         let is_empty_query = results.query.trim().is_empty();
-        let hit_map: std::collections::HashMap<i64, &linuxxy_core::search::SearchHit> =
-            results.hits.iter().map(|h| (h.id, h)).collect();
-
-        // Separate pinned and unpinned matches
-        let mut pin_rows: Vec<RowObject> = Vec::new();
-        let mut history_rows: Vec<RowObject> = Vec::new();
-
-        for obj in &s.all_row_objects {
-            if let Some(hit) = hit_map.get(&obj.id()) {
-                obj.set_ranges(hit.ranges.clone());
-                if obj.is_pinned() {
-                    pin_rows.push(obj.clone());
-                } else {
-                    history_rows.push(obj.clone());
-                }
-            }
-        }
-
-        // Assign 1..=9 digits to visible unpinned rows (§5.5)
-        for (i, row) in history_rows.iter().enumerate() {
-            if i < 9 {
-                let digit = char::from_digit((i + 1) as u32, 10);
-                row.set_key_hint_digit(digit);
-            } else {
-                row.set_key_hint_digit(None);
-            }
-        }
+        // Separate pinned and unpinned matches in results.hits order (§5.6)
+        let (pin_rows, history_rows) = list::order_search_rows(&s.all_row_objects, &results.hits);
+        list::assign_key_hints(&history_rows);
 
         // Splice into ListStores
-        s.pins_store.remove_all();
-        for row in &pin_rows {
-            s.pins_store.append(row);
-        }
-
-        s.history_store.remove_all();
-        for row in &history_rows {
-            s.history_store.append(row);
-        }
+        s.pins_store.splice(0, s.pins_store.n_items(), &pin_rows);
+        s.history_store
+            .splice(0, s.history_store.n_items(), &history_rows);
 
         // Visibility of pins and divider
         let has_pins = !pin_rows.is_empty();
@@ -799,22 +847,36 @@ impl PopupController {
     pub fn apply_selection_target(&self, target: SelectionTarget) {
         let s = self.0.borrow();
 
-        // Clear selection flags on all visible rows
-        for i in 0..s.pins_store.n_items() {
-            if let Some(row) = s.pins_store.item(i).and_downcast::<RowObject>() {
-                row.set_selected(target == SelectionTarget::Pin(i as usize));
-            }
-        }
-
-        for i in 0..s.history_store.n_items() {
-            if let Some(row) = s.history_store.item(i).and_downcast::<RowObject>() {
-                let is_sel = target == SelectionTarget::History(i as usize);
-                row.set_selected(is_sel);
-                if is_sel {
-                    s.history_list_view
-                        .scroll_to(i, gtk4::ListScrollFlags::FOCUS, None);
+        // Clear selection flag on previous target
+        match s.selected_target {
+            SelectionTarget::Pin(idx) => {
+                if let Some(row) = s.pins_store.item(idx as u32).and_downcast::<RowObject>() {
+                    row.set_selected(false);
                 }
             }
+            SelectionTarget::History(idx) => {
+                if let Some(row) = s.history_store.item(idx as u32).and_downcast::<RowObject>() {
+                    row.set_selected(false);
+                }
+            }
+            _ => {}
+        }
+
+        // Update selected state on target row
+        match target {
+            SelectionTarget::Pin(idx) => {
+                if let Some(row) = s.pins_store.item(idx as u32).and_downcast::<RowObject>() {
+                    row.set_selected(true);
+                }
+            }
+            SelectionTarget::History(idx) => {
+                if let Some(row) = s.history_store.item(idx as u32).and_downcast::<RowObject>() {
+                    row.set_selected(true);
+                    s.history_list_view
+                        .scroll_to(idx as u32, gtk4::ListScrollFlags::FOCUS, None);
+                }
+            }
+            _ => {}
         }
 
         // Footer selection
@@ -973,7 +1035,7 @@ impl PopupController {
                         worker.clear().await
                     };
                     if let Err(err) = res {
-                        tracing::error!(kind = ?err, "clear error");
+                        tracing::error!(kind = err.kind(), "clear error");
                     }
                 }
                 this.hide();
@@ -1010,7 +1072,7 @@ impl PopupController {
                                 worker.clear().await
                             };
                             if let Err(err) = res {
-                                tracing::error!(kind = ?err, "clear error");
+                                tracing::error!(kind = err.kind(), "clear error");
                             }
                         }
                         this_close.hide();
@@ -1772,33 +1834,14 @@ impl PopupController {
         alt_held: bool,
         gsettings: &gio::Settings,
     ) {
-        let settings = PopupSettings::from_settings(gsettings);
-
+        self.apply_settings(gsettings);
         {
             let mut s = self.0.borrow_mut();
-            s.current_settings = settings.clone();
             s.backend = backend.clone();
             s.target = target;
             s.cycle_machine = ShortcutCycleMachine::new(alt_held);
-
-            // Apply settings visibility
-            s.title_label.set_visible(settings.show_title);
-            s.footer.container.set_visible(settings.show_footer);
-            s.footer_divider.set_visible(settings.show_footer);
-
-            match settings.search_visibility {
-                settings::SearchVisibility::Always => {
-                    s.header_box.set_visible(settings.show_search);
-                }
-                settings::SearchVisibility::DuringSearch => {
-                    s.header_box.set_visible(!s.search_entry.text().is_empty());
-                }
-            }
-
             // Clear search text on opening
             s.search_entry.set_text("");
-            s.window
-                .set_default_size(settings.window_size.0, settings.window_size.1);
         }
 
         self.close_preview_now();
@@ -1813,7 +1856,7 @@ impl PopupController {
         window.present();
 
         if let Some(ref b) = backend {
-            let req = settings.present_request;
+            let req = self.0.borrow().current_settings.present_request.clone();
             let outcome = (b.present)(&req).await;
             match outcome {
                 PresentOutcome::Placed => {}

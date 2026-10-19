@@ -424,72 +424,72 @@ impl LinuxxyApp {
                             });
                         }
 
-                        if gtk4::is_initialized() {
-                            let backend: Rc<GnomePopup> =
-                                Rc::new(GnomePopup::new(connection.clone(), unique.clone()));
-                            *popup_backend.borrow_mut() = Some(backend.clone());
+                        let backend: Rc<GnomePopup> =
+                            Rc::new(GnomePopup::new(connection.clone(), unique.clone()));
+                        *popup_backend.borrow_mut() = Some(backend.clone());
 
-                            let p_for_shortcut = popup_ctrl.clone();
-                            let b_for_shortcut = backend.clone();
-                            let s_for_shortcut = gsettings_for_popup.clone();
-                            let app_for_shortcut = app_for_tracking.clone();
-                            let snap_for_shortcut = snap_for_tracking.clone();
-                            let worker_for_shortcut = active_worker.clone();
-                            let ctx_shortcut = ctx_for_sub.clone();
-                            ctx_shortcut.spawn_local(async move {
-                                let stream = b_for_shortcut.shortcut_events();
-                                futures_lite::pin!(stream);
-                                while let Some(event) = stream.next().await {
-                                    let popup = {
-                                        let mut p_cell = p_for_shortcut.borrow_mut();
-                                        if p_cell.is_none() && gtk4::is_initialized() {
-                                            let p = PopupController::new(
-                                                &app_for_shortcut,
-                                                &s_for_shortcut,
-                                            );
-                                            if let Some(ref snap) = *snap_for_shortcut.borrow() {
-                                                p.set_snapshot(snap.clone());
-                                            }
-                                            if let Some(ref w) = *worker_for_shortcut.borrow() {
-                                                p.set_worker(w.clone());
-                                                p.set_reader(w.reader().clone());
-                                            }
-                                            *p_cell = Some(p);
+                        let p_for_shortcut = popup_ctrl.clone();
+                        let b_for_shortcut = backend.clone();
+                        let s_for_shortcut = gsettings_for_popup.clone();
+                        let app_for_shortcut = app_for_tracking.clone();
+                        let snap_for_shortcut = snap_for_tracking.clone();
+                        let worker_for_shortcut = active_worker.clone();
+                        let ctx_shortcut = ctx_for_sub.clone();
+                        ctx_shortcut.spawn_local(async move {
+                            info!("shortcut stream subscribed for {unique}");
+                            let stream = b_for_shortcut.shortcut_events();
+                            futures_lite::pin!(stream);
+                            while let Some(event) = stream.next().await {
+                                info!("shortcut event received: target={:?}", event.target);
+                                let popup = {
+                                    let mut p_cell = p_for_shortcut.borrow_mut();
+                                    if p_cell.is_none() && gtk4::is_initialized() {
+                                        let p = PopupController::new(
+                                            &app_for_shortcut,
+                                            &s_for_shortcut,
+                                        );
+                                        if let Some(ref snap) = *snap_for_shortcut.borrow() {
+                                            p.set_snapshot(snap.clone());
                                         }
-                                        p_cell.clone()
-                                    };
-                                    if let Some(p) = popup {
-                                        if p.window().is_visible() {
-                                            p.on_shortcut_activated();
-                                        } else {
-                                            if let Some(ref snap) = *snap_for_shortcut.borrow() {
-                                                p.set_snapshot(snap.clone());
-                                            }
-                                            p.open_with_target(
-                                                Some(BackendInvoker::from_gnome(
-                                                    (*b_for_shortcut).clone(),
-                                                )),
-                                                event.target,
-                                                false,
-                                                &s_for_shortcut,
-                                            )
-                                            .await;
+                                        if let Some(ref w) = *worker_for_shortcut.borrow() {
+                                            p.set_worker(w.clone());
+                                            p.set_reader(w.reader().clone());
                                         }
+                                        *p_cell = Some(p);
+                                    }
+                                    p_cell.clone()
+                                };
+                                if let Some(p) = popup {
+                                    if p.window().is_visible() {
+                                        p.on_shortcut_activated();
+                                    } else {
+                                        if let Some(ref snap) = *snap_for_shortcut.borrow() {
+                                            p.set_snapshot(snap.clone());
+                                        }
+                                        p.open_with_target(
+                                            Some(BackendInvoker::from_gnome(
+                                                (*b_for_shortcut).clone(),
+                                            )),
+                                            event.target,
+                                            false,
+                                            &s_for_shortcut,
+                                        )
+                                        .await;
                                     }
                                 }
-                            });
+                            }
+                        });
 
-                            let b_for_moved = backend.clone();
-                            let s_for_moved = gsettings_for_popup.clone();
-                            let ctx_moved = ctx_for_sub.clone();
-                            ctx_moved.spawn_local(async move {
-                                let stream = b_for_moved.moved_events();
-                                futures_lite::pin!(stream);
-                                while let Some((rel_x, rel_y)) = stream.next().await {
-                                    let _ = s_for_moved.set("window-position", (rel_x, rel_y));
-                                }
-                            });
-                        }
+                        let b_for_moved = backend.clone();
+                        let s_for_moved = gsettings_for_popup.clone();
+                        let ctx_moved = ctx_for_sub.clone();
+                        ctx_moved.spawn_local(async move {
+                            let stream = b_for_moved.moved_events();
+                            futures_lite::pin!(stream);
+                            while let Some((rel_x, rel_y)) = stream.next().await {
+                                let _ = s_for_moved.set("window-position", (rel_x, rel_y));
+                            }
+                        });
                     }
                     _ => {
                         *active_unique.borrow_mut() = None;
