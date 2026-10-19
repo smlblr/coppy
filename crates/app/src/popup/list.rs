@@ -262,6 +262,7 @@ pub struct RowContext {
     pub show_app_icons: Cell<bool>,
     pub image_max_height: Cell<u32>,
     thumbnails: RefCell<VecDeque<(i64, gtk4::gdk::Texture)>>,
+    decode_slot: super::preview::DecodeSlot,
 }
 
 /// Decoded thumbnails kept per item id; a bound keeps memory inside §14's RSS budget.
@@ -539,7 +540,25 @@ pub fn create_row_factory(
                         let id = data.id;
                         let ctx = ctx.clone();
                         let item_weak = list_item.downgrade();
+                        let still_bound = {
+                            let item_weak = item_weak.clone();
+                            move || {
+                                item_weak
+                                    .upgrade()
+                                    .and_then(|li| li.item())
+                                    .and_downcast::<RowObject>()
+                                    .map(|r| r.id())
+                                    == Some(id)
+                            }
+                        };
                         glib::spawn_future_local(async move {
+                            // One thumbnail decode at a time, only for a row still showing it.
+                            let Some(_slot) = ctx.decode_slot.acquire().await else {
+                                return;
+                            };
+                            if !still_bound() {
+                                return;
+                            }
                             let Ok(Some(stored)) = reader.load_item(id, false).await else {
                                 return;
                             };

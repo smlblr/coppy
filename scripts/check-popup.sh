@@ -71,7 +71,7 @@ wait_rect() {
 }
 wait_no_popup() { for _ in $(seq 1 100); do [[ -z "$(popup_rect)" ]] && return 0; sleep 0.05; done; return 1; }
 start_app() {
-    APP_LOG="$(mktemp -t linuxxy-app.log.XXXXXX)"
+    APP_LOG="$(mktemp -p "$DATA_DIR" app.log.XXXXXX)"
     XDG_DATA_HOME="$DATA_DIR" LINUXXY_HISTORY_SIZE=65535 RUST_LOG=linuxxy=debug,info "$APP_BIN" >"$APP_LOG" 2>&1 &
     APP_PID=$!
     for _ in $(seq 1 100); do grep -Fq "bridge state: Ok" "$APP_LOG" && return 0; sleep 0.1; done

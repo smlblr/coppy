@@ -255,11 +255,12 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
         return None;
     }
+    // Strict walk to the first SOF, the one libjpeg uses: a lost sync or a scan before any frame
+    // header fails closed (Phase-2.3 security review: a TEM marker hid a large SOF).
     let mut i = 2;
     while i + 1 < bytes.len() {
         if bytes[i] != 0xFF {
-            i += 1;
-            continue;
+            return None;
         }
         // A marker may be preceded by any number of 0xFF fill bytes (ITU T.81 B.1.1.2).
         if bytes[i + 1] == 0xFF {
@@ -268,18 +269,17 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
         }
         let marker = bytes[i + 1];
         i += 2;
-        if marker == 0xD8 || marker == 0xD9 || marker == 0x00 || (0xD0..=0xD7).contains(&marker) {
-            if marker == 0xD9 {
-                break;
-            }
-            continue;
+        match marker {
+            0x01 | 0xD0..=0xD7 => continue,
+            0x00 | 0xD8 | 0xD9 | 0xDA => return None,
+            _ => {}
         }
         if i + 2 > bytes.len() {
-            break;
+            return None;
         }
         let len = u16::from_be_bytes([bytes[i], bytes[i + 1]]) as usize;
         if len < 2 || i + len > bytes.len() {
-            break;
+            return None;
         }
         // SOF markers (SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15)
         if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
@@ -288,11 +288,37 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
                 let width = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
                 return Some((width, height));
             }
-            break;
+            return None;
         }
         i += len;
     }
     None
+}
+
+/// At most one image decode in flight; the slot frees itself when the guard drops.
+#[derive(Clone)]
+pub(super) struct DecodeSlot(async_channel::Sender<()>, async_channel::Receiver<()>);
+
+impl Default for DecodeSlot {
+    fn default() -> Self {
+        let (tx, rx) = async_channel::bounded(1);
+        Self(tx, rx)
+    }
+}
+
+pub(super) struct SlotGuard(async_channel::Receiver<()>);
+
+impl Drop for SlotGuard {
+    fn drop(&mut self) {
+        let _ = self.0.try_recv();
+    }
+}
+
+impl DecodeSlot {
+    pub(super) async fn acquire(&self) -> Option<SlotGuard> {
+        self.0.send(()).await.ok()?;
+        Some(SlotGuard(self.1.clone()))
+    }
 }
 
 /// Extract PNG dimensions from the IHDR chunk if present.
@@ -393,7 +419,7 @@ pub struct PreviewWidget {
     current_item: Rc<RefCell<Option<Summary>>>,
     /// One image decode in flight per popup: a decode cannot be cancelled, so a fast walk
     /// through image rows must not start one thread per row (TASK-2.3.4-R2).
-    decode_slot: (async_channel::Sender<()>, async_channel::Receiver<()>),
+    decode_slot: DecodeSlot,
     pub auto_open: Rc<RefCell<AutoOpenState>>,
     auto_open_source: Rc<RefCell<Option<glib::SourceId>>>,
 }
@@ -666,7 +692,7 @@ impl PreviewWidget {
             last_copy_label,
             copies_label,
             current_item,
-            decode_slot: async_channel::bounded(1),
+            decode_slot: DecodeSlot::default(),
             auto_open,
             auto_open_source,
         }
@@ -772,7 +798,7 @@ impl PreviewWidget {
                     let item_title = item.title.clone();
                     let reader = reader.clone();
                     let current_item_ref = current_item_ref.clone();
-                    let (slot_tx, slot_rx) = self.decode_slot.clone();
+                    let decode_slot = self.decode_slot.clone();
 
                     glib::spawn_future_local(async move {
                         // Load without blob values first to determine image MIME type
@@ -789,7 +815,13 @@ impl PreviewWidget {
                             return;
                         };
 
-                        // Read only the image content blob
+                        // The slot comes before the blob read, so queued requests hold no bytes.
+                        let Some(_slot) = decode_slot.acquire().await else {
+                            return;
+                        };
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            return;
+                        }
                         let Ok(bytes) = reader.read_content(item_id, &mime_type).await else {
                             return;
                         };
@@ -818,18 +850,11 @@ impl PreviewWidget {
                         };
                         dim_val.set_text(&format_dimensions(width, height));
 
-                        if slot_tx.send(()).await.is_err() {
-                            return;
-                        }
-                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
-                            let _ = slot_rx.try_recv();
-                            return;
-                        }
                         let res = off_thread(move || {
                             gdk::Texture::from_bytes(&glib::Bytes::from(&bytes))
                         })
                         .await;
-                        let _ = slot_rx.try_recv();
+                        drop(_slot);
 
                         if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
                             return;
@@ -1247,6 +1272,24 @@ mod tests {
         assert_eq!(
             read_jpeg_dimensions(&jpeg_with_fill(640, 480)),
             Some((640, 480))
+        );
+        // A TEM marker (no length) right before a large SOF must not hide it behind a small one.
+        let mut tem = vec![0xFF, 0xD8, 0xFF, 0x01];
+        tem.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x11, 0x08, 0x4E, 0x20, 0x4E, 0x20]);
+        tem.extend_from_slice(&[0u8; 12]);
+        tem.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x10, 0x00, 0x10]);
+        tem.extend_from_slice(&[0u8; 12]);
+        assert_eq!(
+            decide_image_decode(&tem),
+            ImageDecision::TooLarge {
+                width: 20_000,
+                height: 20_000
+            }
+        );
+        // Bytes outside any segment before the frame header: lost sync, refused.
+        assert_eq!(
+            read_jpeg_dimensions(&[0xFF, 0xD8, 0x12, 0x34, 0xFF, 0xC0]),
+            None
         );
         assert_eq!(
             decide_image_decode(b"GIF89a\x10\x00\x10\x00"),
