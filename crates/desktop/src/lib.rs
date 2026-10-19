@@ -6,6 +6,7 @@
 pub mod boundary;
 pub mod gnome;
 pub mod popup;
+pub mod store_worker;
 
 use std::fmt;
 

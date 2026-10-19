@@ -16,7 +16,7 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 use crate::clock::Clock;
 
@@ -104,6 +104,23 @@ impl Store {
     /// connection is never deleted.
     pub fn open_in_shared(dir: &Path) -> Result<Self, StoreError> {
         Self::open_in_internal(dir, false)
+    }
+
+    /// Opens the store strictly read-only for secondary readers (TASK-2.3.1-R1).
+    /// Does not sweep orphans, does not run migrations, and does not chmod.
+    pub fn open_reader(dir: &Path) -> Result<Self, StoreError> {
+        let db_path = dir.join(DB_FILENAME);
+        let connection = Connection::open_with_flags(
+            &db_path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(|error| corrupt_or(&db_path, error))?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.pragma_update(None, "query_only", true)?;
+        Ok(Self {
+            connection,
+            dir: dir.to_path_buf(),
+        })
     }
 
     fn open_in_internal(dir: &Path, sweep_orphans: bool) -> Result<Self, StoreError> {
@@ -367,6 +384,68 @@ fn utc_date(now_ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// Matches the file and directory names produced by `set_aside_corrupt` (C-010, TASK-2.3.6).
+pub fn is_set_aside_name(name: &str) -> bool {
+    let (rest, is_db) = if let Some(stripped) = name.strip_prefix("history.sqlite3.corrupt-") {
+        (stripped, true)
+    } else if let Some(stripped) = name.strip_prefix("blobs.corrupt-") {
+        (stripped, false)
+    } else {
+        return false;
+    };
+
+    let rest = if is_db {
+        if let Some(s) = rest.strip_suffix("-wal") {
+            s
+        } else if let Some(s) = rest.strip_suffix("-shm") {
+            s
+        } else {
+            rest
+        }
+    } else {
+        rest
+    };
+
+    let (date_str, counter_part) = match rest.split_once('.') {
+        Some((d, c)) => (d, Some(c)),
+        None => (rest, None),
+    };
+
+    if !is_valid_date(date_str) {
+        return false;
+    }
+
+    if let Some(counter) = counter_part {
+        if counter.is_empty()
+            || !counter.chars().all(|ch| ch.is_ascii_digit())
+            || counter.starts_with('0')
+        {
+            return false;
+        }
+    }
+
+    true
+}
+
+fn is_valid_date(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('-').collect();
+    if parts.len() != 3 {
+        return false;
+    }
+    if parts[0].len() != 4 || !parts[0].chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    if parts[1].len() != 2 || !parts[1].chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    if parts[2].len() != 2 || !parts[2].chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let month: u32 = parts[1].parse().unwrap_or(0);
+    let day: u32 = parts[2].parse().unwrap_or(0);
+    (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -419,5 +498,39 @@ mod tests {
             dir.join("history.sqlite3.corrupt-2023-11-14.2-wal")
                 .is_file()
         );
+    }
+
+    #[test]
+    fn set_aside_matcher_accepts_valid_names_and_rejects_unrelated() {
+        use super::is_set_aside_name;
+
+        // Valid database set-aside names and sidecars
+        assert!(is_set_aside_name("history.sqlite3.corrupt-2026-10-18"));
+        assert!(is_set_aside_name("history.sqlite3.corrupt-2026-10-18-wal"));
+        assert!(is_set_aside_name("history.sqlite3.corrupt-2026-10-18-shm"));
+        assert!(is_set_aside_name("history.sqlite3.corrupt-2026-10-18.2"));
+        assert!(is_set_aside_name(
+            "history.sqlite3.corrupt-2026-10-18.2-wal"
+        ));
+        assert!(is_set_aside_name(
+            "history.sqlite3.corrupt-2026-10-18.2-shm"
+        ));
+        assert!(is_set_aside_name("history.sqlite3.corrupt-2026-10-18.15"));
+
+        // Valid blobs set-aside directory names
+        assert!(is_set_aside_name("blobs.corrupt-2026-10-18"));
+        assert!(is_set_aside_name("blobs.corrupt-2026-10-18.2"));
+        assert!(is_set_aside_name("blobs.corrupt-2026-10-18.15"));
+
+        // Unrelated or malformed names
+        assert!(!is_set_aside_name("history.sqlite3"));
+        assert!(!is_set_aside_name("history.sqlite3.bak"));
+        assert!(!is_set_aside_name("notes.txt"));
+        assert!(!is_set_aside_name("blobs"));
+        assert!(!is_set_aside_name("blobs.corrupt-notes"));
+        assert!(!is_set_aside_name("blobs.corrupt-2026-10-18-wal"));
+        assert!(!is_set_aside_name("history.sqlite3.corrupt-2026-10-18.0"));
+        assert!(!is_set_aside_name("history.sqlite3.corrupt-2026-99-99"));
+        assert!(!is_set_aside_name("history.sqlite3.corrupt-"));
     }
 }

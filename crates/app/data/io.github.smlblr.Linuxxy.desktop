@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Linuxxy
+Exec=linuxxy
+Icon=io.github.smlblr.Linuxxy
+Categories=Utility;
+StartupNotify=false

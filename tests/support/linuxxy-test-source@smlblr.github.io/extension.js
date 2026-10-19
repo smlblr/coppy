@@ -263,7 +263,9 @@ export default class LinuxxyTestSourceExtension extends Extension {
         const frame = window.get_frame_rect();
         const device = this._pointerDevice();
         const time = global.get_current_time();
-        const startX = frame.x + Math.floor(frame.width / 2);
+        // The empty start of a header bar (stand-in client) and the popup's title label: both drag
+        // the window, where the popup's centre is its search field.
+        const startX = frame.x + 20;
         const startY = frame.y + 10;
         this._warpPointer(startX, startY);
         this._flush(20);

@@ -5,7 +5,9 @@
 fn main() {
     zbus::block_on(async {
         let connection = zbus::Connection::session().await.unwrap();
-        linuxxy_core::app1::serve(&connection).await.unwrap();
+        linuxxy_core::app1::serve(&connection, || println!("TogglePopup called"))
+            .await
+            .unwrap();
         std::future::pending::<()>().await;
     });
 }

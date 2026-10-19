@@ -131,8 +131,8 @@ grep -Fq 'bridge state: Ok' \"\$KDE_LOG\" || { echo 'Failed: KDE app never saw t
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
 sleep 1
-if grep -Fq 'capture worker ready' \"\$KDE_LOG\"; then
-    echo 'Failed: the capture worker started on a KDE session' >&2
+if grep -Fq 'capture attached' \"\$KDE_LOG\"; then
+    echo 'Failed: the capture worker attached on a KDE session' >&2
     exit 1
 fi
 if [[ -e \"\$KDE_DATA/linuxxy/history.sqlite3\" ]]; then
@@ -151,7 +151,7 @@ GNOME_LOG=\"\$TMP_DIR/kde_control.log\"
 XDG_DATA_HOME=\"\$KDE_DATA\" XDG_CURRENT_DESKTOP=GNOME RUST_LOG=info \"\$APP_BIN\" >\"\$GNOME_LOG\" 2>&1 &
 CONTROL_PID=\$!
 for _ in \$(seq 1 100); do
-    grep -Fq 'capture worker ready' \"\$GNOME_LOG\" && break
+    grep -Fq 'capture attached' \"\$GNOME_LOG\" && break
     sleep 0.05
 done
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
@@ -188,11 +188,11 @@ grep -Fq 'bridge state: Ok' \"\$GNOME_LOG\" || {
     exit 1
 }
 
-# Find TID of linuxxy-capture thread
+# Find TID of linuxxy-store thread
 CAPTURE_TID=\"\"
 for _ in \$(seq 1 50); do
     for comm in /proc/\$APP_PID/task/*/comm; do
-        if [[ -f \"\$comm\" ]] && grep -Fq 'linuxxy-capture' \"\$comm\" 2>/dev/null; then
+        if [[ -f \"\$comm\" ]] && grep -Fq 'linuxxy-store' \"\$comm\" 2>/dev/null; then
             CAPTURE_TID=\"\$(basename \"\$(dirname \"\$comm\")\")\"
             break 2
         fi
@@ -201,7 +201,7 @@ for _ in \$(seq 1 50); do
 done
 
 if [[ -z \"\$CAPTURE_TID\" ]]; then
-    echo 'Failed: could not find linuxxy-capture thread in /proc/\$APP_PID/task/' >&2
+    echo 'Failed: could not find linuxxy-store thread in /proc/\$APP_PID/task/' >&2
     kill -9 \$APP_PID 2>/dev/null || true
     exit 1
 fi

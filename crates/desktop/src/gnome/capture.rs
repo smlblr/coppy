@@ -3,16 +3,13 @@
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use futures_lite::stream::StreamExt;
-use linuxxy_core::capture::{
-    CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader, on_selection_changed,
-};
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::rules::{CaptureSettings, Selection, SelectionEvent, SettingsEffect};
-use linuxxy_core::store::{History, HistorySettings, StoreError};
+use linuxxy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader};
+use linuxxy_core::rules::{Selection, SelectionEvent, SettingsEffect};
+use linuxxy_core::store::{HistorySettings, StoreError};
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::pipe::{PipeFlags, pipe_with};
 use zbus::names::UniqueName;
@@ -106,13 +103,13 @@ pub fn drain_pipe(
 
 /// The worker's wake pipe: one byte per queued event or stop request aborts the read in flight.
 #[derive(Clone)]
-struct Wake {
-    read: Arc<OwnedFd>,
-    write: Arc<OwnedFd>,
+pub(crate) struct Wake {
+    pub(crate) read: Arc<OwnedFd>,
+    pub(crate) write: Arc<OwnedFd>,
 }
 
 impl Wake {
-    fn new() -> std::io::Result<Self> {
+    pub(crate) fn new() -> std::io::Result<Self> {
         let (read, write) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
         Ok(Self {
             read: Arc::new(read),
@@ -120,12 +117,12 @@ impl Wake {
         })
     }
 
-    fn signal(&self) {
+    pub(crate) fn signal(&self) {
         // A full pipe already holds a pending wake-up; nothing is lost by dropping this one.
         let _ = rustix::io::write(&*self.write, &[1]);
     }
 
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         let mut buf = [0u8; 64];
         while matches!(rustix::io::read(&*self.read, &mut buf), Ok(n) if n > 0) {}
     }
@@ -164,6 +161,10 @@ impl<F: Fn() -> bool + Send> GnomeReader<F> {
             queue_check,
             wake: None,
         }
+    }
+
+    pub(crate) fn set_wake(&mut self, wake: Wake) {
+        self.wake = Some(wake);
     }
 
     /// Runs `ReadSelection` on its own thread; the result arrives on the returned channel. The
@@ -309,243 +310,21 @@ pub async fn subscribe_selection_changed(
     }))
 }
 
-/// The worker thread after [`CaptureWorkerHandle::stop`]: pass it to the next
-/// [`start_capture_worker`], whose thread joins it before opening the store — never the GTK
-/// main thread (Phase-1.3 security review, finding 1).
-pub struct StoppedWorker(Option<std::thread::JoinHandle<()>>);
-
-impl StoppedWorker {
-    /// Blocks until the old worker has exited. For tests and the worker thread only.
-    pub fn join(mut self) {
-        if let Some(handle) = self.0.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-/// Sends events to the worker; every send also aborts the read in flight, which the newer
-/// owner change makes stale anyway (§5.1 step 4, Phase-1.3 test review finding 6).
-#[derive(Clone)]
-pub struct EventSender {
-    tx: async_channel::Sender<(SelectionEvent, CaptureSettings)>,
-    wake: Wake,
-    history_settings: Arc<Mutex<Option<HistorySettings>>>,
-}
-
-impl EventSender {
-    /// The worker applies these before its next capture (§4.4: a lowered `history-size` takes
-    /// effect at the next add).
-    pub fn set_history_settings(&self, settings: HistorySettings) {
-        *self
-            .history_settings
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(settings);
-    }
-
-    #[allow(clippy::result_large_err)]
-    pub async fn send(
-        &self,
-        event: SelectionEvent,
-        settings: CaptureSettings,
-    ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
-        // Wake first: a byte written after the push could abort the very read it announces.
-        self.wake.signal();
-        self.tx.send((event, settings)).await
-    }
-}
-
-pub struct CaptureWorkerHandle {
-    sender: EventSender,
-    join_handle: Option<std::thread::JoinHandle<()>>,
-}
-
-impl CaptureWorkerHandle {
-    pub fn event_sender(&self) -> EventSender {
-        self.sender.clone()
-    }
-
-    #[allow(clippy::result_large_err)]
-    pub fn send_blocking(
-        &self,
-        event: SelectionEvent,
-        settings: CaptureSettings,
-    ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
-        self.sender.wake.signal();
-        self.sender.tx.send_blocking((event, settings))
-    }
-
-    /// Closes the queue and aborts any read in flight without waiting for the thread.
-    pub fn stop(mut self) -> StoppedWorker {
-        self.sender.tx.close();
-        self.sender.wake.signal();
-        StoppedWorker(self.join_handle.take())
-    }
-
-    /// `stop` and wait. For tests; the GTK main thread uses `stop`.
-    pub fn stop_and_join(self) {
-        self.stop().join();
-    }
-}
-
-impl Drop for CaptureWorkerHandle {
-    fn drop(&mut self) {
-        self.sender.tx.close();
-        self.sender.wake.signal();
-    }
-}
+pub use crate::store_worker::{
+    EventSender, StoppedWorker, StoreWorkerHandle as CaptureWorkerHandle,
+};
 
 pub type CaptureWorkerReceiver = async_channel::Receiver<(CaptureOutcome, Option<SettingsEffect>)>;
 
-/// Spawns the dedicated `linuxxy-capture` thread owning its own SQLite connection. `previous`
-/// is joined on the new thread first, so two workers never open the store at once (the
-/// one-sweeping-open rule, `database-schema.md`).
+/// Starts the store worker and attaches the GNOME selection reader (TASK-2.3.1).
 pub fn start_capture_worker(
     data_dir: PathBuf,
     history_settings: HistorySettings,
     connection: zbus::Connection,
     trusted_unique_name: UniqueName<'static>,
-    previous: Option<StoppedWorker>,
+    _previous: Option<StoppedWorker>,
 ) -> Result<(CaptureWorkerHandle, CaptureWorkerReceiver), StoreError> {
-    let (event_tx, event_rx) = async_channel::unbounded::<(SelectionEvent, CaptureSettings)>();
-    let (outcome_tx, outcome_rx) = async_channel::unbounded();
-    let wake = Wake::new().map_err(|source| StoreError::Io {
-        path: data_dir.clone(),
-        source,
-    })?;
-
-    let pending = Arc::new(Mutex::new(None));
-    let pending_for_check = Arc::clone(&pending);
-    let rx_for_check = event_rx.clone();
-
-    let queue_check = move || {
-        let mut p = pending_for_check
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if p.is_some() {
-            return true;
-        }
-        match rx_for_check.try_recv() {
-            Ok(item) => {
-                *p = Some(item);
-                true
-            }
-            Err(_) => false,
-        }
-    };
-
-    let latest_history = Arc::new(Mutex::new(None::<HistorySettings>));
-    let worker_latest = Arc::clone(&latest_history);
-    let worker_wake = wake.clone();
-    let dir = data_dir.clone();
-    let join_handle = std::thread::Builder::new()
-        .name("linuxxy-capture".to_string())
-        .spawn(move || {
-            if let Some(previous) = previous {
-                previous.join();
-            }
-            let clock = SystemClock;
-            let mut current = history_settings;
-            // A store that cannot open pauses capture visibly and is retried on every copy,
-            // instead of the worker exiting silently (M1 milestone review).
-            let open =
-                |settings: &HistorySettings| match History::open(&dir, clock, settings.clone()) {
-                    Ok(h) => {
-                        // E9 waits for this line: the store has opened, so start-up recovery has run.
-                        tracing::info!("capture worker ready");
-                        Ok(h)
-                    }
-                    Err(e) => {
-                        tracing::error!(
-                            kind = e.kind(),
-                            "capture worker cannot open the history store"
-                        );
-                        Err(e)
-                    }
-                };
-            let mut history = match open(&current) {
-                Ok(h) => Some(h),
-                Err(e) => {
-                    if outcome_tx
-                        .send_blocking((CaptureOutcome::Paused(e), None))
-                        .is_err()
-                    {
-                        return;
-                    }
-                    None
-                }
-            };
-
-            let mut reader =
-                GnomeReader::with_queue_check(connection, trusted_unique_name, queue_check);
-            reader.wake = Some(worker_wake.clone());
-
-            loop {
-                let next_item = {
-                    let mut p = pending
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    p.take()
-                };
-
-                let (event, settings) = match next_item {
-                    Some(item) => item,
-                    None => match event_rx.recv_blocking() {
-                        Ok(item) => item,
-                        Err(_) => break,
-                    },
-                };
-                // Wake-ups sent before this point belong to events already taken from the queue;
-                // `queue_check` covers any still waiting.
-                worker_wake.clear();
-
-                let latest = worker_latest
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .take();
-                if let Some(latest) = latest {
-                    current = latest;
-                    if let Some(h) = history.as_mut() {
-                        h.set_settings(current.clone());
-                    }
-                }
-                if history.is_none() {
-                    match open(&current) {
-                        Ok(h) => history = Some(h),
-                        Err(e) => {
-                            if outcome_tx
-                                .send_blocking((CaptureOutcome::Paused(e), None))
-                                .is_err()
-                            {
-                                break;
-                            }
-                            continue;
-                        }
-                    }
-                }
-                let Some(h) = history.as_mut() else { continue };
-
-                let (outcome, effect) =
-                    on_selection_changed(&event, &settings, &mut reader, h, &clock);
-
-                if outcome_tx.send_blocking((outcome, effect)).is_err() {
-                    break;
-                }
-            }
-        })
-        .map_err(|e| StoreError::Io {
-            path: data_dir,
-            source: e,
-        })?;
-
-    Ok((
-        CaptureWorkerHandle {
-            sender: EventSender {
-                tx: event_tx,
-                wake,
-                history_settings: latest_history,
-            },
-            join_handle: Some(join_handle),
-        },
-        outcome_rx,
-    ))
+    let (worker, receivers) = crate::store_worker::start_store_worker(data_dir, history_settings)?;
+    worker.attach_gnome_reader(connection, trusted_unique_name);
+    Ok((worker, receivers.capture_rx))
 }

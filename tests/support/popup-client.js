@@ -40,11 +40,16 @@ function main() {
     const again = argv.includes('--again');
     const appId = argv.find(a => a.startsWith('--app-id='))?.split('=')[1] ?? APP_BUS_NAME;
     const stayMs = Number.parseInt(argv.find(a => a.startsWith('--stay-ms='))?.split('=')[1] ?? '2500', 10);
+    const slideSteps = (argv.find(a => a.startsWith('--slide-steps='))?.split('=')[1] ?? '')
+        .split(',')
+        .filter(s => s.length > 0)
+        .map(s => Number.parseInt(s, 10));
+    const slideDelayMs = Number.parseInt(argv.find(a => a.startsWith('--slide-delay='))?.split('=')[1] ?? '600', 10);
     const positional = argv.filter(a => !a.startsWith('--'));
     const command = positional.shift();
 
     if (!command) {
-        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token>');
+        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width>');
         system.exit(2);
     }
 
@@ -87,7 +92,7 @@ function main() {
         // window during activate quits immediately and the callback fires into a dead main loop.
         app.hold();
         let commandRan = false;
-        const callBridge = (method, args, replyType, printFn) => {
+        const callBridge = (method, args, replyType, printFn, doQuit = true) => {
             connection.call(
                 BRIDGE_DEST, BRIDGE_OBJECT_PATH, BRIDGE_IFACE, method, args,
                 replyType, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, null,
@@ -97,7 +102,8 @@ function main() {
                     } catch (error) {
                         print(`ERROR ${error.message}`);
                     }
-                    quitLater(app, stayMs);
+                    if (doQuit)
+                        quitLater(app, stayMs);
                 }
             );
         };
@@ -130,6 +136,32 @@ function main() {
                         if (again) {
                             callBridge('PresentPopup', buildRequest(['center']),
                                 new GLib.VariantType('(s)'), ([result2]) => print(`result2=${result2}`));
+                            return;
+                        }
+                        if (slideSteps.length > 0) {
+                            let stepIdx = 0;
+                            const runNextSlide = () => {
+                                if (stepIdx >= slideSteps.length) {
+                                    quitLater(app, stayMs);
+                                    return;
+                                }
+                                const extraWidth = slideSteps[stepIdx++];
+                                callBridge(
+                                    'SlidePopup', new GLib.Variant('(i)', [extraWidth]), new GLib.VariantType('(s)'),
+                                    ([res]) => {
+                                        print(`slide_step=${extraWidth} result=${res}`);
+                                        GLib.timeout_add(GLib.PRIORITY_DEFAULT, slideDelayMs, () => {
+                                            runNextSlide();
+                                            return GLib.SOURCE_REMOVE;
+                                        });
+                                    },
+                                    false
+                                );
+                            };
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, slideDelayMs, () => {
+                                runNextSlide();
+                                return GLib.SOURCE_REMOVE;
+                            });
                             return;
                         }
                         quitLater(app, stayMs);
@@ -207,11 +239,20 @@ function main() {
                 return;
             }
 
+            if (command === 'slide') {
+                const extraWidth = Number.parseInt(positional[0] ?? '0', 10);
+                callBridge(
+                    'SlidePopup', new GLib.Variant('(i)', [extraWidth]), new GLib.VariantType('(s)'),
+                    ([result]) => print(`result=${result}`)
+                );
+                return;
+            }
+
             printerr(`unknown command: ${command}`);
             system.exit(2);
         };
 
-        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal'].includes(command);
+        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal', 'slide'].includes(command);
         if (foreign || !needsOwner) {
             // Only the bridge methods need the app name; the extension accepts the current owner.
             runCommand();

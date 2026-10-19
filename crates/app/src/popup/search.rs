@@ -1,0 +1,319 @@
+//! Debounced search engine with background search thread and flush mechanism (TASK-2.3.2; SCR-01).
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use async_channel::{Receiver, Sender};
+use gtk4::glib;
+use linuxxy_core::search::{SearchHit, SearchItem, SearchMode, Section, search};
+use linuxxy_desktop::store_worker::Snapshot;
+use tracing::error;
+
+/// Trailing debounce duration for search field input (SCR-01; §5.6).
+pub const SEARCH_DEBOUNCE_MS: u64 = 200;
+
+/// Request sent to the background search thread.
+pub struct SearchJob {
+    pub generation: u64,
+    pub query: String,
+    pub mode: SearchMode,
+    pub snapshot: Arc<Snapshot>,
+    pub reply: Sender<SearchResults>,
+}
+
+/// Results produced by the background search thread.
+#[derive(Clone, Debug)]
+pub struct SearchResults {
+    pub generation: u64,
+    pub query: String,
+    pub hits: Vec<SearchHit>,
+}
+
+/// Search controller running on the GTK main context.
+pub struct SearchController {
+    job_tx: Sender<SearchJob>,
+    pending_source: Option<glib::Source>,
+    generation_counter: AtomicU64,
+    latest_dispatched: u64,
+    latest_applied: u64,
+    pending_query: Option<(String, SearchMode, Arc<Snapshot>)>,
+    result_tx: Sender<SearchResults>,
+    result_rx: Receiver<SearchResults>,
+}
+
+impl SearchController {
+    pub fn new() -> Self {
+        let (job_tx, job_rx) = async_channel::unbounded::<SearchJob>();
+        let (result_tx, result_rx) = async_channel::unbounded::<SearchResults>();
+
+        // Spawn linuxxy-search thread
+        if let Err(e) = std::thread::Builder::new()
+            .name("linuxxy-search".to_string())
+            .spawn(move || {
+                while let Ok(job) = job_rx.recv_blocking() {
+                    let items: Vec<SearchItem> = job
+                        .snapshot
+                        .rows
+                        .iter()
+                        .map(|row| SearchItem {
+                            id: row.id,
+                            title: &row.title,
+                            section: if row.pin.is_some() {
+                                Section::Pinned
+                            } else {
+                                Section::Unpinned
+                            },
+                        })
+                        .collect();
+
+                    let hits = search(&job.query, job.mode, &items);
+                    let _ = job.reply.send_blocking(SearchResults {
+                        generation: job.generation,
+                        query: job.query,
+                        hits,
+                    });
+                }
+            })
+        {
+            error!("failed to spawn linuxxy-search thread: {e}");
+        }
+
+        Self {
+            job_tx,
+            pending_source: None,
+            generation_counter: AtomicU64::new(1),
+            latest_dispatched: 0,
+            latest_applied: 0,
+            pending_query: None,
+            result_tx,
+            result_rx,
+        }
+    }
+
+    pub fn result_receiver(&self) -> Receiver<SearchResults> {
+        self.result_rx.clone()
+    }
+
+    /// Schedules a debounced search. Cancels any pending search timer.
+    /// Returns Some(results) immediately if the query is empty.
+    pub fn schedule_search(
+        &mut self,
+        query: String,
+        mode: SearchMode,
+        snapshot: Arc<Snapshot>,
+    ) -> Option<SearchResults> {
+        if let Some(source) = self.pending_source.take() {
+            source.destroy();
+        }
+
+        if query.trim().is_empty() {
+            self.pending_query = None;
+            // Empty query needs no thread: the snapshot order is the result (§5.6)
+            let generation = self.generation_counter.fetch_add(1, Ordering::SeqCst);
+            self.latest_dispatched = generation;
+            self.latest_applied = generation;
+            let hits = snapshot
+                .rows
+                .iter()
+                .map(|r| SearchHit {
+                    id: r.id,
+                    ranges: Vec::new(),
+                })
+                .collect();
+            return Some(SearchResults {
+                generation,
+                query,
+                hits,
+            });
+        }
+
+        self.pending_query = Some((query.clone(), mode, snapshot.clone()));
+        let job_tx = self.job_tx.clone();
+        let result_tx = self.result_tx.clone();
+        let generation = self.generation_counter.fetch_add(1, Ordering::SeqCst);
+        self.latest_dispatched = generation;
+
+        let mut payload = Some((query, snapshot, result_tx));
+        let source = glib::timeout_source_new(
+            Duration::from_millis(SEARCH_DEBOUNCE_MS),
+            None,
+            glib::Priority::default(),
+            move || {
+                if let Some((q, snap, tx)) = payload.take() {
+                    let _ = job_tx.send_blocking(SearchJob {
+                        generation,
+                        query: q,
+                        mode,
+                        snapshot: snap,
+                        reply: tx,
+                    });
+                }
+                glib::ControlFlow::Break
+            },
+        );
+        source.attach(Some(&glib::MainContext::ref_thread_default()));
+        self.pending_source = Some(source);
+        None
+    }
+
+    /// Takes any pending search job without blocking, for D19 flush.
+    pub fn take_pending(
+        &mut self,
+    ) -> Option<(SearchJob, Sender<SearchJob>, Receiver<SearchResults>)> {
+        if let Some(source) = self.pending_source.take() {
+            source.destroy();
+        }
+        let (query, mode, snapshot) = self.pending_query.take()?;
+        let generation = self.latest_dispatched;
+        let (tx, rx) = async_channel::bounded(1);
+        let job = SearchJob {
+            generation,
+            query,
+            mode,
+            snapshot,
+            reply: tx,
+        };
+        Some((job, self.job_tx.clone(), rx))
+    }
+
+    /// Checks whether an arriving search result should be applied.
+    pub fn should_apply(&mut self, generation: u64) -> bool {
+        if generation >= self.latest_applied {
+            self.latest_applied = generation;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn clear(&mut self) {
+        if let Some(source) = self.pending_source.take() {
+            source.destroy();
+        }
+        self.pending_query = None;
+    }
+}
+
+impl Default for SearchController {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for SearchController {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+    use linuxxy_core::store::Summary;
+
+    #[test]
+    fn test_older_generation_discarded() {
+        let mut controller = SearchController::new();
+        assert!(controller.should_apply(5));
+        assert_eq!(controller.latest_applied, 5);
+
+        // Older generation is discarded
+        assert!(!controller.should_apply(4));
+        assert!(!controller.should_apply(3));
+
+        // Equal or newer is accepted
+        assert!(controller.should_apply(5));
+        assert!(controller.should_apply(6));
+        assert_eq!(controller.latest_applied, 6);
+    }
+
+    #[test]
+    fn test_debounce_cancels_previous_and_emits_single_job() {
+        let ctx = glib::MainContext::new();
+        let _guard = ctx.acquire().unwrap();
+        ctx.with_thread_default(|| {
+            let mut controller = SearchController::new();
+            let rows = vec![Summary {
+                id: 1,
+                title: "git log".to_string(),
+                pin: None,
+                application: None,
+                first_copied_at: 100,
+                last_copied_at: 100,
+                number_of_copies: 1,
+                kinds: linuxxy_core::store::ContentKinds {
+                    text: true,
+                    ..Default::default()
+                },
+            }];
+            let snapshot = Arc::new(Snapshot {
+                generation: 1,
+                rows,
+            });
+
+            // 1. First keystroke
+            assert!(
+                controller
+                    .schedule_search("git".to_string(), SearchMode::Exact, snapshot.clone())
+                    .is_none()
+            );
+            assert!(controller.pending_source.is_some());
+
+            // 2. Second keystroke immediately cancels first
+            assert!(
+                controller
+                    .schedule_search("git l".to_string(), SearchMode::Exact, snapshot.clone())
+                    .is_none()
+            );
+            assert!(controller.pending_source.is_some());
+
+            // Wait for debounce timer (200ms) to fire in this MainContext
+            std::thread::sleep(Duration::from_millis(250));
+            while ctx.iteration(false) {}
+
+            // Result receiver should receive exactly one result with the second query
+            let rx = controller.result_receiver();
+            let res = rx.recv_blocking().expect("should receive search result");
+            assert_eq!(res.query, "git l");
+            // Give time for any unexpected extra jobs, then assert no further jobs arrived
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(
+                rx.try_recv().is_err(),
+                "only one job should have been dispatched"
+            );
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn test_take_pending_clears_timer_and_returns_job() {
+        let ctx = glib::MainContext::new();
+        let _guard = ctx.acquire().unwrap();
+        ctx.with_thread_default(|| {
+            let mut controller = SearchController::new();
+            let snapshot = Arc::new(Snapshot {
+                generation: 1,
+                rows: Vec::new(),
+            });
+
+            controller.schedule_search("pending".to_string(), SearchMode::Exact, snapshot);
+            assert!(controller.pending_source.is_some());
+            assert!(controller.pending_query.is_some());
+
+            let taken = controller.take_pending();
+            assert!(taken.is_some());
+            let (job, _tx, _rx) = taken.unwrap();
+            assert_eq!(job.query, "pending");
+
+            // Source and pending_query must be cleared
+            assert!(controller.pending_source.is_none());
+            assert!(controller.pending_query.is_none());
+
+            // Second call returns None
+            assert!(controller.take_pending().is_none());
+        })
+        .unwrap();
+    }
+}

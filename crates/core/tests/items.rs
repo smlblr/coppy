@@ -331,3 +331,68 @@ fn crash_child(dir: &Path) {
     // Exits on its own if the parent dies before killing it.
     std::thread::sleep(Duration::from_secs(60));
 }
+
+#[test]
+fn load_item_matches_load_items_and_handles_unknown_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let store = Store::open_in(&dir).unwrap();
+
+    let inline_payload = b"hello inline".to_vec();
+    let blob_payload = vec![0x42; BLOB_SIZE];
+    let id = store
+        .insert_item(&item(vec![
+            content("text/plain", inline_payload.clone()),
+            content("application/octet-stream", blob_payload.clone()),
+        ]))
+        .unwrap();
+
+    assert!(store.load_item(999_999, false).unwrap().is_none());
+    assert!(store.load_item(999_999, true).unwrap().is_none());
+
+    let item_no_values = store.load_item(id, false).unwrap().expect("item exists");
+    for c in &item_no_values.contents {
+        assert!(c.value.is_none());
+    }
+    let all_no_values = store.load_items(false).unwrap();
+    assert_eq!(all_no_values.len(), 1);
+    assert_eq!(item_no_values, all_no_values[0]);
+
+    let item_with_values = store.load_item(id, true).unwrap().expect("item exists");
+    assert_eq!(
+        item_with_values.contents[0].value.as_deref(),
+        Some(inline_payload.as_slice())
+    );
+    assert_eq!(
+        item_with_values.contents[1].value.as_deref(),
+        Some(blob_payload.as_slice())
+    );
+    let all_with_values = store.load_items(true).unwrap();
+    assert_eq!(all_with_values.len(), 1);
+    assert_eq!(item_with_values, all_with_values[0]);
+
+    // Test load_item with two items, loading the second (TASK-2.3.1-R1 criterion 5)
+    let second_payload = b"second item payload".to_vec();
+    let id2 = store
+        .insert_item(&item(vec![content("text/plain", second_payload.clone())]))
+        .unwrap();
+
+    let all_two_no_values = store.load_items(false).unwrap();
+    assert_eq!(all_two_no_values.len(), 2);
+    let item2_no_values = store.load_item(id2, false).unwrap().expect("item2 exists");
+    let expected2_no_values = all_two_no_values.into_iter().find(|i| i.id == id2).unwrap();
+    assert_eq!(item2_no_values, expected2_no_values);
+
+    let all_two_with_values = store.load_items(true).unwrap();
+    assert_eq!(all_two_with_values.len(), 2);
+    let item2_with_values = store.load_item(id2, true).unwrap().expect("item2 exists");
+    let expected2_with_values = all_two_with_values
+        .into_iter()
+        .find(|i| i.id == id2)
+        .unwrap();
+    assert_eq!(item2_with_values, expected2_with_values);
+    assert_eq!(
+        item2_with_values.contents[0].value.as_deref(),
+        Some(second_payload.as_slice())
+    );
+}

@@ -111,3 +111,36 @@ export function relativeAnchor(frame, workArea) {
         relY: clampAxis((frame.y - workArea.y) / workArea.height, 0, 1),
     };
 }
+
+export function computeSlide(frame, workArea, extraWidth, lastSide = null, preSlideX = null, preSlideWidth = null) {
+    // A widening clamped to the work area cannot be undone arithmetically: narrowing restores
+    // the stored pre-slide width (TASK-2.3.4-R2).
+    const rawWidth = extraWidth < 0 && preSlideWidth != null ? preSlideWidth : frame.width + extraWidth;
+    const width = Math.min(Math.max(1, rawWidth), workArea.width);
+    let x = frame.x;
+    let side = 'right';
+
+    if (extraWidth > 0) {
+        if (frame.x + frame.width + extraWidth <= workArea.x + workArea.width) {
+            side = 'right';
+            x = frame.x;
+        } else {
+            side = 'left';
+            x = Math.max(workArea.x, frame.x - extraWidth);
+        }
+    } else if (extraWidth < 0) {
+        if (preSlideX != null)
+            x = preSlideX;
+        else if (lastSide === 'left')
+            x = frame.x - extraWidth;
+        else
+            x = frame.x;
+        side = lastSide || 'right';
+    }
+
+    // Keep the whole frame inside the work area: a restored pre-slide x may no longer fit (TASK-2.3.4-R2).
+    const clampedX = Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - width));
+
+    return {x: clampedX, y: frame.y, width, height: frame.height, side};
+}
+

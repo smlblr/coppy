@@ -799,3 +799,198 @@ fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
         0o644
     );
 }
+
+// C-010 (TASK-2.3.6): Clear all deletes every set-aside database and blob directory without following symlinks.
+#[test]
+fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Corrupt store on disk so open(&dir) triggers recovery and records set_aside
+    std::fs::write(dir.join("history.sqlite3"), b"corrupt db").unwrap();
+    std::fs::create_dir_all(dir.join("blobs/ab")).unwrap();
+    std::fs::write(dir.join("blobs/ab/test"), b"data").unwrap();
+
+    let mut history = open(&dir);
+    assert!(
+        history.set_aside().is_some(),
+        "set_aside() must be Some before clear_all on a recovered store"
+    );
+
+    // Store with items and pins
+    history.add(text_item("alpha", 1_000)).unwrap();
+    history.add(pinned_item("beta", "a", 2_000)).unwrap();
+
+    // Outside directory that symlink points to
+    let outside_dir = temp.path().join("outside_target");
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    let outside_file = outside_dir.join("preserved.txt");
+    std::fs::write(&outside_file, b"keep me safe").unwrap();
+
+    // Set-aside entries for two dates with and without a .2 counter, and -wal / -shm
+    let set_aside_files = [
+        "history.sqlite3.corrupt-2023-11-14",
+        "history.sqlite3.corrupt-2023-11-14-wal",
+        "history.sqlite3.corrupt-2023-11-14-shm",
+        "history.sqlite3.corrupt-2023-11-14.2",
+        "history.sqlite3.corrupt-2023-11-14.2-wal",
+        "history.sqlite3.corrupt-2023-11-14.2-shm",
+        "history.sqlite3.corrupt-2023-11-15",
+        "history.sqlite3.corrupt-2023-11-15.2",
+    ];
+    for name in &set_aside_files {
+        std::fs::write(dir.join(name), b"corrupt db or sidecar").unwrap();
+    }
+
+    // Two blobs.corrupt-* directories holding files
+    let blobs_dir_1 = dir.join("blobs.corrupt-2023-11-14");
+    std::fs::create_dir_all(&blobs_dir_1).unwrap();
+    std::fs::write(blobs_dir_1.join("file1.bin"), b"blob data 1").unwrap();
+
+    let blobs_dir_2 = dir.join("blobs.corrupt-2023-11-15.2");
+    std::fs::create_dir_all(&blobs_dir_2).unwrap();
+    std::fs::write(blobs_dir_2.join("file2.bin"), b"blob data 2").unwrap();
+
+    // A blobs.corrupt-<date> symlink pointing to outside_dir
+    let symlink_path = dir.join("blobs.corrupt-2023-11-16");
+    std::os::unix::fs::symlink(&outside_dir, &symlink_path).unwrap();
+
+    // Unrelated entries
+    let unrelated = ["history.sqlite3.bak", "notes.txt", "blobs.corrupt-notes"];
+    for name in &unrelated {
+        std::fs::write(dir.join(name), b"unrelated data").unwrap();
+    }
+
+    // Run clear_all
+    let outcome = history.clear_all().unwrap();
+    assert_eq!(outcome.checkpoint, Checkpoint::Done);
+
+    // Verification:
+    // 1. Every set-aside entry is gone
+    for name in &set_aside_files {
+        assert!(!dir.join(name).exists(), "{name} should have been deleted");
+    }
+    assert!(
+        !blobs_dir_1.exists(),
+        "blobs_dir_1 should have been deleted"
+    );
+    assert!(
+        !blobs_dir_2.exists(),
+        "blobs_dir_2 should have been deleted"
+    );
+
+    // 2. The symlink is gone, but outside target and its files still exist
+    assert!(!symlink_path.exists(), "symlink should have been deleted");
+    assert!(
+        outside_dir.is_dir(),
+        "outside directory must not be deleted"
+    );
+    assert_eq!(std::fs::read(&outside_file).unwrap(), b"keep me safe");
+
+    // 3. Unrelated entries still exist
+    for name in &unrelated {
+        assert!(dir.join(name).exists(), "{name} must be untouched");
+    }
+
+    // 4. set_aside() is None
+    assert!(history.set_aside().is_none());
+
+    // 5. Live store reopens empty with pin_order = []
+    drop(history);
+    let reopened = open(&dir);
+    assert_eq!(
+        reopened.summaries().unwrap(),
+        Vec::<linuxxy_core::store::Summary>::new()
+    );
+    assert_eq!(reopened.pin_order().unwrap(), Vec::<String>::new());
+    assert!(reopened.set_aside().is_none());
+}
+
+#[test]
+fn clear_leaves_all_set_aside_entries_in_place() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir);
+
+    history.add(text_item("alpha", 1_000)).unwrap();
+    history.add(pinned_item("beta", "a", 2_000)).unwrap();
+
+    let set_aside_name = "history.sqlite3.corrupt-2023-11-14";
+    std::fs::write(dir.join(set_aside_name), b"corrupt").unwrap();
+
+    let blobs_corrupt = dir.join("blobs.corrupt-2023-11-14");
+    std::fs::create_dir_all(&blobs_corrupt).unwrap();
+    std::fs::write(blobs_corrupt.join("test.bin"), b"data").unwrap();
+
+    // Run clear (not clear_all)
+    history.clear().unwrap();
+
+    // Set-aside files must still exist
+    assert!(dir.join(set_aside_name).is_file());
+    assert!(blobs_corrupt.join("test.bin").is_file());
+
+    // Pinned item stays, unpinned item deleted
+    let summaries = history.summaries().unwrap();
+    assert_eq!(summaries.len(), 1);
+    assert_eq!(summaries[0].title, "beta");
+}
+
+#[test]
+fn matcher_accepts_set_aside_corrupt_names_and_rejects_unrelated() {
+    use linuxxy_core::store::is_set_aside_name;
+
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // First corruption
+    std::fs::write(dir.join("history.sqlite3"), b"junk1").unwrap();
+    std::fs::write(dir.join("history.sqlite3-wal"), b"junk1").unwrap();
+    std::fs::write(dir.join("history.sqlite3-shm"), b"junk1").unwrap();
+    std::fs::create_dir_all(dir.join("blobs/ab")).unwrap();
+    std::fs::write(dir.join("blobs/ab/test1"), b"junk1").unwrap();
+    let (store1, set_aside1) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    drop(store1);
+    assert!(set_aside1.is_some());
+
+    // Second corruption on same date produces .2 names
+    std::fs::write(dir.join("history.sqlite3"), b"junk2").unwrap();
+    std::fs::write(dir.join("history.sqlite3-wal"), b"junk2").unwrap();
+    std::fs::write(dir.join("history.sqlite3-shm"), b"junk2").unwrap();
+    std::fs::create_dir_all(dir.join("blobs/cd")).unwrap();
+    std::fs::write(dir.join("blobs/cd/test2"), b"junk2").unwrap();
+    let (store2, set_aside2) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    let set_aside2 = set_aside2.expect("second corruption should produce set_aside with .2");
+    assert!(set_aside2.to_str().unwrap().ends_with(".2"));
+    drop(store2);
+
+    // Matcher accepts every real directory entry produced by recovery
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_str().unwrap().to_string();
+        if name != "history.sqlite3" && name != "blobs" && !name.starts_with("history.sqlite3-") {
+            assert!(
+                is_set_aside_name(&name),
+                "real directory entry {name} must match is_set_aside_name"
+            );
+        }
+    }
+
+    // Specific .2 checks
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2"
+    )));
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2-wal"
+    )));
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2-shm"
+    )));
+    assert!(is_set_aside_name(&format!("blobs.corrupt-{FIXED_DATE}.2")));
+
+    // And rejects unrelated
+    assert!(!is_set_aside_name("history.sqlite3.bak"));
+    assert!(!is_set_aside_name("notes.txt"));
+    assert!(!is_set_aside_name("blobs.corrupt-notes"));
+}

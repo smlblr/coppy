@@ -62,6 +62,16 @@ pub enum PresentOutcome {
     Failed,
 }
 
+/// What `SlidePopup` answered. `Right` or `Left` indicates the side the preview was opened towards;
+/// `NoWindow` means the popup was not found; `Failed` is a D-Bus error or unknown result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlideOutcome {
+    Right,
+    Left,
+    NoWindow,
+    Failed,
+}
+
 /// One key combo the extension can send (`ReturnFocusAndPaste`'s `key_combo`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Combo {
@@ -188,6 +198,8 @@ pub trait PopupBackend {
     async fn present(&self, request: &PresentRequest) -> PresentOutcome;
     /// `ReturnFocusAndPaste`; the caller maps the outcome with [`deliver_paste`].
     async fn paste(&self, target: &Target, combo: Combo) -> PasteOutcome;
+    /// `SlidePopup`: asks the desktop backend to slide the popup by `extra_width` pixels.
+    async fn slide(&self, extra_width: i32) -> SlideOutcome;
 }
 
 #[cfg(test)]

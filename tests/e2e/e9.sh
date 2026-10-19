@@ -116,7 +116,7 @@ RESTART_LOG="$TMP_DIR/e9_restart.log"
 RESTART_PID="$(start_app "$DATA_DIR" "$RESTART_LOG")"
 READY=0
 for _ in $(seq 1 100); do
-    if grep -Fq "capture worker ready" "$RESTART_LOG"; then
+    if grep -Fq "store worker ready" "$RESTART_LOG"; then
         READY=1
         break
     fi
@@ -182,7 +182,7 @@ cat <<EOF > "$RESULT_FILE"
 - **Kill Target PID:** $APP_PID (killed via \`kill -9\`)
 - **Row Count at Kill:** $ROW_COUNT_AT_KILL (verified within range 50..200)
 - **WAL Size at Kill Time:** $WAL_SIZE_AT_KILL bytes
-- **Restart Verification:** App restarted on the same \`XDG_DATA_HOME\` and logged \`capture worker ready\` (store opened, start-up recovery ran) with no error line; the killed store's copy also passed \`integrity_check\` before the restart
+- **Restart Verification:** App restarted on the same \`XDG_DATA_HOME\` and logged \`store worker ready\` (store opened, start-up recovery ran) with no error line; the killed store's copy also passed \`integrity_check\` before the restart
 - **Database Integrity:** \`PRAGMA integrity_check\` returned \`ok\`
 - **Blob File Verification:** $BLOB_REPORT (blob-backed rows committed before the kill: $BLOB_ROWS_AT_KILL)
 - **Item Retention:** All $ROW_COUNT_AT_KILL items present in the pre-kill snapshot survived restart with zero loss

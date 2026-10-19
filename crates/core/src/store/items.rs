@@ -119,6 +119,43 @@ impl Store {
         Ok(items)
     }
 
+    /// Loads a single item by id. Returns `Ok(None)` if the item does not exist (TASK-2.3.1).
+    pub fn load_item(&self, id: i64, with_values: bool) -> Result<Option<StoredItem>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias
+             FROM items WHERE id = ?1",
+        )?;
+        let mut rows = statement.query([id])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+        let mut item = StoredItem {
+            id: row.get(0)?,
+            application: row.get(1)?,
+            first_copied_at: row.get(2)?,
+            last_copied_at: row.get(3)?,
+            number_of_copies: row.get(4)?,
+            pin: row.get(5)?,
+            title: row.get(6)?,
+            title_is_alias: row.get(7)?,
+            contents: Vec::new(),
+        };
+        drop(rows);
+        drop(statement);
+
+        item.contents = contents_of(&self.connection, item.id)?;
+        for content in &mut item.contents {
+            if with_values {
+                if content.value.is_none() {
+                    content.value = Some(blobs::read_blob(&self.dir, &content.hash)?);
+                }
+            } else {
+                content.value = None;
+            }
+        }
+        Ok(Some(item))
+    }
+
     /// The bytes of one content row: inline from `value`, otherwise from its blob file
     /// (TASK-1.1.2).
     pub fn read_content(&self, item_id: i64, mime_type: &str) -> Result<Vec<u8>, StoreError> {

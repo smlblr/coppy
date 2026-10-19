@@ -12,14 +12,15 @@ use super::{BRIDGE_OBJECT_PATH, GnomeBridge1Proxy};
 use crate::boundary::{self, Violation};
 use crate::popup::{
     Combo, FocusToken, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome, PresentRequest,
-    ShortcutEvent, Target,
+    ShortcutEvent, SlideOutcome, Target,
 };
 
 /// `present` waits the extension's own 1,000 ms plus slack; `paste` its 500 ms focus wait plus
-/// slack; `TargetIsTerminal` is a quick property-style read.
+/// slack; `TargetIsTerminal` is a quick property-style read; `slide` is bounded to 2 s.
 const CALL_PRESENT: Duration = Duration::from_secs(2);
 const CALL_PASTE: Duration = Duration::from_secs(2);
 const CALL_TERMINAL: Duration = Duration::from_millis(500);
+const CALL_SLIDE: Duration = Duration::from_secs(2);
 
 /// The GNOME `PopupBackend`. Construct only from a [`crate::Probe`] whose state is
 /// [`crate::BridgeState::Ok`]: `trusted_unique_name` is the connection `gnome::probe` verified as
@@ -259,6 +260,36 @@ impl PopupBackend for GnomePopup {
             None => {
                 tracing::warn!("ReturnFocusAndPaste timed out");
                 PasteOutcome::Failed
+            }
+        }
+    }
+
+    async fn slide(&self, extra_width: i32) -> SlideOutcome {
+        let Ok(proxy) = self.proxy().await else {
+            return SlideOutcome::Failed;
+        };
+        let call = async { proxy.slide_popup(extra_width).await };
+        let timed = future::or(async { Some(call.await) }, async {
+            async_io::Timer::after(CALL_SLIDE).await;
+            None
+        });
+        match timed.await {
+            Some(Ok(result)) => match result.as_str() {
+                "right" => SlideOutcome::Right,
+                "left" => SlideOutcome::Left,
+                "no-window" => SlideOutcome::NoWindow,
+                other => {
+                    tracing::warn!(len = other.len(), "SlidePopup answered an unknown result");
+                    SlideOutcome::Failed
+                }
+            },
+            Some(Err(error)) => {
+                tracing::warn!(error = ?error, "SlidePopup failed");
+                SlideOutcome::Failed
+            }
+            None => {
+                tracing::warn!("SlidePopup timed out");
+                SlideOutcome::Failed
             }
         }
     }

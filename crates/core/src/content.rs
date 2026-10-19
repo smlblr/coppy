@@ -32,7 +32,7 @@ pub const LINUXXY_MARKER: &str = "application/x-linuxxy";
 
 /// The plain-text names in §4.3's preference order: the first offered is what the source is asked
 /// for, and every one of them is stored as [`TEXT_PLAIN_STORED`].
-pub(crate) const TEXT_PLAIN_NAMES: [&str; 5] = [
+pub const TEXT_PLAIN_NAMES: [&str; 5] = [
     "text/plain;charset=utf-8",
     "text/plain",
     "UTF8_STRING",

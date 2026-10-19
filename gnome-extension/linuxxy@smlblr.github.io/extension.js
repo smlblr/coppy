@@ -9,7 +9,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {computePopupPosition, relativeAnchor} from './placement.js';
+import {computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
 import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
@@ -33,6 +33,7 @@ import {
     shellVersion,
     validateKeyCombo,
     validatePresentRequest,
+    validateSlideExtraWidth,
     windowIdentity,
 } from './protocol.js';
 
@@ -52,6 +53,7 @@ export default class LinuxxyExtension extends Extension {
         this._target = null;
         this._present = null;
         this._pasting = null;
+        this._lastSlideSide = null;
         // One virtual keyboard for every paste, created once (§2.4; spike S3).
         this._keyboard = Clutter.get_default_backend().get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
@@ -74,6 +76,9 @@ export default class LinuxxyExtension extends Extension {
             },
             TargetIsTerminalAsync: (params, invocation) => {
                 this._handleTargetIsTerminalAsync(params, invocation);
+            },
+            SlidePopupAsync: (params, invocation) => {
+                this._handleSlidePopupAsync(params, invocation);
             },
         };
 
@@ -139,6 +144,7 @@ export default class LinuxxyExtension extends Extension {
         this._finishPaste('timeout');
         this._clearTarget();
         this._tokens = null;
+        this._lastSlideSide = null;
         if (this._keyboard) {
             this._keyboard.run_dispose();
             this._keyboard = null;
@@ -317,17 +323,20 @@ export default class LinuxxyExtension extends Extension {
         // One request at a time (API-CONTRACT): the superseded request gets its answer too.
         this._finishPresent('no-window');
 
-        // A second present while the popup is open: place the mapped window now.
+        // A second present while the popup is open: place the mapped window now. A window the
+        // app created but Mutter has not shown yet has a 0×0 frame; placing it now is undone by
+        // Mutter's own first placement, so it waits for `shown` (TASK-2.3.2-R2).
         const existing = global.display.list_all_windows().find(win => this._isPopup(win));
-        if (existing) {
+        const frame = existing?.get_frame_rect();
+        if (existing && frame.width > 0 && frame.height > 0) {
             invocation.return_value(new GLib.Variant('(s)', [this._place(existing, validation.request)]));
             return;
         }
 
-        this._armPresent(invocation, validation.request);
+        this._armPresent(invocation, validation.request, existing ?? null);
     }
 
-    _armPresent(invocation, request) {
+    _armPresent(invocation, request, pendingWindow = null) {
         const state = {
             invocation,
             request,
@@ -335,9 +344,7 @@ export default class LinuxxyExtension extends Extension {
             shownHandlers: [],
             timeoutId: 0,
         };
-        state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
-            if (this._present !== state || window.is_override_redirect())
-                return;
+        const watch = window => {
             const shownId = window.connect('shown', () => {
                 window.disconnect(shownId);
                 state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
@@ -352,7 +359,14 @@ export default class LinuxxyExtension extends Extension {
                 this._finishPresentState(state, result);
             });
             state.shownHandlers.push([window, shownId]);
+        };
+        state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
+            if (this._present !== state || window.is_override_redirect())
+                return;
+            watch(window);
         });
+        if (pendingWindow)
+            watch(pendingWindow);
         state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PRESENT_TIMEOUT_MS, () => {
             state.timeoutId = 0;
             if (this._present === state)
@@ -419,6 +433,8 @@ export default class LinuxxyExtension extends Extension {
         });
 
         window.move_frame(true, x, y);
+        this._lastSlideSide = null;
+        this._preSlideX?.delete(window);
         Main.activateWindow(window);
 
         const landed = window.get_frame_rect();
@@ -592,6 +608,55 @@ export default class LinuxxyExtension extends Extension {
             console.log(`linuxxy: timing TargetIsTerminal us=${dt}`);
         }
         invocation.return_value(new GLib.Variant('(b)', [terminal]));
+    }
+
+    _handleSlidePopupAsync(params, invocation) {
+        const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: SlidePopup refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const [extraWidth] = params;
+        try {
+            validateSlideExtraWidth(extraWidth);
+        } catch (_) {
+            invocation.return_dbus_error(INVALID_ARGUMENT_ERROR, 'Invalid argument: extra_width');
+            return;
+        }
+
+        const popup = global.display.list_all_windows().find(win => this._isPopup(win));
+        if (!popup) {
+            invocation.return_value(new GLib.Variant('(s)', ['no-window']));
+            return;
+        }
+
+        if (!this._preSlideX)
+            this._preSlideX = new WeakMap();
+
+        const frame = popup.get_frame_rect();
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(popup.get_monitor());
+        const pre = this._preSlideX.get(popup) ?? null;
+        const {x, y, width, height, side} = computeSlide(
+            frame, workArea, extraWidth, this._lastSlideSide, pre?.x ?? null, pre?.width ?? null);
+        if (extraWidth > 0) {
+            if (!this._preSlideX.has(popup))
+                this._preSlideX.set(popup, {x: frame.x, width: frame.width});
+        } else if (extraWidth < 0) {
+            this._preSlideX.delete(popup);
+        }
+        this._lastSlideSide = extraWidth > 0 ? side : null;
+        popup.move_resize_frame(true, x, y, width, height);
+        if (this._debugTiming) {
+            const dt = GLib.get_monotonic_time() - t0;
+            console.log(`linuxxy: timing SlidePopup extra=${extraWidth} side=${side} us=${dt}`);
+        }
+        invocation.return_value(new GLib.Variant('(s)', [side]));
     }
 
     _handleReadSelectionAsync(params, invocation, fdList) {

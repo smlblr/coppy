@@ -1,0 +1,1469 @@
+//! Headless / display tests for SCR-01 Popup (TASK-2.3.2; Criterion 4).
+//!
+//! These tests run under an active display (e.g. `scripts/check-popup.sh`).
+
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use gtk4::glib;
+use gtk4::prelude::*;
+use libadwaita as adw;
+use libadwaita::prelude::*;
+use linuxxy_core::store::{ContentKinds, Summary};
+use linuxxy_desktop::store_worker::Snapshot;
+
+use super::PopupController;
+use super::list::{RowObject, SelectionTarget};
+
+static NEXT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_generation() -> u64 {
+    NEXT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+}
+
+fn today() -> String {
+    glib::DateTime::now_local()
+        .ok()
+        .and_then(|d| d.format("%Y-%m-%d").ok())
+        .map(|d| d.to_string())
+        .expect("local date")
+}
+
+fn archive_dir(folder: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../verification-archive")
+        .join(format!("{}_{folder}", today()))
+}
+
+/// Saves one frame into the phase folder (gate item 2) and the task's own folder.
+fn save_frame(window: &adw::ApplicationWindow, task: &str, filename: &str) {
+    save_window_screenshot(window, archive_dir("Phase-2.3").join(filename))
+        .unwrap_or_else(|e| panic!("phase frame {filename}: {e}"));
+    save_window_screenshot(window, archive_dir(task).join(filename)).expect("task frame");
+}
+
+/// Every descendant of `root` of type `T`, depth first.
+fn descendants<T: IsA<gtk4::Widget>>(root: &impl IsA<gtk4::Widget>) -> Vec<T> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.as_ref().clone()];
+    while let Some(widget) = stack.pop() {
+        if let Ok(typed) = widget.clone().downcast::<T>() {
+            found.push(typed);
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            child = c.next_sibling();
+            stack.push(c);
+        }
+    }
+    found
+}
+
+fn history_ids(controller: &PopupController) -> Vec<i64> {
+    let store = controller.history_store();
+    (0..store.n_items())
+        .filter_map(|i| store.item(i).and_downcast::<RowObject>().map(|r| r.id()))
+        .collect()
+}
+
+/// Selects the row holding `id` in whichever section it is.
+fn select_id(controller: &PopupController, id: i64) {
+    for (store, make) in [
+        (
+            controller.pins_store(),
+            SelectionTarget::Pin as fn(usize) -> SelectionTarget,
+        ),
+        (
+            controller.history_store(),
+            SelectionTarget::History as fn(usize) -> SelectionTarget,
+        ),
+    ] {
+        for i in 0..store.n_items() {
+            if store.item(i).and_downcast::<RowObject>().map(|r| r.id()) == Some(id) {
+                let target = make(i as usize);
+                controller.0.borrow_mut().selected_target = target;
+                controller.apply_selection_target(target);
+                return;
+            }
+        }
+    }
+    panic!("row {id} is not in the list");
+}
+
+fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while !done() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}"
+        );
+        drain_main_context(1);
+    }
+}
+
+/// A real store, worker and reader on a temporary data directory, seeded with `items`.
+struct StoreFixture {
+    _dir: tempfile::TempDir,
+    worker: linuxxy_desktop::store_worker::StoreWorkerHandle,
+    snapshots: async_channel::Receiver<Arc<Snapshot>>,
+}
+
+impl StoreFixture {
+    fn new(items: Vec<linuxxy_core::content::NewItem>) -> Self {
+        use linuxxy_core::order::{PinTo, SortBy};
+        use linuxxy_core::store::{History, HistorySettings};
+        let settings = HistorySettings {
+            history_size: 100,
+            max_bytes: 1024 * 1_048_576,
+            sort_by: SortBy::LastCopiedAt,
+            pin_to: PinTo::Top,
+        };
+        let dir = tempfile::tempdir().expect("temp dir");
+        {
+            let mut history = History::open(
+                dir.path(),
+                linuxxy_core::clock::SystemClock,
+                settings.clone(),
+            )
+            .expect("open history");
+            for item in items {
+                history.add(item).expect("seed item");
+            }
+        }
+        let (worker, receivers) =
+            linuxxy_desktop::store_worker::start_store_worker(dir.path().to_path_buf(), settings)
+                .expect("start worker");
+        Self {
+            _dir: dir,
+            worker,
+            snapshots: receivers.snapshot_rx,
+        }
+    }
+
+    /// The newest snapshot published so far, waiting for the first one.
+    fn latest(&self) -> Arc<Snapshot> {
+        let mut latest = None;
+        wait_until("a snapshot", || {
+            while let Ok(snapshot) = self.snapshots.try_recv() {
+                latest = Some(snapshot);
+            }
+            latest.is_some()
+        });
+        latest.expect("snapshot")
+    }
+
+    fn attach(&self, controller: &PopupController) -> Arc<Snapshot> {
+        controller.set_worker(self.worker.clone());
+        controller.set_reader(self.worker.reader().clone());
+        let snapshot = self.latest();
+        controller.set_snapshot(snapshot.clone());
+        drain_main_context(5);
+        snapshot
+    }
+}
+
+fn new_item(
+    title: &str,
+    pin: Option<&str>,
+    at: i64,
+    contents: Vec<(&str, Vec<u8>)>,
+) -> linuxxy_core::content::NewItem {
+    linuxxy_core::content::NewItem {
+        application: Some("org.gnome.TextEditor".to_string()),
+        first_copied_at: at,
+        last_copied_at: at,
+        number_of_copies: 1,
+        pin: pin.map(str::to_string),
+        title: title.to_string(),
+        title_is_alias: false,
+        contents: contents
+            .into_iter()
+            .map(|(mime, bytes)| linuxxy_core::content::Content {
+                mime_type: mime.to_string(),
+                bytes,
+            })
+            .collect(),
+    }
+}
+
+fn small_png(width: i32, height: i32) -> Vec<u8> {
+    let pixbuf =
+        gtk4::gdk_pixbuf::Pixbuf::new(gtk4::gdk_pixbuf::Colorspace::Rgb, false, 8, width, height)
+            .expect("pixbuf");
+    pixbuf.fill(0x3584e4ff);
+    pixbuf.save_to_bufferv("png", &[]).expect("png")
+}
+
+fn create_test_snapshot(item_count: usize, pin_count: usize) -> Arc<Snapshot> {
+    let pin_letters = [
+        'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's', 't',
+        'u', 'x', 'y',
+    ];
+    let mut rows = Vec::with_capacity(item_count + pin_count);
+
+    for i in 1..=pin_count {
+        let pin_char = pin_letters.get(i - 1).copied().unwrap_or('b');
+        rows.push(Summary {
+            id: i as i64,
+            title: format!("Pinned item {i} - Special note"),
+            pin: Some(pin_char.to_string()),
+            application: None,
+            first_copied_at: i as i64 * 1000,
+            last_copied_at: i as i64 * 1000,
+            number_of_copies: 5,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: false,
+                image: false,
+                files: false,
+            },
+        });
+    }
+
+    for i in 1..=item_count {
+        let title = if i == 5 {
+            "#ff5733".to_string()
+        } else if i == 10 {
+            "Rust programming language clipboard content with matching pattern".to_string()
+        } else if i == 20 {
+            "Another rust sample for search filtering test".to_string()
+        } else if i == 30 {
+            let mut s = "a".repeat(600);
+            s.push_str("grapheme600target");
+            s
+        } else {
+            format!("History item {i} - Some normal clipboard text content here")
+        };
+
+        rows.push(Summary {
+            id: (pin_count + i) as i64,
+            title,
+            pin: None,
+            application: None,
+            first_copied_at: (pin_count + i) as i64 * 1000,
+            last_copied_at: (pin_count + i) as i64 * 1000,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                rich_text: false,
+                image: false,
+                files: false,
+            },
+        });
+    }
+
+    Arc::new(Snapshot {
+        generation: next_generation(),
+        rows,
+    })
+}
+
+fn drain_main_context(iterations: usize) {
+    let ctx = glib::MainContext::default();
+    for _ in 0..iterations {
+        while ctx.iteration(false) {}
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn save_window_screenshot(
+    window: &adw::ApplicationWindow,
+    dest_path: PathBuf,
+) -> Result<(), String> {
+    // A window remapped after a hide (focus loss in the shell) paints nothing until its next frame.
+    let mut node = None;
+    for _ in 0..200 {
+        window.present();
+        drain_main_context(2);
+        if window.is_mapped() {
+            let paintable = gtk4::WidgetPaintable::new(Some(window));
+            let snapshot = gtk4::Snapshot::new();
+            paintable.snapshot(&snapshot, window.width() as f64, window.height() as f64);
+            node = snapshot.to_node();
+            if node.is_some() {
+                break;
+            }
+        }
+    }
+    let node = node.ok_or("Failed to snapshot widget node")?;
+
+    let native = window.native().ok_or("Window not realized/native")?;
+    let renderer = native.renderer().ok_or("No renderer for native")?;
+    let width = window.width();
+    let height = window.height();
+    let bounds = gtk4::graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
+    let texture = renderer.render_texture(&node, Some(&bounds));
+
+    if let Some(parent) = dest_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    texture
+        .save_to_png(&dest_path)
+        .map_err(|e| format!("save_to_png failed for {dest_path:?}: {e}"))?;
+    Ok(())
+}
+
+fn test_with_controller<F>(application: &adw::Application, f: F)
+where
+    F: FnOnce(&adw::Application, &PopupController),
+{
+    let gsettings = crate::settings::settings();
+    let controller = PopupController::new(application, &gsettings);
+    controller.window().present();
+    drain_main_context(5);
+    f(application, &controller);
+    controller.window().close();
+    drain_main_context(5);
+}
+
+fn save_scr(window: &adw::ApplicationWindow, filename: &str) {
+    save_frame(window, "TASK-2.3.2", filename);
+}
+
+fn popup_ui_criterion_4a_pins_and_history_selection(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let loaded_snapshot = create_test_snapshot(10_000, 20);
+        controller.set_snapshot(loaded_snapshot);
+        drain_main_context(10);
+
+        assert_eq!(controller.pins_count(), 20, "Must have exactly 20 pins");
+        assert_eq!(
+            controller.history_count(),
+            10_000,
+            "Must have 10000 history items"
+        );
+        assert_eq!(
+            controller.selected_target(),
+            super::list::SelectionTarget::History(0),
+            "First unpinned row must be selected initially"
+        );
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(&controller.window(), "headless-scr-01-loaded-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&controller.window(), "headless-scr-01-loaded-dark.png");
+
+        // Scrolled state
+        controller.apply_selection_target(super::list::SelectionTarget::History(100));
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(&controller.window(), "headless-scr-01-scrolled-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&controller.window(), "headless-scr-01-scrolled-dark.png");
+    });
+}
+
+fn popup_ui_criterion_4b_search_order_and_highlight(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let loaded_snapshot = create_test_snapshot(10_000, 20);
+        controller.set_snapshot(loaded_snapshot.clone());
+        drain_main_context(10);
+
+        controller.on_search_text_changed("rust".to_string());
+        drain_main_context(35);
+
+        // Exactly the hits search::search returns, in its order (parent criterion 4b).
+        let items: Vec<linuxxy_core::search::SearchItem<'_>> = loaded_snapshot
+            .rows
+            .iter()
+            .map(|r| linuxxy_core::search::SearchItem {
+                id: r.id,
+                title: &r.title,
+                section: if r.pin.is_some() {
+                    linuxxy_core::search::Section::Pinned
+                } else {
+                    linuxxy_core::search::Section::Unpinned
+                },
+            })
+            .collect();
+        let expected: Vec<i64> =
+            linuxxy_core::search::search("rust", linuxxy_core::search::SearchMode::Exact, &items)
+                .into_iter()
+                .map(|hit| hit.id)
+                .filter(|id| {
+                    loaded_snapshot
+                        .rows
+                        .iter()
+                        .any(|r| r.id == *id && r.pin.is_none())
+                })
+                .collect();
+        assert!(expected.len() >= 2);
+        assert_eq!(
+            history_ids(controller),
+            expected,
+            "rows in the matcher's order"
+        );
+
+        let first_obj = controller
+            .history_store()
+            .item(0)
+            .and_downcast::<RowObject>()
+            .expect("first row");
+        assert!(
+            !first_obj.ranges().is_empty(),
+            "Must carry highlight ranges"
+        );
+        assert_eq!(controller.selected_target(), SelectionTarget::History(0));
+        assert_eq!(
+            controller
+                .history_store()
+                .into_iter()
+                .filter_map(|o| o.ok().and_downcast::<RowObject>())
+                .filter(|r| r.is_selected())
+                .count(),
+            1,
+            "exactly one selected row after the search"
+        );
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-search-filtered-light.png",
+        );
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-search-filtered-dark.png",
+        );
+    });
+}
+
+fn popup_ui_criterion_4c_grapheme_600_found_no_highlight(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let loaded_snapshot = create_test_snapshot(100, 0);
+        controller.set_snapshot(loaded_snapshot);
+        drain_main_context(10);
+
+        controller.on_search_text_changed("grapheme600target".to_string());
+        drain_main_context(35);
+
+        assert_eq!(
+            controller.history_count(),
+            1,
+            "Must find the grapheme-600 item in search"
+        );
+        let obj = controller
+            .history_store()
+            .item(0)
+            .unwrap()
+            .downcast::<super::list::RowObject>()
+            .unwrap();
+        assert_eq!(
+            obj.display_title().len(),
+            500,
+            "Display title cut to 500 graphemes"
+        );
+        assert!(
+            obj.ranges().is_empty(),
+            "Match at grapheme 600 carries no highlight"
+        );
+    });
+}
+
+fn popup_ui_criterion_4d_query_no_match_empty_list(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let loaded_snapshot = create_test_snapshot(100, 10);
+        controller.set_snapshot(loaded_snapshot);
+        drain_main_context(10);
+
+        controller.on_search_text_changed("nonexistentquerythatmatchesnothing".to_string());
+        drain_main_context(35);
+
+        assert_eq!(controller.pins_count(), 0);
+        assert_eq!(controller.history_count(), 0);
+        assert_eq!(
+            controller.selected_target(),
+            super::list::SelectionTarget::None,
+            "Selection must be None on empty results, never Footer"
+        );
+        assert!(controller.header_box().is_visible());
+        assert!(controller.footer_box().is_visible());
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-search-empty-light.png",
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-search-empty-dark.png",
+        );
+    });
+}
+
+fn popup_ui_criterion_4e_empty_snapshot(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let empty_snapshot = Arc::new(Snapshot {
+            generation: next_generation(),
+            rows: Vec::new(),
+        });
+        controller.set_snapshot(empty_snapshot);
+        drain_main_context(10);
+
+        assert_eq!(controller.pins_count(), 0);
+        assert_eq!(controller.history_count(), 0);
+        assert_eq!(
+            controller.selected_target(),
+            super::list::SelectionTarget::None
+        );
+        assert!(controller.header_box().is_visible());
+        assert!(controller.footer_box().is_visible());
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(&controller.window(), "headless-scr-01-empty-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&controller.window(), "headless-scr-01-empty-dark.png");
+    });
+}
+
+fn popup_ui_criterion_4f_hidden_header_and_during_search(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings.set_boolean("show-search", false).unwrap();
+        drain_main_context(5);
+
+        assert!(
+            !controller.header_box().is_visible(),
+            "Header must be hidden when show-search=false"
+        );
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-header-hidden-light.png",
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-header-hidden-dark.png",
+        );
+
+        // Restore setting
+        gsettings.set_boolean("show-search", true).unwrap();
+        drain_main_context(5);
+        assert!(controller.header_box().is_visible());
+    });
+}
+
+fn popup_ui_criterion_4g_pins_at_bottom(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings.set_string("pin-to", "bottom").unwrap();
+        controller.apply_settings(&gsettings);
+        controller.set_snapshot(create_test_snapshot(10, 5));
+        drain_main_context(10);
+
+        let pins = controller.pins_box();
+        let divider = pins.prev_sibling().expect("pins divider before the pins");
+        assert!(
+            divider.is::<gtk4::Separator>(),
+            "a divider sits right above the pins"
+        );
+        assert!(
+            divider
+                .prev_sibling()
+                .is_some_and(|w| w.is::<gtk4::ScrolledWindow>()),
+            "pins and their divider are below the history list"
+        );
+        assert_eq!(controller.pins_count(), 5);
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-pins-bottom-light.png",
+        );
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&controller.window(), "headless-scr-01-pins-bottom-dark.png");
+
+        gsettings.set_string("pin-to", "top").unwrap();
+        controller.apply_settings(&gsettings);
+        drain_main_context(5);
+        assert!(
+            controller
+                .pins_box()
+                .next_sibling()
+                .is_some_and(|w| w.is::<gtk4::Separator>()),
+            "pins return above the list"
+        );
+    });
+}
+
+fn popup_ui_criterion_4h_hidden_footer_and_title(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings.set_boolean("show-footer", false).unwrap();
+        gsettings.set_boolean("show-title", false).unwrap();
+        controller.apply_settings(&gsettings);
+        drain_main_context(10);
+
+        assert!(
+            !controller.footer_box().is_visible(),
+            "show-footer=false hides the footer"
+        );
+        assert!(
+            !controller.0.borrow().title_label.is_visible(),
+            "show-title=false hides the title"
+        );
+
+        gsettings.set_boolean("show-footer", true).unwrap();
+        gsettings.set_boolean("show-title", true).unwrap();
+        controller.apply_settings(&gsettings);
+        drain_main_context(5);
+        assert!(controller.footer_box().is_visible());
+        assert!(controller.0.borrow().title_label.is_visible());
+    });
+}
+
+fn popup_ui_criterion_4i_window_height_scales(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(5, 0));
+        drain_main_context(15);
+        let small_h = controller.window().height();
+
+        // Without pins: 20 fixed pin rows alone outgrow 800 px, and the window then grows (C-026).
+        controller.set_snapshot(create_test_snapshot(10_000, 0));
+        drain_main_context(15);
+        let large_h = controller.window().height();
+
+        assert!(
+            small_h < large_h,
+            "5 rows ({small_h}) must be shorter than 10,000 ({large_h})"
+        );
+        assert!(small_h >= 100, "never below the three-row floor");
+        assert!(large_h <= 800, "never above window-size.1 (800)");
+    });
+}
+
+fn popup_ui_criterion_4j_search_field_focus(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.window().present();
+        controller.focus_search_entry();
+        drain_main_context(10);
+        let focus =
+            gtk4::prelude::GtkWindowExt::focus(&controller.window()).expect("a focused widget");
+        let entry = controller.search_entry();
+        assert!(
+            focus == entry.clone().upcast::<gtk4::Widget>() || focus.is_ancestor(&entry),
+            "the search field holds focus after opening"
+        );
+
+        // Reopening with a query left over clears it without re-entering the borrowed state.
+        controller.set_snapshot(create_test_snapshot(5, 0));
+        entry.set_text("left over");
+        drain_main_context(10);
+        let this = controller.clone();
+        let gsettings = crate::settings::settings();
+        glib::MainContext::default().spawn_local(async move {
+            this.open(None, &gsettings).await;
+        });
+        drain_main_context(20);
+        assert_eq!(entry.text(), "", "opening clears the field");
+    });
+}
+
+fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(vec![
+            new_item(
+                "Image · 64×32",
+                None,
+                1_000,
+                vec![("image/png", small_png(64, 32))],
+            ),
+            new_item(
+                "#ff8800",
+                None,
+                2_000,
+                vec![("text/plain;charset=utf-8", b"#ff8800".to_vec())],
+            ),
+        ]);
+        fixture.attach(controller);
+        let window = controller.window();
+
+        wait_until("a decoded thumbnail", || {
+            descendants::<gtk4::Picture>(&window).iter().any(|p| {
+                p.has_css_class("row-thumbnail") && p.is_visible() && p.paintable().is_some()
+            })
+        });
+        let swatches: Vec<gtk4::DrawingArea> = descendants::<gtk4::DrawingArea>(&window)
+            .into_iter()
+            .filter(|d| d.has_css_class("color-swatch") && d.is_visible())
+            .collect();
+        assert_eq!(swatches.len(), 1, "exactly the #ff8800 row shows a swatch");
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(&window, "headless-scr-01-image-and-swatch-rows-light.png");
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&window, "headless-scr-01-image-and-swatch-rows-dark.png");
+        fixture.worker.stop_and_join();
+    });
+}
+
+fn popup_ui_criterion_4l_accessible_labels(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(10, 5));
+        drain_main_context(10);
+
+        let pin_obj = controller
+            .pins_store()
+            .item(0)
+            .and_downcast::<RowObject>()
+            .expect("pin");
+        assert!(pin_obj.is_pinned());
+        assert_eq!(pin_obj.pin_char(), Some('b'));
+        let history_obj = controller
+            .history_store()
+            .item(0)
+            .and_downcast::<RowObject>()
+            .expect("row");
+        assert_eq!(history_obj.key_hint_digit(), Some('1'));
+
+        // The label the binding sets (GTK offers no getter for an accessible property).
+        let pinned =
+            super::row::row_accessible_label("Notes", Some("Text Editor"), Some('b'), true);
+        assert_eq!(pinned, "Notes, Text Editor, pinned, Ctrl+B");
+        let numbered = super::row::row_accessible_label("Notes", None, Some('1'), false);
+        assert_eq!(numbered, "Notes, Ctrl+1");
+    });
+}
+
+fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(20, 2));
+        drain_main_context(5);
+        // Through the field: Return reads the query from the entry, not from the search state.
+        controller.search_entry().set_text("zz-no-such-row");
+        wait_until("the search to empty the list", || {
+            controller.selected_target() == SelectionTarget::None
+        });
+
+        let this = controller.clone();
+        glib::MainContext::default().spawn_local(async move {
+            this.execute_selection(linuxxy_core::select::Modifiers::default())
+                .await;
+        });
+        drain_main_context(20);
+
+        assert!(
+            !controller.0.borrow().dialog_open,
+            "Return opened no dialog"
+        );
+        let formats = gtk4::prelude::WidgetExt::clipboard(&controller.window()).formats();
+        assert!(
+            formats.contain_mime_type("text/plain;charset=utf-8"),
+            "the query was copied as plain text"
+        );
+        assert!(formats.contain_mime_type("application/x-linuxxy"));
+    });
+}
+
+fn popup_ui_banner_slot_and_large_font(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let loaded_snapshot = create_test_snapshot(100, 5);
+        controller.set_snapshot(loaded_snapshot);
+        drain_main_context(10);
+
+        // Banner slot
+        controller.banner().set_revealed(true);
+        controller.banner().set_title("Clipboard full warning slot");
+        drain_main_context(10);
+
+        let style_manager = adw::StyleManager::default();
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(
+            &controller.window(),
+            "headless-scr-01-banner-slot-light.png",
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr(&controller.window(), "headless-scr-01-banner-slot-dark.png");
+
+        controller.banner().set_revealed(false);
+        drain_main_context(5);
+
+        // Narrow 320
+        controller.window().set_default_size(320, 600);
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr(&controller.window(), "headless-scr-01-narrow-320-light.png");
+
+        // Large font (1.5x via gtk-xft-dpi)
+        if let Some(gtk_settings) = gtk4::Settings::default() {
+            gtk_settings.set_gtk_xft_dpi(147456);
+        }
+        drain_main_context(10);
+        save_scr(&controller.window(), "headless-scr-01-large-font-light.png");
+
+        if let Some(gtk_settings) = gtk4::Settings::default() {
+            gtk_settings.set_gtk_xft_dpi(-1);
+        }
+        drain_main_context(5);
+    });
+}
+
+fn popup_ui_scr02_preview_frames(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let long_text = "Bring the measurements from Tuesday. ".repeat(40);
+        let fixture = StoreFixture::new(vec![
+            new_item(
+                "Standup notes",
+                None,
+                1_000,
+                vec![(
+                    "text/plain;charset=utf-8",
+                    b"Standup notes for Monday".to_vec(),
+                )],
+            ),
+            new_item(
+                "Image · 64×32",
+                None,
+                2_000,
+                vec![("image/png", small_png(64, 32))],
+            ),
+            new_item(
+                "a b.txt",
+                None,
+                3_000,
+                vec![("text/uri-list", b"file:///tmp/a%20b.txt".to_vec())],
+            ),
+            new_item(
+                "Long text",
+                None,
+                4_000,
+                vec![("text/plain;charset=utf-8", long_text.into_bytes())],
+            ),
+            new_item(
+                "Pinned note",
+                Some("b"),
+                5_000,
+                vec![("text/plain;charset=utf-8", b"Pinned note".to_vec())],
+            ),
+        ]);
+        let snapshot = fixture.attach(controller);
+        let id_of = |title: &str| {
+            snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == title)
+                .expect(title)
+                .id
+        };
+        let window = controller.window();
+        let style_manager = adw::StyleManager::default();
+        let preview = || controller.0.borrow().preview.clone();
+
+        // Text
+        select_id(controller, id_of("Standup notes"));
+        controller.open_preview();
+        drain_main_context(15);
+        assert!(controller.0.borrow().preview_open.get(), "preview open");
+        wait_until("the text body", || {
+            preview().body_label().text() == "Standup notes for Monday"
+        });
+        assert!(!preview().body_picture().is_visible());
+        for (mode, name) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(mode);
+            save_frame(
+                &window,
+                "TASK-2.3.4",
+                &format!("headless-scr-02-text-{name}.png"),
+            );
+        }
+
+        // Image: the picture shows the decoded image and the Dimensions row reads 64×32.
+        select_id(controller, id_of("Image · 64×32"));
+        wait_until("the image body", || {
+            preview().body_picture().is_visible() && preview().body_picture().paintable().is_some()
+        });
+        assert_eq!(preview().dim_value_label().text(), "64×32");
+        for (mode, name) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(mode);
+            save_frame(
+                &window,
+                "TASK-2.3.4",
+                &format!("headless-scr-02-image-{name}.png"),
+            );
+        }
+
+        // File list: percent-decoded paths.
+        select_id(controller, id_of("a b.txt"));
+        wait_until("the file body", || {
+            preview().body_label().text() == "/tmp/a b.txt"
+        });
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_frame(&window, "TASK-2.3.4", "headless-scr-02-file-light.png");
+
+        // Large text (≥ 1,000 bytes) uses the scrolling text view.
+        select_id(controller, id_of("Long text"));
+        wait_until("the large-text view", || {
+            !preview().body_label().is_visible()
+        });
+        save_frame(
+            &window,
+            "TASK-2.3.4",
+            "headless-scr-02-large-text-light.png",
+        );
+
+        // Pinned: the Pin toggle is pressed.
+        select_id(controller, id_of("Pinned note"));
+        drain_main_context(10);
+        assert!(
+            preview().pin_button_active_for_test(),
+            "Pin toggle pressed for a pinned item"
+        );
+        save_frame(&window, "TASK-2.3.4", "headless-scr-02-pinned-light.png");
+
+        controller.close_preview_now();
+        drain_main_context(5);
+        fixture.worker.stop_and_join();
+    });
+}
+
+fn visible_dialog(controller: &PopupController) -> Option<adw::Dialog> {
+    controller.window().visible_dialog()
+}
+
+fn close_any_dialog(controller: &PopupController) {
+    if let Some(dialog) = visible_dialog(controller) {
+        dialog.force_close();
+    }
+    wait_until("the dialog to close", || {
+        visible_dialog(controller).is_none()
+    });
+}
+
+/// Sends a key press to the dialog's own key controller, as GTK would deliver it.
+fn press_on(widget: &impl IsA<gtk4::Widget>, key: gtk4::gdk::Key, state: gtk4::gdk::ModifierType) {
+    let controllers = widget.as_ref().observe_controllers();
+    for i in 0..controllers.n_items() {
+        if let Some(keys) = controllers
+            .item(i)
+            .and_downcast::<gtk4::EventControllerKey>()
+        {
+            let _: bool = keys.emit_by_name("key-pressed", &[&key, &0u32, &state]);
+        }
+    }
+}
+
+fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let rich = vec![
+            ("text/plain;charset=utf-8", b"Rich sample".to_vec()),
+            ("text/html", b"<b>Rich</b> sample".to_vec()),
+        ];
+        let oversized = "x".repeat(10_001);
+        let fixture = StoreFixture::new(vec![
+            new_item(
+                "Standup notes",
+                Some("b"),
+                1_000,
+                vec![("text/plain;charset=utf-8", b"Standup notes".to_vec())],
+            ),
+            new_item("Rich sample", None, 2_000, rich),
+            new_item(
+                "Image · 64×32",
+                Some("c"),
+                3_000,
+                vec![("image/png", small_png(64, 32))],
+            ),
+            new_item(
+                "Plain item",
+                None,
+                4_000,
+                vec![("text/plain;charset=utf-8", b"Plain item".to_vec())],
+            ),
+            new_item(
+                "Oversized",
+                None,
+                5_000,
+                vec![("text/plain;charset=utf-8", oversized.into_bytes())],
+            ),
+        ]);
+        let snapshot = fixture.attach(controller);
+        let id_of = |title: &str| {
+            snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == title)
+                .expect(title)
+                .id
+        };
+        let window = controller.window();
+        let style_manager = adw::StyleManager::default();
+
+        let open_on = |title: &str| {
+            select_id(controller, id_of(title));
+            let _ = gtk4::prelude::WidgetExt::activate_action(&window, "win.edit-item", None);
+            wait_until("the editor", || visible_dialog(controller).is_some());
+            drain_main_context(5);
+            visible_dialog(controller).expect("editor")
+        };
+        let labels = |dialog: &adw::Dialog| -> Vec<String> {
+            let mut texts: Vec<String> = descendants::<gtk4::Label>(dialog)
+                .iter()
+                .map(|l| l.text().to_string())
+                .collect();
+            texts.extend(
+                descendants::<adw::PreferencesRow>(dialog)
+                    .iter()
+                    .map(|r| r.title().to_string()),
+            );
+            texts
+        };
+
+        // Default: a pinned text item — title, key, content; then Ctrl+Return saves only the alias.
+        let dialog = open_on("Standup notes");
+        assert_eq!(dialog.title().as_str(), "Edit item");
+        let texts = labels(&dialog);
+        for expected in ["Cancel", "Save", "Title", "Key", "Content"] {
+            assert!(
+                texts.iter().any(|t| t == expected),
+                "editor shows {expected}"
+            );
+        }
+        assert!(
+            controller.0.borrow().dialog_open,
+            "dialog_open while the editor is shown"
+        );
+        assert_eq!(
+            controller.handle_key_pressed(gtk4::gdk::Key::Escape, gtk4::gdk::ModifierType::empty()),
+            glib::Propagation::Proceed,
+            "the popup's key controller stands down"
+        );
+        assert!(window.is_visible());
+        for (mode, name) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(mode);
+            save_frame(
+                &window,
+                "TASK-2.3.5",
+                &format!("headless-scr-03-default-{name}.png"),
+            );
+        }
+        let entry = descendants::<adw::EntryRow>(&dialog)
+            .into_iter()
+            .next()
+            .expect("Title row");
+        entry.set_text("Monday standup");
+        press_on(
+            &dialog,
+            gtk4::gdk::Key::Return,
+            gtk4::gdk::ModifierType::CONTROL_MASK,
+        );
+        wait_until("the dialog to close after saving", || {
+            visible_dialog(controller).is_none()
+        });
+        let saved = fixture.latest();
+        let row = saved
+            .rows
+            .iter()
+            .find(|r| r.id == id_of("Standup notes"))
+            .expect("row");
+        assert_eq!(row.title, "Monday standup", "the alias reached the store");
+        assert_eq!(row.pin.as_deref(), Some("b"), "the letter was not sent");
+
+        // Escape (a close without saving) sends nothing.
+        controller.set_snapshot(saved.clone());
+        let dialog = open_on("Plain item");
+        descendants::<adw::EntryRow>(&dialog)
+            .into_iter()
+            .next()
+            .expect("Title")
+            .set_text("Never saved");
+        close_any_dialog(controller);
+        drain_main_context(20);
+        assert!(
+            fixture.snapshots.try_recv().is_err(),
+            "closing without saving publishes no new snapshot"
+        );
+
+        // Rich text: the warning sits above Content.
+        let dialog = open_on("Rich sample");
+        assert!(
+            labels(&dialog)
+                .iter()
+                .any(|t| t == "Editing will discard all formatting.")
+        );
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_frame(&window, "TASK-2.3.5", "headless-scr-03-rich-text-light.png");
+        close_any_dialog(controller);
+
+        // Image (pinned): only Key and the note.
+        let dialog = open_on("Image · 64×32");
+        let texts = labels(&dialog);
+        assert!(
+            texts
+                .iter()
+                .any(|t| t == "Non-editable content (image or file)")
+        );
+        assert!(texts.iter().any(|t| t == "Key"));
+        assert!(!texts.iter().any(|t| t == "Title" || t == "Content"));
+        save_frame(&window, "TASK-2.3.5", "headless-scr-03-image-light.png");
+        close_any_dialog(controller);
+
+        // Unpinned: no Key row.
+        let dialog = open_on("Plain item");
+        assert!(!labels(&dialog).iter().any(|t| t == "Key"));
+        save_frame(&window, "TASK-2.3.5", "headless-scr-03-unpinned-light.png");
+        close_any_dialog(controller);
+
+        // Oversized paragraph: read-only content with its note.
+        let dialog = open_on("Oversized");
+        assert!(
+            labels(&dialog)
+                .iter()
+                .any(|t| t == "Text contains paragraphs that are too long to edit.")
+        );
+        assert!(
+            descendants::<gtk4::TextView>(&dialog)
+                .iter()
+                .all(|tv| !tv.is_editable()),
+            "content is read-only"
+        );
+        save_frame(&window, "TASK-2.3.5", "headless-scr-03-oversized-light.png");
+        close_any_dialog(controller);
+
+        // Refused(Letter): another pin takes the chosen letter first; the dialog stays open.
+        let dialog = open_on("Standup notes");
+        let combo = descendants::<adw::ComboRow>(&dialog)
+            .into_iter()
+            .next()
+            .expect("Key row");
+        let model = combo
+            .model()
+            .and_downcast::<gtk4::StringList>()
+            .expect("letters");
+        let target = (0..model.n_items())
+            .find(|i| model.string(*i).is_some_and(|l| l != "b"))
+            .expect("another free letter");
+        let letter = model.string(target).expect("letter").to_string();
+        combo.set_selected(target);
+        fixture
+            .worker
+            .edit_blocking(
+                id_of("Image · 64×32"),
+                linuxxy_core::store::Edit {
+                    letter: Some(letter),
+                    ..Default::default()
+                },
+                true,
+                "Image".to_string(),
+            )
+            .expect("take the letter");
+        press_on(
+            &dialog,
+            gtk4::gdk::Key::Return,
+            gtk4::gdk::ModifierType::CONTROL_MASK,
+        );
+        wait_until("the Key row's error state", || combo.has_css_class("error"));
+        assert!(
+            visible_dialog(controller).is_some(),
+            "Refused(Letter) keeps the editor open"
+        );
+        close_any_dialog(controller);
+
+        fixture.worker.stop_and_join();
+    });
+}
+
+fn popup_ui_scr04_clear_dialog_frames(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        let style_manager = adw::StyleManager::default();
+        let window = controller.window();
+
+        // The alert's copy and responses (parent criterion 4).
+        let (alert, check) = super::clear::build_clear_alert();
+        assert_eq!(
+            alert.heading().as_deref(),
+            Some("Are you sure you want to clear the history?")
+        );
+        assert_eq!(alert.body().as_str(), "You can't undo this action.");
+        assert_eq!(check.label().unwrap().as_str(), "Don't ask again");
+        assert_eq!(alert.response_label("cancel").as_str(), "Cancel");
+        assert_eq!(alert.response_label("clear").as_str(), "Clear");
+        assert_eq!(alert.default_response().unwrap().as_str(), "cancel");
+        assert_eq!(alert.close_response().as_str(), "cancel");
+        assert_eq!(
+            alert.response_appearance("clear"),
+            adw::ResponseAppearance::Destructive
+        );
+
+        let seed = || {
+            StoreFixture::new(vec![
+                new_item(
+                    "one",
+                    None,
+                    1_000,
+                    vec![("text/plain;charset=utf-8", b"one".to_vec())],
+                ),
+                new_item(
+                    "two",
+                    None,
+                    2_000,
+                    vec![("text/plain;charset=utf-8", b"two".to_vec())],
+                ),
+                new_item(
+                    "pinned",
+                    Some("b"),
+                    3_000,
+                    vec![("text/plain;charset=utf-8", b"pinned".to_vec())],
+                ),
+            ])
+        };
+        let respond = |response: &str, tick: bool| {
+            let alert = visible_dialog(controller)
+                .and_downcast::<adw::AlertDialog>()
+                .expect("alert");
+            if let Some(check) = alert.extra_child().and_downcast::<gtk4::CheckButton>() {
+                check.set_active(tick);
+            }
+            alert.emit_by_name::<()>("response", &[&response]);
+            alert.force_close();
+        };
+
+        // Cancel with the box ticked: nothing cleared, suppression not written.
+        gsettings
+            .set_boolean("suppress-clear-alert", false)
+            .unwrap();
+        controller.apply_settings(&gsettings);
+        let fixture = seed();
+        fixture.attach(controller);
+        window.present();
+        let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear", None);
+        wait_until("the clear alert", || visible_dialog(controller).is_some());
+        assert!(controller.0.borrow().dialog_open);
+        for (mode, name) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(mode);
+            save_frame(
+                &window,
+                "TASK-2.3.6",
+                &format!("headless-scr-04-default-{name}.png"),
+            );
+        }
+        respond("cancel", true);
+        drain_main_context(20);
+        assert!(
+            !gsettings.boolean("suppress-clear-alert"),
+            "Cancel never writes suppression"
+        );
+        assert!(
+            fixture.snapshots.try_recv().is_err(),
+            "Cancel clears nothing"
+        );
+        assert!(window.is_visible());
+
+        // Clear with clear-system-clipboard on: the clipboard is emptied, unpinned rows go, the popup hides.
+        gsettings
+            .set_boolean("clear-system-clipboard", true)
+            .unwrap();
+        controller.apply_settings(&gsettings);
+        gtk4::prelude::WidgetExt::clipboard(&window).set_text("canary");
+        let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear", None);
+        wait_until("the clear alert", || visible_dialog(controller).is_some());
+        respond("clear", true);
+        let cleared = fixture.latest();
+        assert_eq!(cleared.rows.len(), 1, "Clear keeps the pin only");
+        assert!(cleared.rows[0].pin.is_some());
+        wait_until("the popup to hide", || !window.is_visible());
+        assert!(
+            gsettings.boolean("suppress-clear-alert"),
+            "Clear with the box ticked writes suppression"
+        );
+        assert!(
+            gtk4::prelude::WidgetExt::clipboard(&window)
+                .formats()
+                .mime_types()
+                .is_empty(),
+            "clear-system-clipboard emptied the clipboard"
+        );
+        fixture.worker.stop_and_join();
+
+        // Clear all, suppressed: no alert, the pins go too.
+        let fixture = seed();
+        fixture.attach(controller);
+        window.present();
+        let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear-all", None);
+        drain_main_context(10);
+        assert!(visible_dialog(controller).is_none(), "suppressed: no alert");
+        let cleared = fixture.latest();
+        assert!(cleared.rows.is_empty(), "Clear all removes the pins too");
+        fixture.worker.stop_and_join();
+
+        // The Clear-all frame, unsuppressed.
+        gsettings
+            .set_boolean("suppress-clear-alert", false)
+            .unwrap();
+        gsettings
+            .set_boolean("clear-system-clipboard", false)
+            .unwrap();
+        controller.apply_settings(&gsettings);
+        window.present();
+        let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear-all", None);
+        wait_until("the clear-all alert", || {
+            visible_dialog(controller).is_some()
+        });
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_frame(&window, "TASK-2.3.6", "headless-scr-04-clear-all-light.png");
+        respond("cancel", false);
+        drain_main_context(5);
+    });
+}
+
+/// TASK-2.3.2-R2 criteria 3–6 and TASK-2.3.3-R2 criterion 1.
+fn popup_ui_r2_state_rules(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        // An empty-letter pin is a pin (§5.5).
+        let mut snapshot = (*create_test_snapshot(30, 2)).clone();
+        snapshot.rows[0].pin = Some(String::new());
+        snapshot.generation = next_generation();
+        let snapshot = Arc::new(snapshot);
+        controller.set_snapshot(snapshot.clone());
+        drain_main_context(5);
+        assert_eq!(
+            controller.pins_count(),
+            2,
+            "a \"\" pin stays in the pins section"
+        );
+
+        // An unchanged generation rebuilds nothing.
+        let rebuilds = controller.0.borrow().rebuilds;
+        controller.set_snapshot(snapshot);
+        assert_eq!(controller.0.borrow().rebuilds, rebuilds);
+
+        // After a search exactly one row carries the selected state.
+        controller.search_entry().set_text("item 1");
+        wait_until("the search", || {
+            controller.selected_target() != SelectionTarget::None && controller.history_count() < 30
+        });
+        let selected = controller
+            .0
+            .borrow()
+            .all_row_objects
+            .iter()
+            .filter(|r| r.is_selected())
+            .count();
+        assert_eq!(selected, 1, "one selected row after a search");
+        controller.search_entry().set_text("");
+        drain_main_context(30);
+
+        // Opened with Alt held, the shortcut again cycles to the next row.
+        controller.0.borrow_mut().cycle_machine = super::ShortcutCycleMachine::new(true);
+        let before = controller.selected_target();
+        controller.on_shortcut_activated();
+        assert_ne!(controller.selected_target(), before, "Alt held: next row");
+        // Alt released before the second press: the shortcut toggles the popup closed.
+        controller.0.borrow_mut().cycle_machine = super::ShortcutCycleMachine::new(true);
+        controller
+            .0
+            .borrow_mut()
+            .cycle_machine
+            .settle_opening(false);
+        controller.on_shortcut_activated();
+        assert!(
+            !controller.window().is_visible(),
+            "Alt up: the shortcut closes"
+        );
+
+        // A focus loss that meets a borrowed state is retried, not dropped.
+        controller.window().present();
+        drain_main_context(5);
+        controller.0.borrow_mut().was_active = true;
+        {
+            let _held = controller.0.borrow();
+            controller.on_active_changed(false);
+        }
+        drain_main_context(5);
+        assert!(
+            !controller.window().is_visible(),
+            "the deferred focus loss hid the popup"
+        );
+    });
+}
+
+#[test]
+#[ignore = "needs a display: scripts/check-popup.sh"]
+fn popup_ui_full_suite() {
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Linuxxy.PopupUiTestSuite")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+
+    let activated = Rc::new(std::cell::Cell::new(false));
+    let activated_clone = activated.clone();
+
+    app.connect_activate(move |application| {
+        activated_clone.set(true);
+        popup_ui_criterion_4a_pins_and_history_selection(application);
+        popup_ui_criterion_4b_search_order_and_highlight(application);
+        popup_ui_criterion_4c_grapheme_600_found_no_highlight(application);
+        popup_ui_criterion_4d_query_no_match_empty_list(application);
+        popup_ui_criterion_4e_empty_snapshot(application);
+        popup_ui_criterion_4f_hidden_header_and_during_search(application);
+        popup_ui_criterion_4g_pins_at_bottom(application);
+        popup_ui_criterion_4h_hidden_footer_and_title(application);
+        popup_ui_criterion_4i_window_height_scales(application);
+        popup_ui_criterion_4j_search_field_focus(application);
+        popup_ui_criterion_4k_thumbnail_and_swatch(application);
+        popup_ui_criterion_4l_accessible_labels(application);
+        popup_ui_return_with_no_results_copies_the_query(application);
+        popup_ui_r2_state_rules(application);
+        popup_ui_banner_slot_and_large_font(application);
+        popup_ui_scr02_preview_frames(application);
+        popup_ui_scr03_item_editor_frames(application);
+        popup_ui_scr04_clear_dialog_frames(application);
+        application.quit();
+    });
+
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
+    assert!(activated.get(), "app activate must have run for test suite");
+}
+
+#[test]
+fn test_on_toggle_handler_never_blocks() {
+    let (on_toggle, toggle_rx) = crate::toggle_channel();
+
+    // Calling three times with an undrained receiver must not block and return immediately.
+    let start = std::time::Instant::now();
+    on_toggle();
+    on_toggle();
+    on_toggle();
+    assert!(start.elapsed() < Duration::from_millis(50));
+    assert_eq!(
+        toggle_rx.len(),
+        1,
+        "toggles coalesce into one pending request"
+    );
+}

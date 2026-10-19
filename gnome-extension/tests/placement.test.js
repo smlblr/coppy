@@ -1,5 +1,4 @@
-// Unit tests for the pure placement geometry (TASK-2.2.1, PROJECT-PLAN §5.9). Plain `gjs -m`.
-import {computePopupPosition, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
+import {computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -249,6 +248,138 @@ export default [
             });
             assert(Math.abs(back.x - frame.x) <= 1, `round-trip x: ${back.x} vs ${frame.x}`);
             assert(Math.abs(back.y - frame.y) <= 1, `round-trip y: ${back.y} vs ${frame.y}`);
+        },
+    },
+    {
+        name: 'computeSlide: room on right opens right with x unchanged and width grown',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const frame = {x: 500, y: 100, width: 450, height: 600};
+            const slide = computeSlide(frame, workArea, 411);
+            assertEq(slide.side, 'right', 'side');
+            assertEq(slide.x, 500, 'x unchanged');
+            assertEq(slide.y, 100, 'y unchanged');
+            assertEq(slide.width, 861, 'width 450 + 411');
+            assertEq(slide.height, 600, 'height unchanged');
+        },
+    },
+    {
+        name: 'computeSlide: no room on right opens left with x shifted by extraWidth',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const frame = {x: 1400, y: 100, width: 450, height: 600};
+            const slide = computeSlide(frame, workArea, 411);
+            assertEq(slide.side, 'left', 'side');
+            assertEq(slide.x, 1400 - 411, 'x shifted left');
+            assertEq(slide.width, 861, 'width');
+        },
+    },
+    {
+        name: 'computeSlide: no room either side clamps x to workArea.x and width to workArea.width',
+        fn() {
+            const workArea = {x: 50, y: 25, width: 600, height: 800};
+            const frame = {x: 300, y: 100, width: 450, height: 600};
+            // 450 + 411 = 861 > 600: cannot fit on either side.
+            const slide = computeSlide(frame, workArea, 411);
+            assertEq(slide.side, 'left', 'side');
+            assertEq(slide.x, 50, 'x clamped to workArea.x');
+            assertEq(slide.width, 600, 'width clamped to workArea.width');
+        },
+    },
+    {
+        name: 'computeSlide: narrowing restores x after left and keeps x after right',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            // After left:
+            const frameLeft = {x: 989, y: 100, width: 861, height: 600};
+            const narrowLeft = computeSlide(frameLeft, workArea, -411, 'left');
+            assertEq(narrowLeft.x, 1400, 'x restored after left');
+            assertEq(narrowLeft.width, 450, 'width after narrow');
+            assertEq(narrowLeft.side, 'left', 'side preserved');
+
+            // After right:
+            const frameRight = {x: 500, y: 100, width: 861, height: 600};
+            const narrowRight = computeSlide(frameRight, workArea, -411, 'right');
+            assertEq(narrowRight.x, 500, 'x kept after right');
+            assertEq(narrowRight.width, 450, 'width after narrow');
+            assertEq(narrowRight.side, 'right', 'side preserved');
+        },
+    },
+    {
+        name: 'computeSlide: handles work area with non-zero origin on second monitor',
+        fn() {
+            const workArea = {x: 1920, y: 30, width: 1280, height: 690};
+            const frame = {x: 2700, y: 50, width: 450, height: 500};
+            // 2700 + 450 + 411 = 3561 > 1920 + 1280 (3200) -> opens left.
+            const slide = computeSlide(frame, workArea, 411);
+            assertEq(slide.side, 'left', 'side');
+            assertEq(slide.x, 2700 - 411, 'x shifted');
+            assertEq(slide.width, 861, 'width');
+            assertEq(slide.y, 50, 'y unchanged');
+        },
+    },
+    {
+        name: 'computeSlide: clamp-then-narrow restores the original x',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1000, height: 800};
+            const originalX = 150;
+            const frame = {x: originalX, y: 100, width: 450, height: 600};
+            // 150 + 450 + 411 = 1011 > 1000 -> slides left: Math.max(0, 150 - 411) = 0.
+            const expanded = computeSlide(frame, workArea, 411);
+            assertEq(expanded.side, 'left', 'side left');
+            assertEq(expanded.x, 0, 'clamped to workArea.x');
+            assertEq(expanded.width, 861, 'width 861');
+
+            // Narrowing with preSlideX restores originalX (150) rather than drifting to 0 + 411 = 411.
+            const narrowed = computeSlide(expanded, workArea, -411, expanded.side, originalX);
+            assertEq(narrowed.x, originalX, 'original x restored via preSlideX');
+            assertEq(narrowed.width, 450, 'width restored to 450');
+        },
+    },
+    {
+        name: 'computeSlide: widths never below 1 or above the work area',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 800, height: 600};
+            const frame = {x: 100, y: 50, width: 450, height: 500};
+            const shrinkTooMuch = computeSlide(frame, workArea, -500);
+            assertEq(shrinkTooMuch.width, 1, 'width clamped to 1 minimum');
+
+            const growTooMuch = computeSlide(frame, workArea, 1000);
+            assertEq(growTooMuch.width, 800, 'width clamped to workArea.width maximum');
+        },
+    },
+    {
+        name: 'computeSlide: right room on a non-zero origin opens right with x unchanged',
+        fn() {
+            const workArea = {x: 1920, y: 30, width: 1280, height: 690};
+            const frame = {x: 1950, y: 50, width: 450, height: 500};
+            // 1950 + 450 + 411 = 2811 <= 1920 + 1280 (3200) -> fits on right.
+            const slide = computeSlide(frame, workArea, 411);
+            assertEq(slide.side, 'right', 'side right');
+            assertEq(slide.x, 1950, 'x unchanged');
+            assertEq(slide.width, 861, 'width 861');
+        },
+    },
+    {
+        name: 'computeSlide: a restored pre-slide x never pushes the frame past the right edge',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const widened = {x: 0, y: 50, width: 1920, height: 500};
+            const restored = computeSlide(widened, workArea, -1600, 'left', 1800);
+            assertEq(restored.width, 320, 'width narrowed');
+            assertEq(restored.x, 1600, 'x pulled back so the right edge stays at 1920');
+        },
+    },
+    {
+        name: 'computeSlide: narrowing after a width-clamped widening restores the pre-slide width',
+        fn() {
+            const workArea = {x: 0, y: 32, width: 2560, height: 1408};
+            const frame = {x: 100, y: 300, width: 450, height: 600};
+            const widened = computeSlide(frame, workArea, 2200);
+            assertEq(widened.width, 2560, 'widening clamped to the work area');
+            const restored = computeSlide(widened, workArea, -2200, widened.side, 100, 450);
+            assertEq(restored.width, 450, 'pre-slide width restored');
+            assertEq(restored.x, 100, 'pre-slide x restored');
         },
     },
 ];

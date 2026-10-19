@@ -1,11 +1,12 @@
 //! `History`: Maccy's `add` — supersede search, merge, trim, insert — plus the start-up trim and
 //! pin-order repair (TASK-1.1.3; PROJECT-PLAN §5.2, §5.4, §5.5).
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use rusqlite::OptionalExtension;
 
-use super::{DB_FILENAME, Store, StoreError, StoredItem, items};
+use super::{DB_FILENAME, Store, StoreError, StoredItem, is_set_aside_name, items};
 use crate::clock::Clock;
 use crate::content::{Content, NewItem, TRANSIENT};
 use crate::order::{self, OrderKey, PinTo, SortBy};
@@ -227,7 +228,8 @@ impl History {
     }
 
     /// **Clear all**: deletes everything and empties the pin order in one transaction, then
-    /// sweeps orphan blobs and checkpoints the WAL (TASK-1.1.4, TASK-2.1.5; §5.4).
+    /// removes set-aside corrupt histories (C-010), sweeps orphan blobs and checkpoints the WAL
+    /// (TASK-1.1.4, TASK-2.1.5, TASK-2.3.6; §5.4).
     pub fn clear_all(&mut self) -> Result<ClearOutcome, StoreError> {
         let db_path = self.store.dir().join(DB_FILENAME);
         let transaction = items::begin_immediate(self.store.connection(), &db_path)?;
@@ -236,10 +238,16 @@ impl History {
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
+
+        let set_aside_res = Self::remove_set_aside_entries(self.store.dir());
+        self.set_aside = None;
+
         // both run even if the sweep fails: the checkpoint is what keeps cleared pages out of
         // the WAL (Phase-1.1 review)
         let swept = self.store.remove_orphans();
         let checkpointed = self.checkpoint();
+
+        set_aside_res?;
         swept?;
         Ok(ClearOutcome {
             checkpoint: checkpointed?,
@@ -265,6 +273,89 @@ impl History {
             Ok(Checkpoint::Busy)
         } else {
             Ok(Checkpoint::Done)
+        }
+    }
+
+    /// Removes set-aside corrupt histories without following symlinks (C-010, TASK-2.3.6).
+    fn remove_set_aside_entries(dir: &Path) -> Result<usize, StoreError> {
+        let read_dir = match fs::read_dir(dir) {
+            Ok(rd) => rd,
+            Err(source) => {
+                return Err(StoreError::Io {
+                    path: dir.to_path_buf(),
+                    source,
+                });
+            }
+        };
+
+        let mut count = 0;
+        let mut first_err: Option<StoreError> = None;
+
+        for entry_res in read_dir {
+            let entry = match entry_res {
+                Ok(e) => e,
+                Err(source) => {
+                    if first_err.is_none() {
+                        first_err = Some(StoreError::Io {
+                            path: dir.to_path_buf(),
+                            source,
+                        });
+                    }
+                    continue;
+                }
+            };
+
+            let file_name = entry.file_name();
+            let Some(name_str) = file_name.to_str() else {
+                continue;
+            };
+            if !is_set_aside_name(name_str) {
+                continue;
+            }
+
+            let path = entry.path();
+            let metadata = match fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(source) => {
+                    if first_err.is_none() {
+                        first_err = Some(StoreError::Io {
+                            path: path.clone(),
+                            source,
+                        });
+                    }
+                    continue;
+                }
+            };
+
+            let remove_res = if metadata.file_type().is_symlink() {
+                fs::remove_file(&path)
+            } else if metadata.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+
+            match remove_res {
+                Ok(()) => {
+                    count += 1;
+                }
+                Err(source) => {
+                    if first_err.is_none() {
+                        first_err = Some(StoreError::Io {
+                            path: path.clone(),
+                            source,
+                        });
+                    }
+                }
+            }
+        }
+
+        tracing::info!(count, "removed set-aside entries");
+
+        if let Some(err) = first_err {
+            Err(err)
+        } else {
+            Ok(count)
         }
     }
 
