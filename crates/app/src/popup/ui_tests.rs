@@ -1336,6 +1336,77 @@ fn popup_ui_scr04_clear_dialog_frames(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.2-R2 criteria 3–6 and TASK-2.3.3-R2 criterion 1.
+fn popup_ui_r2_state_rules(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        // An empty-letter pin is a pin (§5.5).
+        let mut snapshot = (*create_test_snapshot(30, 2)).clone();
+        snapshot.rows[0].pin = Some(String::new());
+        snapshot.generation = next_generation();
+        let snapshot = Arc::new(snapshot);
+        controller.set_snapshot(snapshot.clone());
+        drain_main_context(5);
+        assert_eq!(
+            controller.pins_count(),
+            2,
+            "a \"\" pin stays in the pins section"
+        );
+
+        // An unchanged generation rebuilds nothing.
+        let rebuilds = controller.0.borrow().rebuilds;
+        controller.set_snapshot(snapshot);
+        assert_eq!(controller.0.borrow().rebuilds, rebuilds);
+
+        // After a search exactly one row carries the selected state.
+        controller.search_entry().set_text("item 1");
+        wait_until("the search", || {
+            controller.selected_target() != SelectionTarget::None && controller.history_count() < 30
+        });
+        let selected = controller
+            .0
+            .borrow()
+            .all_row_objects
+            .iter()
+            .filter(|r| r.is_selected())
+            .count();
+        assert_eq!(selected, 1, "one selected row after a search");
+        controller.search_entry().set_text("");
+        drain_main_context(30);
+
+        // Opened with Alt held, the shortcut again cycles to the next row.
+        controller.0.borrow_mut().cycle_machine = super::ShortcutCycleMachine::new(true);
+        let before = controller.selected_target();
+        controller.on_shortcut_activated();
+        assert_ne!(controller.selected_target(), before, "Alt held: next row");
+        // Alt released before the second press: the shortcut toggles the popup closed.
+        controller.0.borrow_mut().cycle_machine = super::ShortcutCycleMachine::new(true);
+        controller
+            .0
+            .borrow_mut()
+            .cycle_machine
+            .settle_opening(false);
+        controller.on_shortcut_activated();
+        assert!(
+            !controller.window().is_visible(),
+            "Alt up: the shortcut closes"
+        );
+
+        // A focus loss that meets a borrowed state is retried, not dropped.
+        controller.window().present();
+        drain_main_context(5);
+        controller.0.borrow_mut().was_active = true;
+        {
+            let _held = controller.0.borrow();
+            controller.on_active_changed(false);
+        }
+        drain_main_context(5);
+        assert!(
+            !controller.window().is_visible(),
+            "the deferred focus loss hid the popup"
+        );
+    });
+}
+
 #[test]
 #[ignore = "needs a display: scripts/check-popup.sh"]
 fn popup_ui_full_suite() {
@@ -1367,6 +1438,7 @@ fn popup_ui_full_suite() {
         popup_ui_criterion_4k_thumbnail_and_swatch(application);
         popup_ui_criterion_4l_accessible_labels(application);
         popup_ui_return_with_no_results_copies_the_query(application);
+        popup_ui_r2_state_rules(application);
         popup_ui_banner_slot_and_large_font(application);
         popup_ui_scr02_preview_frames(application);
         popup_ui_scr03_item_editor_frames(application);
