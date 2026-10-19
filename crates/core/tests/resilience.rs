@@ -805,7 +805,18 @@ fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
 fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Corrupt store on disk so open(&dir) triggers recovery and records set_aside
+    std::fs::write(dir.join("history.sqlite3"), b"corrupt db").unwrap();
+    std::fs::create_dir_all(dir.join("blobs/ab")).unwrap();
+    std::fs::write(dir.join("blobs/ab/test"), b"data").unwrap();
+
     let mut history = open(&dir);
+    assert!(
+        history.set_aside().is_some(),
+        "set_aside() must be Some before clear_all on a recovered store"
+    );
 
     // Store with items and pins
     history.add(text_item("alpha", 1_000)).unwrap();
@@ -932,22 +943,51 @@ fn matcher_accepts_set_aside_corrupt_names_and_rejects_unrelated() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().join("linuxxy");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("history.sqlite3"), b"junk").unwrap();
-    std::fs::write(dir.join("history.sqlite3-wal"), b"junk").unwrap();
-    std::fs::write(dir.join("history.sqlite3-shm"), b"junk").unwrap();
+
+    // First corruption
+    std::fs::write(dir.join("history.sqlite3"), b"junk1").unwrap();
+    std::fs::write(dir.join("history.sqlite3-wal"), b"junk1").unwrap();
+    std::fs::write(dir.join("history.sqlite3-shm"), b"junk1").unwrap();
     std::fs::create_dir_all(dir.join("blobs/ab")).unwrap();
-    std::fs::write(dir.join("blobs/ab/test"), b"junk").unwrap();
+    std::fs::write(dir.join("blobs/ab/test1"), b"junk1").unwrap();
+    let (store1, set_aside1) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    drop(store1);
+    assert!(set_aside1.is_some());
 
-    // Call open_or_recover with corrupt data to produce real set_aside names
-    let (_store, set_aside) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
-    let set_aside = set_aside.expect("should produce set_aside");
-    let db_filename = set_aside.file_name().unwrap().to_str().unwrap();
+    // Second corruption on same date produces .2 names
+    std::fs::write(dir.join("history.sqlite3"), b"junk2").unwrap();
+    std::fs::write(dir.join("history.sqlite3-wal"), b"junk2").unwrap();
+    std::fs::write(dir.join("history.sqlite3-shm"), b"junk2").unwrap();
+    std::fs::create_dir_all(dir.join("blobs/cd")).unwrap();
+    std::fs::write(dir.join("blobs/cd/test2"), b"junk2").unwrap();
+    let (store2, set_aside2) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
+    let set_aside2 = set_aside2.expect("second corruption should produce set_aside with .2");
+    assert!(set_aside2.to_str().unwrap().ends_with(".2"));
+    drop(store2);
 
-    // Matcher accepts the real name set_aside_corrupt produced
-    assert!(is_set_aside_name(db_filename));
-    assert!(is_set_aside_name(&format!("{db_filename}-wal")));
-    assert!(is_set_aside_name(&format!("{db_filename}-shm")));
-    assert!(is_set_aside_name(&format!("blobs.corrupt-{FIXED_DATE}")));
+    // Matcher accepts every real directory entry produced by recovery
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_str().unwrap().to_string();
+        if name != "history.sqlite3" && name != "blobs" && !name.starts_with("history.sqlite3-") {
+            assert!(
+                is_set_aside_name(&name),
+                "real directory entry {name} must match is_set_aside_name"
+            );
+        }
+    }
+
+    // Specific .2 checks
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2"
+    )));
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2-wal"
+    )));
+    assert!(is_set_aside_name(&format!(
+        "history.sqlite3.corrupt-{FIXED_DATE}.2-shm"
+    )));
+    assert!(is_set_aside_name(&format!("blobs.corrupt-{FIXED_DATE}.2")));
 
     // And rejects unrelated
     assert!(!is_set_aside_name("history.sqlite3.bak"));

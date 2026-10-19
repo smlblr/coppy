@@ -12,6 +12,7 @@ use std::time::Duration;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
+use libadwaita::prelude::*;
 use linuxxy_core::store::{ContentKinds, Summary};
 use linuxxy_desktop::store_worker::Snapshot;
 
@@ -1022,6 +1023,23 @@ fn popup_ui_scr04_clear_dialog_frames(app: &adw::Application) {
 
         let style_manager = adw::StyleManager::default();
 
+        // Verify alert structure and text properties (Criterion 4)
+        let (alert, check) = super::clear::build_clear_alert();
+        assert_eq!(
+            alert.heading().as_deref(),
+            Some("Are you sure you want to clear the history?")
+        );
+        assert_eq!(alert.body().as_str(), "You can't undo this action.");
+        assert_eq!(check.label().unwrap().as_str(), "Don't ask again");
+        assert_eq!(alert.response_label("cancel").as_str(), "Cancel");
+        assert_eq!(alert.response_label("clear").as_str(), "Clear");
+        assert_eq!(alert.default_response().unwrap().as_str(), "cancel");
+        assert_eq!(alert.close_response().as_str(), "cancel");
+        assert_eq!(
+            alert.response_appearance("clear"),
+            adw::ResponseAppearance::Destructive
+        );
+
         // 1. Clear confirmation alert (app.clear)
         let _ = gtk4::prelude::WidgetExt::activate_action(&controller.window(), "app.clear", None);
         drain_main_context(15);
@@ -1029,10 +1047,19 @@ fn popup_ui_scr04_clear_dialog_frames(app: &adw::Application) {
             controller.0.borrow().dialog_open,
             "Dialog must be open for clear"
         );
+        assert!(
+            controller.window().is_visible(),
+            "Popup window must remain visible while alert is open"
+        );
 
+        // Escape yields so modal dialog can handle it without hiding popup window
         let proceed =
-            controller.handle_key_pressed(gtk4::gdk::Key::Return, gtk4::gdk::ModifierType::empty());
+            controller.handle_key_pressed(gtk4::gdk::Key::Escape, gtk4::gdk::ModifierType::empty());
         assert_eq!(proceed, glib::Propagation::Proceed);
+        assert!(
+            controller.window().is_visible(),
+            "Popup window must remain visible when alert is active"
+        );
 
         style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
         save_window_screenshot(

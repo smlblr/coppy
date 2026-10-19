@@ -81,8 +81,43 @@ pub fn clear_system_clipboard_if_needed(enabled: bool, window: &impl IsA<gtk4::W
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClearSequenceAction {
+    EmptyClipboard,
+    SendCommand(ClearKind),
+    HideWindow,
+}
+
+pub trait ClearSequenceSink {
+    fn record(&mut self, action: ClearSequenceAction);
+}
+
+impl ClearSequenceSink for Vec<ClearSequenceAction> {
+    fn record(&mut self, action: ClearSequenceAction) {
+        self.push(action);
+    }
+}
+
+/// Executes the clear action sequence in strict order (PROJECT-PLAN §5.4; TASK-2.3.6-R1).
+///
+/// 1. Empties the system clipboard while the popup window still holds focus (if enabled).
+/// 2. Dispatches the Clear or ClearAll command to the store worker.
+/// 3. Hides the popup window.
+pub fn execute_clear_sequence<S: ClearSequenceSink>(
+    sink: &mut S,
+    clear_system_clipboard: bool,
+    clear_kind: ClearKind,
+) {
+    if clear_system_clipboard {
+        sink.record(ClearSequenceAction::EmptyClipboard);
+    }
+    sink.record(ClearSequenceAction::SendCommand(clear_kind));
+    sink.record(ClearSequenceAction::HideWindow);
+}
+
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
     use super::*;
 
     #[test]
@@ -120,8 +155,57 @@ mod tests {
     }
 
     #[test]
-    fn test_should_suppress() {
-        assert!(!should_suppress_alert(false));
-        assert!(should_suppress_alert(true));
+    fn test_clear_sequence_order() {
+        // 1. Setting enabled, Clear kind: EmptyClipboard -> SendCommand(Clear) -> HideWindow
+        let mut sink = Vec::new();
+        execute_clear_sequence(&mut sink, true, ClearKind::Clear);
+        assert_eq!(
+            sink,
+            vec![
+                ClearSequenceAction::EmptyClipboard,
+                ClearSequenceAction::SendCommand(ClearKind::Clear),
+                ClearSequenceAction::HideWindow,
+            ]
+        );
+
+        // 2. Setting enabled, ClearAll kind (Shift held): EmptyClipboard -> SendCommand(ClearAll) -> HideWindow
+        let mut sink_all = Vec::new();
+        execute_clear_sequence(&mut sink_all, true, ClearKind::ClearAll);
+        assert_eq!(
+            sink_all,
+            vec![
+                ClearSequenceAction::EmptyClipboard,
+                ClearSequenceAction::SendCommand(ClearKind::ClearAll),
+                ClearSequenceAction::HideWindow,
+            ]
+        );
+
+        // 3. Setting disabled: Clipboard untouched, only SendCommand -> HideWindow
+        let mut sink_disabled = Vec::new();
+        execute_clear_sequence(&mut sink_disabled, false, ClearKind::Clear);
+        assert_eq!(
+            sink_disabled,
+            vec![
+                ClearSequenceAction::SendCommand(ClearKind::Clear),
+                ClearSequenceAction::HideWindow,
+            ]
+        );
+        assert!(!sink_disabled.contains(&ClearSequenceAction::EmptyClipboard));
+
+        // 4. Verify order: EmptyClipboard must always precede HideWindow and SendCommand
+        let pos_empty = sink
+            .iter()
+            .position(|a| *a == ClearSequenceAction::EmptyClipboard)
+            .unwrap();
+        let pos_send = sink
+            .iter()
+            .position(|a| *a == ClearSequenceAction::SendCommand(ClearKind::Clear))
+            .unwrap();
+        let pos_hide = sink
+            .iter()
+            .position(|a| *a == ClearSequenceAction::HideWindow)
+            .unwrap();
+        assert!(pos_empty < pos_send);
+        assert!(pos_send < pos_hide);
     }
 }

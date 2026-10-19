@@ -1013,6 +1013,38 @@ impl PopupController {
         );
     }
 
+    async fn run_clear_sequence(
+        window: &adw::ApplicationWindow,
+        worker: Option<&linuxxy_desktop::store_worker::StoreWorkerHandle>,
+        clear_system_clipboard: bool,
+        clear_kind: clear::ClearKind,
+        controller: &PopupController,
+    ) {
+        let mut actions = Vec::new();
+        clear::execute_clear_sequence(&mut actions, clear_system_clipboard, clear_kind);
+        for action in actions {
+            match action {
+                clear::ClearSequenceAction::EmptyClipboard => {
+                    clear::clear_system_clipboard_if_needed(true, window);
+                }
+                clear::ClearSequenceAction::SendCommand(kind) => {
+                    if let Some(worker) = worker {
+                        let res = match kind {
+                            clear::ClearKind::Clear => worker.clear().await,
+                            clear::ClearKind::ClearAll => worker.clear_all().await,
+                        };
+                        if let Err(err) = res {
+                            tracing::error!(kind = err.kind(), "clear error");
+                        }
+                    }
+                }
+                clear::ClearSequenceAction::HideWindow => {
+                    controller.hide();
+                }
+            }
+        }
+    }
+
     pub fn open_clear_dialog(&self, clear_all: bool) {
         let (suppress_clear_alert, clear_system_clipboard, worker, window) = {
             let s = self.0.borrow();
@@ -1024,21 +1056,19 @@ impl PopupController {
             )
         };
 
+        let clear_kind = clear::determine_clear_kind(clear_all);
+
         if clear::should_suppress_alert(suppress_clear_alert) {
             let this = self.clone();
             glib::MainContext::ref_thread_default().spawn_local(async move {
-                clear::clear_system_clipboard_if_needed(clear_system_clipboard, &window);
-                if let Some(worker) = worker {
-                    let res = if clear_all {
-                        worker.clear_all().await
-                    } else {
-                        worker.clear().await
-                    };
-                    if let Err(err) = res {
-                        tracing::error!(kind = err.kind(), "clear error");
-                    }
-                }
-                this.hide();
+                Self::run_clear_sequence(
+                    &window,
+                    worker.as_ref(),
+                    clear_system_clipboard,
+                    clear_kind,
+                    &this,
+                )
+                .await;
             });
             return;
         }
@@ -1064,18 +1094,14 @@ impl PopupController {
                     let worker = worker.clone();
                     let this_close = this.clone();
                     glib::MainContext::ref_thread_default().spawn_local(async move {
-                        clear::clear_system_clipboard_if_needed(clear_system_clipboard, &win);
-                        if let Some(worker) = worker {
-                            let res = if clear_all {
-                                worker.clear_all().await
-                            } else {
-                                worker.clear().await
-                            };
-                            if let Err(err) = res {
-                                tracing::error!(kind = err.kind(), "clear error");
-                            }
-                        }
-                        this_close.hide();
+                        Self::run_clear_sequence(
+                            &win,
+                            worker.as_ref(),
+                            clear_system_clipboard,
+                            clear_kind,
+                            &this_close,
+                        )
+                        .await;
                     });
                 }
                 clear::ClearOutcomeDecision::Dismiss => {
