@@ -165,7 +165,13 @@ mod imp {
                     }
                 };
 
-                stream.write_all(&bytes, gio::Cancellable::NONE).map(|_| ())
+                // Asynchronous: a paste target that reads slowly must not stall the GTK loop
+                // (TASK-2.3.3-R2).
+                stream
+                    .write_all_future(bytes, glib::Priority::DEFAULT)
+                    .await
+                    .map_err(|(_, err)| err)
+                    .and_then(|(_, _, partial)| partial.map_or(Ok(()), Err))
             })
         }
     }
@@ -429,6 +435,12 @@ mod tests {
             },
         }];
         let _provider2 = LinuxxyContentProvider::new(offer2, Some(42), Some(reader));
+        // Let anything the provider might have scheduled run before checking.
+        let ctx = glib::MainContext::default();
+        for _ in 0..50 {
+            ctx.iteration(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
         assert!(
             reader_rx.is_empty(),
             "provider must not read before a request"
@@ -522,11 +534,9 @@ mod tests {
                 .await;
             assert!(res_files.is_ok());
             stream_files.close(gio::Cancellable::NONE).unwrap();
-            let expected_gnome =
-                linuxxy_core::select::gnome_copied_files(b"file:///home/user/file.txt\r\n");
             assert_eq!(
                 stream_files.steal_as_bytes().as_ref(),
-                expected_gnome.as_slice()
+                b"copy\nfile:///home/user/file.txt"
             );
 
             // Marker
@@ -538,7 +548,71 @@ mod tests {
             stream_marker.close(gio::Cancellable::NONE).unwrap();
             assert_eq!(stream_marker.steal_as_bytes().as_ref(), b"");
         });
-        let _ = responder_thread.join();
+        if let Err(panic) = responder_thread.join() {
+            std::panic::resume_unwind(panic);
+        }
+
+        // 3b. A file item whose uri-list is a blob (value not loaded): the offer derives
+        // x-special/gnome-copied-files on request.
+        let file_item = StoredItem {
+            id: 11,
+            application: None,
+            first_copied_at: 1_000,
+            last_copied_at: 1_000,
+            number_of_copies: 1,
+            pin: None,
+            title: "file.txt".to_string(),
+            title_is_alias: false,
+            contents: vec![StoredContent {
+                mime_type: "text/uri-list".to_string(),
+                hash: [1u8; 32],
+                size: 300_000,
+                value: None,
+            }],
+        };
+        let file_offer = write_back_offer(&file_item, false);
+        assert!(
+            file_offer
+                .iter()
+                .any(|e| e.mime_type == "x-special/gnome-copied-files"
+                    && matches!(e.source, OfferSource::GnomeCopiedFilesFrom { .. }))
+        );
+        let (reader_tx5, reader_rx5) = async_channel::unbounded();
+        let provider5 = LinuxxyContentProvider::new(
+            file_offer,
+            Some(11),
+            Some(StoreReaderHandle::new_mock(reader_tx5)),
+        );
+        let responder_thread5 = std::thread::spawn(move || {
+            if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+                id,
+                mime_type,
+                reply,
+            }) = reader_rx5.recv_blocking()
+            {
+                assert_eq!((id, mime_type.as_str()), (11, "text/uri-list"));
+                let _ = reply.send_blocking(Ok(b"file:///tmp/a.txt\r\nfile:///tmp/b.txt".to_vec()));
+            }
+        });
+        main_context.block_on(async {
+            let stream = gio::MemoryOutputStream::new_resizable();
+            provider5
+                .write_mime_type_future(
+                    "x-special/gnome-copied-files",
+                    &stream,
+                    glib::Priority::default(),
+                )
+                .await
+                .unwrap_or_else(|err| panic!("derived from the blob uri-list: {err}"));
+            stream.close(gio::Cancellable::NONE).unwrap();
+            assert_eq!(
+                stream.steal_as_bytes().as_ref(),
+                b"copy\nfile:///tmp/a.txt\nfile:///tmp/b.txt"
+            );
+        });
+        if let Err(panic) = responder_thread5.join() {
+            std::panic::resume_unwind(panic);
+        }
 
         // 4. Vanished item error
         let (reader_tx4, reader_rx4) = async_channel::unbounded();
@@ -571,6 +645,69 @@ mod tests {
             let err = res.unwrap_err();
             assert_eq!(err.message(), "item unavailable");
         });
-        let _ = responder_thread4.join();
+        if let Err(panic) = responder_thread4.join() {
+            std::panic::resume_unwind(panic);
+        }
+    }
+
+    #[test]
+    fn test_write_back_keeps_the_main_context_dispatching_while_the_target_reads_slowly() {
+        use std::io::Read;
+        use std::os::fd::OwnedFd;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        // 4 MiB through a socket pair: far more than the kernel buffer, so a synchronous write
+        // would block the GTK loop until the reader drains it (TASK-2.3.3-R2).
+        let payload = vec![b'x'; 4 * 1024 * 1024];
+        let offer = vec![OfferEntry {
+            mime_type: "text/plain".to_string(),
+            source: OfferSource::Derived(payload.clone()),
+        }];
+        let provider = LinuxxyContentProvider::new(offer, Some(1), None);
+
+        let (writer, mut reader) = std::os::unix::net::UnixStream::pair().unwrap();
+        // GDK hands the provider a non-blocking fd for a Wayland paste request.
+        writer.set_nonblocking(true).unwrap();
+        let stream = gio::UnixOutputStream::take_fd(OwnedFd::from(writer));
+
+        let idle_ran = Arc::new(AtomicBool::new(false));
+        let reader_may_start = Arc::new(AtomicBool::new(false));
+        let reader_gate = reader_may_start.clone();
+        let reader_thread = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !reader_gate.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let mut received = Vec::new();
+            reader.read_to_end(&mut received).unwrap();
+            received.len()
+        });
+
+        let ctx = glib::MainContext::default();
+        let flag = idle_ran.clone();
+        let gate = reader_may_start.clone();
+        ctx.block_on(async {
+            let write = provider.write_mime_type_future(
+                "text/plain",
+                stream.upcast_ref::<gio::OutputStream>(),
+                glib::Priority::default(),
+            );
+            glib::idle_add_local_once(move || {
+                // Runs only if the write yielded to the loop instead of blocking it.
+                flag.store(true, Ordering::SeqCst);
+                gate.store(true, Ordering::SeqCst);
+            });
+            write.await.unwrap();
+        });
+        stream.close(gio::Cancellable::NONE).unwrap();
+        assert!(
+            idle_ran.load(Ordering::SeqCst),
+            "the main context dispatched during the write"
+        );
+        match reader_thread.join() {
+            Ok(len) => assert_eq!(len, payload.len()),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
     }
 }

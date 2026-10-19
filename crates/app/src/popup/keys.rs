@@ -285,6 +285,15 @@ impl ShortcutCycleMachine {
         }
     }
 
+    /// Settles an opening against the keyboard's real Alt state, read once the popup has
+    /// focus: a shortcut tapped and released before focus arrived is toggle mode
+    /// (Maccy `Popup.swift:6-16`; TASK-2.3.3-R2).
+    pub fn settle_opening(&mut self, alt_down: bool) {
+        if self.mode == ShortcutMode::OpenedWithAlt && !alt_down {
+            self.mode = ShortcutMode::Toggle;
+        }
+    }
+
     pub fn on_alt_released(&mut self) -> CycleOutcome {
         match self.mode {
             ShortcutMode::OpenedWithAlt => {
@@ -688,5 +697,22 @@ mod tests {
         let mut sm_toggle = ShortcutCycleMachine::for_toggle_popup();
         assert_eq!(sm_toggle.mode(), ShortcutMode::Toggle);
         assert_eq!(sm_toggle.on_shortcut_activated(), CycleOutcome::Close);
+    }
+
+    #[test]
+    fn settle_opening_follows_the_real_alt_state() {
+        let mut held = ShortcutCycleMachine::new(true);
+        held.settle_opening(true);
+        assert_eq!(held.on_shortcut_activated(), CycleOutcome::NextWithWrap);
+        assert_eq!(held.on_alt_released(), CycleOutcome::SelectCurrent);
+
+        let mut tapped = ShortcutCycleMachine::new(true);
+        tapped.settle_opening(false);
+        assert_eq!(tapped.on_shortcut_activated(), CycleOutcome::Close);
+
+        let mut cycling = ShortcutCycleMachine::new(true);
+        assert_eq!(cycling.on_shortcut_activated(), CycleOutcome::NextWithWrap);
+        cycling.settle_opening(false);
+        assert_eq!(cycling.on_alt_released(), CycleOutcome::SelectCurrent);
     }
 }

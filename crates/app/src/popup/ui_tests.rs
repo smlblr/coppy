@@ -1143,10 +1143,7 @@ fn popup_ui_full_suite() {
 
 #[test]
 fn test_on_toggle_handler_never_blocks() {
-    let (toggle_tx, _toggle_rx) = async_channel::bounded(1);
-    let on_toggle = move || {
-        let _ = toggle_tx.try_send(());
-    };
+    let (on_toggle, toggle_rx) = crate::toggle_channel();
 
     // Calling three times with an undrained receiver must not block and return immediately.
     let start = std::time::Instant::now();
@@ -1154,4 +1151,9 @@ fn test_on_toggle_handler_never_blocks() {
     on_toggle();
     on_toggle();
     assert!(start.elapsed() < Duration::from_millis(50));
+    assert_eq!(
+        toggle_rx.len(),
+        1,
+        "toggles coalesce into one pending request"
+    );
 }

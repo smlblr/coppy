@@ -471,7 +471,7 @@ impl LinuxxyApp {
                                                 (*b_for_shortcut).clone(),
                                             )),
                                             event.target,
-                                            false,
+                                            true,
                                             &s_for_shortcut,
                                         )
                                         .await;

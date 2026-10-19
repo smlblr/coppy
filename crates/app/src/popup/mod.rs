@@ -571,6 +571,24 @@ impl PopupController {
         let c_active = controller.clone();
         window.connect_is_active_notify(move |win| {
             let active = win.is_active();
+            if active {
+                let c_settle = c_active.clone();
+                let win_settle = win.clone();
+                // The seat's modifier state arrives with the keyboard's enter, after activation.
+                glib::idle_add_local_once(move || {
+                    let alt_down = gtk4::prelude::WidgetExt::display(&win_settle)
+                        .default_seat()
+                        .and_then(|seat| seat.keyboard())
+                        .is_some_and(|kb| {
+                            kb.modifier_state().contains(gdk::ModifierType::ALT_MASK)
+                        });
+                    c_settle
+                        .0
+                        .borrow_mut()
+                        .cycle_machine
+                        .settle_opening(alt_down);
+                });
+            }
             if let Ok(mut s) = c_active.0.try_borrow_mut() {
                 if active {
                     s.was_active = true;
@@ -600,7 +618,10 @@ impl PopupController {
         let c_mod = controller.clone();
         key_controller.connect_modifiers(move |_, state| {
             let shift = state.contains(gdk::ModifierType::SHIFT_MASK);
-            c_mod.0.borrow_mut().footer.update_shift_state(shift);
+            let mut s = c_mod.0.borrow_mut();
+            s.footer.update_shift_state(shift);
+            s.cycle_machine
+                .settle_opening(state.contains(gdk::ModifierType::ALT_MASK));
             glib::Propagation::Proceed
         });
 

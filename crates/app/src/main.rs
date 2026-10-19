@@ -36,15 +36,26 @@ pub fn startup_outcome<T>(result: zbus::Result<T>) -> StartupOutcome<T> {
     }
 }
 
+/// The `App1.TogglePopup` handler and the receiver the GTK side drains. The handler runs on
+/// zbus's executor, which also carries the bridge's replies: it must never block, so toggles
+/// coalesce (TASK-2.3.3-R1/R2).
+pub fn toggle_channel() -> (
+    impl Fn() + Send + Sync + 'static,
+    async_channel::Receiver<()>,
+) {
+    let (toggle_tx, toggle_rx) = async_channel::bounded(1);
+    let on_toggle = move || {
+        let _ = toggle_tx.try_send(());
+    };
+    (on_toggle, toggle_rx)
+}
+
 async fn start_bus() -> StartupOutcome<(zbus::Connection, async_channel::Receiver<()>)> {
     let connection = match zbus::Connection::session().await {
         Ok(connection) => connection,
         Err(err) => return StartupOutcome::BusError(err.to_string()),
     };
-    let (toggle_tx, toggle_rx) = async_channel::bounded(1);
-    let on_toggle = move || {
-        let _ = toggle_tx.try_send(());
-    };
+    let (on_toggle, toggle_rx) = toggle_channel();
     match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle).await) {
         StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx)),
         StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
