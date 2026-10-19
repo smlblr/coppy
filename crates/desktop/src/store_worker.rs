@@ -1010,3 +1010,33 @@ pub fn start_store_worker(
         },
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The worker loop's own drop is covered by `tests/store_worker.rs`
+    // (test_e1_regression_redundant_settings_do_not_republish_snapshots); this pins the sender's.
+    #[test]
+    fn the_sender_forwards_identical_history_settings_once() {
+        let (tx, rx) = async_channel::unbounded();
+        let sender = EventSender {
+            tx,
+            wake: Wake::new().unwrap_or_else(|error| panic!("wake pipe: {error}")),
+            history_settings: Arc::new(Mutex::new(None)),
+        };
+        let settings = HistorySettings {
+            history_size: 100,
+            max_bytes: 1_048_576,
+            sort_by: linuxxy_core::order::SortBy::LastCopiedAt,
+            pin_to: linuxxy_core::order::PinTo::Top,
+        };
+        for _ in 0..5 {
+            sender.set_history_settings(settings.clone());
+        }
+        let forwarded = std::iter::from_fn(|| rx.try_recv().ok())
+            .filter(|request| matches!(request, WorkerRequest::SetHistorySettings(_)))
+            .count();
+        assert_eq!(forwarded, 1);
+    }
+}

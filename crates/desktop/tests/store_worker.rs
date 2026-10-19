@@ -768,3 +768,22 @@ fn test_e1_regression_redundant_settings_do_not_republish_snapshots() {
 
     worker.stop_and_join();
 }
+
+/// TASK-2.3.1-R2 criterion 3: a reader that cannot open the database answers an error.
+#[test]
+fn a_reader_without_its_database_answers_an_error() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    rx.snapshot_rx.recv_blocking().expect("initial snapshot");
+    for entry in std::fs::read_dir(temp_dir.path()).expect("list data dir") {
+        let path = entry.expect("entry").path();
+        if path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("history.sqlite3"))
+        {
+            std::fs::remove_file(&path).expect("remove database file");
+        }
+    }
+    let answer = worker.reader().load_item_blocking(1, false);
+    assert!(answer.is_err(), "expected an error, got {answer:?}");
+}

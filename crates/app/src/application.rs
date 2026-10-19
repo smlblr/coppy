@@ -186,19 +186,22 @@ impl LinuxxyApp {
                     let snap_cell = latest_snapshot.clone();
                     let popup_ctrl_for_snap = popup_controller.clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
-                    ctx_snap.spawn_local(async move {
-                        while let Ok(mut snap) = snap_rx.recv().await {
-                            while let Ok(newer) = snap_rx.try_recv() {
-                                snap = newer;
-                            }
+                    let popup_ctrl_for_visible = popup_ctrl_for_snap.clone();
+                    ctx_snap.spawn_local(forward_snapshots(
+                        snap_rx,
+                        snap_cell,
+                        move || {
+                            popup_ctrl_for_visible
+                                .borrow()
+                                .as_ref()
+                                .is_some_and(|p| p.window().is_visible())
+                        },
+                        move |snap| {
                             if let Some(ref p) = *popup_ctrl_for_snap.borrow() {
-                                if p.window().is_visible() {
-                                    p.set_snapshot(snap.clone());
-                                }
+                                p.set_snapshot(snap.clone());
                             }
-                            *snap_cell.borrow_mut() = Some(snap);
-                        }
-                    });
+                        },
+                    ));
 
                     let outcome_rx = receivers.capture_rx;
                     let paused_cell = capture_paused.clone();
@@ -515,4 +518,64 @@ impl LinuxxyApp {
 
 fn build_ui(_app: &adw::Application) {
     // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
+}
+
+/// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the
+/// popup is visible; the opening path reads `latest` (TASK-2.3.1-R1, E1).
+async fn forward_snapshots(
+    rx: async_channel::Receiver<Arc<Snapshot>>,
+    latest: Rc<RefCell<Option<Arc<Snapshot>>>>,
+    visible: impl Fn() -> bool,
+    rebuild: impl Fn(&Arc<Snapshot>),
+) {
+    while let Ok(mut snap) = rx.recv().await {
+        while let Ok(newer) = rx.try_recv() {
+            snap = newer;
+        }
+        if visible() {
+            rebuild(&snap);
+        }
+        *latest.borrow_mut() = Some(snap);
+    }
+}
+
+#[cfg(test)]
+mod forward_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn burst(n: u64) -> async_channel::Receiver<Arc<Snapshot>> {
+        let (tx, rx) = async_channel::unbounded();
+        for generation in 1..=n {
+            tx.try_send(Arc::new(Snapshot {
+                generation,
+                rows: Vec::new(),
+            }))
+            .unwrap_or_else(|_| unreachable!());
+        }
+        rx
+    }
+
+    fn run(n: u64, visible: bool) -> (usize, Option<u64>) {
+        let latest = Rc::new(RefCell::new(None));
+        let rebuilds = Cell::new(0);
+        futures_lite::future::block_on(forward_snapshots(
+            burst(n),
+            latest.clone(),
+            || visible,
+            |_| rebuilds.set(rebuilds.get() + 1),
+        ));
+        let newest = latest.borrow().as_ref().map(|s| s.generation);
+        (rebuilds.get(), newest)
+    }
+
+    #[test]
+    fn a_burst_while_visible_rebuilds_once_from_the_newest() {
+        assert_eq!(run(200, true), (1, Some(200)));
+    }
+
+    #[test]
+    fn a_burst_while_hidden_rebuilds_nothing_and_keeps_the_newest() {
+        assert_eq!(run(200, false), (0, Some(200)));
+    }
 }
