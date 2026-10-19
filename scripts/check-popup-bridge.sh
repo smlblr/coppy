@@ -702,6 +702,37 @@ IFS=, read -r ax_l ay_l aw_l ah_l <<<"$rect_after_l"
 wait "$SLIDE_POPUP_LEFT_PID" 2>/dev/null || true
 wait_for_no_window linuxxy-popup
 
+echo '  SlidePopup: a left slide clamped at the work area edge restores the original x (TASK-2.3.4-R2)'
+gjs -m "$CLIENT_JS" present panel-icon anchor_x=100 anchor_y=300 screen=0 \
+    --slide-steps=2200,-2200 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-clamp.out" 2>&1 &
+SLIDE_CLAMP_PID=$!
+wait_for_window linuxxy-popup
+wait_for_window_sized linuxxy-popup
+read_layout
+IFS=, read -r cbx cby cbw cbh <<<"$(window_rect linuxxy-popup)"
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=2200 ' "$TEST_DIR/slide-popup-clamp.out" 2>/dev/null && break
+    sleep 0.05
+done
+res_c1="$(grep '^slide_step=2200 ' "$TEST_DIR/slide-popup-clamp.out" | head -n1)"
+[[ "$res_c1" == *"result=left"* ]] || fail "SlidePopup clamp expected left, got $res_c1"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+IFS=, read -r cax cay caw cah <<<"$(window_rect linuxxy-popup)"
+[[ "$cax" -eq 0 ]] || fail "SlidePopup clamp: x=$cax, expected the work area's left edge 0"
+[[ "$((cax + caw))" -le 2560 ]] || fail "SlidePopup clamp: right edge $((cax + caw)) past the work area (2560)"
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=-2200 ' "$TEST_DIR/slide-popup-clamp.out" 2>/dev/null && break
+    sleep 0.05
+done
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+IFS=, read -r crx cry crw crh <<<"$(window_rect linuxxy-popup)"
+[[ "$crx" -eq "$cbx" ]] || fail "SlidePopup clamp restore: x=$crx != original $cbx"
+[[ "$crw" -eq "$cbw" ]] || fail "SlidePopup clamp restore: width=$crw != original $cbw"
+wait "$SLIDE_CLAMP_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+
 echo '  SlidePopup at scale 2x: slides left on second monitor (logical px)'
 gjs -m "$SCALE_JS" 1 2 >/dev/null
 sleep 0.7

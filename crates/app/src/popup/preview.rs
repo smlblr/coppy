@@ -213,6 +213,43 @@ pub fn exceeds_pixel_cap(width: u32, height: u32) -> bool {
         || (width as u64 * height as u64) > MAX_PREVIEW_PIXELS
 }
 
+/// Cuts a preview text to at most `max_bytes` on a character boundary (`String::truncate`
+/// panics inside a multibyte character — TASK-2.3.4-R2).
+pub fn cut_text_preview(mut text: String, max_bytes: usize) -> String {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    text.push_str("\n…");
+    text
+}
+
+/// Whether the image bytes may be handed to the decoder: only PNG and JPEG whose header
+/// dimensions were read and fit the cap. The decoder picks its format from the bytes, not
+/// the stored MIME type, so anything else is refused (fail closed — TASK-2.3.4-R2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageDecision {
+    Decode { width: u32, height: u32 },
+    TooLarge { width: u32, height: u32 },
+    Refused,
+}
+
+pub fn decide_image_decode(bytes: &[u8]) -> ImageDecision {
+    let dims = read_png_dimensions(bytes).or_else(|| read_jpeg_dimensions(bytes));
+    match dims {
+        Some((width, height)) if width == 0 || height == 0 => ImageDecision::Refused,
+        Some((width, height)) if exceeds_pixel_cap(width, height) => {
+            ImageDecision::TooLarge { width, height }
+        }
+        Some((width, height)) => ImageDecision::Decode { width, height },
+        None => ImageDecision::Refused,
+    }
+}
+
 /// Extract JPEG dimensions from Start of Frame (SOF) marker if present.
 pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
@@ -221,6 +258,11 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let mut i = 2;
     while i + 1 < bytes.len() {
         if bytes[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        // A marker may be preceded by any number of 0xFF fill bytes (ITU T.81 B.1.1.2).
+        if bytes[i + 1] == 0xFF {
             i += 1;
             continue;
         }
@@ -254,6 +296,18 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// Extract PNG dimensions from the IHDR chunk if present.
+/// Runs `work` on a named worker thread and awaits its result on the GLib main context.
+async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (tx, rx) = async_channel::bounded(1);
+    std::thread::Builder::new()
+        .name("linuxxy-preview".to_string())
+        .spawn(move || {
+            let _ = tx.send_blocking(work());
+        })
+        .ok()?;
+    rx.recv().await.ok()
+}
+
 pub fn read_png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" && &bytes[12..16] == b"IHDR" {
         let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
@@ -335,6 +389,9 @@ pub struct PreviewWidget {
     last_copy_label: gtk4::Label,
     copies_label: gtk4::Label,
     current_item: Rc<RefCell<Option<Summary>>>,
+    /// One image decode in flight per popup: a decode cannot be cancelled, so a fast walk
+    /// through image rows must not start one thread per row (TASK-2.3.4-R2).
+    decode_slot: (async_channel::Sender<()>, async_channel::Receiver<()>),
     pub auto_open: Rc<RefCell<AutoOpenState>>,
     auto_open_source: Rc<RefCell<Option<glib::SourceId>>>,
 }
@@ -606,6 +663,7 @@ impl PreviewWidget {
             last_copy_label,
             copies_label,
             current_item,
+            decode_slot: async_channel::bounded(1),
             auto_open,
             auto_open_source,
         }
@@ -711,6 +769,7 @@ impl PreviewWidget {
                     let item_title = item.title.clone();
                     let reader = reader.clone();
                     let current_item_ref = current_item_ref.clone();
+                    let (slot_tx, slot_rx) = self.decode_slot.clone();
 
                     glib::spawn_future_local(async move {
                         // Load without blob values first to determine image MIME type
@@ -720,7 +779,7 @@ impl PreviewWidget {
                         let image_mime = stored
                             .contents
                             .iter()
-                            .find(|c| c.mime_type == "image/png" || c.mime_type == "image/jpeg")
+                            .find(|c| c.mime_type.starts_with("image/"))
                             .map(|c| c.mime_type.clone());
 
                         let Some(mime_type) = image_mime else {
@@ -736,52 +795,44 @@ impl PreviewWidget {
                             return;
                         }
 
-                        let dims = if mime_type == "image/png" {
-                            read_png_dimensions(&bytes)
-                        } else {
-                            read_jpeg_dimensions(&bytes)
-                        };
-
-                        if let Some((w, h)) = dims {
-                            dim_val.set_text(&format_dimensions(w, h));
-                            if exceeds_pixel_cap(w, h) {
-                                // Over pixel cap: show title text instead, skip decoding to preserve memory budget
+                        dim_val.set_text("");
+                        let decision = decide_image_decode(&bytes);
+                        let (width, height) = match decision {
+                            ImageDecision::Decode { width, height } => (width, height),
+                            ImageDecision::TooLarge { width, height } => {
+                                dim_val.set_text(&format_dimensions(width, height));
                                 pic.set_visible(false);
                                 label.set_visible(true);
                                 label.set_text(&item_title);
                                 return;
                             }
-                        }
-
-                        // Decode image off the GTK thread on a named worker thread
-                        let (tx, rx) = async_channel::bounded(1);
-                        let spawn_res = std::thread::Builder::new()
-                            .name("linuxxy-preview".to_string())
-                            .spawn(move || {
-                                let glib_bytes = glib::Bytes::from(&bytes);
-                                let res = gdk::Texture::from_bytes(&glib_bytes);
-                                let _ = tx.send_blocking(res);
-                            });
-
-                        if spawn_res.is_err() {
-                            return;
-                        }
-
-                        let Ok(res) = rx.recv().await else {
-                            return;
+                            ImageDecision::Refused => {
+                                pic.set_visible(false);
+                                label.set_visible(true);
+                                label.set_text(&item_title);
+                                return;
+                            }
                         };
+                        dim_val.set_text(&format_dimensions(width, height));
+
+                        if slot_tx.send(()).await.is_err() {
+                            return;
+                        }
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            let _ = slot_rx.try_recv();
+                            return;
+                        }
+                        let res = off_thread(move || {
+                            gdk::Texture::from_bytes(&glib::Bytes::from(&bytes))
+                        })
+                        .await;
+                        let _ = slot_rx.try_recv();
 
                         if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
                             return;
                         }
 
-                        if let Ok(tex) = res {
-                            if dims.is_none() {
-                                dim_val.set_text(&format_dimensions(
-                                    tex.width() as u32,
-                                    tex.height() as u32,
-                                ));
-                            }
+                        if let Some(Ok(tex)) = res {
                             pic.set_paintable(Some(&tex));
                             pic.set_visible(true);
                             label.set_visible(false);
@@ -812,8 +863,17 @@ impl PreviewWidget {
                         if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
                             return;
                         }
-                        let text = String::from_utf8_lossy(&bytes);
-                        let decoded = decode_uri_list(&text);
+                        let Some(decoded) = off_thread(move || {
+                            let text = String::from_utf8_lossy(&bytes).into_owned();
+                            cut_text_preview(decode_uri_list(&text), MAX_TEXT_PREVIEW_CHARS)
+                        })
+                        .await
+                        else {
+                            return;
+                        };
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            return;
+                        }
                         label.set_text(&decoded);
                     });
                 } else {
@@ -849,8 +909,13 @@ impl PreviewWidget {
                             if kinds.text {
                                 if let Some(mime) = plain_mime {
                                     if let Ok(bytes) = reader.read_content(item_id, &mime).await {
-                                        text_opt =
-                                            Some(String::from_utf8_lossy(&bytes).into_owned());
+                                        text_opt = off_thread(move || {
+                                            cut_text_preview(
+                                                String::from_utf8_lossy(&bytes).into_owned(),
+                                                MAX_TEXT_PREVIEW_CHARS,
+                                            )
+                                        })
+                                        .await;
                                     }
                                 }
                             } else if kinds.rich_text {
@@ -865,20 +930,15 @@ impl PreviewWidget {
                                 if let Some(mime) = rich_mime {
                                     if let Ok(bytes) = reader.read_content(item_id, &mime).await {
                                         let is_html = mime == "text/html";
-                                        let (tx, rx) = async_channel::bounded(1);
-                                        let spawn_res = std::thread::Builder::new()
-                                            .name("linuxxy-preview".to_string())
-                                            .spawn(move || {
-                                                let t = if is_html {
-                                                    richtext::html_to_text(&bytes)
-                                                } else {
-                                                    richtext::rtf_to_text(&bytes)
-                                                };
-                                                let _ = tx.send_blocking(t);
-                                            });
-                                        if spawn_res.is_ok() {
-                                            text_opt = rx.recv().await.ok();
-                                        }
+                                        text_opt = off_thread(move || {
+                                            let t = if is_html {
+                                                richtext::html_to_text(&bytes)
+                                            } else {
+                                                richtext::rtf_to_text(&bytes)
+                                            };
+                                            cut_text_preview(t, MAX_TEXT_PREVIEW_CHARS)
+                                        })
+                                        .await;
                                     }
                                 }
                             }
@@ -889,11 +949,8 @@ impl PreviewWidget {
                         return;
                     }
 
-                    let mut text = text_opt.unwrap_or(item_title);
-                    if text.len() > MAX_TEXT_PREVIEW_CHARS {
-                        text.truncate(MAX_TEXT_PREVIEW_CHARS);
-                        text.push_str("\n…");
-                    }
+                    let text =
+                        cut_text_preview(text_opt.unwrap_or(item_title), MAX_TEXT_PREVIEW_CHARS);
 
                     let mode = decide_text_display_mode(text.len());
                     match mode {
@@ -1120,6 +1177,82 @@ mod tests {
 
         assert_eq!(read_jpeg_dimensions(b"not a jpeg file"), None);
         assert_eq!(read_jpeg_dimensions(&[0xFF, 0xD8, 0xFF]), None);
+    }
+
+    fn png_header(width: u32, height: u32) -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        png.extend_from_slice(&width.to_be_bytes());
+        png.extend_from_slice(&height.to_be_bytes());
+        png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        // An IDAT chunk follows, so the bytes are a decodable-looking image.
+        png.extend_from_slice(b"\0\0\0\x0aIDAT\x78\x9c\x63\0\x01\0\0\x05\0\x01\0\0\0\0");
+        png
+    }
+
+    fn jpeg_with_fill(width: u16, height: u16) -> Vec<u8> {
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xFF, 0xFF, 0xC0, 0x00, 0x11, 0x08];
+        jpeg.extend_from_slice(&height.to_be_bytes());
+        jpeg.extend_from_slice(&width.to_be_bytes());
+        jpeg.extend_from_slice(&[0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+        jpeg
+    }
+
+    #[test]
+    fn cut_text_preview_never_splits_a_character() {
+        let mut text = "a".repeat(MAX_TEXT_PREVIEW_CHARS - 1);
+        text.push('ğ');
+        text.push_str(&"ü".repeat(10));
+        let cut = cut_text_preview(text, MAX_TEXT_PREVIEW_CHARS);
+        assert!(cut.ends_with("\n…"));
+        assert_eq!(cut.len(), MAX_TEXT_PREVIEW_CHARS - 1 + "\n…".len());
+
+        let emoji = "😀".repeat(20_000);
+        let cut = cut_text_preview(emoji, MAX_TEXT_PREVIEW_CHARS);
+        assert!(cut.trim_end_matches("\n…").chars().all(|c| c == '😀'));
+
+        assert_eq!(cut_text_preview("short".to_string(), 10), "short");
+    }
+
+    #[test]
+    fn image_decision_fails_closed() {
+        assert_eq!(
+            decide_image_decode(&png_header(30_000, 30_000)),
+            ImageDecision::TooLarge {
+                width: 30_000,
+                height: 30_000
+            }
+        );
+        assert_eq!(
+            decide_image_decode(&png_header(1920, 1080)),
+            ImageDecision::Decode {
+                width: 1920,
+                height: 1080
+            }
+        );
+        assert_eq!(
+            decide_image_decode(&jpeg_with_fill(65_535, 65_535)),
+            ImageDecision::TooLarge {
+                width: 65_535,
+                height: 65_535
+            }
+        );
+        assert_eq!(
+            read_jpeg_dimensions(&jpeg_with_fill(640, 480)),
+            Some((640, 480))
+        );
+        assert_eq!(
+            decide_image_decode(b"GIF89a\x10\x00\x10\x00"),
+            ImageDecision::Refused
+        );
+        assert_eq!(
+            decide_image_decode(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            ImageDecision::Refused
+        );
+        assert_eq!(decide_image_decode(b"II*\0tiff"), ImageDecision::Refused);
+        assert_eq!(
+            decide_image_decode(&png_header(0, 10)),
+            ImageDecision::Refused
+        );
     }
 
     #[test]

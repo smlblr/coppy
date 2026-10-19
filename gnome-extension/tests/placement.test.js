@@ -267,10 +267,10 @@ export default [
         name: 'computeSlide: no room on right opens left with x shifted by extraWidth',
         fn() {
             const workArea = {x: 0, y: 25, width: 1920, height: 1055};
-            const frame = {x: 1600, y: 100, width: 450, height: 600};
+            const frame = {x: 1400, y: 100, width: 450, height: 600};
             const slide = computeSlide(frame, workArea, 411);
             assertEq(slide.side, 'left', 'side');
-            assertEq(slide.x, 1600 - 411, 'x shifted left');
+            assertEq(slide.x, 1400 - 411, 'x shifted left');
             assertEq(slide.width, 861, 'width');
         },
     },
@@ -291,9 +291,9 @@ export default [
         fn() {
             const workArea = {x: 0, y: 25, width: 1920, height: 1055};
             // After left:
-            const frameLeft = {x: 1189, y: 100, width: 861, height: 600};
+            const frameLeft = {x: 989, y: 100, width: 861, height: 600};
             const narrowLeft = computeSlide(frameLeft, workArea, -411, 'left');
-            assertEq(narrowLeft.x, 1600, 'x restored after left');
+            assertEq(narrowLeft.x, 1400, 'x restored after left');
             assertEq(narrowLeft.width, 450, 'width after narrow');
             assertEq(narrowLeft.side, 'left', 'side preserved');
 
@@ -358,6 +358,28 @@ export default [
             assertEq(slide.side, 'right', 'side right');
             assertEq(slide.x, 1950, 'x unchanged');
             assertEq(slide.width, 861, 'width 861');
+        },
+    },
+    {
+        name: 'computeSlide: a restored pre-slide x never pushes the frame past the right edge',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const widened = {x: 0, y: 50, width: 1920, height: 500};
+            const restored = computeSlide(widened, workArea, -1600, 'left', 1800);
+            assertEq(restored.width, 320, 'width narrowed');
+            assertEq(restored.x, 1600, 'x pulled back so the right edge stays at 1920');
+        },
+    },
+    {
+        name: 'computeSlide: narrowing after a width-clamped widening restores the pre-slide width',
+        fn() {
+            const workArea = {x: 0, y: 32, width: 2560, height: 1408};
+            const frame = {x: 100, y: 300, width: 450, height: 600};
+            const widened = computeSlide(frame, workArea, 2200);
+            assertEq(widened.width, 2560, 'widening clamped to the work area');
+            const restored = computeSlide(widened, workArea, -2200, widened.side, 100, 450);
+            assertEq(restored.width, 450, 'pre-slide width restored');
+            assertEq(restored.x, 100, 'pre-slide x restored');
         },
     },
 ];

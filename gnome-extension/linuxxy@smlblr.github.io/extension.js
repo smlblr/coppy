@@ -633,11 +633,12 @@ export default class LinuxxyExtension extends Extension {
 
         const frame = popup.get_frame_rect();
         const workArea = Main.layoutManager.getWorkAreaForMonitor(popup.get_monitor());
-        const preX = this._preSlideX.get(popup) ?? null;
-        const {x, y, width, height, side} = computeSlide(frame, workArea, extraWidth, this._lastSlideSide, preX);
+        const pre = this._preSlideX.get(popup) ?? null;
+        const {x, y, width, height, side} = computeSlide(
+            frame, workArea, extraWidth, this._lastSlideSide, pre?.x ?? null, pre?.width ?? null);
         if (extraWidth > 0) {
             if (!this._preSlideX.has(popup))
-                this._preSlideX.set(popup, frame.x);
+                this._preSlideX.set(popup, {x: frame.x, width: frame.width});
         } else if (extraWidth < 0) {
             this._preSlideX.delete(popup);
         }
