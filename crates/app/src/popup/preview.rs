@@ -297,7 +297,9 @@ pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 
 /// Extract PNG dimensions from the IHDR chunk if present.
 /// Runs `work` on a named worker thread and awaits its result on the GLib main context.
-async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+pub(super) async fn off_thread<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
     let (tx, rx) = async_channel::bounded(1);
     std::thread::Builder::new()
         .name("linuxxy-preview".to_string())
@@ -626,7 +628,8 @@ impl PreviewWidget {
         {
             let current_item = current_item.clone();
             let on_pin = on_pin_toggle.clone();
-            pin_button.connect_toggled(move |btn| {
+            // `clicked`, not `toggled`: `show_item`'s `set_active` must not pin or unpin the item.
+            pin_button.connect_clicked(move |btn| {
                 if let Some(item) = current_item.borrow().as_ref() {
                     let is_active = btn.is_active();
                     on_pin(item.id, is_active);
@@ -1004,6 +1007,11 @@ impl PreviewWidget {
     #[allow(dead_code)]
     pub fn body_picture(&self) -> &gtk4::Picture {
         &self.body_picture
+    }
+
+    #[cfg(test)]
+    pub fn pin_button_active_for_test(&self) -> bool {
+        self.pin_button.is_active()
     }
 
     #[doc(hidden)]
