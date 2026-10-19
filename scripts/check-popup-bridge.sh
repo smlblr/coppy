@@ -701,6 +701,89 @@ IFS=, read -r ax_l ay_l aw_l ah_l <<<"$rect_after_l"
 
 wait "$SLIDE_POPUP_LEFT_PID" 2>/dev/null || true
 wait_for_no_window linuxxy-popup
+
+echo '  SlidePopup at scale 2x: slides left on second monitor (logical px)'
+gjs -m "$SCALE_JS" 1 2 >/dev/null
+sleep 0.7
+gjs -m "$CLIENT_JS" present panel-icon anchor_x=3200 anchor_y=200 screen=1 \
+    --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-2x.out" 2>&1 &
+SLIDE_2X_PID=$!
+wait_for_window linuxxy-popup
+wait_for_window_sized linuxxy-popup
+read_layout
+rect_before_2x="$(window_rect linuxxy-popup)"
+IFS=, read -r bx_2x by_2x bw_2x bh_2x <<<"$rect_before_2x"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=411 ' "$TEST_DIR/slide-popup-2x.out" 2>/dev/null && break
+    sleep 0.05
+done
+res_2x1="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-2x.out" | head -n1)"
+[[ "$res_2x1" == *"result=left"* ]] || fail "SlidePopup 2x expected left, got $res_2x1"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_after_2x="$(window_rect linuxxy-popup)"
+IFS=, read -r ax_2x ay_2x aw_2x ah_2x <<<"$rect_after_2x"
+[[ "$ax_2x" -eq $((bx_2x - 411)) ]] || fail "SlidePopup 2x left: ax=$ax_2x != $((bx_2x - 411))"
+[[ "$aw_2x" -eq $((bw_2x + 411)) ]] || fail "SlidePopup 2x left: aw=$aw_2x != $((bw_2x + 411))"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=-411 ' "$TEST_DIR/slide-popup-2x.out" 2>/dev/null && break
+    sleep 0.05
+done
+res_2x2="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-2x.out" | head -n1)"
+[[ "$res_2x2" == *"result=left"* ]] || fail "SlidePopup 2x restore expected left, got $res_2x2"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_rest_2x="$(window_rect linuxxy-popup)"
+IFS=, read -r rx_2x ry_2x rw_2x rh_2x <<<"$rect_rest_2x"
+[[ "$rx_2x" -eq "$bx_2x" ]] || fail "SlidePopup 2x restore: rx=$rx_2x != $bx_2x"
+[[ "$rw_2x" -eq "$bw_2x" ]] || fail "SlidePopup 2x restore: rw=$rw_2x != $bw_2x"
+
+wait "$SLIDE_2X_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+
+echo '  SlidePopup at scale 1.25x: slides left on second monitor (logical px)'
+gjs -m "$SCALE_JS" 1 1.25 >/dev/null
+sleep 0.7
+gjs -m "$CLIENT_JS" present panel-icon anchor_x=3800 anchor_y=200 screen=1 \
+    --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-125.out" 2>&1 &
+SLIDE_125_PID=$!
+wait_for_window linuxxy-popup
+wait_for_window_sized linuxxy-popup
+read_layout
+rect_before_125="$(window_rect linuxxy-popup)"
+IFS=, read -r bx_125 by_125 bw_125 bh_125 <<<"$rect_before_125"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=411 ' "$TEST_DIR/slide-popup-125.out" 2>/dev/null && break
+    sleep 0.05
+done
+res_1251="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-125.out" | head -n1)"
+[[ "$res_1251" == *"result=left"* ]] || fail "SlidePopup 1.25x expected left, got $res_1251"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_after_125="$(window_rect linuxxy-popup)"
+IFS=, read -r ax_125 ay_125 aw_125 ah_125 <<<"$rect_after_125"
+[[ "$ax_125" -eq $((bx_125 - 411)) ]] || fail "SlidePopup 1.25x left: ax=$ax_125 != $((bx_125 - 411))"
+[[ "$aw_125" -eq $((bw_125 + 411)) ]] || fail "SlidePopup 1.25x left: aw=$aw_125 != $((bw_125 + 411))"
+
+for _ in $(seq 1 100); do
+    grep -q '^slide_step=-411 ' "$TEST_DIR/slide-popup-125.out" 2>/dev/null && break
+    sleep 0.05
+done
+res_1252="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-125.out" | head -n1)"
+[[ "$res_1252" == *"result=left"* ]] || fail "SlidePopup 1.25x restore expected left, got $res_1252"
+echo x >> "$TEST_DIR/slide.calls"
+read_layout
+rect_rest_125="$(window_rect linuxxy-popup)"
+IFS=, read -r rx_125 ry_125 rw_125 rh_125 <<<"$rect_rest_125"
+[[ "$rx_125" -eq "$bx_125" ]] || fail "SlidePopup 1.25x restore: rx=$rx_125 != $bx_125"
+[[ "$rw_125" -eq "$bw_125" ]] || fail "SlidePopup 1.25x restore: rw=$rw_125 != $bw_125"
+
+wait "$SLIDE_125_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+
 echo '  Criterion 7: OK'
 
 kill -TERM "$MONITOR_PID" 2>/dev/null || true

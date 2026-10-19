@@ -3,6 +3,7 @@
 //! These tests run under an active display (e.g. `scripts/check-popup.sh`).
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -330,6 +331,254 @@ fn test_popup_ui_frames_criterion_4() {
 
         controller.set_snapshot(editor_snapshot);
         drain_main_context(10);
+
+        // --- SCR-02 Preview Frames & Off-Thread / Pixel-Cap Verification (TASK-2.3.4) ---
+        let scr02_archive_dir_18 = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../verification-archive/2026-10-18_TASK-2.3.4");
+        let scr02_archive_dir_19 = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../verification-archive/2026-10-19_TASK-2.3.4");
+        let _ = std::fs::create_dir_all(&scr02_archive_dir_18);
+        let _ = std::fs::create_dir_all(&scr02_archive_dir_19);
+
+        let save_scr02 = |filename: &str| {
+            let _ =
+                save_window_screenshot(&controller.window(), scr02_archive_dir_18.join(filename));
+            let _ =
+                save_window_screenshot(&controller.window(), scr02_archive_dir_19.join(filename));
+        };
+
+        // 1. Text preview (Light & Dark)
+        controller.select_first_item();
+        controller.open_preview();
+        drain_main_context(15);
+        assert!(
+            controller.0.borrow().preview_open.get(),
+            "Preview must be open"
+        );
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr02("headless-scr-02-text-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr02("headless-scr-02-text-dark.png");
+
+        // 2. Image preview (Light & Dark)
+        controller.apply_selection_target(super::list::SelectionTarget::History(103));
+        drain_main_context(15);
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr02("headless-scr-02-image-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr02("headless-scr-02-image-dark.png");
+
+        // 3. Stress preview (Oversized text, Light & Dark)
+        controller.apply_selection_target(super::list::SelectionTarget::History(105));
+        drain_main_context(15);
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+        save_scr02("headless-scr-02-stress-light.png");
+
+        style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+        save_scr02("headless-scr-02-stress-dark.png");
+
+        controller.close_preview_now();
+        drain_main_context(5);
+
+        // Verification of Criterion 1: 30000x30000 PNG pixel-cap & counting reader
+        {
+            let mut png = Vec::new();
+            png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+            png.extend_from_slice(&13u32.to_be_bytes());
+            png.extend_from_slice(b"IHDR");
+            png.extend_from_slice(&30000u32.to_be_bytes());
+            png.extend_from_slice(&30000u32.to_be_bytes());
+            png.extend_from_slice(&[8, 6, 0, 0, 0]);
+            png.extend_from_slice(&[0, 0, 0, 0]);
+
+            let (reader_tx, reader_rx) = async_channel::bounded(10);
+            let reader = linuxxy_desktop::store_worker::StoreReaderHandle::new_mock(reader_tx);
+            let read_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let read_count_clone = read_count.clone();
+
+            let responder = std::thread::spawn(move || {
+                while let Ok(req) = reader_rx.recv_blocking() {
+                    match req {
+                        linuxxy_desktop::store_worker::ReaderRequest::LoadItem {
+                            id,
+                            with_values,
+                            reply,
+                        } => {
+                            assert!(!with_values, "LoadItem must be with_values: false");
+                            let stored = linuxxy_core::store::StoredItem {
+                                id,
+                                title: "30000x30000 DoS Image".to_string(),
+                                title_is_alias: false,
+                                pin: None,
+                                application: None,
+                                first_copied_at: 1000,
+                                last_copied_at: 1000,
+                                number_of_copies: 1,
+                                contents: vec![
+                                    linuxxy_core::store::StoredContent {
+                                        mime_type: "image/png".to_string(),
+                                        hash: [0u8; 32],
+                                        size: png.len() as i64,
+                                        value: None,
+                                    },
+                                    linuxxy_core::store::StoredContent {
+                                        mime_type: "text/plain".to_string(),
+                                        hash: [0u8; 32],
+                                        size: 10,
+                                        value: None,
+                                    },
+                                ],
+                            };
+                            let _ = reply.send_blocking(Ok(Some(stored)));
+                        }
+                        linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+                            mime_type,
+                            reply,
+                            ..
+                        } => {
+                            assert_eq!(mime_type, "image/png");
+                            read_count_clone.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                            let _ = reply.send_blocking(Ok(png.clone()));
+                        }
+                        _ => {}
+                    }
+                }
+            });
+
+            let dos_summary = Summary {
+                id: 9999,
+                title: "30000x30000 DoS Image".to_string(),
+                pin: None,
+                application: None,
+                first_copied_at: 1000,
+                last_copied_at: 1000,
+                number_of_copies: 1,
+                kinds: ContentKinds {
+                    text: false,
+                    rich_text: false,
+                    image: true,
+                    files: false,
+                },
+            };
+
+            let preview_widget =
+                super::preview::PreviewWidget::new(Rc::new(|_, _| ()), Rc::new(|_| ()));
+            preview_widget.update_content(Some(&dos_summary), Some(&reader));
+            drain_main_context(20);
+
+            assert_eq!(
+                read_count.load(std::sync::atomic::Ordering::SeqCst),
+                1,
+                "Exactly 1 read for image/png"
+            );
+            assert_eq!(preview_widget.dim_value_label().text(), "30000×30000");
+            assert!(
+                !preview_widget.body_picture().is_visible(),
+                "Picture must not decode over pixel cap"
+            );
+            assert!(
+                preview_widget.body_label().is_visible(),
+                "Title text shown instead over pixel cap"
+            );
+            assert_eq!(preview_widget.body_label().text(), "30000x30000 DoS Image");
+
+            drop(reader);
+            let _ = responder.join();
+        }
+
+        // Verification of Criterion 2: stale result discarded when selection changes
+        {
+            let (reader_tx, reader_rx) = async_channel::bounded(10);
+            let reader = linuxxy_desktop::store_worker::StoreReaderHandle::new_mock(reader_tx);
+
+            let s1 = Summary {
+                id: 111,
+                title: "Item 1".to_string(),
+                pin: None,
+                application: None,
+                first_copied_at: 1000,
+                last_copied_at: 1000,
+                number_of_copies: 1,
+                kinds: ContentKinds {
+                    text: true,
+                    rich_text: false,
+                    image: false,
+                    files: false,
+                },
+            };
+            let s2 = Summary {
+                id: 222,
+                title: "Item 2".to_string(),
+                pin: None,
+                application: None,
+                first_copied_at: 1000,
+                last_copied_at: 1000,
+                number_of_copies: 1,
+                kinds: ContentKinds {
+                    text: true,
+                    rich_text: false,
+                    image: false,
+                    files: false,
+                },
+            };
+
+            let responder = std::thread::spawn(move || {
+                while let Ok(req) = reader_rx.recv_blocking() {
+                    match req {
+                        linuxxy_desktop::store_worker::ReaderRequest::LoadItem {
+                            id,
+                            reply,
+                            ..
+                        } => {
+                            let stored = linuxxy_core::store::StoredItem {
+                                id,
+                                title: format!("Item {id}"),
+                                title_is_alias: false,
+                                pin: None,
+                                application: None,
+                                first_copied_at: 1000,
+                                last_copied_at: 1000,
+                                number_of_copies: 1,
+                                contents: vec![linuxxy_core::store::StoredContent {
+                                    mime_type: "text/plain".to_string(),
+                                    hash: [0u8; 32],
+                                    size: 10,
+                                    value: None,
+                                }],
+                            };
+                            let _ = reply.send_blocking(Ok(Some(stored)));
+                        }
+                        linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+                            id,
+                            reply,
+                            ..
+                        } => {
+                            if id == 111 {
+                                std::thread::sleep(Duration::from_millis(80));
+                            }
+                            let _ = reply.send_blocking(Ok(format!("Body of {id}").into_bytes()));
+                        }
+                        _ => {}
+                    }
+                }
+            });
+
+            let preview_widget =
+                super::preview::PreviewWidget::new(Rc::new(|_, _| ()), Rc::new(|_| ()));
+            preview_widget.update_content(Some(&s1), Some(&reader));
+            preview_widget.update_content(Some(&s2), Some(&reader));
+            drain_main_context(25);
+
+            assert_eq!(preview_widget.body_label().text(), "Body of 222");
+
+            drop(reader);
+            let _ = responder.join();
+        }
 
         // 1. Default State: Pinned text item editor (Light & Dark)
         controller.select_first_item();

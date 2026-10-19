@@ -426,6 +426,7 @@ export default class LinuxxyExtension extends Extension {
 
         window.move_frame(true, x, y);
         this._lastSlideSide = null;
+        this._preSlideX?.delete(window);
         Main.activateWindow(window);
 
         const landed = window.get_frame_rect();
@@ -627,9 +628,19 @@ export default class LinuxxyExtension extends Extension {
             return;
         }
 
+        if (!this._preSlideX)
+            this._preSlideX = new WeakMap();
+
         const frame = popup.get_frame_rect();
         const workArea = Main.layoutManager.getWorkAreaForMonitor(popup.get_monitor());
-        const {x, y, width, height, side} = computeSlide(frame, workArea, extraWidth, this._lastSlideSide);
+        const preX = this._preSlideX.get(popup) ?? null;
+        const {x, y, width, height, side} = computeSlide(frame, workArea, extraWidth, this._lastSlideSide, preX);
+        if (extraWidth > 0) {
+            if (!this._preSlideX.has(popup))
+                this._preSlideX.set(popup, frame.x);
+        } else if (extraWidth < 0) {
+            this._preSlideX.delete(popup);
+        }
         this._lastSlideSide = extraWidth > 0 ? side : null;
         popup.move_resize_frame(true, x, y, width, height);
         if (this._debugTiming) {

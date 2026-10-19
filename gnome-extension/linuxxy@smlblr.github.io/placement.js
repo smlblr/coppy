@@ -112,8 +112,9 @@ export function relativeAnchor(frame, workArea) {
     };
 }
 
-export function computeSlide(frame, workArea, extraWidth, lastSide = null) {
-    const width = frame.width + extraWidth;
+export function computeSlide(frame, workArea, extraWidth, lastSide = null, preSlideX = null) {
+    const rawWidth = frame.width + extraWidth;
+    const width = Math.min(Math.max(1, rawWidth), workArea.width);
     let x = frame.x;
     let side = 'right';
 
@@ -126,12 +127,17 @@ export function computeSlide(frame, workArea, extraWidth, lastSide = null) {
             x = Math.max(workArea.x, frame.x - extraWidth);
         }
     } else if (extraWidth < 0) {
-        if (lastSide === 'left')
+        if (preSlideX != null)
+            x = preSlideX;
+        else if (lastSide === 'left')
             x = frame.x - extraWidth;
         else
             x = frame.x;
         side = lastSide || 'right';
     }
 
-    return {x, y: frame.y, width, height: frame.height, side};
+    const clampedX = Math.max(workArea.x, x);
+
+    return {x: clampedX, y: frame.y, width, height: frame.height, side};
 }
+

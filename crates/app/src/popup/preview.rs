@@ -197,6 +197,62 @@ pub fn format_date_time(dt: &glib::DateTime, format_pattern: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Maximum dimension along any axis for image preview (4096 px).
+pub const MAX_PREVIEW_DIMENSION: u32 = 4096;
+
+/// Maximum pixels for image preview (16 MP / 64 MB RGBA memory budget under §14).
+pub const MAX_PREVIEW_PIXELS: u64 = 4096 * 4096;
+
+/// Maximum characters displayed in text preview before truncation.
+pub const MAX_TEXT_PREVIEW_CHARS: usize = 50_000;
+
+/// Returns true if image dimensions exceed the preview memory budget.
+pub fn exceeds_pixel_cap(width: u32, height: u32) -> bool {
+    width > MAX_PREVIEW_DIMENSION
+        || height > MAX_PREVIEW_DIMENSION
+        || (width as u64 * height as u64) > MAX_PREVIEW_PIXELS
+}
+
+/// Extract JPEG dimensions from Start of Frame (SOF) marker if present.
+pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return None;
+    }
+    let mut i = 2;
+    while i + 1 < bytes.len() {
+        if bytes[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let marker = bytes[i + 1];
+        i += 2;
+        if marker == 0xD8 || marker == 0xD9 || marker == 0x00 || (0xD0..=0xD7).contains(&marker) {
+            if marker == 0xD9 {
+                break;
+            }
+            continue;
+        }
+        if i + 2 > bytes.len() {
+            break;
+        }
+        let len = u16::from_be_bytes([bytes[i], bytes[i + 1]]) as usize;
+        if len < 2 || i + len > bytes.len() {
+            break;
+        }
+        // SOF markers (SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15)
+        if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
+            if len >= 7 {
+                let height = u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]) as u32;
+                let width = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
+                return Some((width, height));
+            }
+            break;
+        }
+        i += len;
+    }
+    None
+}
+
 /// Extract PNG dimensions from the IHDR chunk if present.
 pub fn read_png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" && &bytes[12..16] == b"IHDR" {
@@ -638,6 +694,8 @@ impl PreviewWidget {
         self.copies_label
             .set_text(&format_copies(item.number_of_copies as u64, &grouping_sep));
 
+        let current_item_ref = self.current_item.clone();
+
         match body_kind {
             BodyKind::Image => {
                 self.dim_row.set_visible(true);
@@ -647,40 +705,90 @@ impl PreviewWidget {
 
                 if let Some(reader) = reader {
                     let pic = self.body_picture.clone();
+                    let label = self.body_label.clone();
                     let dim_val = self.dim_value_label.clone();
                     let item_id = item.id;
+                    let item_title = item.title.clone();
                     let reader = reader.clone();
-                    glib::spawn_future_local(async move {
-                        if let Ok(Some(stored)) = reader.load_item(item_id, true).await {
-                            let png_bytes = stored
-                                .contents
-                                .iter()
-                                .find(|c| c.mime_type == "image/png")
-                                .and_then(|c| c.value.as_deref());
-                            let jpeg_bytes = stored
-                                .contents
-                                .iter()
-                                .find(|c| c.mime_type == "image/jpeg")
-                                .and_then(|c| c.value.as_deref());
+                    let current_item_ref = current_item_ref.clone();
 
-                            if let Some(bytes) = png_bytes {
-                                if let Some((w, h)) = read_png_dimensions(bytes) {
-                                    dim_val.set_text(&format_dimensions(w, h));
-                                }
-                                let glib_bytes = glib::Bytes::from(bytes);
-                                if let Ok(tex) = gdk::Texture::from_bytes(&glib_bytes) {
-                                    pic.set_paintable(Some(&tex));
-                                }
-                            } else if let Some(bytes) = jpeg_bytes {
-                                let glib_bytes = glib::Bytes::from(bytes);
-                                if let Ok(tex) = gdk::Texture::from_bytes(&glib_bytes) {
-                                    dim_val.set_text(&format_dimensions(
-                                        tex.width() as u32,
-                                        tex.height() as u32,
-                                    ));
-                                    pic.set_paintable(Some(&tex));
-                                }
+                    glib::spawn_future_local(async move {
+                        // Load without blob values first to determine image MIME type
+                        let Ok(Some(stored)) = reader.load_item(item_id, false).await else {
+                            return;
+                        };
+                        let image_mime = stored
+                            .contents
+                            .iter()
+                            .find(|c| c.mime_type == "image/png" || c.mime_type == "image/jpeg")
+                            .map(|c| c.mime_type.clone());
+
+                        let Some(mime_type) = image_mime else {
+                            return;
+                        };
+
+                        // Read only the image content blob
+                        let Ok(bytes) = reader.read_content(item_id, &mime_type).await else {
+                            return;
+                        };
+
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            return;
+                        }
+
+                        let dims = if mime_type == "image/png" {
+                            read_png_dimensions(&bytes)
+                        } else {
+                            read_jpeg_dimensions(&bytes)
+                        };
+
+                        if let Some((w, h)) = dims {
+                            dim_val.set_text(&format_dimensions(w, h));
+                            if exceeds_pixel_cap(w, h) {
+                                // Over pixel cap: show title text instead, skip decoding to preserve memory budget
+                                pic.set_visible(false);
+                                label.set_visible(true);
+                                label.set_text(&item_title);
+                                return;
                             }
+                        }
+
+                        // Decode image off the GTK thread on a named worker thread
+                        let (tx, rx) = async_channel::bounded(1);
+                        let spawn_res = std::thread::Builder::new()
+                            .name("linuxxy-preview".to_string())
+                            .spawn(move || {
+                                let glib_bytes = glib::Bytes::from(&bytes);
+                                let res = gdk::Texture::from_bytes(&glib_bytes);
+                                let _ = tx.send_blocking(res);
+                            });
+
+                        if spawn_res.is_err() {
+                            return;
+                        }
+
+                        let Ok(res) = rx.recv().await else {
+                            return;
+                        };
+
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            return;
+                        }
+
+                        if let Ok(tex) = res {
+                            if dims.is_none() {
+                                dim_val.set_text(&format_dimensions(
+                                    tex.width() as u32,
+                                    tex.height() as u32,
+                                ));
+                            }
+                            pic.set_paintable(Some(&tex));
+                            pic.set_visible(true);
+                            label.set_visible(false);
+                        } else {
+                            pic.set_visible(false);
+                            label.set_visible(true);
+                            label.set_text(&item_title);
                         }
                     });
                 }
@@ -695,19 +803,18 @@ impl PreviewWidget {
                     let label = self.body_label.clone();
                     let item_id = item.id;
                     let reader = reader.clone();
+                    let current_item_ref = current_item_ref.clone();
+
                     glib::spawn_future_local(async move {
-                        if let Ok(Some(stored)) = reader.load_item(item_id, true).await {
-                            if let Some(bytes) = stored
-                                .contents
-                                .iter()
-                                .find(|c| c.mime_type == "text/uri-list")
-                                .and_then(|c| c.value.as_deref())
-                            {
-                                let text = String::from_utf8_lossy(bytes);
-                                let decoded = decode_uri_list(&text);
-                                label.set_text(&decoded);
-                            }
+                        let Ok(bytes) = reader.read_content(item_id, "text/uri-list").await else {
+                            return;
+                        };
+                        if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                            return;
                         }
+                        let text = String::from_utf8_lossy(&bytes);
+                        let decoded = decode_uri_list(&text);
+                        label.set_text(&decoded);
                     });
                 } else {
                     self.body_label.set_text(&item.title);
@@ -724,45 +831,70 @@ impl PreviewWidget {
                 let item_title = item.title.clone();
                 let kinds = item.kinds;
                 let reader_opt = reader.cloned();
+                let current_item_ref = current_item_ref.clone();
 
                 glib::spawn_future_local(async move {
                     let mut text_opt = None;
                     if let Some(reader) = reader_opt {
-                        if let Ok(Some(stored)) = reader.load_item(item_id, true).await {
+                        if let Ok(Some(stored)) = reader.load_item(item_id, false).await {
+                            let plain_mime = stored
+                                .contents
+                                .iter()
+                                .find(|c| {
+                                    c.mime_type == "text/plain;charset=utf-8"
+                                        || c.mime_type == "text/plain"
+                                })
+                                .map(|c| c.mime_type.clone());
+
                             if kinds.text {
-                                if let Some(bytes) = stored
+                                if let Some(mime) = plain_mime {
+                                    if let Ok(bytes) = reader.read_content(item_id, &mime).await {
+                                        text_opt =
+                                            Some(String::from_utf8_lossy(&bytes).into_owned());
+                                    }
+                                }
+                            } else if kinds.rich_text {
+                                let rich_mime = stored
                                     .contents
                                     .iter()
                                     .find(|c| {
-                                        c.mime_type == "text/plain;charset=utf-8"
-                                            || c.mime_type == "text/plain"
+                                        c.mime_type == "text/html" || c.mime_type == "text/rtf"
                                     })
-                                    .and_then(|c| c.value.as_deref())
-                                {
-                                    text_opt = Some(String::from_utf8_lossy(bytes).into_owned());
-                                }
-                            }
-                            if text_opt.is_none() && kinds.rich_text {
-                                if let Some(bytes) = stored
-                                    .contents
-                                    .iter()
-                                    .find(|c| c.mime_type == "text/html")
-                                    .and_then(|c| c.value.as_deref())
-                                {
-                                    text_opt = Some(richtext::html_to_text(bytes));
-                                } else if let Some(bytes) = stored
-                                    .contents
-                                    .iter()
-                                    .find(|c| c.mime_type == "text/rtf")
-                                    .and_then(|c| c.value.as_deref())
-                                {
-                                    text_opt = Some(richtext::rtf_to_text(bytes));
+                                    .map(|c| c.mime_type.clone());
+
+                                if let Some(mime) = rich_mime {
+                                    if let Ok(bytes) = reader.read_content(item_id, &mime).await {
+                                        let is_html = mime == "text/html";
+                                        let (tx, rx) = async_channel::bounded(1);
+                                        let spawn_res = std::thread::Builder::new()
+                                            .name("linuxxy-preview".to_string())
+                                            .spawn(move || {
+                                                let t = if is_html {
+                                                    richtext::html_to_text(&bytes)
+                                                } else {
+                                                    richtext::rtf_to_text(&bytes)
+                                                };
+                                                let _ = tx.send_blocking(t);
+                                            });
+                                        if spawn_res.is_ok() {
+                                            text_opt = rx.recv().await.ok();
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
 
-                    let text = text_opt.unwrap_or(item_title);
+                    if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
+                        return;
+                    }
+
+                    let mut text = text_opt.unwrap_or(item_title);
+                    if text.len() > MAX_TEXT_PREVIEW_CHARS {
+                        text.truncate(MAX_TEXT_PREVIEW_CHARS);
+                        text.push_str("\n…");
+                    }
+
                     let mode = decide_text_display_mode(text.len());
                     match mode {
                         TextDisplayMode::Label => {
@@ -803,6 +935,24 @@ impl PreviewWidget {
                 trigger();
             });
         *self.auto_open_source.borrow_mut() = Some(source_id);
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn body_label(&self) -> &gtk4::Label {
+        &self.body_label
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn body_picture(&self) -> &gtk4::Picture {
+        &self.body_picture
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn dim_value_label(&self) -> &gtk4::Label {
+        &self.dim_value_label
     }
 }
 
@@ -958,5 +1108,27 @@ mod tests {
         assert!(st.hand_closed);
         assert!(st.on_popup_shown(Some(47)));
         assert!(!st.hand_closed);
+    }
+
+    #[test]
+    fn test_read_jpeg_dimensions() {
+        let mut jpeg = vec![
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0x00, 0x03, 0x00, 0x03,
+        ];
+        jpeg.extend_from_slice(&[0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+        assert_eq!(read_jpeg_dimensions(&jpeg), Some((768, 512)));
+
+        assert_eq!(read_jpeg_dimensions(b"not a jpeg file"), None);
+        assert_eq!(read_jpeg_dimensions(&[0xFF, 0xD8, 0xFF]), None);
+    }
+
+    #[test]
+    fn test_exceeds_pixel_cap() {
+        assert!(!exceeds_pixel_cap(1920, 1080));
+        assert!(!exceeds_pixel_cap(4096, 4096));
+        assert!(exceeds_pixel_cap(4097, 100));
+        assert!(exceeds_pixel_cap(100, 4097));
+        assert!(exceeds_pixel_cap(30000, 30000));
+        assert!(exceeds_pixel_cap(5000, 5000));
     }
 }

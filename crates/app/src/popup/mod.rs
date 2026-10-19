@@ -571,13 +571,15 @@ impl PopupController {
         let c_active = controller.clone();
         window.connect_is_active_notify(move |win| {
             let active = win.is_active();
-            let mut s = c_active.0.borrow_mut();
-            if active {
-                s.was_active = true;
-            } else if s.was_active && !s.dialog_open {
-                // Focus loss closes popup (SCR-01, §5.9)
-                win.set_visible(false);
-                s.was_active = false;
+            if let Ok(mut s) = c_active.0.try_borrow_mut() {
+                if active {
+                    s.was_active = true;
+                } else if s.was_active && !s.dialog_open {
+                    // Focus loss closes popup (SCR-01, §5.9)
+                    s.was_active = false;
+                    drop(s);
+                    win.set_visible(false);
+                }
             }
         });
 
@@ -1831,14 +1833,13 @@ impl PopupController {
     #[allow(dead_code)]
     pub fn hide(&self) {
         self.close_preview_now();
-        self.0.borrow().preview.cancel_auto_open();
-        self.0
-            .borrow()
-            .preview
-            .auto_open
-            .borrow_mut()
-            .on_popup_hidden();
-        self.0.borrow().window.set_visible(false);
+        {
+            let s = self.0.borrow();
+            s.preview.cancel_auto_open();
+            s.preview.auto_open.borrow_mut().on_popup_hidden();
+        }
+        let win = self.window();
+        win.set_visible(false);
     }
 
     #[allow(dead_code)]
