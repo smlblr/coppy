@@ -323,17 +323,20 @@ export default class LinuxxyExtension extends Extension {
         // One request at a time (API-CONTRACT): the superseded request gets its answer too.
         this._finishPresent('no-window');
 
-        // A second present while the popup is open: place the mapped window now.
+        // A second present while the popup is open: place the mapped window now. A window the
+        // app created but Mutter has not shown yet has a 0×0 frame; placing it now is undone by
+        // Mutter's own first placement, so it waits for `shown` (TASK-2.3.2-R2).
         const existing = global.display.list_all_windows().find(win => this._isPopup(win));
-        if (existing) {
+        const frame = existing?.get_frame_rect();
+        if (existing && frame.width > 0 && frame.height > 0) {
             invocation.return_value(new GLib.Variant('(s)', [this._place(existing, validation.request)]));
             return;
         }
 
-        this._armPresent(invocation, validation.request);
+        this._armPresent(invocation, validation.request, existing ?? null);
     }
 
-    _armPresent(invocation, request) {
+    _armPresent(invocation, request, pendingWindow = null) {
         const state = {
             invocation,
             request,
@@ -341,9 +344,7 @@ export default class LinuxxyExtension extends Extension {
             shownHandlers: [],
             timeoutId: 0,
         };
-        state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
-            if (this._present !== state || window.is_override_redirect())
-                return;
+        const watch = window => {
             const shownId = window.connect('shown', () => {
                 window.disconnect(shownId);
                 state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
@@ -358,7 +359,14 @@ export default class LinuxxyExtension extends Extension {
                 this._finishPresentState(state, result);
             });
             state.shownHandlers.push([window, shownId]);
+        };
+        state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
+            if (this._present !== state || window.is_override_redirect())
+                return;
+            watch(window);
         });
+        if (pendingWindow)
+            watch(pendingWindow);
         state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PRESENT_TIMEOUT_MS, () => {
             state.timeoutId = 0;
             if (this._present === state)

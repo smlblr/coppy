@@ -38,7 +38,8 @@ use tracing::{info, warn};
 use self::footer::{FooterItemId, FooterWidget};
 use self::keys::{CycleOutcome, KeyAction, KeyConfig, ShortcutCycleMachine, classify_key};
 use self::list::{
-    RowCallbacks, RowObject, SelectionTarget, create_row_factory, decide_initial_selection,
+    RowCallbacks, RowContext, RowObject, SelectionTarget, create_row_factory,
+    decide_initial_selection,
 };
 use self::preview::{PREVIEW_SLIDE_EXTRA_WIDTH, PreviewSide, PreviewWidget, decide_side};
 use self::search::SearchController;
@@ -133,9 +134,12 @@ struct PopupState {
     current_settings: PopupSettings,
     selected_target: SelectionTarget,
     all_row_objects: Vec<RowObject>,
+    /// How many times `set_snapshot` rebuilt the rows (tests read it).
+    rebuilds: usize,
     dialog_open: bool,
     was_active: bool,
     pin_to: PinTo,
+    row_ctx: Rc<RowContext>,
     app: Option<adw::Application>,
     backend: Option<BackendInvoker>,
     target: Target,
@@ -312,13 +316,8 @@ impl PopupController {
             .build();
 
         let pins_store = gio::ListStore::new::<RowObject>();
-        let pins_factory = create_row_factory(
-            current_settings.highlight_match,
-            None,
-            None,
-            current_settings.show_application_icons,
-            Some(row_callbacks.clone()),
-        );
+        let row_ctx = Rc::new(RowContext::default());
+        let pins_factory = create_row_factory(row_ctx.clone(), Some(row_callbacks.clone()));
         let pins_list_view = gtk4::ListView::new(
             Some(gtk4::NoSelection::new(Some(pins_store.clone()))),
             Some(pins_factory),
@@ -329,8 +328,8 @@ impl PopupController {
         let pins_divider = gtk4::Separator::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .css_classes(["divider"])
-            .margin_top(8)
-            .margin_bottom(8)
+            .margin_top(6)
+            .margin_bottom(6)
             .margin_start(6)
             .margin_end(6)
             .visible(false)
@@ -341,13 +340,7 @@ impl PopupController {
 
         // 4. History list section (scrollable)
         let history_store = gio::ListStore::new::<RowObject>();
-        let history_factory = create_row_factory(
-            current_settings.highlight_match,
-            None,
-            None,
-            current_settings.show_application_icons,
-            Some(row_callbacks),
-        );
+        let history_factory = create_row_factory(row_ctx.clone(), Some(row_callbacks));
         let history_list_view = gtk4::ListView::new(
             Some(gtk4::NoSelection::new(Some(history_store.clone()))),
             Some(history_factory),
@@ -366,8 +359,8 @@ impl PopupController {
         let footer_divider = gtk4::Separator::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .css_classes(["divider"])
-            .margin_top(8)
-            .margin_bottom(8)
+            .margin_top(6)
+            .margin_bottom(6)
             .margin_start(6)
             .margin_end(6)
             .build();
@@ -441,7 +434,10 @@ impl PopupController {
         content_box.append(&preview_divider);
         content_box.append(preview.revealer());
 
-        window.set_content(Some(&content_box));
+        // Maccy's panel moves by its background (maccy-parity → lastPosition); the margins and the
+        // title are that background here, while the entry and rows keep their own clicks.
+        let window_handle = gtk4::WindowHandle::builder().child(&content_box).build();
+        window.set_content(Some(&window_handle));
 
         let c_pt = ctrl_cell.clone();
         preview_toggle.connect_clicked(move |_| {
@@ -548,9 +544,11 @@ impl PopupController {
             current_settings,
             selected_target: SelectionTarget::None,
             all_row_objects: Vec::new(),
+            rebuilds: 0,
             dialog_open: false,
             was_active: false,
             pin_to: PinTo::Top,
+            row_ctx,
             app: Some(app.clone()),
             backend: None,
             target: default_target,
@@ -589,16 +587,7 @@ impl PopupController {
                         .settle_opening(alt_down);
                 });
             }
-            if let Ok(mut s) = c_active.0.try_borrow_mut() {
-                if active {
-                    s.was_active = true;
-                } else if s.was_active && !s.dialog_open {
-                    // Focus loss closes popup (SCR-01, §5.9)
-                    s.was_active = false;
-                    drop(s);
-                    win.set_visible(false);
-                }
-            }
+            c_active.on_active_changed(active);
         });
 
         // Key controller in Capture phase (§5.10)
@@ -673,6 +662,32 @@ impl PopupController {
         }
         s.window
             .set_default_size(settings.window_size.0, settings.window_size.1);
+
+        s.row_ctx.highlight_match.set(settings.highlight_match);
+        s.row_ctx
+            .show_app_icons
+            .set(settings.show_application_icons);
+        s.row_ctx.image_max_height.set(settings.image_max_height);
+        s.row_ctx
+            .match_colors
+            .set(stylesheet_match_colors(&s.window));
+
+        // SCR-01 "Pins at bottom": the pins section and its divider move below the list.
+        s.pin_to = PinTo::from_setting(&gsettings.string("pin-to")).unwrap_or(PinTo::Top);
+        match s.pin_to {
+            PinTo::Top => {
+                s.list_column_box
+                    .reorder_child_after(&s.pins_box, Some(&s.banner));
+                s.list_column_box
+                    .reorder_child_after(&s.pins_divider, Some(&s.pins_box));
+            }
+            PinTo::Bottom => {
+                s.list_column_box
+                    .reorder_child_after(&s.pins_divider, Some(&s.history_scrolled));
+                s.list_column_box
+                    .reorder_child_after(&s.pins_box, Some(&s.pins_divider));
+            }
+        }
     }
 
     pub fn window(&self) -> adw::ApplicationWindow {
@@ -684,7 +699,9 @@ impl PopupController {
     }
 
     pub fn set_reader(&self, reader: StoreReaderHandle) {
-        self.0.borrow_mut().reader = Some(reader);
+        let mut s = self.0.borrow_mut();
+        *s.row_ctx.reader.borrow_mut() = Some(reader.clone());
+        s.reader = Some(reader);
     }
 
     #[allow(dead_code)]
@@ -771,6 +788,17 @@ impl PopupController {
 
     pub fn set_snapshot(&self, snapshot: Arc<Snapshot>) {
         let mut s = self.0.borrow_mut();
+        // Rebuilding 10k row objects costs time on the popup-open path; an unchanged
+        // generation has nothing new (TASK-2.3.2-R2).
+        if s.current_snapshot
+            .as_ref()
+            .map(|current| current.generation)
+            == Some(snapshot.generation)
+            && !s.all_row_objects.is_empty()
+        {
+            return;
+        }
+        s.rebuilds += 1;
         s.current_snapshot = Some(snapshot.clone());
 
         // Rebuild or reuse row objects
@@ -868,19 +896,10 @@ impl PopupController {
     pub fn apply_selection_target(&self, target: SelectionTarget) {
         let s = self.0.borrow();
 
-        // Clear selection flag on previous target
-        match s.selected_target {
-            SelectionTarget::Pin(idx) => {
-                if let Some(row) = s.pins_store.item(idx as u32).and_downcast::<RowObject>() {
-                    row.set_selected(false);
-                }
-            }
-            SelectionTarget::History(idx) => {
-                if let Some(row) = s.history_store.item(idx as u32).and_downcast::<RowObject>() {
-                    row.set_selected(false);
-                }
-            }
-            _ => {}
+        // Clear every selected row, not the stored index: after a splice the index names a
+        // different (reused) row object and the old one would stay selected (TASK-2.3.2-R2).
+        for row in s.all_row_objects.iter().filter(|row| row.is_selected()) {
+            row.set_selected(false);
         }
 
         // Update selected state on target row
@@ -1277,7 +1296,7 @@ impl PopupController {
             KeyAction::Proceed => glib::Propagation::Proceed,
             KeyAction::Close => {
                 self.hide();
-                self.0.borrow().search_entry.set_text("");
+                self.search_entry().set_text("");
                 glib::Propagation::Stop
             }
             KeyAction::NextItem => {
@@ -1367,7 +1386,7 @@ impl PopupController {
             }
             CycleOutcome::Close => {
                 self.hide();
-                self.0.borrow().search_entry.set_text("");
+                self.search_entry().set_text("");
             }
             _ => {}
         }
@@ -1760,7 +1779,7 @@ impl PopupController {
                     }
                 }
 
-                self.0.borrow().search_entry.set_text("");
+                self.search_entry().set_text("");
             }
             SelectionDecision::CopyQuery { query } => {
                 let provider = LinuxxyContentProvider::for_query(&query);
@@ -1770,7 +1789,7 @@ impl PopupController {
                 }
 
                 self.hide();
-                self.0.borrow().search_entry.set_text("");
+                self.search_entry().set_text("");
             }
             SelectionDecision::None => {}
         }
@@ -1809,7 +1828,7 @@ impl PopupController {
                     glib::spawn_future_local(async move {
                         let _ = worker.unpin(id).await;
                     });
-                    self.0.borrow().search_entry.set_text("");
+                    self.search_entry().set_text("");
                 }
             }
             SelectionTarget::History(idx) => {
@@ -1820,7 +1839,7 @@ impl PopupController {
                     glib::spawn_future_local(async move {
                         let _ = worker.pin(id).await;
                     });
-                    self.0.borrow().search_entry.set_text("");
+                    self.search_entry().set_text("");
                 }
             }
             _ => {}
@@ -1887,9 +1906,9 @@ impl PopupController {
             s.backend = backend.clone();
             s.target = target;
             s.cycle_machine = ShortcutCycleMachine::new(alt_held);
-            // Clear search text on opening
-            s.search_entry.set_text("");
         }
+        // Outside the borrow: clearing a non-empty field emits `search-changed` synchronously.
+        self.search_entry().set_text("");
 
         self.close_preview_now();
         {
@@ -1898,6 +1917,15 @@ impl PopupController {
         }
 
         self.refresh_list();
+        {
+            let s = self.0.borrow();
+            let rows = s
+                .current_snapshot
+                .as_ref()
+                .map_or(0, |snap| snap.rows.len());
+            // check-popup.sh reads this line to prove the fixture reached the popup.
+            tracing::debug!(rows, "popup opened");
+        }
 
         let window = self.window();
         window.present();
@@ -1920,6 +1948,24 @@ impl PopupController {
         }
     }
 
+    /// Focus loss closes the popup (SCR-01, §5.9) unless a dialog is open; a change that
+    /// arrives while the state is borrowed is retried from an idle, never dropped
+    /// (TASK-2.3.2-R2).
+    pub fn on_active_changed(&self, active: bool) {
+        let Ok(mut s) = self.0.try_borrow_mut() else {
+            let this = self.clone();
+            glib::idle_add_local_once(move || this.on_active_changed(active));
+            return;
+        };
+        if active {
+            s.was_active = true;
+        } else if s.was_active && !s.dialog_open {
+            s.was_active = false;
+            drop(s);
+            self.hide();
+        }
+    }
+
     #[allow(dead_code)]
     pub fn hide(&self) {
         self.close_preview_now();
@@ -1937,4 +1983,15 @@ impl PopupController {
         self.0.borrow_mut().pin_to = pin_to;
         self.refresh_list();
     }
+}
+
+/// The two match-highlight colours as the app stylesheet defines them, so no hex lives in Rust
+/// (DESIGN-RULES; TASK-2.3.2 → the match highlight colour stays in the stylesheet).
+#[allow(deprecated)] // GTK 4.14 offers no other way to read a named colour (DESIGN-RULES).
+fn stylesheet_match_colors(widget: &impl IsA<gtk4::Widget>) -> Option<(gdk::RGBA, gdk::RGBA)> {
+    let style = widget.as_ref().style_context();
+    Some((
+        style.lookup_color("linuxxy_match_highlight")?,
+        style.lookup_color("linuxxy_on_match_highlight")?,
+    ))
 }

@@ -1,7 +1,9 @@
 //! Row objects, shared factory, selection model and list views (TASK-2.3.2; SCR-01).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ops::Range;
+use std::rc::Rc;
 
 use glib::subclass::prelude::*;
 use gtk4::gdk::RGBA;
@@ -10,8 +12,12 @@ use gtk4::prelude::*;
 use linuxxy_core::order::PinTo;
 use linuxxy_core::search::SearchHit;
 use linuxxy_core::store::Summary;
+use linuxxy_desktop::store_worker::StoreReaderHandle;
 
-use super::row::{build_highlight_attributes, cut_display_title, format_key_hint, parse_hex_color};
+use super::row::{
+    build_highlight_attributes, cut_display_title, format_key_hint, parse_hex_color,
+    row_accessible_label, thumbnail_size,
+};
 use super::settings::HighlightMatch;
 
 /// Target of selection within the unified selection model (SCR-01; C-021).
@@ -122,7 +128,7 @@ impl RowObject {
             swatch,
             ranges: Vec::new(),
             is_selected: false,
-            app_id: None,
+            app_id: summary.application.clone(),
         };
         *obj.imp().data.borrow_mut() = data;
         obj
@@ -133,12 +139,7 @@ impl RowObject {
     }
 
     pub fn is_pinned(&self) -> bool {
-        self.imp()
-            .data
-            .borrow()
-            .pin
-            .as_deref()
-            .is_some_and(|p| !p.is_empty())
+        self.imp().data.borrow().pin.is_some()
     }
 
     pub fn pin(&self) -> Option<String> {
@@ -216,12 +217,13 @@ pub fn order_search_rows(
 /// Assigns 1..=9 digit key hints to visible unpinned rows (§5.5).
 /// The tenth row and beyond get None. A row with a pin (or empty pin "") gets None.
 pub fn assign_key_hints(history_rows: &[RowObject]) {
-    for (i, row) in history_rows.iter().enumerate() {
-        if i < 9 && !row.is_pinned() {
-            let digit = char::from_digit((i + 1) as u32, 10);
-            row.set_key_hint_digit(digit);
-        } else {
+    let mut unpinned = 0u32;
+    for row in history_rows {
+        if row.is_pinned() || unpinned >= 9 {
             row.set_key_hint_digit(None);
+        } else {
+            unpinned += 1;
+            row.set_key_hint_digit(char::from_digit(unpinned, 10));
         }
     }
 }
@@ -235,12 +237,91 @@ pub struct RowCallbacks {
     pub on_hover: RowHoverCallback,
 }
 
+/// The `.desktop` entry's icon for an application id (§15 item 16).
+fn app_gicon(app_id: &str) -> Option<gtk4::gio::Icon> {
+    use gtk4::gio::prelude::AppInfoExt;
+    gtk4::gio::DesktopAppInfo::new(&format!("{app_id}.desktop")).and_then(|info| info.icon())
+}
+
+/// The `.desktop` entry's name, else the raw id (§15 item 16).
+pub fn app_display_name(app_id: &str) -> String {
+    use gtk4::gio::prelude::AppInfoExt;
+    gtk4::gio::DesktopAppInfo::new(&format!("{app_id}.desktop"))
+        .map(|info| info.name().to_string())
+        .unwrap_or_else(|| app_id.to_string())
+}
+
+/// What every bound row reads at bind time: settings that may change between openings, the
+/// popup's reader for thumbnails, and the thumbnail cache (TASK-2.3.2-R2).
+#[derive(Default)]
+pub struct RowContext {
+    pub reader: RefCell<Option<StoreReaderHandle>>,
+    pub highlight_match: Cell<HighlightMatch>,
+    /// `linuxxy_match_highlight` / `linuxxy_on_match_highlight` read from the stylesheet.
+    pub match_colors: Cell<Option<(RGBA, RGBA)>>,
+    pub show_app_icons: Cell<bool>,
+    pub image_max_height: Cell<u32>,
+    thumbnails: RefCell<VecDeque<(i64, gtk4::gdk::Texture)>>,
+}
+
+/// Decoded thumbnails kept per item id; a bound keeps memory inside §14's RSS budget.
+const THUMBNAIL_CACHE: usize = 64;
+
+impl RowContext {
+    fn cached_thumbnail(&self, id: i64) -> Option<gtk4::gdk::Texture> {
+        self.thumbnails
+            .borrow()
+            .iter()
+            .find(|(cached, _)| *cached == id)
+            .map(|(_, texture)| texture.clone())
+    }
+
+    fn store_thumbnail(&self, id: i64, texture: gtk4::gdk::Texture) {
+        let mut cache = self.thumbnails.borrow_mut();
+        cache.retain(|(cached, _)| *cached != id);
+        cache.push_back((id, texture));
+        while cache.len() > THUMBNAIL_CACHE {
+            cache.pop_front();
+        }
+    }
+}
+
+/// Decodes a thumbnail off the GTK thread: only a checked PNG/JPEG under the preview cap, scaled
+/// while decoding to fit `max_w` × `max_h` (DESIGN-LAYOUT → Row; SCR-01 → History list).
+fn decode_thumbnail(bytes: Vec<u8>, max_w: u32, max_h: u32) -> Option<gtk4::gdk::Texture> {
+    let super::preview::ImageDecision::Decode { width, height } =
+        super::preview::decide_image_decode(&bytes)
+    else {
+        return None;
+    };
+    let (tw, th) = thumbnail_size(width, height, max_w, max_h);
+    let stream = gtk4::gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
+    let pixbuf = gtk4::gdk_pixbuf::Pixbuf::from_stream_at_scale(
+        &stream,
+        tw as i32,
+        th as i32,
+        true,
+        None::<&gtk4::gio::Cancellable>,
+    )
+    .ok()?;
+    let format = if pixbuf.has_alpha() {
+        gtk4::gdk::MemoryFormat::R8g8b8a8
+    } else {
+        gtk4::gdk::MemoryFormat::R8g8b8
+    };
+    let texture = gtk4::gdk::MemoryTexture::new(
+        pixbuf.width(),
+        pixbuf.height(),
+        format,
+        &pixbuf.read_pixel_bytes(),
+        pixbuf.rowstride() as usize,
+    );
+    Some(texture.upcast())
+}
+
 /// Creates a shared `GtkSignalListItemFactory` for both pins and history rows.
 pub fn create_row_factory(
-    highlight_match: HighlightMatch,
-    match_color: Option<RGBA>,
-    on_match_color: Option<RGBA>,
-    show_app_icons: bool,
+    ctx: Rc<RowContext>,
     callbacks: Option<RowCallbacks>,
 ) -> gtk4::SignalListItemFactory {
     let factory = gtk4::SignalListItemFactory::new();
@@ -259,21 +340,27 @@ pub fn create_row_factory(
         let icon = gtk4::Image::builder()
             .pixel_size(15)
             .css_classes(["app-icon"])
-            .visible(show_app_icons)
+            .visible(false)
             .build();
         container.append(&icon);
 
         // Optional swatch or thumbnail
-        let swatch_box = gtk4::Box::builder()
+        // The swatch's fill is the item's colour — content, not style — so it is drawn, not
+        // styled (DESIGN-RULES; §5.13 D7).
+        let swatch_box = gtk4::DrawingArea::builder()
             .width_request(12)
             .height_request(12)
+            .valign(gtk4::Align::Center)
             .css_classes(["color-swatch"])
+            .overflow(gtk4::Overflow::Hidden)
             .visible(false)
             .build();
         container.append(&swatch_box);
 
-        let image = gtk4::Image::builder()
+        let image = gtk4::Picture::builder()
             .css_classes(["row-thumbnail"])
+            .can_shrink(true)
+            .content_fit(gtk4::ContentFit::Contain)
             .visible(false)
             .build();
         container.append(&image);
@@ -365,68 +452,168 @@ pub fn create_row_factory(
             container.remove_css_class("selected");
         }
 
-        // Title and highlights
-        if let Some(child) = container.first_child() {
-            // Traverse children: icon, swatch, image, title, hint
-            let mut curr = Some(child);
-            let mut title_widget: Option<gtk4::Label> = None;
-            let mut hint_widget: Option<gtk4::Box> = None;
-            let mut swatch_widget: Option<gtk4::Box> = None;
+        let mut icon_widget: Option<gtk4::Image> = None;
+        let mut title_widget: Option<gtk4::Label> = None;
+        let mut hint_widget: Option<gtk4::Box> = None;
+        let mut swatch_widget: Option<gtk4::DrawingArea> = None;
+        let mut thumb_widget: Option<gtk4::Picture> = None;
+        let mut curr = container.first_child();
+        while let Some(w) = curr {
+            if w.has_css_class("row-title") {
+                title_widget = w.downcast_ref::<gtk4::Label>().cloned();
+            } else if w.has_css_class("hint") {
+                hint_widget = w.downcast_ref::<gtk4::Box>().cloned();
+            } else if w.has_css_class("color-swatch") {
+                swatch_widget = w.downcast_ref::<gtk4::DrawingArea>().cloned();
+            } else if w.has_css_class("row-thumbnail") {
+                thumb_widget = w.downcast_ref::<gtk4::Picture>().cloned();
+            } else if w.has_css_class("app-icon") {
+                icon_widget = w.downcast_ref::<gtk4::Image>().cloned();
+            }
+            curr = w.next_sibling();
+        }
 
-            while let Some(w) = curr {
-                if w.has_css_class("row-title") {
-                    title_widget = w.downcast_ref::<gtk4::Label>().cloned();
-                } else if w.has_css_class("hint") {
-                    hint_widget = w.downcast_ref::<gtk4::Box>().cloned();
-                } else if w.has_css_class("color-swatch") {
-                    swatch_widget = w.downcast_ref::<gtk4::Box>().cloned();
+        // App icon: only with show-application-icons, and only for an item with an application
+        // (§15 items 15–16; C-025 for the glyph of an app with no .desktop entry).
+        let app_name = data.app_id.as_deref().map(app_display_name);
+        if let Some(icon) = icon_widget {
+            match data.app_id.as_deref() {
+                Some(app) if ctx.show_app_icons.get() => {
+                    match app_gicon(app) {
+                        Some(gicon) => icon.set_from_gicon(&gicon),
+                        None => icon.set_icon_name(Some("application-x-executable-symbolic")),
+                    }
+                    icon.set_visible(true);
                 }
-                curr = w.next_sibling();
+                _ => icon.set_visible(false),
             }
+        }
 
-            if let Some(lbl) = title_widget {
-                lbl.set_text(&data.display_title);
-                let attrs = build_highlight_attributes(
-                    &data.ranges,
-                    highlight_match,
-                    match_color,
-                    on_match_color,
-                );
-                lbl.set_attributes(Some(&attrs));
-            }
+        if let Some(lbl) = title_widget.as_ref() {
+            lbl.set_text(&data.display_title);
+            let colors = ctx.match_colors.get();
+            let attrs = build_highlight_attributes(
+                &data.ranges,
+                ctx.highlight_match.get(),
+                colors.map(|(bg, _)| bg),
+                colors.map(|(_, fg)| fg),
+            );
+            lbl.set_attributes(Some(&attrs));
+        }
 
-            if let Some(swatch) = swatch_widget {
-                if let Some(rgba) = data.swatch {
-                    swatch.set_visible(true);
-                    // Set custom background color for swatch
-                    let hex = format!(
-                        "#{:02x}{:02x}{:02x}",
-                        (rgba.red() * 255.0) as u8,
-                        (rgba.green() * 255.0) as u8,
-                        (rgba.blue() * 255.0) as u8
+        if let Some(swatch) = swatch_widget {
+            if let Some(rgba) = data.swatch {
+                swatch.set_draw_func(move |_, cr, w, h| {
+                    cr.set_source_rgba(
+                        rgba.red().into(),
+                        rgba.green().into(),
+                        rgba.blue().into(),
+                        rgba.alpha().into(),
                     );
-                    // Using snapshot / inline style safely
-                    swatch.set_tooltip_text(Some(&hex));
-                } else {
-                    swatch.set_visible(false);
-                }
+                    cr.rectangle(0.0, 0.0, f64::from(w), f64::from(h));
+                    let _ = cr.fill();
+                });
+                swatch.set_visible(true);
+            } else {
+                swatch.set_visible(false);
             }
+        }
 
-            if let Some(hint_box) = hint_widget {
-                let hint_char = data.pin_char.or(data.key_hint_digit);
-                if let Some((mod_str, key_str)) = format_key_hint(hint_char) {
-                    hint_box.set_visible(true);
-                    if let Some(mod_lbl) = hint_box.first_child().and_downcast::<gtk4::Label>() {
-                        mod_lbl.set_text(&mod_str);
-                    }
-                    if let Some(key_lbl) = hint_box.last_child().and_downcast::<gtk4::Label>() {
-                        key_lbl.set_text(&key_str);
-                    }
+        // Thumbnail in place of the title for image items (DESIGN-COMPONENTS → Image).
+        if let Some(pic) = thumb_widget {
+            if data.has_image {
+                if let Some(lbl) = title_widget.as_ref() {
+                    lbl.set_visible(false);
+                }
+                let max_h = ctx.image_max_height.get().max(1);
+                pic.set_size_request(-1, max_h as i32);
+                pic.set_visible(true);
+                if let Some(texture) = ctx.cached_thumbnail(data.id) {
+                    let (w, h) =
+                        thumbnail_size(texture.width() as u32, texture.height() as u32, 340, max_h);
+                    pic.set_size_request(w as i32, h as i32);
+                    pic.set_paintable(Some(&texture));
                 } else {
-                    hint_box.set_visible(false);
+                    pic.set_paintable(None::<&gtk4::gdk::Paintable>);
+                    if let Some(reader) = ctx.reader.borrow().clone() {
+                        let id = data.id;
+                        let ctx = ctx.clone();
+                        let item_weak = list_item.downgrade();
+                        glib::spawn_future_local(async move {
+                            let Ok(Some(stored)) = reader.load_item(id, false).await else {
+                                return;
+                            };
+                            let Some(mime) = stored
+                                .contents
+                                .iter()
+                                .find(|c| c.mime_type.starts_with("image/"))
+                                .map(|c| c.mime_type.clone())
+                            else {
+                                return;
+                            };
+                            let Ok(bytes) = reader.read_content(id, &mime).await else {
+                                return;
+                            };
+                            let Some(Some(texture)) = super::preview::off_thread(move || {
+                                decode_thumbnail(bytes, 340, max_h)
+                            })
+                            .await
+                            else {
+                                return;
+                            };
+                            ctx.store_thumbnail(id, texture.clone());
+                            // The row may have been recycled for another item meanwhile.
+                            let Some(list_item) = item_weak.upgrade() else {
+                                return;
+                            };
+                            if list_item.item().and_downcast::<RowObject>().map(|r| r.id())
+                                != Some(id)
+                            {
+                                return;
+                            }
+                            let (w, h) = thumbnail_size(
+                                texture.width() as u32,
+                                texture.height() as u32,
+                                340,
+                                max_h,
+                            );
+                            pic.set_size_request(w as i32, h as i32);
+                            pic.set_paintable(Some(&texture));
+                        });
+                    }
+                }
+            } else {
+                pic.set_visible(false);
+                pic.set_paintable(None::<&gtk4::gdk::Paintable>);
+                if let Some(lbl) = title_widget.as_ref() {
+                    lbl.set_visible(true);
                 }
             }
         }
+
+        let hint_char = data.pin_char.or(data.key_hint_digit);
+        if let Some(hint_box) = hint_widget {
+            if let Some((mod_str, key_str)) = format_key_hint(hint_char) {
+                hint_box.set_visible(true);
+                if let Some(mod_lbl) = hint_box.first_child().and_downcast::<gtk4::Label>() {
+                    mod_lbl.set_text(&mod_str);
+                }
+                if let Some(key_lbl) = hint_box.last_child().and_downcast::<gtk4::Label>() {
+                    key_lbl.set_text(&key_str);
+                }
+            } else {
+                hint_box.set_visible(false);
+            }
+        }
+
+        // §13 item 2: title, application, key and "pinned" for screen readers.
+        let label = row_accessible_label(
+            &data.display_title,
+            app_name.as_deref(),
+            hint_char,
+            data.pin.is_some(),
+        );
+        container.update_property(&[gtk4::accessible::Property::Label(&label)]);
     });
 
     factory
@@ -551,12 +738,13 @@ mod tests {
 
         assign_key_hints(&rows);
 
-        // Row 1 (i=0) has pin "" -> unpinned, so it receives hint '1'
-        assert_eq!(rows[0].key_hint_digit(), Some('1'));
-        assert_eq!(rows[1].key_hint_digit(), Some('2'));
-        assert_eq!(rows[8].key_hint_digit(), Some('9'));
-        // Row 10 (i=9) and beyond receive None
-        assert_eq!(rows[9].key_hint_digit(), None);
+        // Row 1 has pin "": pinned with no key (§5.5), so it takes no digit and is not counted.
+        assert!(rows[0].is_pinned());
+        assert_eq!(rows[0].key_hint_digit(), None);
+        assert_eq!(rows[1].key_hint_digit(), Some('1'));
+        assert_eq!(rows[9].key_hint_digit(), Some('9'));
+        // The tenth unpinned row and beyond receive None
         assert_eq!(rows[10].key_hint_digit(), None);
+        assert_eq!(rows[11].key_hint_digit(), None);
     }
 }

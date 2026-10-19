@@ -40,214 +40,149 @@ trap cleanup EXIT INT TERM
 
 cat > "$TMP_RUNNER" << 'INNER_EOF'
 #!/usr/bin/env bash
+# Every step asserts; nothing here may mask a failure (TASK-2.3.2-R2, TASK-2.3.3-R2, TASK-2.3.4-R2).
 set -euo pipefail
 
 TEST_BIN="$1"
 APP_BIN="$2"
 export GSETTINGS_SCHEMA_DIR="$3"
 DATA_DIR="$4"
+CLIENT_JS="$5"
+DESKTOP_FILE="$6"
 
-get_popup_rect() {
-    local layout
-    layout="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.Layout 2>/dev/null || true)"
-    printf '%s' "$layout" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=linuxxy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
+TS_DEST=io.github.smlblr.LinuxxyTestSource
+TS_PATH=/io/github/smlblr/LinuxxyTestSource
+TS_IFACE=io.github.smlblr.LinuxxyTestSource1
+APP_DEST=io.github.smlblr.Linuxxy
+APP_PATH=/io/github/smlblr/Linuxxy
+
+fail() { echo "CHECK FAILED: $*" >&2; [[ -n "${APP_LOG:-}" && -f "$APP_LOG" ]] && tail -40 "$APP_LOG" >&2; exit 1; }
+ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.$1" "${@:2}"; }
+layout() { ts Layout; }
+popup_rect() {
+    layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=linuxxy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
 }
+focus_field() { layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^focus=//p' | head -n1; }
+toggle() { gdbus call --session --dest "$APP_DEST" --object-path "$APP_PATH" --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null; }
+wait_rect() {
+    local r=""
+    for _ in $(seq 1 100); do r="$(popup_rect)"; [[ -n "$r" && "$(cut -d, -f3 <<<"$r")" -gt 0 ]] && { printf '%s' "$r"; return 0; }; sleep 0.05; done
+    return 1
+}
+wait_no_popup() { for _ in $(seq 1 100); do [[ -z "$(popup_rect)" ]] && return 0; sleep 0.05; done; return 1; }
+start_app() {
+    APP_LOG="$(mktemp -t linuxxy-app.log.XXXXXX)"
+    XDG_DATA_HOME="$DATA_DIR" LINUXXY_HISTORY_SIZE=65535 RUST_LOG=linuxxy=debug,info "$APP_BIN" >"$APP_LOG" 2>&1 &
+    APP_PID=$!
+    for _ in $(seq 1 100); do grep -Fq "bridge state: Ok" "$APP_LOG" && return 0; sleep 0.1; done
+    fail "the app never reached bridge state: Ok"
+}
+stop_app() { kill "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true; }
 
-echo "=== Criterion 5: End-to-end headless launch, placement, drag and focus ==="
-APP_LOG="$(mktemp -t linuxxy-app.log.XXXXXX)"
-XDG_DATA_HOME="$DATA_DIR" LINUXXY_HISTORY_SIZE=65535 RUST_LOG=debug "$APP_BIN" >"$APP_LOG" 2>&1 &
-APP_PID=$!
-
-for i in {1..50}; do
-    if gdbus introspect --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.1
-done
-
-# Wait for bridge state: Ok (§TASK-2.3.2 Criterion 5)
-for _ in {1..100}; do
-    grep -Fq "bridge state: Ok" "$APP_LOG" 2>/dev/null && break
-    sleep 0.1
-done
-if ! grep -Fq "bridge state: Ok" "$APP_LOG" 2>/dev/null; then
-    echo "Criterion 5 failed: app never reached bridge state: Ok" >&2
-    echo "=== APP LOG ===" >&2
-    cat "$APP_LOG" >&2 || true
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-
-# Warp pointer to (500, 300)
-warp_out="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.WarpPointer 500 300 2>&1 || true)"
-echo "WarpPointer: $warp_out"
+echo "=== Criterion 5 (TASK-2.3.2): shortcut opening, fixture, placement, focus, drag, focus loss ==="
+start_app
+ts WarpPointer 500 300 >/dev/null
 sleep 0.2
+ts TriggerShortcut >/dev/null
+rect="$(wait_rect)" || fail "the popup did not appear on TriggerShortcut"
+IFS=, read -r px py pw ph <<<"$rect"
+# cursor placement (§5.9, placement.js): top-left at the pointer, kept inside the work area.
+IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
+ex=$(( 500 < wx + ww - pw ? 500 : wx + ww - pw )); ey=$(( 300 < wy + wh - ph ? 300 : wy + wh - ph ))
+(( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
+for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
+[[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
+for _ in $(seq 1 50); do grep -q 'popup opened rows=10020' "$APP_LOG" && break; sleep 0.05; done
+grep -q 'popup opened rows=10020' "$APP_LOG" || fail "the popup did not open on the 10,000 + 20 fixture"
 
-# Trigger shortcut
-trigger_out="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.TriggerShortcut 2>&1 || true)"
-echo "TriggerShortcut: $trigger_out"
+before_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
+# The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
+sleep 1
+ts DragPopup 120 80 >/dev/null
+for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Linuxxy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
+after_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
+[[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
 
-rect=""
-for _ in {1..100}; do
-    rect="$(get_popup_rect)"
-    [[ -n "$rect" ]] && break
-    sleep 0.1
-done
-if [[ -z "$rect" ]]; then
-    echo "Criterion 5 failed: popup did not appear" >&2
-    echo "=== TEST SOURCE LAYOUT ===" >&2
-    gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.Layout 2>&1 || true
-    echo "=== APP LOG ===" >&2
-    cat "$APP_LOG" >&2 || true
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
+gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.LinuxxyOther --stay-ms=0 >/dev/null 2>&1 &
+OTHER_PID=$!
+for _ in $(seq 1 100); do layout | grep -q 'window=other|' && break; sleep 0.05; done
+ts FocusWindow other >/dev/null
+wait_no_popup || fail "the popup did not hide on focus loss"
+kill "$OTHER_PID" 2>/dev/null || true; wait "$OTHER_PID" 2>/dev/null || true
 
-# DragPopup updates window-position
-gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.DragPopup 30 30 >/dev/null 2>&1 || true
-sleep 0.5
+echo "=== Criterion 6 (TASK-2.3.3): second launch toggles and exits 0 ==="
+code=0; second="$("$APP_BIN" 2>&1)" || code=$?
+(( code == 0 )) || fail "second launch exited $code"
+[[ "$second" == *"Linuxxy is already running"* ]] || fail "second launch printed: $second"
+wait_rect >/dev/null || fail "the second launch did not show the popup"
+code=0; third="$("$APP_BIN" 2>&1)" || code=$?
+(( code == 0 )) || fail "third launch exited $code"
+wait_no_popup || fail "the third launch did not hide the popup"
+stop_app
 
-# Focus loss hides popup
-gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.FocusWindow "other" >/dev/null 2>&1 || true
-sleep 0.5
+echo "=== Criterion 6 (TASK-2.3.3): GNOME Shell accepts the notification only with the desktop entry ==="
+note() {
+    gdbus call --session --dest org.gtk.Notifications --object-path /org/gtk/Notifications \
+        --method org.gtk.Notifications.AddNotification "io.github.smlblr.Linuxxy" "paste-failed" \
+        "{'title': <'Copied — press Ctrl+V to paste'>}" 2>&1
+}
+# Without the entry first (--no-desktop-entry): once looked up, the shell keeps the app after its file goes.
+out="$(note || true)"
+[[ "$out" == *"InvalidApp"* ]] || fail "without the desktop entry AddNotification answered: $out"
+mkdir -p "$XDG_DATA_HOME/applications"
+cp "$DESKTOP_FILE" "$XDG_DATA_HOME/applications/"
+for _ in $(seq 1 50); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
+[[ "$out" == "()" ]] || fail "with the desktop entry AddNotification answered: $out"
+rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Linuxxy.desktop"
 
-kill "$APP_PID" 2>/dev/null || true
-wait "$APP_PID" 2>/dev/null || true
-rm -f "$APP_LOG" 2>/dev/null || true
-
-echo "=== Running popup UI tests ==="
+echo "=== Display tests (TASK-2.3.2..2.3.6) ==="
+# A pointer left over the new window selects the row under it (hover selection, §5.10).
+ts WarpPointer 1 1 >/dev/null
 "$TEST_BIN" --ignored popup_ui --test-threads=1
 
-echo "=== Testing second-launch toggle ==="
-"$APP_BIN" &
-APP_PID=$!
-
-for i in {1..30}; do
-    if gdbus introspect --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.1
-done
-
-SECOND_OUT="$("$APP_BIN" 2>&1 || true)"
-if [[ "$SECOND_OUT" != *"Linuxxy is already running"* ]]; then
-    echo "Second launch failed: expected 'Linuxxy is already running', got: $SECOND_OUT" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-
-THIRD_OUT="$("$APP_BIN" 2>&1 || true)"
-if [[ "$THIRD_OUT" != *"Linuxxy is already running"* ]]; then
-    echo "Third launch failed: expected 'Linuxxy is already running', got: $THIRD_OUT" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-
-kill "$APP_PID" 2>/dev/null || true
-wait "$APP_PID" 2>/dev/null || true
-
-echo "=== Testing notification cases ==="
-pos_out="$(gdbus call --session --dest org.gtk.Notifications --object-path /org/gtk/Notifications --method org.gtk.Notifications.AddNotification "io.github.smlblr.Linuxxy" "paste-failed" "{'title': <'Copied — press Ctrl+V to paste'>}" 2>&1 || true)"
-if [[ "$pos_out" == *"InvalidApp"* ]]; then
-    echo "Positive control failed: got unexpected InvalidApp with desktop file installed: $pos_out" >&2
-    exit 1
-fi
-
-neg_out="$(gdbus call --session --dest org.gtk.Notifications --object-path /org/gtk/Notifications --method org.gtk.Notifications.AddNotification "io.github.smlblr.Linuxxy.NoEntry" "paste-failed" "{'title': <'Copied — press Ctrl+V to paste'>}" 2>&1 || true)"
-if [[ "$neg_out" != *"InvalidApp"* ]]; then
-    echo "Negative control failed: expected InvalidApp error for missing entry, got: $neg_out" >&2
-    exit 1
-fi
-
-echo "=== Criterion 8: Real extension slide pane opens and reopens 450-wide ==="
-gsettings set io.github.smlblr.Linuxxy preview-delay 2000
+echo "=== Criterion 8 (TASK-2.3.4): the preview opens right and left through the real extension ==="
+# Long enough that the opening width is read before the preview widens the popup.
+gsettings set io.github.smlblr.Linuxxy preview-delay 800
 gsettings set io.github.smlblr.Linuxxy open-preview-automatically true
+gsettings set io.github.smlblr.Linuxxy popup-position cursor
+start_app
 
-get_popup_rect() {
-    local layout
-    layout="$(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.Layout 2>/dev/null || true)"
-    printf '%s' "$layout" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=linuxxy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
+slide_case() {
+    local pointer_x="$1" expect="$2"
+    ts WarpPointer "$pointer_x" 300 >/dev/null
+    sleep 0.2
+    toggle
+    local r; r="$(wait_rect)" || fail "popup did not open at x=$pointer_x"
+    IFS=, read -r bx by bw bh <<<"$r"
+    (( bw >= 440 && bw <= 460 )) || fail "opening width $bw, expected the 450 list width"
+    local target=$((bw + 411)) ax="" aw=""
+    for _ in $(seq 1 100); do
+        r="$(popup_rect)"; IFS=, read -r ax ay aw ah <<<"$r"
+        [[ "$aw" -eq "$target" ]] && break; sleep 0.05
+    done
+    [[ "$aw" -eq "$target" ]] || fail "preview did not widen the popup to $target (got $aw)"
+    if [[ "$expect" == right ]]; then
+        (( ax == bx )) || fail "right: x moved from $bx to $ax"
+    else
+        (( ax == bx - 411 )) || fail "left: x $ax, expected $((bx - 411))"
+        (( ax + aw == bx + bw )) || fail "left: the list's right edge moved"
+    fi
+    toggle
+    wait_no_popup || fail "popup did not hide"
+    toggle
+    r="$(wait_rect)" || fail "popup did not reopen"
+    (( "$(cut -d, -f3 <<<"$r")" == bw )) || fail "reopened width $(cut -d, -f3 <<<"$r"), expected $bw"
+    toggle
+    wait_no_popup || fail "popup did not hide after reopening"
 }
-
-"$APP_BIN" &
-APP_PID=$!
-
-for i in {1..30}; do
-    if gdbus introspect --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.1
-done
-
-sleep 1.0
-gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.SetText "text/plain" "Hello Slide Preview" >/dev/null 2>&1 || true
-sleep 1.0
-
-gdbus call --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null 2>&1 || true
-
-rect=""
-for _ in {1..80}; do
-    rect="$(get_popup_rect)"
-    if [[ -n "$rect" ]]; then
-        cur_w="$(cut -d, -f3 <<<"$rect")"
-        if [[ -n "$cur_w" && "$cur_w" -gt 0 ]]; then
-            break
-        fi
-    fi
-    sleep 0.05
-done
-if [[ -z "$rect" || "$(cut -d, -f3 <<<"$rect")" -eq 0 ]]; then
-    echo "Criterion 8: failed to find popup window or window never got a size" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-init_w="$(cut -d, -f3 <<<"$rect")"
-if [[ "$init_w" -lt 450 || "$init_w" -gt 460 ]]; then
-    echo "Criterion 8: expected initial width 450-460, got $init_w ($rect)" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-target_w=$((init_w + 411))
-
-w=""
-for _ in {1..100}; do
-    rect="$(get_popup_rect)"
-    w="$(cut -d, -f3 <<<"$rect")"
-    [[ "$w" -eq "$target_w" ]] && break
-    sleep 0.05
-done
-if [[ "$w" -ne "$target_w" ]]; then
-    echo "Criterion 8: expected expanded width $target_w, got $w ($rect)" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-
-# Close popup
-gdbus call --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null 2>&1 || true
-sleep 0.3
-
-# Reopen popup: must be 450 wide again immediately upon reopening
-gdbus call --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null 2>&1 || true
-reopen_w=""
-for _ in {1..50}; do
-    rect="$(get_popup_rect)"
-    if [[ -n "$rect" ]]; then
-        reopen_w="$(cut -d, -f3 <<<"$rect")"
-        [[ "$reopen_w" -eq "$init_w" ]] && break
-    fi
-    sleep 0.05
-done
-if [[ "$reopen_w" -ne "$init_w" ]]; then
-    echo "Criterion 8: expected reopened width $init_w, got $reopen_w ($rect)" >&2
-    kill "$APP_PID" 2>/dev/null || true
-    exit 1
-fi
-
-kill "$APP_PID" 2>/dev/null || true
-wait "$APP_PID" 2>/dev/null || true
+gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.SetText" "text/plain" "Hello Slide Preview" >/dev/null
+sleep 1
+slide_case 100 right
+slide_case 2500 left
+stop_app
 
 echo "=== All check-popup tests passed ==="
 INNER_EOF
 
 chmod +x "$TMP_RUNNER"
-"$SCRIPT_DIR/headless-shell.sh" --extension "linuxxy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR" "$TMP_DATA_DIR"
+"$SCRIPT_DIR/headless-shell.sh" --no-desktop-entry --extension "linuxxy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR" "$TMP_DATA_DIR" "$REPO_ROOT/tests/support/popup-client.js" "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop"

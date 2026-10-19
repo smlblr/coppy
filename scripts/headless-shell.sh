@@ -9,9 +9,10 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="linuxxy@smlblr.github.io"
 WAYLAND_SOCKET="linuxxy-test"
 
-USAGE="usage: $0 [--log FILE] [--no-extension] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
+USAGE="usage: $0 [--log FILE] [--no-extension] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
+NO_DESKTOP_ENTRY=0
 X11=0
 EXTENSIONS=()
 VIRTUAL_MONITORS=()
@@ -49,6 +50,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --no-extension)
             NO_EXTENSION=1
+            shift
+            ;;
+        --no-desktop-entry)
+            NO_DESKTOP_ENTRY=1
             shift
             ;;
         --)
@@ -203,7 +208,7 @@ if [[ "$NO_EXTENSION" -eq 0 ]]; then
     "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
     ENABLED_UUIDS+=("$UUID")
 fi
-if [[ -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" ]]; then
+if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" ]]; then
     mkdir -p "$XDG_DATA_HOME/applications"
     cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" "$XDG_DATA_HOME/applications/"
 fi

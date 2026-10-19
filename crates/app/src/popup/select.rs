@@ -337,7 +337,6 @@ mod tests {
         );
         assert_eq!(decision, SelectionDecision::None);
 
-        let _ = gtk4::init();
         let provider = LinuxxyContentProvider::for_query("search query");
         let offer = provider.imp().offer.borrow();
         assert!(offer.iter().any(|e| e.mime_type == "application/x-linuxxy"));

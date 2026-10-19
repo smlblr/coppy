@@ -161,15 +161,53 @@ pub fn build_highlight_attributes(
 pub fn format_key_hint(hint_char: Option<char>) -> Option<(String, String)> {
     hint_char.map(|c| {
         let key_str = c.to_uppercase().to_string();
+        // The localized modifier ("Strg+" in de-DE) is what GTK prints before the key itself.
         let mod_label = if gtk4::is_initialized() {
-            gtk4::accelerator_get_label(gdk::Key::VoidSymbol, gdk::ModifierType::CONTROL_MASK)
-                .replace("<Primary>", "Ctrl+")
-                .replace("Control+", "Ctrl+")
+            gdk::Key::from_name(c.to_string())
+                .map(|key| gtk4::accelerator_get_label(key, gdk::ModifierType::CONTROL_MASK))
+                .as_deref()
+                .and_then(|full| full.strip_suffix(key_str.as_str()))
+                .filter(|m| !m.is_empty())
+                .map_or_else(|| "Ctrl+".to_string(), str::to_string)
         } else {
             "Ctrl+".to_string()
         };
         (mod_label, key_str)
     })
+}
+
+/// Thumbnail size: the image fitted inside `max_w` × `max_h`, aspect kept, never enlarged
+/// (`thumbnail-max-width` 340 × `image-max-height`; DESIGN-LAYOUT → Row).
+pub fn thumbnail_size(width: u32, height: u32, max_w: u32, max_h: u32) -> (u32, u32) {
+    if width == 0 || height == 0 {
+        return (1, 1);
+    }
+    let scale = (f64::from(max_w) / f64::from(width))
+        .min(f64::from(max_h) / f64::from(height))
+        .min(1.0);
+    let w = (f64::from(width) * scale).round().max(1.0) as u32;
+    let h = (f64::from(height) * scale).round().max(1.0) as u32;
+    (w, h)
+}
+
+/// The row's accessible label (§13 item 2): title, application, "pinned" and the key hint.
+pub fn row_accessible_label(
+    title: &str,
+    application: Option<&str>,
+    hint_char: Option<char>,
+    pinned: bool,
+) -> String {
+    let mut parts = vec![title.to_string()];
+    if let Some(app) = application.filter(|a| !a.is_empty()) {
+        parts.push(app.to_string());
+    }
+    if pinned {
+        parts.push(gettextrs::gettext("pinned"));
+    }
+    if let Some((modifier, key)) = format_key_hint(hint_char) {
+        parts.push(format!("{modifier}{key}"));
+    }
+    parts.join(", ")
 }
 
 #[cfg(test)]
