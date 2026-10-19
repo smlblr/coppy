@@ -533,12 +533,12 @@ fn present_dialog(
                         d_inner.close();
                     }
                     Ok(EditOutcome::Refused(reason)) => {
-                        debug_assert!(false, "unexpected edit refusal: {:?}", reason);
-                        tracing::warn!("unexpected edit refusal: {:?}", reason);
+                        debug_assert!(false, "unexpected edit refusal: {reason:?}");
+                        tracing::warn!(?reason, "unexpected edit refusal");
                         d_inner.close();
                     }
                     Err(err) => {
-                        tracing::error!("store edit error: {:?}", err);
+                        tracing::error!(kind = err.kind(), "store edit error");
                     }
                 }
             });
@@ -760,19 +760,46 @@ mod tests {
 
     #[test]
     fn test_compute_key_choices() {
-        let alphabet: Vec<char> = "ABCDEFGHIJ".chars().collect();
-        let held = vec!["B".to_string(), "C".to_string()];
+        use linuxxy_core::order;
 
-        // Current is "B" (already held)
-        let choices = compute_key_choices(Some("B"), &alphabet, &held);
-        assert!(choices.contains(&"A".to_string()));
-        assert!(choices.contains(&"B".to_string())); // Current letter is preserved!
-        assert!(!choices.contains(&"C".to_string())); // Other held letter is excluded
+        let alphabet =
+            order::pin_alphabet(&["<Alt>p", "<Alt>BackSpace", "<Control>space", "<Alt>b"]);
+        assert!(
+            !alphabet.contains(&'p'),
+            "reserved Alt+P letter 'p' must be excluded"
+        );
+        assert!(
+            !alphabet.contains(&'b'),
+            "reserved Alt+B letter 'b' must be excluded"
+        );
 
-        // Current is "A" (free)
-        let choices_a = compute_key_choices(Some("A"), &alphabet, &held);
-        assert!(choices_a.contains(&"A".to_string()));
-        assert!(!choices_a.contains(&"B".to_string()));
-        assert!(!choices_a.contains(&"C".to_string()));
+        let held = vec!["c".to_string(), "d".to_string()];
+
+        // Current is "c" (already held)
+        let choices = compute_key_choices(Some("c"), &alphabet, &held);
+        assert!(
+            choices.contains(&"c".to_string()),
+            "current letter must be preserved"
+        );
+        assert!(
+            !choices.contains(&"d".to_string()),
+            "other held letter must be excluded"
+        );
+        assert!(
+            !choices.contains(&"p".to_string()),
+            "reserved letter 'p' must not be offered"
+        );
+        assert!(
+            !choices.contains(&"b".to_string()),
+            "reserved letter 'b' must not be offered"
+        );
+
+        // Current is "e" (free in alphabet)
+        let choices_e = compute_key_choices(Some("e"), &alphabet, &held);
+        assert!(choices_e.contains(&"e".to_string()));
+        assert!(!choices_e.contains(&"c".to_string()));
+        assert!(!choices_e.contains(&"d".to_string()));
+        assert!(!choices_e.contains(&"p".to_string()));
+        assert!(!choices_e.contains(&"b".to_string()));
     }
 }

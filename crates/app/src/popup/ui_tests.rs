@@ -850,9 +850,23 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
         drain_main_context(15);
         assert!(controller.0.borrow().dialog_open, "Dialog must be open");
 
-        let proceed =
-            controller.handle_key_pressed(gtk4::gdk::Key::Return, gtk4::gdk::ModifierType::empty());
-        assert_eq!(proceed, glib::Propagation::Proceed);
+        // Key stand-down assertions: while dialog is open, popup key controller yields
+        assert_eq!(
+            controller.handle_key_pressed(gtk4::gdk::Key::Return, gtk4::gdk::ModifierType::empty()),
+            glib::Propagation::Proceed
+        );
+        assert_eq!(
+            controller.handle_key_pressed(gtk4::gdk::Key::Down, gtk4::gdk::ModifierType::empty()),
+            glib::Propagation::Proceed
+        );
+        assert_eq!(
+            controller.handle_key_pressed(gtk4::gdk::Key::Escape, gtk4::gdk::ModifierType::empty()),
+            glib::Propagation::Proceed
+        );
+        assert!(
+            controller.window().is_visible(),
+            "Popup window must remain visible when dialog handles Escape"
+        );
 
         style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
         save_window_screenshot(
@@ -872,6 +886,18 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
         drain_main_context(5);
 
         // 2. Rich-text state
+        let f_rich = super::editor::determine_fields(
+            super::editor::ItemEditorKind::Text {
+                pinned: true,
+                rich_text: true,
+            },
+            false,
+        );
+        assert!(f_rich.rich_text_warning);
+        assert!(f_rich.show_title);
+        assert!(f_rich.show_key);
+        assert!(f_rich.show_content);
+
         super::editor::open_item_editor(
             controller.clone(),
             rich_text.id,
@@ -894,6 +920,15 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
         drain_main_context(5);
 
         // 3. Image state
+        let f_img = super::editor::determine_fields(
+            super::editor::ItemEditorKind::Image { pinned: true },
+            false,
+        );
+        assert!(!f_img.show_title);
+        assert!(f_img.show_key);
+        assert!(!f_img.show_content);
+        assert!(f_img.non_editable_note);
+
         super::editor::open_item_editor(
             controller.clone(),
             image_item.id,
@@ -915,6 +950,17 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
         drain_main_context(5);
 
         // 4. Unpinned state
+        let f_unpinned = super::editor::determine_fields(
+            super::editor::ItemEditorKind::Text {
+                pinned: false,
+                rich_text: false,
+            },
+            false,
+        );
+        assert!(f_unpinned.show_title);
+        assert!(!f_unpinned.show_key);
+        assert!(f_unpinned.show_content);
+
         super::editor::open_item_editor(
             controller.clone(),
             unpinned_text.id,
@@ -936,6 +982,16 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
         drain_main_context(5);
 
         // 5. Oversized state
+        let f_oversized = super::editor::determine_fields(
+            super::editor::ItemEditorKind::Text {
+                pinned: true,
+                rich_text: false,
+            },
+            true,
+        );
+        assert!(f_oversized.oversized_note);
+        assert!(!f_oversized.content_editable);
+
         super::editor::open_item_editor(
             controller.clone(),
             oversized_text.id,
