@@ -86,9 +86,9 @@ sleep 0.2
 ts TriggerShortcut >/dev/null
 rect="$(wait_rect)" || fail "the popup did not appear on TriggerShortcut"
 IFS=, read -r px py pw ph <<<"$rect"
-# cursor placement (§5.9, placement.js): top-left at the pointer, kept inside the work area.
+# cursor placement (§5.9, placement.js): top-left 16 px past the pointer (C-028), kept inside the work area.
 IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
-ex=$(( 500 < wx + ww - pw ? 500 : wx + ww - pw )); ey=$(( 300 < wy + wh - ph ? 300 : wy + wh - ph ))
+ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
 for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
 [[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"

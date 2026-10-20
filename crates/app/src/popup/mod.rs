@@ -1186,6 +1186,12 @@ impl PopupController {
     pub fn open_preview(&self) {
         let (backend, current_width) = {
             let s = self.0.borrow();
+            // An auto-open timer can fire while a hand-opened pane is still sliding in: a second
+            // slide would widen the window again (TASK-2.3.4-R3).
+            s.preview.cancel_auto_open();
+            if s.preview_open.replace(true) {
+                return;
+            }
             (s.backend.clone(), s.current_settings.window_size.0)
         };
 
@@ -1277,6 +1283,13 @@ impl PopupController {
 
         let this = self.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
+            // GTK cannot shrink the window below the pane while it still slides out, and keeps the
+            // wider size afterwards (TASK-2.3.4-R3).
+            let slide_ms = this.0.borrow().preview.revealer().transition_duration();
+            glib::timeout_future(Duration::from_millis(u64::from(slide_ms) + 50)).await;
+            if this.0.borrow().preview_open.get() {
+                return;
+            }
             if let Some(ref b) = backend {
                 let _ = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
             }
@@ -1291,7 +1304,7 @@ impl PopupController {
     pub fn close_preview_now(&self) {
         let s = self.0.borrow();
         s.preview_open.set(false);
-        s.preview.reveal(false);
+        s.preview.collapse_now();
         s.preview_divider.set_visible(false);
         s.preview_toggle.remove_css_class("active");
         s.preview.cancel_auto_open();

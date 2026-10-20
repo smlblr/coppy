@@ -724,6 +724,14 @@ impl PreviewWidget {
         self.revealer.set_reveal_child(open);
     }
 
+    /// Hides the pane without its slide, so its width is gone before the window shrinks.
+    pub fn collapse_now(&self) {
+        let duration = self.revealer.transition_duration();
+        self.revealer.set_transition_duration(0);
+        self.revealer.set_reveal_child(false);
+        self.revealer.set_transition_duration(duration);
+    }
+
     /// Updates the preview pane content from the given item snapshot.
     pub fn update_content(&self, item: Option<&Summary>, reader: Option<&StoreReaderHandle>) {
         *self.current_item.borrow_mut() = item.cloned();
