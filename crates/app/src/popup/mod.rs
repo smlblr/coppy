@@ -393,14 +393,7 @@ impl PopupController {
         let c_fhover = ctrl_cell.clone();
         let on_footer_hover = Rc::new(move |idx: usize| {
             if let Some(ref c) = *c_fhover.borrow() {
-                if !c.0.borrow().keyboard_navigating.get() {
-                    // Each footer motion lands here; a second close would slide the frame back again.
-                    if c.0.borrow().preview_open.get() {
-                        c.close_preview(false);
-                    }
-                    c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
-                    c.apply_selection_target(SelectionTarget::Footer(idx));
-                }
+                c.on_footer_hover(idx);
             }
         });
         footer.setup_events(on_footer_click, on_footer_hover);
@@ -1032,6 +1025,30 @@ impl PopupController {
         s.window.set_default_size(width, height);
     }
 
+    /// Pointer motion over footer row `idx`; a disabled row takes no selection (TASK-2.3.3-R4).
+    pub fn on_footer_hover(&self, idx: usize) {
+        {
+            let s = self.0.borrow();
+            tracing::debug!(
+                idx,
+                selectable = s.footer.is_selectable(idx),
+                preview_open = s.preview_open.get(),
+                width = s.window.width(),
+                focus = ?gtk4::prelude::RootExt::focus(&s.window).map(|w| w.type_().name()),
+                "footer hover"
+            );
+            if s.keyboard_navigating.get() || !s.footer.is_selectable(idx) {
+                return;
+            }
+        }
+        // Each footer motion lands here; a second close would slide the frame back again.
+        if self.0.borrow().preview_open.get() {
+            self.close_preview(false);
+        }
+        self.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
+        self.apply_selection_target(SelectionTarget::Footer(idx));
+    }
+
     pub fn focus_search_entry(&self) {
         self.0.borrow().search_entry.grab_focus();
     }
@@ -1209,6 +1226,7 @@ impl PopupController {
             if s.preview_open.replace(true) {
                 return;
             }
+            tracing::debug!(width = s.window.width(), "preview opening");
             (s.backend.clone(), s.current_settings.window_size.0)
         };
 
@@ -1305,10 +1323,16 @@ impl PopupController {
             let slide_ms = this.0.borrow().preview.revealer().transition_duration();
             glib::timeout_future(Duration::from_millis(u64::from(slide_ms) + 50)).await;
             if this.0.borrow().preview_open.get() {
+                tracing::debug!("preview reopened before its close finished");
                 return;
             }
             if let Some(ref b) = backend {
-                let _ = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+                let outcome = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+                tracing::debug!(
+                    ?outcome,
+                    width = this.0.borrow().window.width(),
+                    "preview closed"
+                );
             }
             this.0
                 .borrow()
@@ -1495,11 +1519,7 @@ impl PopupController {
                 }
             }
             SelectionTarget::Footer(idx) => {
-                if idx + 1 < 4 {
-                    SelectionTarget::Footer(idx + 1)
-                } else {
-                    SelectionTarget::Footer(3)
-                }
+                SelectionTarget::Footer(s.footer.next_selectable(idx, true).unwrap_or(idx))
             }
         };
 
@@ -1548,8 +1568,8 @@ impl PopupController {
                 }
             }
             SelectionTarget::Footer(idx) => {
-                if idx > 0 {
-                    SelectionTarget::Footer(idx - 1)
+                if let Some(prev) = s.footer.next_selectable(idx, false) {
+                    SelectionTarget::Footer(prev)
                 } else if pin_to == PinTo::Bottom && pin_count > 0 {
                     SelectionTarget::Pin(pin_count - 1)
                 } else if hist_count > 0 {

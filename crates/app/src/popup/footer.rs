@@ -223,6 +223,23 @@ impl FooterWidget {
         }
     }
 
+    /// The nearest enabled row after (or before) `from`; disabled rows are non-interactive
+    /// (SCR-OVERVIEW → Disabled, TASK-2.3.3-R4).
+    pub fn next_selectable(&self, from: usize, forward: bool) -> Option<usize> {
+        let enabled = |i: &usize| self.items[*i].container.is_sensitive();
+        if forward {
+            (from + 1..self.items.len()).find(enabled)
+        } else {
+            (0..from).rev().find(enabled)
+        }
+    }
+
+    pub fn is_selectable(&self, index: usize) -> bool {
+        self.items
+            .get(index)
+            .is_some_and(|i| i.container.is_sensitive())
+    }
+
     pub fn set_selected_index(&self, index: Option<usize>) {
         for (i, item) in self.items.iter().enumerate() {
             item.set_selected(index == Some(i));

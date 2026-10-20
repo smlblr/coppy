@@ -1407,6 +1407,80 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
     });
 }
 
+/// MC-21's footer sequence (TASK-2.3.3-R4): disabled rows take no selection, the window
+/// returns to its list width, and the search field keeps the focus.
+fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(30, 2));
+        drain_main_context(5);
+        controller.focus_search_entry();
+        drain_main_context(2);
+        let field_has_focus = |c: &PopupController| {
+            gtk4::prelude::RootExt::focus(&c.window()).is_some_and(|w| {
+                w.is_ancestor(&c.search_entry()) || w == c.search_entry().upcast::<gtk4::Widget>()
+            })
+        };
+        assert!(
+            field_has_focus(controller),
+            "the field starts with the focus"
+        );
+
+        let ids = history_ids(controller);
+        select_id(controller, ids[3]);
+        drain_main_context(5);
+        assert!(
+            field_has_focus(controller),
+            "selecting a row leaves the focus in the field"
+        );
+
+        let list_width = controller.window().default_width();
+        controller.open_preview();
+        wait_until("the preview", || controller.0.borrow().preview_open.get());
+        drain_main_context(30);
+
+        controller.0.borrow().keyboard_navigating.set(false);
+        let before = controller.selected_target();
+        for disabled in [1, 2] {
+            controller.on_footer_hover(disabled);
+            assert_eq!(
+                controller.selected_target(),
+                before,
+                "footer row {disabled} is disabled"
+            );
+        }
+        controller.on_footer_hover(0);
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
+        wait_until("the preview to close", || {
+            !controller.0.borrow().preview_open.get()
+        });
+        // The pane's 250 ms transition must finish before the width resets (TASK-2.3.4-R3).
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while std::time::Instant::now() < deadline {
+            drain_main_context(1);
+        }
+        assert_eq!(
+            controller.window().default_width(),
+            list_width,
+            "the window returns to the list width"
+        );
+        assert!(
+            field_has_focus(controller),
+            "after the footer the field still has the focus"
+        );
+
+        // Keys skip the disabled rows: Clear ↔ Quit.
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(3));
+        controller.move_selection_previous();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
+        controller.select_last_item();
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(3));
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -1459,6 +1533,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);
+        popup_ui_footer_disabled_rows_and_focus(application);
         application.quit();
     });
 
