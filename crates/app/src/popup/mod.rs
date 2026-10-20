@@ -1753,7 +1753,13 @@ impl PopupController {
                 let offer = write_back_offer(&item, action.plain);
                 let types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
                 info!(id, ?types, "write-back offered");
-                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()));
+                let hashes = item
+                    .contents
+                    .iter()
+                    .map(|c| (c.mime_type.clone(), c.hash))
+                    .collect();
+                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()))
+                    .with_hashes(hashes);
 
                 // Set clipboard while popup still has focus (§2.2 F)
                 let display = gdk::Display::default();

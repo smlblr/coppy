@@ -161,6 +161,24 @@ impl Store {
     pub fn read_content(&self, item_id: i64, mime_type: &str) -> Result<Vec<u8>, StoreError> {
         read_content_conn(&self.connection, &self.dir, item_id, mime_type)
     }
+
+    /// The bytes of a content by its hash, whichever item holds it now: a merge (§5.2) moves
+    /// contents to a new item id while the clipboard still serves the old one (MC-20, 2026-10-20).
+    pub fn read_content_by_hash(
+        &self,
+        hash: &[u8; 32],
+        mime_type: &str,
+    ) -> Result<Vec<u8>, StoreError> {
+        let value = self.connection.query_row(
+            "SELECT value FROM contents WHERE hash = ?1 AND mime_type = ?2 LIMIT 1",
+            params![hash.as_slice(), mime_type],
+            |row| row.get::<_, Option<Vec<u8>>>(0),
+        )?;
+        match value {
+            Some(bytes) => Ok(bytes),
+            None => blobs::read_blob(&self.dir, hash),
+        }
+    }
 }
 
 pub(crate) fn read_content_conn(
