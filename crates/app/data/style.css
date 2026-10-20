@@ -80,6 +80,16 @@ separator.divider {
     color: @linuxxy_on_surface_dim;
 }
 
+/* DESIGN-LAYOUT → Row: the icon sits spacing.xs from the row edge, spacing.sm before what follows. */
+.app-icon {
+    margin-left: -6px;
+    margin-right: 5px;
+}
+
+.row-thumbnail {
+    margin-right: 5px;
+}
+
 .color-swatch {
     border-radius: 2px;
     border: 1px solid alpha(currentColor, 0.15);
