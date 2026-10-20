@@ -72,11 +72,11 @@ export default [
         },
     },
     {
-        name: 'cursor puts the top-left at the pointer on a single monitor',
+        name: 'cursor puts the top-left just past the pointer on a single monitor',
         fn() {
             assertPosition(
                 computePopupPosition({...single, mode: 'cursor', pointer: [500, 300]}),
-                500, 300, 'cursor'
+                516, 316, 'cursor'
             );
         },
     },
@@ -89,7 +89,7 @@ export default [
             );
             assertPosition(
                 computePopupPosition({...single, mode: 'cursor', pointer: [100, 5]}),
-                100, 25, 'top-bar clamp'
+                116, 25, 'top-bar clamp'
             );
         },
     },
