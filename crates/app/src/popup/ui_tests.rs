@@ -1407,6 +1407,21 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
     });
 }
 
+/// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
+fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let hint = |c: &PopupController| {
+            let s = c.0.borrow();
+            let clear = &s.footer.items[0];
+            format!("{}{}", clear.hint_mod.text(), clear.hint_key.text())
+        };
+        assert_eq!(hint(controller), "Ctrl+Alt+Backspace");
+        controller.0.borrow_mut().footer.update_shift_state(true);
+        assert_eq!(hint(controller), "Ctrl+Alt+Shift+Backspace");
+        controller.0.borrow_mut().footer.update_shift_state(false);
+    });
+}
+
 #[test]
 #[ignore = "needs a display: scripts/check-popup.sh"]
 fn popup_ui_full_suite() {
@@ -1443,6 +1458,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr02_preview_frames(application);
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
+        popup_ui_footer_hint_says_backspace(application);
         application.quit();
     });
 

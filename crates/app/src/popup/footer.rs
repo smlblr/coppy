@@ -24,8 +24,8 @@ pub fn should_show_hint(available_width: i32, label_width: i32, hint_width: i32,
 
 /// The modifier text and the key text of an accelerator, the modifiers in SCR-01's order
 /// (Ctrl, Alt, Shift) and each localized by GTK ("Strg+" in de-DE).
-fn accel_parts(key: gdk::Key, mods: gdk::ModifierType) -> (String, String) {
-    let key_label = gtk4::accelerator_get_label(key, gdk::ModifierType::empty()).to_string();
+pub(crate) fn accel_parts(key: gdk::Key, mods: gdk::ModifierType) -> (String, String) {
+    let gtk_key_label = gtk4::accelerator_get_label(key, gdk::ModifierType::empty()).to_string();
     let mut mod_label = String::new();
     for modifier in [
         gdk::ModifierType::CONTROL_MASK,
@@ -34,9 +34,18 @@ fn accel_parts(key: gdk::Key, mods: gdk::ModifierType) -> (String, String) {
     ] {
         if mods.contains(modifier) {
             let full = gtk4::accelerator_get_label(key, modifier);
-            mod_label.push_str(full.strip_suffix(key_label.as_str()).unwrap_or_default());
+            mod_label.push_str(
+                full.strip_suffix(gtk_key_label.as_str())
+                    .unwrap_or_default(),
+            );
         }
     }
+    // GTK spells the keysym "BackSpace"; SCR-01 writes the hint as copy (TASK-2.3.2-R4).
+    let key_label = if key == gdk::Key::BackSpace {
+        gettext("Backspace")
+    } else {
+        gtk_key_label
+    };
     (mod_label, key_label)
 }
 
