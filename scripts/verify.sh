@@ -13,5 +13,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 echo "== cargo test"
 dbus-run-session -- cargo test --workspace -- --test-threads=1
 
+echo "== extension shell API surface"
+scripts/check-extension-surface.sh
+
 echo "== gjs"
 gjs -m gnome-extension/tests/run.js
