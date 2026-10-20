@@ -1,7 +1,7 @@
 //! Row objects, shared factory, selection model and list views (TASK-2.3.2; SCR-01).
 
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -99,7 +99,13 @@ mod imp {
         type Type = super::RowObject;
     }
 
-    impl ObjectImpl for RowObject {}
+    impl ObjectImpl for RowObject {
+        fn signals() -> &'static [glib::subclass::Signal] {
+            static SIGNALS: std::sync::OnceLock<Vec<glib::subclass::Signal>> =
+                std::sync::OnceLock::new();
+            SIGNALS.get_or_init(|| vec![glib::subclass::Signal::builder("changed").build()])
+        }
+    }
 }
 
 glib::wrapper! {
@@ -146,8 +152,18 @@ impl RowObject {
         self.imp().data.borrow().pin.clone()
     }
 
+    // A recycled row widget is not bound again when the same object is spliced back, so a
+    // change is announced for the bound widget to redraw (MC-20, 2026-10-20).
+    fn emit_changed(&self) {
+        self.emit_by_name::<()>("changed", &[]);
+    }
+
     pub fn set_selected(&self, selected: bool) {
-        self.imp().data.borrow_mut().is_selected = selected;
+        let changed =
+            std::mem::replace(&mut self.imp().data.borrow_mut().is_selected, selected) != selected;
+        if changed {
+            self.emit_changed();
+        }
     }
 
     pub fn is_selected(&self) -> bool {
@@ -159,7 +175,11 @@ impl RowObject {
     }
 
     pub fn set_key_hint_digit(&self, digit: Option<char>) {
-        self.imp().data.borrow_mut().key_hint_digit = digit;
+        let changed =
+            std::mem::replace(&mut self.imp().data.borrow_mut().key_hint_digit, digit) != digit;
+        if changed {
+            self.emit_changed();
+        }
     }
 
     pub fn key_hint_digit(&self) -> Option<char> {
@@ -167,7 +187,15 @@ impl RowObject {
     }
 
     pub fn set_ranges(&self, ranges: Vec<Range<usize>>) {
-        self.imp().data.borrow_mut().ranges = ranges;
+        let changed = {
+            let mut data = self.imp().data.borrow_mut();
+            let changed = data.ranges != ranges;
+            data.ranges = ranges;
+            changed
+        };
+        if changed {
+            self.emit_changed();
+        }
     }
 
     pub fn title(&self) -> String {
@@ -434,10 +462,7 @@ pub fn create_row_factory(
         list_item.set_child(Some(&container));
     });
 
-    factory.connect_bind(move |_, obj| {
-        let Some(list_item) = obj.downcast_ref::<gtk4::ListItem>() else {
-            return;
-        };
+    let render = Rc::new(move |list_item: &gtk4::ListItem| {
         let Some(item) = list_item.item().and_downcast::<RowObject>() else {
             return;
         };
@@ -494,7 +519,7 @@ pub fn create_row_factory(
             lbl.set_text(&data.display_title);
             let colors = ctx.match_colors.get();
             let attrs = build_highlight_attributes(
-                &data.ranges,
+                &linuxxy_core::search::byte_ranges(&data.display_title, &data.ranges),
                 ctx.highlight_match.get(),
                 colors.map(|(bg, _)| bg),
                 colors.map(|(_, fg)| fg),
@@ -635,6 +660,44 @@ pub fn create_row_factory(
         container.update_property(&[gtk4::accessible::Property::Label(&label)]);
     });
 
+    let bound: Rc<RefCell<HashMap<gtk4::ListItem, (RowObject, glib::SignalHandlerId)>>> =
+        Rc::default();
+    factory.connect_bind({
+        let bound = bound.clone();
+        move |_, obj| {
+            let Some(list_item) = obj.downcast_ref::<gtk4::ListItem>() else {
+                return;
+            };
+            render(list_item);
+            let Some(item) = list_item.item().and_downcast::<RowObject>() else {
+                return;
+            };
+            let weak = list_item.downgrade();
+            let render = render.clone();
+            let handler = item.connect_local("changed", false, move |_| {
+                if let Some(list_item) = weak.upgrade() {
+                    render(&list_item);
+                }
+                None
+            });
+            if let Some((old, old_handler)) = bound
+                .borrow_mut()
+                .insert(list_item.clone(), (item, handler))
+            {
+                old.disconnect(old_handler);
+            }
+        }
+    });
+    factory.connect_unbind(move |_, obj| {
+        let Some(list_item) = obj.downcast_ref::<gtk4::ListItem>() else {
+            return;
+        };
+        let removed = bound.borrow_mut().remove(list_item);
+        if let Some((item, handler)) = removed {
+            item.disconnect(handler);
+        }
+    });
+
     factory
 }
 
@@ -765,5 +828,40 @@ mod tests {
         // The tenth unpinned row and beyond receive None
         assert_eq!(rows[10].key_hint_digit(), None);
         assert_eq!(rows[11].key_hint_digit(), None);
+    }
+
+    #[test]
+    fn row_state_changes_announce_a_redraw_once_per_change() {
+        let summary = Summary {
+            id: 1,
+            title: "topic".to_string(),
+            pin: None,
+            application: None,
+            first_copied_at: 100,
+            last_copied_at: 100,
+            number_of_copies: 1,
+            kinds: linuxxy_core::store::ContentKinds {
+                text: true,
+                ..Default::default()
+            },
+        };
+        let row = RowObject::new(&summary, None, false);
+        let count = Rc::new(Cell::new(0));
+        let seen = count.clone();
+        row.connect_local("changed", false, move |_| {
+            seen.set(seen.get() + 1);
+            None
+        });
+
+        row.set_selected(true);
+        row.set_selected(true);
+        row.set_ranges(vec![0..2]);
+        row.set_ranges(vec![0..2]);
+        row.set_ranges(Vec::new());
+        row.set_key_hint_digit(Some('2'));
+        row.set_key_hint_digit(Some('2'));
+        row.set_selected(false);
+
+        assert_eq!(count.get(), 5);
     }
 }

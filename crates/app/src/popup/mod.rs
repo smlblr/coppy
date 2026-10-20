@@ -1673,6 +1673,7 @@ impl PopupController {
             s.search_controller.take_pending()
         };
         if let Some((job, job_tx, rx)) = pending {
+            info!("pending search flushed before selection");
             if job_tx.send(job).await.is_ok() {
                 if let Ok(res) = rx.recv().await {
                     self.apply_search_results(res);
@@ -1740,13 +1741,18 @@ impl PopupController {
 
         match decision {
             SelectionDecision::Item { id, action } => {
+                info!(?target, id, ?action, "selection decided");
                 let Some(reader) = reader else {
+                    warn!(id, "selection dropped: no store reader");
                     return;
                 };
                 let Ok(Some(item)) = reader.load_item(id, false).await else {
+                    warn!(id, "selection dropped: item not loaded");
                     return;
                 };
                 let offer = write_back_offer(&item, action.plain);
+                let types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
+                info!(id, ?types, "write-back offered");
                 let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()));
 
                 // Set clipboard while popup still has focus (§2.2 F)
@@ -1773,6 +1779,12 @@ impl PopupController {
                         None
                     };
 
+                    info!(
+                        ?outcome,
+                        ?combo,
+                        token = target_info.token.0,
+                        "paste delivery"
+                    );
                     let delivery = decide_paste_delivery(outcome, target_info.token.0 != 0);
                     if delivery == PasteDelivery::NotifyFailed {
                         self.trigger_paste_failed_notification();
@@ -1782,6 +1794,7 @@ impl PopupController {
                 self.search_entry().set_text("");
             }
             SelectionDecision::CopyQuery { query } => {
+                info!(?target, "selection decided: copy query");
                 let provider = LinuxxyContentProvider::for_query(&query);
                 let display = gdk::Display::default();
                 if let Some(disp) = display {
@@ -1791,7 +1804,7 @@ impl PopupController {
                 self.hide();
                 self.search_entry().set_text("");
             }
-            SelectionDecision::None => {}
+            SelectionDecision::None => info!(?target, "selection decided: nothing"),
         }
     }
 
