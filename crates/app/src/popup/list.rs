@@ -386,8 +386,11 @@ pub fn create_row_factory(
             .build();
         container.append(&swatch_box);
 
+        // Takes the title's place and its expansion, so the key hint stays trailing (SCR-01).
         let image = gtk4::Picture::builder()
             .css_classes(["row-thumbnail"])
+            .hexpand(true)
+            .halign(gtk4::Align::Start)
             .can_shrink(true)
             .content_fit(gtk4::ContentFit::Contain)
             .visible(false)

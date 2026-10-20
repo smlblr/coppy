@@ -22,6 +22,24 @@ pub fn should_show_hint(available_width: i32, label_width: i32, hint_width: i32,
     available_width >= label_width + gap + hint_width
 }
 
+/// The modifier text and the key text of an accelerator, the modifiers in SCR-01's order
+/// (Ctrl, Alt, Shift) and each localized by GTK ("Strg+" in de-DE).
+fn accel_parts(key: gdk::Key, mods: gdk::ModifierType) -> (String, String) {
+    let key_label = gtk4::accelerator_get_label(key, gdk::ModifierType::empty()).to_string();
+    let mut mod_label = String::new();
+    for modifier in [
+        gdk::ModifierType::CONTROL_MASK,
+        gdk::ModifierType::ALT_MASK,
+        gdk::ModifierType::SHIFT_MASK,
+    ] {
+        if mods.contains(modifier) {
+            let full = gtk4::accelerator_get_label(key, modifier);
+            mod_label.push_str(full.strip_suffix(key_label.as_str()).unwrap_or_default());
+        }
+    }
+    (mod_label, key_label)
+}
+
 /// Represents one row in the footer.
 pub struct FooterItemWidget {
     pub container: gtk4::Box,
@@ -73,62 +91,30 @@ impl FooterItemWidget {
 
     /// Updates label text and hint depending on whether Shift is held (for Clear/Clear all).
     pub fn update_text(&mut self, shift_held: bool) {
-        match self.id {
-            FooterItemId::Clear => {
-                if shift_held {
-                    self.label.set_text(&gettext("Clear all"));
-                    let mod_label = gtk4::accelerator_get_label(
-                        gdk::Key::VoidSymbol,
-                        gdk::ModifierType::CONTROL_MASK
-                            | gdk::ModifierType::ALT_MASK
-                            | gdk::ModifierType::SHIFT_MASK,
-                    )
-                    .replace("<Primary>", "Ctrl+")
-                    .replace("Control+", "Ctrl+");
-                    self.hint_mod.set_text(&mod_label);
-                    self.hint_key.set_text("⌫");
-                    self.hint_box.set_visible(true);
-                } else {
-                    self.label.set_text(&gettext("Clear"));
-                    let mod_label = gtk4::accelerator_get_label(
-                        gdk::Key::VoidSymbol,
-                        gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK,
-                    )
-                    .replace("<Primary>", "Ctrl+")
-                    .replace("Control+", "Ctrl+");
-                    self.hint_mod.set_text(&mod_label);
-                    self.hint_key.set_text("⌫");
-                    self.hint_box.set_visible(true);
-                }
-            }
-            FooterItemId::Preferences => {
-                self.label.set_text(&gettext("Preferences…"));
-                let mod_label = gtk4::accelerator_get_label(
-                    gdk::Key::VoidSymbol,
-                    gdk::ModifierType::CONTROL_MASK,
-                )
-                .replace("<Primary>", "Ctrl+")
-                .replace("Control+", "Ctrl+");
+        let ctrl = gdk::ModifierType::CONTROL_MASK;
+        let ctrl_alt = ctrl | gdk::ModifierType::ALT_MASK;
+        let (label, hint) = match self.id {
+            FooterItemId::Clear if shift_held => (
+                gettext("Clear all"),
+                Some((
+                    gdk::Key::BackSpace,
+                    ctrl_alt | gdk::ModifierType::SHIFT_MASK,
+                )),
+            ),
+            FooterItemId::Clear => (gettext("Clear"), Some((gdk::Key::BackSpace, ctrl_alt))),
+            FooterItemId::Preferences => (gettext("Preferences…"), Some((gdk::Key::comma, ctrl))),
+            FooterItemId::About => (gettext("About"), None),
+            FooterItemId::Quit => (gettext("Quit"), Some((gdk::Key::q, ctrl))),
+        };
+        self.label.set_text(&label);
+        match hint {
+            Some((key, mods)) => {
+                let (mod_label, key_label) = accel_parts(key, mods);
                 self.hint_mod.set_text(&mod_label);
-                self.hint_key.set_text(",");
+                self.hint_key.set_text(&key_label);
                 self.hint_box.set_visible(true);
             }
-            FooterItemId::About => {
-                self.label.set_text(&gettext("About"));
-                self.hint_box.set_visible(false);
-            }
-            FooterItemId::Quit => {
-                self.label.set_text(&gettext("Quit"));
-                let mod_label = gtk4::accelerator_get_label(
-                    gdk::Key::VoidSymbol,
-                    gdk::ModifierType::CONTROL_MASK,
-                )
-                .replace("<Primary>", "Ctrl+")
-                .replace("Control+", "Ctrl+");
-                self.hint_mod.set_text(&mod_label);
-                self.hint_key.set_text("Q");
-                self.hint_box.set_visible(true);
-            }
+            None => self.hint_box.set_visible(false),
         }
     }
 

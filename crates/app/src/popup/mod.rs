@@ -103,6 +103,9 @@ impl BackendInvoker {
     }
 }
 
+/// A row's `height_request` (DESIGN-LAYOUT → Row), the estimate before any row is measured.
+const ROW_MIN_HEIGHT: i32 = 24;
+
 /// Shared state of the popup window.
 struct PopupState {
     window: adw::ApplicationWindow,
@@ -595,20 +598,26 @@ impl PopupController {
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
 
         let c_key = controller.clone();
+        // The `modifiers` signal carries the state before the key on Wayland, so Shift is followed
+        // through its own key events (MC-20, 2026-10-20).
         key_controller.connect_key_pressed(move |_, keyval, _keycode, state| {
+            if matches!(keyval, gdk::Key::Shift_L | gdk::Key::Shift_R) {
+                c_key.0.borrow_mut().footer.update_shift_state(true);
+            }
             c_key.handle_key_pressed(keyval, state)
         });
 
         let c_rel = controller.clone();
         key_controller.connect_key_released(move |_, keyval, _keycode, _state| {
+            if matches!(keyval, gdk::Key::Shift_L | gdk::Key::Shift_R) {
+                c_rel.0.borrow_mut().footer.update_shift_state(false);
+            }
             c_rel.handle_key_released(keyval);
         });
 
         let c_mod = controller.clone();
         key_controller.connect_modifiers(move |_, state| {
-            let shift = state.contains(gdk::ModifierType::SHIFT_MASK);
             let mut s = c_mod.0.borrow_mut();
-            s.footer.update_shift_state(shift);
             s.cycle_machine
                 .settle_opening(state.contains(gdk::ModifierType::ALT_MASK));
             glib::Propagation::Proceed
@@ -978,18 +987,32 @@ impl PopupController {
 
     pub fn update_window_height(&self) {
         let s = self.0.borrow();
-        let total_items = s.pins_store.n_items() + s.history_store.n_items();
+        // The window takes its minimum height: the measured fixed parts plus a history viewport
+        // that follows its rows between the three-row floor and `window-size.1` (§5.9, C-026).
+        s.history_scrolled.set_min_content_height(0);
+        s.history_scrolled.set_max_content_height(-1);
+        let (fixed, ..) = s.list_column_box.measure(gtk4::Orientation::Vertical, -1);
+        let (_, rows_natural, ..) = s.history_list_view.measure(gtk4::Orientation::Vertical, -1);
+        let rows = s.history_store.n_items() as i32;
+        let row_height = if rows > 0 && rows_natural > 0 {
+            (rows_natural / rows).max(ROW_MIN_HEIGHT)
+        } else {
+            ROW_MIN_HEIGHT
+        };
+        let floor = 3 * row_height;
+        let room = (s.current_settings.window_size.1 - fixed).max(floor);
+        let viewport = rows_natural.clamp(floor, room);
+        s.history_scrolled.set_min_content_height(viewport);
+        s.history_scrolled.set_max_content_height(viewport);
 
-        // Minimum 150 floor while preview is open (§5.9), or minimum 420 floor while a dialog is open (TASK-2.3.5)
-        let min_floor = if s.dialog_open { 420 } else { 150 };
-        let base_h = 50 + 24 * (total_items as i32).min(30) + 120;
-        let clamped_h = base_h.clamp(min_floor, s.current_settings.window_size.1.max(min_floor));
         let width = if s.preview_open.get() {
             s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
         } else {
             s.current_settings.window_size.0
         };
-        s.window.set_default_size(width, clamped_h);
+        // An editor dialog needs room of its own (TASK-2.3.5).
+        let height = if s.dialog_open { 420 } else { 1 };
+        s.window.set_default_size(width, height);
     }
 
     pub fn focus_search_entry(&self) {
@@ -1989,9 +2012,10 @@ impl PopupController {
     pub fn hide(&self) {
         self.close_preview_now();
         {
-            let s = self.0.borrow();
+            let mut s = self.0.borrow_mut();
             s.preview.cancel_auto_open();
             s.preview.auto_open.borrow_mut().on_popup_hidden();
+            s.footer.update_shift_state(false);
         }
         let win = self.window();
         win.set_visible(false);

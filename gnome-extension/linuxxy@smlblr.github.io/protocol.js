@@ -41,7 +41,7 @@ export const KEY_COMBOS = Object.freeze({
 export const FOCUS_TIMEOUT_MS = 500;
 
 // Keys sent while the user still holds the selecting chord's Ctrl or Alt become another shortcut
-// (Ctrl+Shift+Insert copies), so the paste waits for them to lift (MC-20, 2026-10-20).
+// (Ctrl+Shift+Insert copies), so the paste waits for them to lift (C-029).
 export const MODIFIER_WAIT_MS = 1000;
 
 /// 'send' once no modifier is held, 'wait' while one is, 'timeout' after MODIFIER_WAIT_MS.
