@@ -29,6 +29,7 @@ import {
     callerAllowed,
     fromLinuxxy,
     isTerminal,
+    modifierWait,
     pasteResult,
     shellVersion,
     validateKeyCombo,
@@ -36,6 +37,9 @@ import {
     validateSlideExtraWidth,
     windowIdentity,
 } from './protocol.js';
+
+const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
+    Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK;
 
 // Outlives disable()/enable() (every screen lock): a token value is never reused within one shell
 // process, so an app-side answer cached for a pre-lock token cannot match a new window.
@@ -524,6 +528,8 @@ export default class LinuxxyExtension extends Extension {
             this._finishPasteState(state, 'timeout', 0, 0);
             return;
         }
+        if (state.combo !== 'none' && !this._modifiersLifted(state))
+            return;
         const result = pasteResult({resolved: true, focused: true, combo: state.combo});
         if (this._debugTiming)
             console.log(`linuxxy: paste focus=${global.display.focus_window === state.window ? 'target' : 'other'}`);
@@ -546,6 +552,30 @@ export default class LinuxxyExtension extends Extension {
         }
         const sendUs = this._debugTiming ? GLib.get_monotonic_time() - sendStart : 0;
         this._finishPasteState(state, result, sendStart, sendUs);
+    }
+
+    /// False while the user's modifiers are held: polls again shortly, or answers "timeout".
+    _modifiersLifted(state) {
+        if (state.modifierPollId)
+            return false;
+        const [, , mods] = global.get_pointer();
+        const held = (mods & HELD_MODIFIERS) !== 0;
+        state.modifierSince ??= GLib.get_monotonic_time();
+        const waitedMs = (GLib.get_monotonic_time() - state.modifierSince) / 1000;
+        const decision = modifierWait(held, waitedMs);
+        if (decision === 'timeout') {
+            this._finishPasteState(state, 'timeout', 0, 0);
+            return false;
+        }
+        if (decision === 'wait') {
+            state.modifierPollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 10, () => {
+                state.modifierPollId = 0;
+                this._sendComboAndFinish(state);
+                return GLib.SOURCE_REMOVE;
+            });
+            return false;
+        }
+        return true;
     }
 
     /// Ends a waiting call (a superseding call or `disable()`), if any.
@@ -572,6 +602,10 @@ export default class LinuxxyExtension extends Extension {
         if (state.timeoutId) {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;
+        }
+        if (state.modifierPollId) {
+            GLib.source_remove(state.modifierPollId);
+            state.modifierPollId = 0;
         }
         if (this._pasting === state)
             this._pasting = null;

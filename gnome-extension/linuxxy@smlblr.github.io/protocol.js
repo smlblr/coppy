@@ -40,6 +40,17 @@ export const KEY_COMBOS = Object.freeze({
 // The paste waits this long for the target's focus-in before answering "timeout" (PROJECT-PLAN §11.3).
 export const FOCUS_TIMEOUT_MS = 500;
 
+// Keys sent while the user still holds the selecting chord's Ctrl or Alt become another shortcut
+// (Ctrl+Shift+Insert copies), so the paste waits for them to lift (MC-20, 2026-10-20).
+export const MODIFIER_WAIT_MS = 1000;
+
+/// 'send' once no modifier is held, 'wait' while one is, 'timeout' after MODIFIER_WAIT_MS.
+export function modifierWait(held, waitedMs) {
+    if (!held)
+        return 'send';
+    return waitedMs >= MODIFIER_WAIT_MS ? 'timeout' : 'wait';
+}
+
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">

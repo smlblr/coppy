@@ -20,6 +20,8 @@ import {
     callerAllowed,
     fromLinuxxy,
     isTerminal,
+    MODIFIER_WAIT_MS,
+    modifierWait,
     pasteResult,
     shellVersion,
     validateKeyCombo,
@@ -286,6 +288,16 @@ export default [
                 assertEq(validateKeyCombo(combo), true, `${combo} accepted`);
             for (const bad of ['', 'Shift-Insert', 'ctrl+v', 'shift_insert', null, 5])
                 assertEq(validateKeyCombo(bad), false, `${bad} rejected`);
+        },
+    },
+    {
+        name: 'modifierWait sends once modifiers lift, waits while held, times out at the limit',
+        fn() {
+            assertEq(modifierWait(false, 0), 'send', 'nothing held');
+            assertEq(modifierWait(false, MODIFIER_WAIT_MS + 5), 'send', 'lifted late');
+            assertEq(modifierWait(true, 0), 'wait', 'held');
+            assertEq(modifierWait(true, MODIFIER_WAIT_MS - 1), 'wait', 'held below the limit');
+            assertEq(modifierWait(true, MODIFIER_WAIT_MS), 'timeout', 'held at the limit');
         },
     },
     {
