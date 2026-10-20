@@ -3,8 +3,8 @@
 //! PROJECT-PLAN §4.3, §5.7).
 
 use crate::content::{
-    FILES_WRITE_BACK_NAMES, LINUXXY_MARKER, RTF_NAMES, TEXT_PLAIN_NAMES, TEXT_PLAIN_STORED,
-    URI_LIST,
+    FILES_WRITE_BACK_NAMES, LINUXXY_MARKER, RTF_NAMES, TEXT_PLAIN_STORED,
+    TEXT_PLAIN_WRITE_BACK_NAMES, URI_LIST,
 };
 use crate::store::StoredItem;
 
@@ -148,7 +148,7 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
         }
         let stored_mime = content.mime_type.as_str();
         if stored_mime == TEXT_PLAIN_STORED {
-            for alias in TEXT_PLAIN_NAMES {
+            for alias in TEXT_PLAIN_WRITE_BACK_NAMES {
                 push_unique(
                     &mut entries,
                     alias,
@@ -194,7 +194,7 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
                 FILES_WRITE_BACK_NAMES[1],
                 OfferSource::Derived(b"0".to_vec()),
             );
-        } else {
+        } else if stored_mime.contains('/') {
             push_unique(
                 &mut entries,
                 stored_mime,
@@ -203,6 +203,7 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
                 },
             );
         }
+        // An X11 target name (`COMPOUND_TEXT`) offered by a Wayland client reads back empty (C-032).
     }
 
     entries.push(OfferEntry {

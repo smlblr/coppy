@@ -1,0 +1,587 @@
+//! The loop E2E steps that need a key inside the popup (TASK-2.4.1). A headless shell delivers no
+//! keyvals, so `tests/e2e/*.sh` captures through the real app, stops it, and runs this test on
+//! the same store; the clipboard is read back through the shell (test source), never in-process.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gtk4::gdk;
+use gtk4::gio;
+use gtk4::glib;
+use gtk4::prelude::*;
+use libadwaita as adw;
+use linuxxy_core::select::Modifiers;
+use linuxxy_core::store::Store;
+use linuxxy_desktop::popup::{
+    Combo, FocusToken, PasteOutcome, PresentOutcome, SlideOutcome, Target,
+};
+use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
+
+use super::ui_tests::{descendants, drain_main_context, press_on, select_id, wait_until};
+use super::{BackendInvoker, PopupController};
+
+const TS_DEST: &str = "io.github.smlblr.LinuxxyTestSource";
+const TS_PATH: &str = "/io/github/smlblr/LinuxxyTestSource";
+const TS_IFACE: &str = "io.github.smlblr.LinuxxyTestSource1";
+const MARKER: &str = "application/x-linuxxy";
+const PLAIN: &str = "text/plain;charset=utf-8";
+/// PROJECT-PLAN §5.5: the base set minus `p` with the default shortcuts.
+const PIN_ALPHABET: &str = "bcdefghijklmnorstuxy";
+
+fn result(line: &str) {
+    println!("RESULT {line}");
+}
+
+/// Async, so the main loop keeps serving our own clipboard while the shell reads it.
+fn ts_call(method: &str, args: Option<glib::Variant>) -> glib::Variant {
+    let out = Rc::new(RefCell::new(None));
+    let o = out.clone();
+    let method = method.to_string();
+    glib::MainContext::default().spawn_local(async move {
+        let bus = gio::bus_get_future(gio::BusType::Session).await.unwrap();
+        let reply = bus
+            .call_future(
+                Some(TS_DEST),
+                TS_PATH,
+                TS_IFACE,
+                &method,
+                args.as_ref(),
+                None,
+                gio::DBusCallFlags::NONE,
+                5000,
+            )
+            .await;
+        *o.borrow_mut() = Some(reply);
+    });
+    wait_until("the test source", || out.borrow().is_some());
+    out.borrow_mut().take().unwrap().expect("test source call")
+}
+
+fn shell_mimetypes() -> Vec<String> {
+    let reply = ts_call("ClipboardMimetypes", None);
+    let (types,): (Vec<String>,) = reply.get().unwrap();
+    types
+}
+
+fn shell_bytes(mime: &str) -> Vec<u8> {
+    let reply = ts_call("ReadClipboard", Some((mime,).to_variant()));
+    let (bytes,): (Vec<u8>,) = reply.get().unwrap();
+    bytes
+}
+
+/// What an X11 app gets when it pastes `target` through XWayland (C-032), read asynchronously
+/// so this process keeps serving its own clipboard to the compositor meanwhile.
+fn xwayland_read(target: &str) -> Vec<u8> {
+    let bin = std::env::var("LINUXXY_X11_SOURCE").expect("LINUXXY_X11_SOURCE");
+    let out = Rc::new(RefCell::new(None));
+    let o = out.clone();
+    let proc = gio::Subprocess::newv(
+        &[
+            std::ffi::OsStr::new(&bin),
+            "--read".as_ref(),
+            target.as_ref(),
+        ],
+        gio::SubprocessFlags::STDOUT_PIPE,
+    )
+    .expect("x11-source --read");
+    glib::MainContext::default().spawn_local(async move {
+        let (stdout, _) = proc.communicate_future(None).await.expect("communicate");
+        *o.borrow_mut() = Some(stdout.map(|b| b.to_vec()).unwrap_or_default());
+    });
+    wait_until("the XWayland read", || out.borrow().is_some());
+    out.borrow_mut().take().unwrap()
+}
+
+/// PROJECT-PLAN §4.3: what each stored type is offered as on write-back, plus the marker.
+fn expected_offer(stored: &[(String, Vec<u8>)], plain_only: bool) -> BTreeMap<String, Vec<u8>> {
+    let mut offer = BTreeMap::new();
+    let has_plain = stored.iter().any(|(m, _)| m == PLAIN);
+    for (mime, bytes) in stored {
+        if plain_only && has_plain && mime != PLAIN && mime != "text/uri-list" {
+            continue;
+        }
+        if !mime.contains('/') {
+            continue;
+        }
+        offer.insert(mime.clone(), bytes.clone());
+        match mime.as_str() {
+            PLAIN => {
+                offer.insert("text/plain".to_string(), bytes.clone());
+            }
+            "text/rtf" => {
+                offer.insert("application/rtf".to_string(), bytes.clone());
+            }
+            "application/rtf" => {
+                offer.insert("text/rtf".to_string(), bytes.clone());
+            }
+            "text/uri-list" => {
+                let uris: Vec<&str> = std::str::from_utf8(bytes)
+                    .unwrap()
+                    .lines()
+                    .map(str::trim_end)
+                    .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                    .collect();
+                let files = format!("copy\n{}", uris.join("\n"));
+                offer.insert(
+                    "x-special/gnome-copied-files".to_string(),
+                    files.into_bytes(),
+                );
+                offer.insert("application/x-kde-cutselection".to_string(), b"0".to_vec());
+            }
+            _ => {}
+        }
+    }
+    offer.insert(MARKER.to_string(), Vec::new());
+    offer
+}
+
+struct Loop {
+    controller: PopupController,
+    worker: StoreWorkerHandle,
+    snapshots: async_channel::Receiver<Arc<Snapshot>>,
+    store_dir: PathBuf,
+    pastes: Rc<RefCell<Vec<Combo>>>,
+}
+
+impl Loop {
+    fn new(app: &adw::Application) -> Self {
+        let store_dir =
+            PathBuf::from(std::env::var("LINUXXY_E2E_STORE").expect("LINUXXY_E2E_STORE"));
+        let gsettings = crate::settings::settings();
+        let reader = crate::capture_settings::CaptureSettingsReader::new(gsettings.clone());
+        let (worker, receivers) =
+            start_store_worker(store_dir.clone(), reader.read_history_settings()).expect("worker");
+        worker.set_pin_alphabet(reader.read_pin_alphabet());
+        let controller = PopupController::new(app, &gsettings);
+        controller.set_worker(worker.clone());
+        controller.set_reader(worker.reader().clone());
+        let this = Self {
+            controller,
+            worker,
+            snapshots: receivers.snapshot_rx,
+            store_dir,
+            pastes: Rc::new(RefCell::new(Vec::new())),
+        };
+        this.refresh(|_| true);
+        this
+    }
+
+    /// Feeds snapshots to the popup until one satisfies `done`, as `application.rs` does.
+    fn refresh(&self, mut done: impl FnMut(&Snapshot) -> bool) -> Arc<Snapshot> {
+        let mut found = None;
+        wait_until("a snapshot", || {
+            while let Ok(snapshot) = self.snapshots.try_recv() {
+                self.controller.set_snapshot(snapshot.clone());
+                if done(&snapshot) {
+                    found = Some(snapshot);
+                }
+            }
+            found.is_some()
+        });
+        drain_main_context(5);
+        found.unwrap()
+    }
+
+    fn backend(&self) -> BackendInvoker {
+        let pastes = self.pastes.clone();
+        BackendInvoker {
+            present: Rc::new(|_| Box::pin(async { PresentOutcome::Placed })),
+            paste: Rc::new(move |_, combo| {
+                pastes.borrow_mut().push(combo);
+                Box::pin(async { PasteOutcome::Pasted })
+            }),
+            slide: Rc::new(|_| Box::pin(async { SlideOutcome::Right })),
+        }
+    }
+
+    fn open(&self, is_terminal: bool) {
+        let target = Target {
+            token: FocusToken(7),
+            app_id: if is_terminal {
+                "org.gnome.Ptyxis"
+            } else {
+                "org.gnome.TextEditor"
+            }
+            .to_string(),
+            wm_class: String::new(),
+            is_terminal,
+        };
+        let done = Rc::new(std::cell::Cell::new(false));
+        let (c, d, backend) = (self.controller.clone(), done.clone(), self.backend());
+        glib::MainContext::default().spawn_local(async move {
+            c.open_with_target(Some(backend), target, false, &crate::settings::settings())
+                .await;
+            d.set(true);
+        });
+        wait_until("the popup to open", || done.get());
+        drain_main_context(5);
+    }
+
+    fn select(&self, id: i64, mods: Modifiers) {
+        select_id(&self.controller, id);
+        let done = Rc::new(std::cell::Cell::new(false));
+        let (c, d) = (self.controller.clone(), done.clone());
+        glib::MainContext::default().spawn_local(async move {
+            c.execute_selection(mods).await;
+            d.set(true);
+        });
+        wait_until("the selection", || done.get());
+    }
+
+    fn stored(&self, id: i64) -> Vec<(String, Vec<u8>)> {
+        let store = Store::open_in_shared(&self.store_dir).unwrap();
+        let item = store
+            .load_items(false)
+            .unwrap()
+            .into_iter()
+            .find(|i| i.id == id)
+            .expect("stored item");
+        item.contents
+            .iter()
+            .map(|c| {
+                (
+                    c.mime_type.clone(),
+                    store.read_content(id, &c.mime_type).unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    /// Waits until the shell offers exactly `offer`'s types, then compares every type's bytes.
+    fn assert_clipboard(&self, label: &str, offer: &BTreeMap<String, Vec<u8>>) {
+        let want: Vec<&String> = offer.keys().collect();
+        let mut seen;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            seen = shell_mimetypes();
+            seen.sort();
+            seen.dedup();
+            if seen.iter().collect::<Vec<_>>() == want || std::time::Instant::now() > deadline {
+                break;
+            }
+            drain_main_context(5);
+        }
+        assert_eq!(
+            seen.iter().collect::<Vec<_>>(),
+            want,
+            "{label}: offered types"
+        );
+        for (mime, bytes) in offer {
+            assert_eq!(&shell_bytes(mime), bytes, "{label}: bytes of {mime}");
+        }
+        result(&format!("{label} types={} bytes=identical", seen.join(",")));
+    }
+
+    fn rows_by_kind(&self, mime: &str) -> Vec<i64> {
+        let store = Store::open_in_shared(&self.store_dir).unwrap();
+        let mut items = store.load_items(false).unwrap();
+        items.sort_by_key(|i| i.id);
+        items
+            .into_iter()
+            .filter(|i| i.contents.iter().any(|c| c.mime_type == mime))
+            .map(|i| i.id)
+            .collect()
+    }
+
+    fn displayed_titles(&self) -> Vec<String> {
+        let titles = |store: gio::ListStore| -> Vec<String> {
+            (0..store.n_items())
+                .filter_map(|i| store.item(i).and_downcast::<super::list::RowObject>())
+                .map(|r| r.title())
+                .collect()
+        };
+        let pins = titles(self.controller.pins_store());
+        let history = titles(self.controller.history_store());
+        if self.controller.0.borrow().pin_to == linuxxy_core::order::PinTo::Top {
+            [pins, history].concat()
+        } else {
+            [history, pins].concat()
+        }
+    }
+}
+
+fn key_for(c: char) -> gdk::Key {
+    gdk::Key::from_name(c.to_string()).expect("key")
+}
+
+fn flow_roundtrip(l: &Loop) {
+    let mut kinds = 0;
+    for (kind, mime) in [
+        ("text", PLAIN),
+        ("rich", "text/html"),
+        ("image", "image/png"),
+        ("files", "text/uri-list"),
+    ] {
+        let ids = l.rows_by_kind(mime);
+        let id = *ids
+            .first()
+            .unwrap_or_else(|| panic!("no {kind} item captured"));
+        l.open(false);
+        l.select(id, Modifiers::default());
+        let stored = l.stored(id);
+        l.assert_clipboard(
+            &format!("roundtrip {kind} id={id}"),
+            &expected_offer(&stored, false),
+        );
+        if let Some((_, plain)) = stored.iter().find(|(m, _)| m == PLAIN) {
+            // xterm asks for UTF8_STRING; the bridge maps it to the plain text (C-032).
+            assert_eq!(
+                &xwayland_read("UTF8_STRING"),
+                plain,
+                "{kind}: XWayland UTF8_STRING"
+            );
+            result(&format!(
+                "roundtrip {kind} id={id} xwayland UTF8_STRING=identical"
+            ));
+        }
+        kinds += 1;
+    }
+    assert_eq!(kinds, 4);
+}
+
+fn flow_e2(l: &Loop) {
+    let ids = l.rows_by_kind("text/html");
+    assert!(
+        ids.len() >= 2,
+        "E2 needs the Firefox and the Chrome item, got {ids:?}"
+    );
+    let alt_shift = Modifiers {
+        ctrl: false,
+        alt: true,
+        shift: true,
+    };
+    for id in ids {
+        for (terminal, combo) in [(true, Combo::CtrlShiftInsert), (false, Combo::ShiftInsert)] {
+            l.pastes.borrow_mut().clear();
+            l.open(terminal);
+            l.select(id, alt_shift);
+            wait_until("the paste", || !l.pastes.borrow().is_empty());
+            assert_eq!(
+                *l.pastes.borrow(),
+                vec![combo],
+                "E2 id={id} terminal={terminal}"
+            );
+            l.assert_clipboard(
+                &format!("e2 id={id} alt+shift terminal={terminal} combo={combo:?}"),
+                &expected_offer(&l.stored(id), true),
+            );
+        }
+    }
+}
+
+fn flow_e3(l: &Loop) {
+    let id = *l.rows_by_kind("image/png").last().expect("an image item");
+    let want = std::env::var("LINUXXY_E2E_E3_TITLE").expect("LINUXXY_E2E_E3_TITLE");
+    l.open(false);
+    let title = l
+        .displayed_titles()
+        .into_iter()
+        .find(|t| t.starts_with("Image"))
+        .expect("an image row");
+    assert_eq!(title, want, "E3 fallback title");
+    let window = l.controller.window();
+    let max_h = crate::settings::settings().int("image-max-height");
+    let mut size = (0, 0);
+    wait_until("the row thumbnail", || {
+        descendants::<gtk4::Picture>(&window).iter().any(|p| {
+            let shown =
+                p.has_css_class("row-thumbnail") && p.is_visible() && p.paintable().is_some();
+            if shown {
+                size = (p.width(), p.height());
+            }
+            shown && size.0 > 0
+        })
+    });
+    assert!(
+        size.0 <= 340 && size.1 <= max_h,
+        "thumbnail {size:?} within 340×{max_h}"
+    );
+    result(&format!(
+        "e3 id={id} title={title} thumbnail={}x{} limit=340x{max_h}",
+        size.0, size.1
+    ));
+}
+
+fn flow_e4(l: &Loop) {
+    let id = *l
+        .rows_by_kind("text/uri-list")
+        .last()
+        .expect("a files item");
+    let stored = l.stored(id);
+    assert_eq!(
+        stored.iter().map(|(m, _)| m.as_str()).collect::<Vec<_>>(),
+        vec!["text/uri-list"],
+        "E4: only text/uri-list stored (C-009)"
+    );
+    l.open(false);
+    l.select(id, Modifiers::default());
+    l.assert_clipboard(&format!("e4 id={id} copy"), &expected_offer(&stored, false));
+}
+
+fn text_of(l: &Loop, id: i64) -> Vec<u8> {
+    l.stored(id)
+        .into_iter()
+        .find(|(m, _)| m == PLAIN)
+        .expect("plain text")
+        .1
+}
+
+/// Selects by key and waits until the shell's clipboard holds `want`.
+fn key_select(l: &Loop, key: gdk::Key, state: gdk::ModifierType, want: &[u8], label: &str) {
+    l.open(false);
+    press_on(&l.controller.window(), key, state);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while shell_bytes(PLAIN) != want {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{label}: clipboard never held the item"
+        );
+        drain_main_context(5);
+    }
+    result(&format!("{label} clipboard=item"));
+}
+
+fn flow_e7(l: &Loop) {
+    let ctrl = gdk::ModifierType::CONTROL_MASK;
+    let alt = gdk::ModifierType::ALT_MASK;
+
+    // Alt+P pins the selected row with a random free letter (§5.5).
+    l.open(false);
+    let first = l
+        .controller
+        .history_store()
+        .item(0)
+        .and_downcast::<super::list::RowObject>()
+        .unwrap()
+        .id();
+    select_id(&l.controller, first);
+    press_on(&l.controller.window(), gdk::Key::p, alt);
+    let snapshot = l.refresh(|s| s.rows.iter().any(|r| r.pin.is_some()));
+    let pinned = snapshot.rows.iter().find(|r| r.pin.is_some()).unwrap();
+    let letter = pinned.pin.clone().unwrap();
+    assert!(
+        letter.len() == 1 && PIN_ALPHABET.contains(&letter),
+        "pin letter {letter:?}"
+    );
+    result(&format!("e7 alt+p id={} letter={letter}", pinned.id));
+    let pin_text = text_of(l, pinned.id);
+    let c = letter.chars().next().unwrap();
+
+    // Set the clipboard to something else first, so the next check sees a change.
+    let other = l
+        .controller
+        .history_store()
+        .item(0)
+        .and_downcast::<super::list::RowObject>()
+        .unwrap()
+        .id();
+    key_select(
+        l,
+        gdk::Key::_1,
+        ctrl,
+        &text_of(l, other),
+        "e7 ctrl+1 (reset)",
+    );
+    key_select(
+        l,
+        key_for(c),
+        ctrl,
+        &pin_text,
+        &format!("e7 ctrl+{c} copies the pin"),
+    );
+
+    l.pastes.borrow_mut().clear();
+    key_select(
+        l,
+        gdk::Key::_1,
+        ctrl,
+        &text_of(l, other),
+        "e7 ctrl+1 (reset)",
+    );
+    l.pastes.borrow_mut().clear();
+    key_select(
+        l,
+        key_for(c),
+        alt,
+        &pin_text,
+        &format!("e7 alt+{c} pastes the pin"),
+    );
+    wait_until("the pin's paste", || !l.pastes.borrow().is_empty());
+    assert_eq!(*l.pastes.borrow(), vec![Combo::ShiftInsert]);
+
+    // 1–9 reach the first nine unpinned rows, never a pin (§5.5).
+    l.open(false);
+    let unpinned: Vec<i64> = (0..9)
+        .map(|i| {
+            l.controller
+                .history_store()
+                .item(i)
+                .and_downcast::<super::list::RowObject>()
+                .expect("nine unpinned rows")
+                .id()
+        })
+        .collect();
+    for (n, id) in unpinned.iter().enumerate().rev() {
+        let digit = char::from(b'1' + n as u8);
+        key_select(
+            l,
+            key_for(digit),
+            ctrl,
+            &text_of(l, *id),
+            &format!("e7 ctrl+{digit} → unpinned row {}", n + 1),
+        );
+    }
+}
+
+fn flow_e8(l: &Loop) {
+    let want: Vec<String> = std::env::var("LINUXXY_E2E_EXPECT")
+        .expect("LINUXXY_E2E_EXPECT")
+        .split('|')
+        .map(str::to_string)
+        .collect();
+    let case = std::env::var("LINUXXY_E2E_CASE").unwrap_or_default();
+    l.open(false);
+    let shown = l.displayed_titles();
+    assert_eq!(shown, want, "E8 {case}: the popup's order");
+    let short: Vec<String> = shown.iter().map(|t| t.chars().take(28).collect()).collect();
+    result(&format!("e8 {case} order={}", short.join(" | ")));
+}
+
+#[test]
+#[ignore = "needs the headless shell and a captured store: tests/e2e/run.sh"]
+fn popup_loop_e2e() {
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    let flow = std::env::var("LINUXXY_E2E_FLOW").expect("LINUXXY_E2E_FLOW");
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Linuxxy.LoopE2e")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let r = ran.clone();
+    app.connect_activate(move |application| {
+        let l = Loop::new(application);
+        match flow.as_str() {
+            "roundtrip" => flow_roundtrip(&l),
+            "e2" => flow_e2(&l),
+            "e3" => flow_e3(&l),
+            "e4" => flow_e4(&l),
+            "e7" => flow_e7(&l),
+            "e8" => flow_e8(&l),
+            other => panic!("unknown flow {other}"),
+        }
+        l.controller.window().close();
+        l.worker.stop_and_join();
+        r.set(true);
+        application.quit();
+    });
+    let no_args: [&str; 0] = [];
+    app.run_with_args(&no_args);
+    assert!(ran.get());
+}

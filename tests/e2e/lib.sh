@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Shared functions and environment setup for E2E flows (E1, E5, E9).
+# Shared functions and environment setup for the E2E flows (E1, E5, E9; E2–E4, E7, E8 and the round trip).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
 DATE_STR="$(date +%Y-%m-%d)"
-ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3"
+ARCHIVE_DIR="${E2E_ARCHIVE_DIR:-${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3}"
 mkdir -p "$ARCHIVE_DIR"
 
 TEST_SOURCE_DEST="io.github.smlblr.LinuxxyTestSource"
@@ -79,4 +79,80 @@ set_clipboard_file() {
     local file_path="$2"
     gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \
         --method "$TEST_SOURCE_IFACE.SetFile" "$mime" "$file_path" >/dev/null
+}
+
+# --- Loop flows (TASK-2.4.1) ---------------------------------------------------------------
+
+ts_call() {
+    gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \
+        --method "$TEST_SOURCE_IFACE.$1" "${@:2}"
+}
+
+# One line per stored item: id, pin, copies, title, MIME types (read_history types).
+store_types() {
+    "$READ_HIST_BIN" types "$1"
+}
+
+wait_for_count() {
+    "$READ_HIST_BIN" wait_for_count "$1" "$2" "${3:-10}" >/dev/null
+}
+
+# Every key a flow changes is remembered first and written back by settings_restore, which each
+# flow runs from its EXIT trap, so a failing step cannot leave a setting behind (PHASE-2.4-PLAN §4).
+declare -A E2E_SAVED_SETTINGS=()
+settings_set() {
+    local key="$1" value="$2"
+    if [[ -z "${E2E_SAVED_SETTINGS[$key]+x}" ]]; then
+        E2E_SAVED_SETTINGS[$key]="$(gsettings get io.github.smlblr.Linuxxy "$key")"
+    fi
+    gsettings set io.github.smlblr.Linuxxy "$key" "$value"
+}
+settings_restore() {
+    local key
+    for key in "${!E2E_SAVED_SETTINGS[@]}"; do
+        gsettings set io.github.smlblr.Linuxxy "$key" "${E2E_SAVED_SETTINGS[$key]}"
+    done
+}
+
+# Runs the in-process loop test (crates/app/src/popup/loop_tests.rs) on a stopped app's store;
+# its RESULT lines go to $2. Extra arguments are VAR=value pairs for the test's environment.
+run_loop() {
+    local flow="$1" results="$2" store="$3"
+    shift 3
+    local log="$ARCHIVE_DIR/loop-$flow.log" code=0
+    env "$@" LINUXXY_E2E_FLOW="$flow" LINUXXY_E2E_STORE="$store" LINUXXY_X11_SOURCE="$X11_SOURCE_BIN" \
+        "${LINUXXY_TEST_BIN:?run through tests/e2e/run.sh}" --ignored --exact \
+        popup::loop_tests::popup_loop_e2e --nocapture --test-threads=1 >"$log" 2>&1 || code=$?
+    grep -o 'RESULT .*' "$log" | sed 's/^RESULT /- /' >>"$results" || true
+    if [[ "$code" -ne 0 ]]; then
+        grep -E 'panicked|left:|right:' "$log" >&2 || true
+    fi
+    return "$code"
+}
+
+
+FIXTURE_BIN="$(find_bin linuxxy-fixture 2>/dev/null || true)"
+
+# A solid-colour PNG of the given size (an E3 "screenshot" and a round-trip image).
+make_png() {
+    python3 -I - "$1" "$2" "$3" <<'PY'
+import struct, sys, zlib
+w, h, path = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+row = b"\x00" + bytes((0x35, 0x84, 0xE4)) * w
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+png += chunk(b"IDAT", zlib.compress(row * h, 9)) + chunk(b"IEND", b"")
+open(path, "wb").write(png)
+PY
+}
+
+# An XWayland selection owner offering several types at once, as browsers and file managers do;
+# the test source's memory source offers one type only. Arguments: mime=file pairs.
+offer_x11() {
+    local args=() pair
+    for pair in "$@"; do
+        args+=(--target "$pair")
+    done
+    "$X11_SOURCE_BIN" "${args[@]}" --hold-ms 3000 >/dev/null 2>&1 &
 }

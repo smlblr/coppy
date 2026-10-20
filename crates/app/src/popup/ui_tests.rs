@@ -4,6 +4,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -47,7 +48,7 @@ fn save_frame(window: &adw::ApplicationWindow, task: &str, filename: &str) {
 }
 
 /// Every descendant of `root` of type `T`, depth first.
-fn descendants<T: IsA<gtk4::Widget>>(root: &impl IsA<gtk4::Widget>) -> Vec<T> {
+pub(super) fn descendants<T: IsA<gtk4::Widget>>(root: &impl IsA<gtk4::Widget>) -> Vec<T> {
     let mut found = Vec::new();
     let mut stack = vec![root.as_ref().clone()];
     while let Some(widget) = stack.pop() {
@@ -71,7 +72,7 @@ fn history_ids(controller: &PopupController) -> Vec<i64> {
 }
 
 /// Selects the row holding `id` in whichever section it is.
-fn select_id(controller: &PopupController, id: i64) {
+pub(super) fn select_id(controller: &PopupController, id: i64) {
     for (store, make) in [
         (
             controller.pins_store(),
@@ -94,7 +95,7 @@ fn select_id(controller: &PopupController, id: i64) {
     panic!("row {id} is not in the list");
 }
 
-fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+pub(super) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     while !done() {
         assert!(
@@ -262,7 +263,7 @@ fn create_test_snapshot(item_count: usize, pin_count: usize) -> Arc<Snapshot> {
     })
 }
 
-fn drain_main_context(iterations: usize) {
+pub(super) fn drain_main_context(iterations: usize) {
     let ctx = glib::MainContext::default();
     for _ in 0..iterations {
         while ctx.iteration(false) {}
@@ -954,7 +955,11 @@ fn close_any_dialog(controller: &PopupController) {
 }
 
 /// Sends a key press to the dialog's own key controller, as GTK would deliver it.
-fn press_on(widget: &impl IsA<gtk4::Widget>, key: gtk4::gdk::Key, state: gtk4::gdk::ModifierType) {
+pub(super) fn press_on(
+    widget: &impl IsA<gtk4::Widget>,
+    key: gtk4::gdk::Key,
+    state: gtk4::gdk::ModifierType,
+) {
     let controllers = widget.as_ref().observe_controllers();
     for i in 0..controllers.n_items() {
         if let Some(keys) = controllers
@@ -1407,6 +1412,145 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
     });
 }
 
+fn fake_backend(
+    presents: Rc<RefCell<Vec<linuxxy_desktop::popup::PopupPosition>>>,
+) -> super::BackendInvoker {
+    use linuxxy_desktop::popup::{PasteOutcome, PopupPosition, PresentOutcome, SlideOutcome};
+    super::BackendInvoker {
+        present: Rc::new(move |req| {
+            presents.borrow_mut().push(req.position);
+            let outcome = if req.position == PopupPosition::Center {
+                PresentOutcome::Placed
+            } else {
+                PresentOutcome::Degraded
+            };
+            Box::pin(async move { outcome })
+        }),
+        paste: Rc::new(|_, _| Box::pin(async { PasteOutcome::Pasted })),
+        slide: Rc::new(|_| Box::pin(async { SlideOutcome::Right })),
+    }
+}
+
+fn open_and_wait(
+    controller: &PopupController,
+    backend: Option<super::BackendInvoker>,
+    alt_held: bool,
+) {
+    let done = Rc::new(std::cell::Cell::new(false));
+    let (c, d) = (controller.clone(), done.clone());
+    glib::MainContext::default().spawn_local(async move {
+        let gsettings = crate::settings::settings();
+        let target = linuxxy_desktop::popup::Target {
+            token: linuxxy_desktop::popup::FocusToken(0),
+            app_id: String::new(),
+            wm_class: String::new(),
+            is_terminal: false,
+        };
+        c.open_with_target(backend, target, alt_held, &gsettings)
+            .await;
+        d.set(true);
+    });
+    wait_until("the popup to open", || done.get());
+    drain_main_context(5);
+}
+
+fn emit_modifiers(controller: &PopupController, state: gtk4::gdk::ModifierType) {
+    let controllers = controller.window().observe_controllers();
+    for i in 0..controllers.n_items() {
+        if let Some(keys) = controllers
+            .item(i)
+            .and_downcast::<gtk4::EventControllerKey>()
+        {
+            let _: bool = keys.emit_by_name("modifiers", &[&state]);
+        }
+    }
+}
+
+/// §15 items 16 and 21, and R-01's settle (TASK-2.4.1).
+fn popup_ui_loop_edge_cases(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        use linuxxy_desktop::popup::PopupPosition;
+        let gsettings = crate::settings::settings();
+
+        // §15 item 16: an uninstalled application → generic icon, its id as its name.
+        gsettings
+            .set_boolean("show-application-icons", true)
+            .unwrap();
+        let mut item = new_item(
+            "from an uninstalled app",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"uninstalled".to_vec())],
+        );
+        item.application = Some("org.example.Uninstalled".to_string());
+        let fixture = StoreFixture::new(vec![item]);
+        controller.apply_settings(&gsettings);
+        let snapshot = fixture.attach(controller);
+        let window = controller.window();
+        wait_until("the row's app icon", || {
+            descendants::<gtk4::Image>(&window).iter().any(|i| {
+                i.is_visible()
+                    && i.icon_name().as_deref() == Some("application-x-executable-symbolic")
+            })
+        });
+        select_id(controller, snapshot.rows[0].id);
+        controller.open_preview();
+        wait_until("the preview metadata", || {
+            controller.0.borrow().preview.app_for_test().0 == "org.example.Uninstalled"
+        });
+        assert_eq!(
+            controller.0.borrow().preview.app_for_test().1.as_deref(),
+            Some("application-x-executable-symbolic")
+        );
+        controller.close_preview_now();
+        gsettings.reset("show-application-icons");
+        fixture.worker.stop_and_join();
+
+        // §15 item 21: after "degraded", cursor/window/last-position act as center.
+        gsettings.set_string("popup-position", "cursor").unwrap();
+        let presents = Rc::new(RefCell::new(Vec::new()));
+        controller.hide();
+        open_and_wait(controller, Some(fake_backend(presents.clone())), false);
+        assert_eq!(
+            *presents.borrow(),
+            vec![PopupPosition::Cursor, PopupPosition::Center],
+            "a degraded placement is re-presented at the center"
+        );
+        controller.hide();
+        presents.borrow_mut().clear();
+        open_and_wait(controller, Some(fake_backend(presents.clone())), false);
+        assert_eq!(
+            *presents.borrow(),
+            vec![PopupPosition::Center],
+            "later openings start at the center"
+        );
+        controller.hide();
+        gsettings.reset("popup-position");
+
+        // R-01: the seat's later Alt report wins over an early read, until the user acts.
+        controller.set_snapshot(create_test_snapshot(5, 0));
+        open_and_wait(controller, None, true);
+        emit_modifiers(controller, gtk4::gdk::ModifierType::empty());
+        emit_modifiers(controller, gtk4::gdk::ModifierType::ALT_MASK);
+        let before = controller.selected_target();
+        controller.on_shortcut_activated();
+        assert!(
+            controller.window().is_visible(),
+            "Alt held: the second press cycles"
+        );
+        assert_ne!(controller.selected_target(), before, "Alt held: next row");
+        controller.hide();
+
+        open_and_wait(controller, None, true);
+        emit_modifiers(controller, gtk4::gdk::ModifierType::empty());
+        controller.on_shortcut_activated();
+        assert!(
+            !controller.window().is_visible(),
+            "Alt up: the second press closes"
+        );
+    });
+}
+
 /// MC-21's footer sequence (TASK-2.3.3-R4): disabled rows take no selection, the window
 /// returns to its list width, and the search field keeps the focus.
 fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
@@ -1534,6 +1678,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);
         popup_ui_footer_disabled_rows_and_focus(application);
+        popup_ui_loop_edge_cases(application);
         application.quit();
     });
 

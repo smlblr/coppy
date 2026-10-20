@@ -5,6 +5,8 @@ pub mod editor;
 pub mod footer;
 pub mod keys;
 pub mod list;
+#[cfg(test)]
+mod loop_tests;
 pub mod preview;
 pub mod row;
 pub mod search;
@@ -29,8 +31,8 @@ use linuxxy_core::order::PinTo;
 use linuxxy_core::select::{Modifiers, write_back_offer};
 use linuxxy_desktop::gnome::popup::GnomePopup;
 use linuxxy_desktop::popup::{
-    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PresentOutcome, PresentRequest,
-    SlideOutcome, Target, choose_combo,
+    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome,
+    PresentRequest, SlideOutcome, Target, choose_combo,
 };
 use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
@@ -154,6 +156,8 @@ struct PopupState {
     keyboard_navigating: Rc<Cell<bool>>,
     notification_sink: Option<NotificationSink>,
     gsettings: gio::Settings,
+    /// Set once the bridge answered `Degraded`: placement modes act as `center` (§15 item 21).
+    placement_degraded: bool,
 }
 
 #[derive(Clone)]
@@ -559,6 +563,7 @@ impl PopupController {
             keyboard_navigating,
             notification_sink: None,
             gsettings: gsettings.clone(),
+            placement_degraded: false,
         }));
 
         let controller = Self(state);
@@ -2023,12 +2028,30 @@ impl PopupController {
         window.present();
 
         if let Some(ref b) = backend {
-            let req = self.0.borrow().current_settings.present_request.clone();
+            let (mut req, degraded) = {
+                let s = self.0.borrow();
+                (
+                    s.current_settings.present_request.clone(),
+                    s.placement_degraded,
+                )
+            };
+            let acts_as_center = matches!(
+                req.position,
+                PopupPosition::Cursor | PopupPosition::Window | PopupPosition::LastPosition
+            );
+            if degraded && acts_as_center {
+                req.position = PopupPosition::Center;
+            }
             let outcome = (b.present)(&req).await;
             match outcome {
                 PresentOutcome::Placed => {}
                 PresentOutcome::Degraded => {
-                    info!("popup placement degraded; Mutter placed window");
+                    info!(position = ?req.position, "popup placement degraded; falling back to center");
+                    if acts_as_center && req.position != PopupPosition::Center {
+                        self.0.borrow_mut().placement_degraded = true;
+                        req.position = PopupPosition::Center;
+                        let _ = (b.present)(&req).await;
+                    }
                 }
                 PresentOutcome::NoWindow => {
                     warn!("popup placement failed: no window found");

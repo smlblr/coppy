@@ -21,6 +21,13 @@ const INTERFACE_XML = `<node>
       <arg name="mime" type="s" direction="in"/>
       <arg name="path" type="s" direction="in"/>
     </method>
+    <method name="ClipboardMimetypes">
+      <arg name="mimetypes" type="as" direction="out"/>
+    </method>
+    <method name="ReadClipboard">
+      <arg name="mime" type="s" direction="in"/>
+      <arg name="bytes" type="ay" direction="out"/>
+    </method>
     <method name="SetPrimaryText">
       <arg name="text" type="s" direction="in"/>
     </method>
@@ -101,6 +108,25 @@ export default class LinuxxyTestSourceExtension extends Extension {
                     this._intervalsMs = [];
                 }
                 global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, this._source);
+            },
+            // The shell's own view of the clipboard: a headless client sees no offers (TASK-2.4.1).
+            ClipboardMimetypes: () => {
+                return global.display.get_selection().get_mimetypes(Meta.SelectionType.SELECTION_CLIPBOARD);
+            },
+            ReadClipboardAsync: ([mime], invocation) => {
+                const stream = Gio.MemoryOutputStream.new_resizable();
+                global.display.get_selection().transfer_async(
+                    Meta.SelectionType.SELECTION_CLIPBOARD, mime, -1, stream, null,
+                    (selection, res) => {
+                        try {
+                            selection.transfer_finish(res);
+                            stream.close(null);
+                            const data = stream.steal_as_bytes().get_data() ?? new Uint8Array();
+                            invocation.return_value(new GLib.Variant('(ay)', [data]));
+                        } catch (e) {
+                            invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', e.message);
+                        }
+                    });
             },
             SetPrimaryText: text => {
                 this._primarySource = Meta.SelectionSourceMemory.new('text/plain', new GLib.Bytes(text));

@@ -135,18 +135,13 @@ fn undefined_modifier_combinations_fall_back_to_copy() {
 }
 
 #[test]
-fn offer_for_plain_text_item_has_all_five_names_then_marker() {
+fn offer_for_plain_text_item_has_the_two_mime_names_then_marker() {
     let item = item_with(vec![("text/plain;charset=utf-8", b"hello")]);
     let offer = write_back_offer(&item, false);
-    let expected = [
-        "text/plain;charset=utf-8",
-        "text/plain",
-        "UTF8_STRING",
-        "STRING",
-        "TEXT",
-    ];
-    assert_eq!(offer.len(), 6);
-    for (entry, &name) in offer[..5].iter().zip(&expected) {
+    // C-032: no X11 names — the XWayland bridge maps UTF8_STRING and STRING itself.
+    let expected = ["text/plain;charset=utf-8", "text/plain"];
+    assert_eq!(offer.len(), 3);
+    for (entry, &name) in offer[..2].iter().zip(&expected) {
         assert_eq!(entry.mime_type, name);
         assert_eq!(
             entry.source,
@@ -156,7 +151,7 @@ fn offer_for_plain_text_item_has_all_five_names_then_marker() {
         );
     }
     assert_eq!(
-        offer[5],
+        offer[2],
         OfferEntry {
             mime_type: "application/x-linuxxy".to_string(),
             source: OfferSource::Marker,
@@ -179,16 +174,13 @@ fn offer_for_rich_text_includes_aliases_and_filters_to_plain_when_requested() {
             "text/html",
             "text/plain;charset=utf-8",
             "text/plain",
-            "UTF8_STRING",
-            "STRING",
-            "TEXT",
             "text/rtf",
             "application/rtf",
             "application/x-linuxxy",
         ]
     );
     assert_eq!(
-        full[7].source,
+        full[3].source,
         OfferSource::Stored {
             mime_type: "text/rtf".to_string()
         }
@@ -201,9 +193,6 @@ fn offer_for_rich_text_includes_aliases_and_filters_to_plain_when_requested() {
         vec![
             "text/plain;charset=utf-8",
             "text/plain",
-            "UTF8_STRING",
-            "STRING",
-            "TEXT",
             "application/x-linuxxy",
         ]
     );
@@ -354,5 +343,28 @@ fn every_offer_source_variant_has_a_redacted_debug() {
         rendered,
         "Stored { mime_type: \"text/html\" } Derived { size: 12 } \
          GnomeCopiedFilesFrom { mime_type: \"text/uri-list\" } Marker"
+    );
+}
+
+#[test]
+fn offer_leaves_x11_target_names_to_the_xwayland_bridge() {
+    // C-032: a stored X11 name such as Firefox's COMPOUND_TEXT is not re-offered.
+    let item = item_with(vec![
+        ("text/plain;charset=utf-8", b"hi"),
+        ("COMPOUND_TEXT", b"hi"),
+        ("text/x-moz-url-priv", b"https://example.org"),
+    ]);
+    let names: Vec<String> = write_back_offer(&item, false)
+        .into_iter()
+        .map(|e| e.mime_type)
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            "text/plain;charset=utf-8",
+            "text/plain",
+            "text/x-moz-url-priv",
+            "application/x-linuxxy"
+        ]
     );
 }

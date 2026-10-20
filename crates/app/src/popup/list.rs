@@ -266,7 +266,7 @@ pub struct RowCallbacks {
 }
 
 /// The `.desktop` entry's icon for an application id (§15 item 16).
-fn app_gicon(app_id: &str) -> Option<gtk4::gio::Icon> {
+pub fn app_gicon(app_id: &str) -> Option<gtk4::gio::Icon> {
     use gtk4::gio::prelude::AppInfoExt;
     gtk4::gio::DesktopAppInfo::new(&format!("{app_id}.desktop")).and_then(|info| info.icon())
 }

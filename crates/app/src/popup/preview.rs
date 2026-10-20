@@ -756,24 +756,21 @@ impl PreviewWidget {
         self.edit_button.set_visible(body_kind != BodyKind::Image);
 
         // Populate metadata
-        let app_name = item.application.clone().unwrap_or_default();
-        if app_name.is_empty() {
+        // The same .desktop lookup as the row: its name and icon, else the raw id and the
+        // generic glyph (§5.9 Preview, §15 item 16).
+        let app_id = item.application.clone().unwrap_or_default();
+        if app_id.is_empty() {
             self.app_name_label.set_text("");
             self.app_icon
                 .set_icon_name(Some("application-x-executable-symbolic"));
         } else {
-            self.app_name_label.set_text(&app_name);
-            if let Some(display) = gdk::Display::default() {
-                let icon_theme = gtk4::IconTheme::for_display(&display);
-                if icon_theme.has_icon(&app_name) {
-                    self.app_icon.set_icon_name(Some(&app_name));
-                } else {
-                    self.app_icon
-                        .set_icon_name(Some("application-x-executable-symbolic"));
-                }
-            } else {
-                self.app_icon
-                    .set_icon_name(Some("application-x-executable-symbolic"));
+            self.app_name_label
+                .set_text(&super::list::app_display_name(&app_id));
+            match super::list::app_gicon(&app_id) {
+                Some(gicon) => self.app_icon.set_from_gicon(&gicon),
+                None => self
+                    .app_icon
+                    .set_icon_name(Some("application-x-executable-symbolic")),
             }
         }
 
@@ -1040,6 +1037,14 @@ impl PreviewWidget {
     #[allow(dead_code)]
     pub fn body_picture(&self) -> &gtk4::Picture {
         &self.body_picture
+    }
+
+    #[cfg(test)]
+    pub fn app_for_test(&self) -> (String, Option<String>) {
+        (
+            self.app_name_label.text().to_string(),
+            self.app_icon.icon_name().map(|n| n.to_string()),
+        )
     }
 
     #[cfg(test)]
