@@ -394,7 +394,10 @@ impl PopupController {
         let on_footer_hover = Rc::new(move |idx: usize| {
             if let Some(ref c) = *c_fhover.borrow() {
                 if !c.0.borrow().keyboard_navigating.get() {
-                    c.close_preview(false);
+                    // Each footer motion lands here; a second close would slide the frame back again.
+                    if c.0.borrow().preview_open.get() {
+                        c.close_preview(false);
+                    }
                     c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
                     c.apply_selection_target(SelectionTarget::Footer(idx));
                 }
@@ -624,6 +627,20 @@ impl PopupController {
         });
 
         window.add_controller(key_controller);
+
+        // Keyboard navigation mutes hover so a row scrolled under a still pointer cannot take the
+        // selection; a real pointer move in window coordinates lifts it (SCR-01 → Keyboard).
+        let pointer_motion = gtk4::EventControllerMotion::new();
+        pointer_motion.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let last_pointer = Rc::new(Cell::new((f64::NAN, f64::NAN)));
+        let c_motion = controller.clone();
+        pointer_motion.connect_motion(move |_, x, y| {
+            let (lx, ly) = last_pointer.replace((x, y));
+            if (x - lx).abs() > 1.0 || (y - ly).abs() > 1.0 {
+                c_motion.0.borrow().keyboard_navigating.set(false);
+            }
+        });
+        window.add_controller(pointer_motion);
 
         // Connect search text changed
         let c_search = controller.clone();
