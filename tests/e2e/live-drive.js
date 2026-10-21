@@ -3,7 +3,7 @@
 // org.gnome.Mutter.RemoteDesktop, screenshots through org.gnome.Mutter.ScreenCast. One command per
 // stdin line, one "ok ..." / "err ..." line back, so a shell script can drive it as a coprocess.
 // Commands: tap <keysym> | down <keysym> | up <keysym> | combo <Mod+Mod+key> | type <text> |
-// sleep <ms> | shot <path.png> | quit. The top-bar indicator's stop button ends the session.
+// move <x> <y> (monitor pixels) | sleep <ms> | shot <path.png> | quit. The top-bar indicator's stop button ends the session.
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -36,6 +36,13 @@ bus.signal_subscribe(SC, `${SC}.Stream`, 'PipeWireStreamAdded', streamPath, null
 call(RD, rdPath, `${RD}.Session`, 'Start', null);
 
 const MODS = {Alt: 'Alt_L', Ctrl: 'Control_L', Shift: 'Shift_L', Super: 'Super_L'};
+// Modifiers go by evdev keycode: under some layouts (tr) Mutter maps the Alt_L keysym to the
+// virtual <ALT> key, which fires shell keybindings but never reaches a client's modifier state.
+const MOD_KEYCODES = {Alt: 56, Ctrl: 29, Shift: 42, Super: 125};
+
+function modKey(name, pressed) {
+    call(RD, rdPath, `${RD}.Session`, 'NotifyKeyboardKeycode', new GLib.Variant('(ub)', [MOD_KEYCODES[name], pressed]));
+}
 
 function keysym(name) {
     const sym = Gdk.keyval_from_name(MODS[name] ?? name);
@@ -55,16 +62,17 @@ function pause(ms) {
 function combo(spec) {
     const parts = spec.split('+');
     const last = parts.pop();
+    // Human-like holds: a modifier needs time to reach the client's keyboard state first.
     for (const m of parts) {
-        key(m, true);
-        pause(15);
+        modKey(m, true);
+        pause(60);
     }
     key(last, true);
-    pause(30);
+    pause(60);
     key(last, false);
     for (const m of parts.reverse()) {
-        pause(15);
-        key(m, false);
+        pause(60);
+        modKey(m, false);
     }
 }
 
@@ -106,11 +114,17 @@ function next() {
         try {
             switch (cmd) {
             case 'tap': key(arg, true); pause(30); key(arg, false); break;
-            case 'down': key(arg, true); break;
-            case 'up': key(arg, false); break;
+            case 'down': if (arg in MOD_KEYCODES) modKey(arg, true); else key(arg, true); break;
+            case 'up': if (arg in MOD_KEYCODES) modKey(arg, false); else key(arg, false); break;
             case 'combo': combo(arg); break;
             case 'type': typeText(arg); break;
             case 'sleep': pause(Number(arg)); break;
+            case 'move': {
+                const [x, y] = arg.split(' ').map(Number);
+                call(RD, rdPath, `${RD}.Session`, 'NotifyPointerMotionAbsolute',
+                    new GLib.Variant('(sdd)', [streamPath, x, y]));
+                break;
+            }
             case 'shot':
                 if (nodeId === null)
                     throw new Error('no ScreenCast stream yet');

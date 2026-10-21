@@ -1373,6 +1373,8 @@ impl PopupController {
             return glib::Propagation::Proceed;
         }
 
+        // A key the popup receives is the user acting: an Alt pressed now is not the opening's.
+        self.0.borrow_mut().cycle_machine.on_key_pressed();
         let action = classify_key(keyval, modifiers, &config, false);
         match action {
             KeyAction::Proceed => glib::Propagation::Proceed,

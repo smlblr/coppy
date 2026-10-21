@@ -304,6 +304,10 @@ impl ShortcutCycleMachine {
         }
     }
 
+    pub fn on_key_pressed(&mut self) {
+        self.opening = false;
+    }
+
     pub fn on_alt_released(&mut self) -> CycleOutcome {
         self.opening = false;
         match self.mode {
@@ -731,6 +735,14 @@ mod tests {
         early.settle_opening(false);
         early.settle_opening(true);
         assert_eq!(early.on_shortcut_activated(), CycleOutcome::NextWithWrap);
+
+        // The Alt release of Alt+V went to the shell; the user's later Alt press must not re-arm
+        // cycling (seen live 2026-10-21: the `modifiers` signal follows the Alt key event).
+        let mut later = ShortcutCycleMachine::new(true);
+        later.settle_opening(false);
+        later.on_key_pressed();
+        later.settle_opening(true);
+        assert_eq!(later.on_shortcut_activated(), CycleOutcome::Close);
 
         // A real Alt release ends the opening: pressing Alt again does not re-arm cycling.
         let mut released = ShortcutCycleMachine::new(true);
