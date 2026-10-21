@@ -94,6 +94,9 @@ for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; s
 [[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
 for _ in $(seq 1 50); do grep -q 'popup opened rows=10020' "$APP_LOG" && break; sleep 0.05; done
 grep -q 'popup opened rows=10020' "$APP_LOG" || fail "the popup did not open on the 10,000 + 20 fixture"
+# The `blocking` pool's last idle thread wakes every 500 ms forever; the app's own session-bus
+# connect keeps the pool from starting (TASK-2.4.2, §14 idle CPU).
+! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread is running: $(cat /proc/"$APP_PID"/task/*/comm | tr '\n' ' ')"
 
 before_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
 # The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.

@@ -13,6 +13,17 @@ pub struct Pattern {
     pub len: usize,
     pub mask: i64,
     pub alphabet: HashMap<String, i64>,
+    /// `alphabet` for one-byte (ASCII) graphemes, the common case, without hashing (TASK-2.4.2).
+    pub ascii: [i64; 128],
+}
+
+impl Pattern {
+    fn char_match(&self, grapheme: &str) -> i64 {
+        match grapheme.as_bytes() {
+            [b] if b.is_ascii() => self.ascii[usize::from(*b)],
+            _ => self.alphabet.get(grapheme).copied().unwrap_or(0),
+        }
+    }
 }
 
 // The pattern is the user's query: `Debug` shows its length only (§16.5, Phase-2.1 security review L2).
@@ -33,6 +44,10 @@ pub struct FuseResult {
 
 // Maccy slices with closed `[...offsetBy: 5000]`, keeping 5,001 graphemes (C-016).
 pub fn truncate_to_fuzzy_limit(title: &str) -> &str {
+    // Every grapheme is at least one byte: a title this short cannot pass the limit.
+    if title.len() <= FUZZY_TEXT_LIMIT {
+        return title;
+    }
     match title.grapheme_indices(true).nth(FUZZY_TEXT_LIMIT + 1) {
         Some((byte_idx, _)) => &title[..byte_idx],
         None => title,
@@ -65,11 +80,20 @@ pub fn create_pattern(a_string: &str) -> Option<Pattern> {
         let entry = alphabet.entry(c.to_owned()).or_insert(0);
         *entry |= swift_shl(1, (len as i64) - (i as i64) - 1);
     }
+    let mut ascii = [0i64; 128];
+    for (grapheme, &bits) in &alphabet {
+        if let [b] = grapheme.as_bytes() {
+            if b.is_ascii() {
+                ascii[usize::from(*b)] = bits;
+            }
+        }
+    }
     Some(Pattern {
         text: pattern,
         len,
         mask: swift_shl(1, (len as i64) - 1),
         alphabet,
+        ascii,
     })
 }
 
@@ -83,10 +107,27 @@ pub fn search(pattern: Option<&Pattern>, a_string: &str) -> Option<FuseResult> {
     }
 }
 
-#[allow(clippy::single_range_in_vec_init)]
+// Bitap reads at most the first `threshold * distance + pattern` graphemes (location 0) — the
+// rest of a long title only matters where the pattern occurs verbatim (TASK-2.4.2, §14).
+fn bitap_window(pattern: &Pattern) -> usize {
+    FUSE_LOCATION + 70 + 2 * pattern.len.min(64) + 4
+}
+
 fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
+    search_windowed(pattern, a_string, bitap_window(pattern))
+}
+
+#[allow(clippy::single_range_in_vec_init)]
+fn search_windowed(pattern: &Pattern, a_string: &str, window: usize) -> FuseResult {
     let text = swift_lowercased(a_string);
-    let graphemes: Vec<(usize, &str)> = text.grapheme_indices(true).collect();
+    let mut graphemes: Vec<(usize, &str)> = text.grapheme_indices(true).take(window + 1).collect();
+    if graphemes.len() > window {
+        // A verbatim occurrence near or past the window's end marks the mask out there: take all.
+        let cutoff = graphemes[window - pattern.len.min(64) - 2].0;
+        if pattern.len > 64 || text[cutoff..].contains(pattern.text.as_str()) {
+            graphemes = text.grapheme_indices(true).collect();
+        }
+    }
     let text_length = graphemes.len();
 
     if pattern.text == text {
@@ -132,6 +173,8 @@ fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
     let mut bin_max = pattern.len + text_length;
     let mut last_bit_arr: Vec<i64> = Vec::new();
     let text_count = text_length;
+    // Each position's alphabet bits, looked up once instead of once per pattern row.
+    let mut char_matches: Vec<Option<i64>> = vec![None; text_count];
 
     for i in 0..pattern.len {
         let mut bin_min = 0usize;
@@ -157,8 +200,8 @@ fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
         for j in (start..=finish).rev() {
             let current_location = j - 1;
             let char_match = if current_location < text_count {
-                let g = graphemes[current_location].1;
-                pattern.alphabet.get(g).copied().unwrap_or(0)
+                *char_matches[current_location]
+                    .get_or_insert_with(|| pattern.char_match(graphemes[current_location].1))
             } else {
                 0
             };
@@ -233,4 +276,40 @@ fn find_ranges(mask: &[u8]) -> Vec<RangeInclusive<usize>> {
         ranges.push((start as usize)..=(mask.len() - 1));
     }
     ranges
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_changes_no_score_and_no_range() {
+        let long = |head: &str, tail: &str| format!("{head}{}{tail}", "xy ".repeat(400));
+        let texts = [
+            long("Quick brown fox ", "end"),
+            long("nothing here ", "fox at the very end"),
+            long("ﬁle Straße 👨‍👩‍👧‍👦 ", "Straße"),
+            long("", "quick"),
+            "short fox".to_string(),
+        ];
+        for query in [
+            "fox",
+            "quick",
+            "qick brwn",
+            "straße",
+            "end",
+            "xy",
+            "zz",
+            "👨‍👩‍👧‍👦",
+        ] {
+            let pattern = create_pattern(query).unwrap();
+            for text in &texts {
+                let windowed = search_windowed(&pattern, text, bitap_window(&pattern));
+                let full = search_windowed(&pattern, text, usize::MAX - 1);
+                assert_eq!(windowed.score.to_bits(), full.score.to_bits(), "{query:?}");
+                assert_eq!(windowed.ranges, full.ranges, "{query:?}");
+            }
+        }
+    }
 }

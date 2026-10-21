@@ -6,8 +6,10 @@ mod popup;
 mod settings;
 #[cfg(test)]
 mod stylesheet_rules;
+mod timing;
 
 use std::io::IsTerminal;
+use std::os::unix::ffi::OsStringExt;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -50,8 +52,56 @@ pub fn toggle_channel() -> (
     (on_toggle, toggle_rx)
 }
 
+/// zbus connects a unix socket on the `blocking` crate's pool, whose last idle thread then wakes
+/// every 500 ms for the life of the process (§14 idle CPU); a socket connected here never starts
+/// the pool (TASK-2.4.2, `popup-performance.md`).
+async fn session_connection() -> zbus::Result<zbus::Connection> {
+    match session_bus_path().and_then(|path| std::os::unix::net::UnixStream::connect(path).ok()) {
+        Some(stream) => zbus::connection::Builder::unix_stream(stream).build().await,
+        None => zbus::Connection::session().await,
+    }
+}
+
+/// The session bus socket from `DBUS_SESSION_BUS_ADDRESS` (`unix:path=`, %-escaped), or the
+/// systemd user bus; anything else (abstract, tcp) is left to zbus.
+fn session_bus_path() -> Option<std::path::PathBuf> {
+    session_bus_path_from(
+        std::env::var("DBUS_SESSION_BUS_ADDRESS").ok().as_deref(),
+        std::env::var_os("XDG_RUNTIME_DIR").as_deref(),
+    )
+}
+
+fn session_bus_path_from(
+    address: Option<&str>,
+    runtime_dir: Option<&std::ffi::OsStr>,
+) -> Option<std::path::PathBuf> {
+    let Some(address) = address else {
+        return runtime_dir.map(|dir| std::path::Path::new(dir).join("bus"));
+    };
+    let value = address
+        .split(';')
+        .filter_map(|entry| entry.strip_prefix("unix:"))
+        .flat_map(|keys| keys.split(','))
+        .find_map(|pair| pair.strip_prefix("path="))?;
+    let mut bytes = Vec::with_capacity(value.len());
+    let mut rest = value.as_bytes();
+    while let Some((&b, tail)) = rest.split_first() {
+        if b == b'%' && tail.len() >= 2 {
+            let hex = std::str::from_utf8(&tail[..2]).ok()?;
+            bytes.push(u8::from_str_radix(hex, 16).ok()?);
+            rest = &tail[2..];
+        } else {
+            bytes.push(b);
+            rest = tail;
+        }
+    }
+    Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(
+        bytes,
+    )))
+}
+
 async fn start_bus() -> StartupOutcome<(zbus::Connection, async_channel::Receiver<()>)> {
-    let connection = match zbus::Connection::session().await {
+    let connection = match session_connection().await {
         Ok(connection) => connection,
         Err(err) => return StartupOutcome::BusError(err.to_string()),
     };
@@ -156,9 +206,7 @@ fn main() -> ExitCode {
     let (connection, toggle_rx) = match glib::MainContext::default().block_on(start_bus()) {
         StartupOutcome::Run((connection, toggle_rx)) => (connection, Some(toggle_rx)),
         StartupOutcome::AlreadyRunning(msg) => {
-            if let Ok(connection) =
-                glib::MainContext::default().block_on(zbus::Connection::session())
-            {
+            if let Ok(connection) = glib::MainContext::default().block_on(session_connection()) {
                 glib::MainContext::default().block_on(call_toggle_popup(&connection));
             }
             eprintln!("{msg}");
@@ -192,7 +240,32 @@ fn main() -> ExitCode {
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{ALREADY_RUNNING_MSG, StartupOutcome, startup_outcome};
+    use super::{ALREADY_RUNNING_MSG, StartupOutcome, session_bus_path_from, startup_outcome};
+
+    #[test]
+    fn session_bus_path_reads_unix_path_addresses_only() {
+        use std::ffi::OsStr;
+        use std::path::PathBuf;
+        let run = Some(OsStr::new("/run/user/1000"));
+        assert_eq!(
+            session_bus_path_from(Some("unix:path=/run/user/1000/bus,guid=ab12"), run),
+            Some(PathBuf::from("/run/user/1000/bus"))
+        );
+        assert_eq!(
+            session_bus_path_from(Some("tcp:host=x;unix:guid=1,path=/tmp/a%20b%2c"), None),
+            Some(PathBuf::from("/tmp/a b,"))
+        );
+        assert_eq!(
+            session_bus_path_from(Some("unix:abstract=/tmp/dbus-x"), run),
+            None
+        );
+        assert_eq!(session_bus_path_from(Some("unix:path=/bad%zz"), run), None);
+        assert_eq!(
+            session_bus_path_from(None, run),
+            Some(PathBuf::from("/run/user/1000/bus"))
+        );
+        assert_eq!(session_bus_path_from(None, None), None);
+    }
 
     #[test]
     fn startup_outcome_served_runs() {

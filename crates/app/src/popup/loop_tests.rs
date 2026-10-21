@@ -551,6 +551,82 @@ fn flow_e8(l: &Loop) {
     result(&format!("e8 {case} order={}", short.join(" | ")));
 }
 
+/// §14 search compute (TASK-2.4.2): the popup's own debounced search on the fixture store; the
+/// `linuxxy-search` worker logs each compute when `LINUXXY_DEBUG_TIMING=1`.
+const MEASURE_QUERIES: [&str; 10] = [
+    "a",
+    "fox",
+    "quick brown",
+    "segment-1",
+    "Türkçe karakter testi",
+    "café",
+    "PIN-0001",
+    "lazy dog jumps over",
+    "zzqqxxjj",
+    "Emoji sequence",
+];
+
+#[test]
+#[ignore = "needs a display and the fixture store: scripts/measure-popup.sh"]
+fn popup_measure_search() {
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    let _ = tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .try_init();
+    let mode = std::env::var("LINUXXY_MEASURE_MODE").expect("LINUXXY_MEASURE_MODE");
+    let runs: usize = std::env::var("LINUXXY_MEASURE_RUNS")
+        .ok()
+        .and_then(|r| r.parse().ok())
+        .unwrap_or(100);
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Linuxxy.MeasureSearch")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let r = ran.clone();
+    app.connect_activate(move |application| {
+        let gsettings = crate::settings::settings();
+        gsettings.set_string("search-mode", &mode).unwrap();
+        let l = Loop::new(application);
+        l.open(false);
+        let entry = l.controller.search_entry();
+        let search = |c: &PopupController| {
+            let s = c.0.borrow();
+            (
+                s.search_controller.latest_dispatched(),
+                s.search_controller.latest_applied(),
+            )
+        };
+        for i in 0..runs {
+            let (dispatched, _) = search(&l.controller);
+            // set_text clears the field first, which dispatches an instant empty search before the
+            // delayed real one; GtkSearchEntry delays `search-changed`, the popup debounces 200 ms.
+            let expected = dispatched + if entry.text().is_empty() { 1 } else { 2 };
+            entry.set_text(MEASURE_QUERIES[i % MEASURE_QUERIES.len()]);
+            wait_until("the search to be dispatched", || {
+                search(&l.controller).0 >= expected
+            });
+            wait_until("its results", || {
+                let (d, a) = search(&l.controller);
+                a >= d
+            });
+            assert!(l.controller.window().is_visible(), "the popup stayed open");
+        }
+        gsettings.reset("search-mode");
+        l.controller.window().close();
+        l.worker.stop_and_join();
+        r.set(true);
+        application.quit();
+    });
+    let no_args: [&str; 0] = [];
+    app.run_with_args(&no_args);
+    assert!(ran.get());
+}
+
 #[test]
 #[ignore = "needs the headless shell and a captured store: tests/e2e/run.sh"]
 fn popup_loop_e2e() {

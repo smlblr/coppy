@@ -1761,6 +1761,7 @@ impl PopupController {
     }
 
     pub async fn execute_selection(&self, modifiers: Modifiers) {
+        let started = crate::timing::enabled().then(std::time::Instant::now);
         // 1. Flush pending search (D19)
         self.flush_search_if_pending().await;
 
@@ -1869,6 +1870,13 @@ impl PopupController {
                         token = target_info.token.0,
                         "paste delivery"
                     );
+                    if let (Some(started), Some(result)) = (started, outcome) {
+                        info!(
+                            result = ?result,
+                            us = started.elapsed().as_micros() as u64,
+                            "timing paste"
+                        );
+                    }
                     let delivery = decide_paste_delivery(outcome, target_info.token.0 != 0);
                     if delivery == PasteDelivery::NotifyFailed {
                         self.trigger_paste_failed_notification();

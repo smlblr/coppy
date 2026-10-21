@@ -367,7 +367,12 @@ fn popup_ui_criterion_4b_search_order_and_highlight(app: &adw::Application) {
         drain_main_context(10);
 
         controller.on_search_text_changed("rust".to_string());
-        drain_main_context(35);
+        // The first search also folds every title for the worker's cache (TASK-2.4.2).
+        wait_until("the search results", || {
+            let s = controller.0.borrow();
+            s.search_controller.latest_applied() >= s.search_controller.latest_dispatched()
+        });
+        drain_main_context(5);
 
         // Exactly the hits search::search returns, in its order (parent criterion 4b).
         let items: Vec<linuxxy_core::search::SearchItem<'_>> = loaded_snapshot
@@ -443,7 +448,11 @@ fn popup_ui_criterion_4c_grapheme_600_found_no_highlight(app: &adw::Application)
         drain_main_context(10);
 
         controller.on_search_text_changed("grapheme600target".to_string());
-        drain_main_context(35);
+        wait_until("the search results", || {
+            let s = controller.0.borrow();
+            s.search_controller.latest_applied() >= s.search_controller.latest_dispatched()
+        });
+        drain_main_context(5);
 
         assert_eq!(
             controller.history_count(),
@@ -475,7 +484,11 @@ fn popup_ui_criterion_4d_query_no_match_empty_list(app: &adw::Application) {
         drain_main_context(10);
 
         controller.on_search_text_changed("nonexistentquerythatmatchesnothing".to_string());
-        drain_main_context(35);
+        wait_until("the search results", || {
+            let s = controller.0.borrow();
+            s.search_controller.latest_applied() >= s.search_controller.latest_dispatched()
+        });
+        drain_main_context(5);
 
         assert_eq!(controller.pins_count(), 0);
         assert_eq!(controller.history_count(), 0);

@@ -35,7 +35,9 @@ const INTERFACE_XML = `<node>
     <method name="StopFrameProbe">
       <arg name="intervals_ms" type="ad" direction="out"/>
     </method>
-    <method name="TriggerShortcut"/>
+    <method name="TriggerShortcut">
+      <arg name="t0_us" type="x" direction="out"/>
+    </method>
     <method name="ShortcutActionMode">
       <arg name="mode" type="u" direction="out"/>
     </method>
@@ -143,7 +145,10 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 const extension = Main.extensionManager.lookup(PRODUCT_UUID);
                 if (!extension?.stateObj)
                     throw new Error('linuxxy extension is not running');
+                // The §14 shortcut row starts here, on the shell's monotonic clock (TASK-2.4.2).
+                const t0 = GLib.get_monotonic_time();
                 extension.stateObj._onShortcut();
+                return t0;
             },
             ShortcutActionMode: () => {
                 return Main.wm._allowedKeybindings['popup-shortcut'] ?? 0;
@@ -240,7 +245,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
     /// Watch the next created window until its actor's first frame — the zero-jump evidence.
     _armPopupObserver() {
         this._stopPopupObserver();
-        this._observe = {firstFrame: null, identity: '', window: null};
+        this._observe = {firstFrame: null, firstFrameUs: 0, identity: '', window: null};
         this._observeCreatedId = global.display.connect('window-created', (_display, window) => {
             if (!this._observe || this._observe.window || window.is_override_redirect())
                 return;
@@ -252,6 +257,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 actor.disconnect(frameId);
                 if (!this._observe)
                     return;
+                this._observe.firstFrameUs = GLib.get_monotonic_time();
                 const rect = window.get_frame_rect();
                 const appId = window.get_gtk_application_id?.() ||
                     window.get_sandboxed_app_id?.() || '';
@@ -274,6 +280,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
             return 'no-window';
         const rect = this._observe.window.get_frame_rect();
         return `first_frame=${this._observe.firstFrame ?? 'none'} ` +
+            `first_frame_us=${this._observe.firstFrameUs} window_id=${this._observe.window.get_id()} ` +
             `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
             `identity=${this._observe.identity}`;
     }

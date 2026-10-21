@@ -7,7 +7,9 @@
 use std::time::Instant;
 
 use linuxxy_core::order::UnknownSetting;
-use linuxxy_core::search::{SearchHit, SearchItem, SearchMode, Section, byte_ranges, search};
+use linuxxy_core::search::{
+    SearchHit, SearchItem, SearchMode, Section, byte_ranges, fold_title, search, search_prepared,
+};
 
 fn make_items<'a>(titles: &[&'a str]) -> Vec<SearchItem<'a>> {
     titles
@@ -933,4 +935,64 @@ fn search_item_and_pattern_debug_hide_titles_and_queries() {
     let pattern = linuxxy_core::search::fuse::create_pattern("SECRET-QUERY").unwrap();
     let rendered = format!("{pattern:?}").to_lowercase();
     assert!(!rendered.contains("secret"), "{rendered}");
+}
+
+#[test]
+fn prepared_folds_give_the_same_hits_as_folding_per_search() {
+    // TASK-2.4.2: the cached-fold reject and the early-stopping fold must not change a single hit.
+    let titles = [
+        "Straße und STRASSE",
+        "aßss",
+        "e\u{301}cole école ÉCOLE",
+        "👨‍👩‍👧‍👦 family 👨‍👩‍👧‍👦",
+        "Türkçe İstanbul ıi",
+        "ﬁle ﬁnal FILE",
+        "plain ascii line",
+        "no match here at all",
+        "x".repeat(700)
+            .as_str()
+            .chars()
+            .chain("Straße".chars())
+            .collect::<String>()
+            .leak(),
+    ];
+    let items: Vec<SearchItem<'_>> = titles
+        .iter()
+        .enumerate()
+        .map(|(i, t)| SearchItem {
+            id: i as i64 + 1,
+            title: t,
+            section: Section::Unpinned,
+        })
+        .collect();
+    let folded: Vec<_> = titles.iter().map(|t| fold_title(t)).collect();
+    for query in [
+        "ss", "s", "straße", "STRASSE", "é", "e", "\u{301}", "école", "👩", "family", "i̇", "İ",
+        "fi", "file", "ascii", "zzz", "xx", "xs", "xst", "x+S", "ı", "c.l", "^",
+    ] {
+        for mode in [SearchMode::Exact, SearchMode::Mixed, SearchMode::Regexp] {
+            assert_eq!(
+                search_prepared(query, mode, &items, Some(&folded)),
+                search(query, mode, &items),
+                "query {query:?} mode {mode:?}"
+            );
+        }
+    }
+    // A match that only completes after more graphemes were folded, behind a rejected one.
+    let late = [SearchItem {
+        id: 1,
+        title: "sßs",
+        section: Section::Unpinned,
+    }];
+    let hits = search_prepared("sss", SearchMode::Exact, &late, Some(&[fold_title("sßs")]));
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].ranges, vec![0..2]);
+    // The flags that pick the counting shortcuts.
+    assert!(fold_title("plain ascii").one_to_one);
+    assert!(fold_title("Türkçe ıi").one_to_one);
+    let sharp = fold_title("Straße");
+    assert!(sharp.single_char_graphemes && !sharp.one_to_one);
+    let accent = fold_title("e\u{301}cole");
+    assert!(!accent.single_char_graphemes && !accent.one_to_one);
+    assert!(format!("{sharp:?}").contains("len: 7"));
 }
