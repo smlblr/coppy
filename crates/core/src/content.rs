@@ -41,6 +41,10 @@ pub const TEXT_PLAIN_NAMES: [&str; 5] = [
 ];
 pub(crate) const TEXT_PLAIN_STORED: &str = "text/plain;charset=utf-8";
 
+/// What write-back offers plain text as. The X11 names are left to the compositor's XWayland
+/// bridge: offered by a Wayland client they read back empty, and xterm pastes nothing (C-032).
+pub const TEXT_PLAIN_WRITE_BACK_NAMES: [&str; 2] = ["text/plain;charset=utf-8", "text/plain"];
+
 /// `text/rtf` first: §4.3 normalises this pair to one stored name.
 pub(crate) const RTF_NAMES: [&str; 2] = ["text/rtf", "application/rtf"];
 pub(crate) const HTML: &str = "text/html";

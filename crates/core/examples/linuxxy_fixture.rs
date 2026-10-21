@@ -33,12 +33,21 @@ const SCRIPTS: [&str; 6] = [
     "Emoji sequence: 🚀✨👨\u{200D}👩\u{200D}👧\u{200D}👦🔥📦",
 ];
 
+/// `stress` is M1's adversarial mix (every title mixes scripts, ZWJ emoji, `ß`); `typical` is
+/// the everyday mix §14's budgets are defined on (C-033).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    Stress,
+    Typical,
+}
+
 #[derive(Debug)]
 pub struct FixtureConfig {
     pub dir: PathBuf,
     pub items: usize,
     pub pins: usize,
     pub seed: u64,
+    pub profile: Profile,
 }
 
 #[derive(Debug)]
@@ -100,6 +109,67 @@ pub fn generate_text(seed: u64, index: usize, pinned: bool) -> String {
     }
 }
 
+const WORDS: [&str; 24] = [
+    "the", "meeting", "notes", "release", "build", "review", "please", "check", "invoice",
+    "deploy", "config", "update", "client", "server", "report", "draft", "today", "error", "fixed",
+    "branch", "ticket", "summary", "address", "agenda",
+];
+const LATIN: [&str; 6] = [
+    "Café crème",
+    "Größe",
+    "naïve façade",
+    "İstanbul şubesi",
+    "Ağustos toplantısı",
+    "garçon",
+];
+
+/// PROJECT-PLAN §14's typical history (C-033): 70 % short ASCII prose, URLs, paths and code;
+/// 15 % accented Latin or Turkish; 5 % multi-line snippets; 4 % CJK; 3 % emoji; 2 % ~4 KiB text;
+/// 1 % hex colours and numbers.
+pub fn generate_typical(seed: u64, index: usize, pinned: bool) -> String {
+    let h = splitmix64(
+        seed ^ (index as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(pinned) << 63,
+    );
+    let word = |k: u64| WORDS[(splitmix64(h ^ k) as usize) % WORDS.len()];
+    let sentence = |n: u64| (0..n).map(word).collect::<Vec<_>>().join(" ");
+    let tag = if pinned { "pin" } else { "item" };
+    match h % 100 {
+        0..=39 => format!("{} {tag} {index}", sentence(3 + h % 10)),
+        40..=51 => format!("https://example.org/{}/{index}?q={}", word(1), word(2)),
+        52..=61 => format!("/home/user/projects/{}/src/{}_{index}.rs", word(3), word(4)),
+        62..=69 => format!(
+            "let {}_{index} = {}(&{}, {});",
+            word(5),
+            word(6),
+            word(7),
+            h % 997
+        ),
+        70..=84 => format!(
+            "{} {} {tag} {index}",
+            LATIN[(h as usize / 7) % LATIN.len()],
+            sentence(2 + h % 6)
+        ),
+        85..=89 => (0..3 + h % 8)
+            .map(|line| format!("{} {tag} {index}.{line}", sentence(4 + (h >> line) % 6)))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        90..=93 => format!("日本語のメモ {index} 中文笔记 한국어 메모"),
+        94..=96 => format!("{} 🚀✨ {tag} {index} 👨\u{200D}👩\u{200D}👧", sentence(2)),
+        97..=98 => {
+            let base = format!("{} {tag} {index}. ", sentence(12));
+            base.repeat((4096 / base.len()).max(1))
+        }
+        _ => format!("#{:06x} {tag} {index}", h & 0xff_ffff),
+    }
+}
+
+fn item_text(config: &FixtureConfig, index: usize, pinned: bool) -> String {
+    match config.profile {
+        Profile::Stress => generate_text(config.seed, index, pinned),
+        Profile::Typical => generate_typical(config.seed, index, pinned),
+    }
+}
+
 pub fn parse_args<I>(args: I) -> Result<FixtureConfig, String>
 where
     I: IntoIterator<Item = String>,
@@ -108,6 +178,7 @@ where
     let mut items: usize = 10_000;
     let mut pins: usize = 20;
     let mut seed: u64 = 1;
+    let mut profile = Profile::Stress;
 
     let mut iter = args.into_iter();
     while let Some(arg) = iter.next() {
@@ -128,6 +199,13 @@ where
                 let v = iter.next().ok_or("missing value for --seed")?;
                 seed = v.parse().map_err(|e| format!("invalid --seed: {e}"))?;
             }
+            "--profile" => {
+                profile = match iter.next().as_deref() {
+                    Some("stress") => Profile::Stress,
+                    Some("typical") => Profile::Typical,
+                    other => return Err(format!("invalid --profile: {other:?} (stress|typical)")),
+                };
+            }
             other => return Err(format!("unknown argument: {other}")),
         }
     }
@@ -142,6 +220,7 @@ where
         items,
         pins,
         seed,
+        profile,
     })
 }
 
@@ -158,7 +237,7 @@ pub fn generate_fixture(config: &FixtureConfig) -> Result<(), Box<dyn std::error
 
     for i in 0..config.pins {
         let letter = char::from(b'a' + (i as u8)).to_string();
-        let text = generate_text(config.seed, i, true);
+        let text = item_text(config, i, true);
         let contents = vec![Content {
             mime_type: "text/plain;charset=utf-8".to_string(),
             bytes: text.into_bytes(),
@@ -180,7 +259,7 @@ pub fn generate_fixture(config: &FixtureConfig) -> Result<(), Box<dyn std::error
     }
 
     for i in 0..config.items {
-        let text = generate_text(config.seed, i, false);
+        let text = item_text(config, i, false);
         let contents = vec![Content {
             mime_type: "text/plain;charset=utf-8".to_string(),
             bytes: text.into_bytes(),

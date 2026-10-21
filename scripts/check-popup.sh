@@ -86,14 +86,17 @@ sleep 0.2
 ts TriggerShortcut >/dev/null
 rect="$(wait_rect)" || fail "the popup did not appear on TriggerShortcut"
 IFS=, read -r px py pw ph <<<"$rect"
-# cursor placement (§5.9, placement.js): top-left at the pointer, kept inside the work area.
+# cursor placement (§5.9, placement.js): top-left 16 px past the pointer (C-028), kept inside the work area.
 IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
-ex=$(( 500 < wx + ww - pw ? 500 : wx + ww - pw )); ey=$(( 300 < wy + wh - ph ? 300 : wy + wh - ph ))
+ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
 for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
 [[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
 for _ in $(seq 1 50); do grep -q 'popup opened rows=10020' "$APP_LOG" && break; sleep 0.05; done
 grep -q 'popup opened rows=10020' "$APP_LOG" || fail "the popup did not open on the 10,000 + 20 fixture"
+# The `blocking` pool's last idle thread wakes every 500 ms forever; the app's own session-bus
+# connect keeps the pool from starting (TASK-2.4.2, §14 idle CPU).
+! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread is running: $(cat /proc/"$APP_PID"/task/*/comm | tr '\n' ' ')"
 
 before_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
 # The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
@@ -179,6 +182,33 @@ gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IF
 sleep 1
 slide_case 100 right
 slide_case 2500 left
+stop_app
+
+echo "=== Screen lock (2026-10-21): the extension's disable/enable leaves one live subscription ==="
+# A lock disables and re-enables the extension under the same shell connection; every re-enable used
+# to add a shortcut stream, so one press opened the popup and the extra events cycled it (user report).
+count_log() { grep -c "$1" "$APP_LOG" || true; }
+start_app
+for cycle in 1 2; do
+    oks="$(count_log 'bridge state: Ok')"
+    missing="$(count_log 'bridge state: Missing')"
+    gnome-extensions disable linuxxy@smlblr.github.io
+    for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] && break; sleep 0.05; done
+    [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] || fail "lock cycle $cycle: the app never saw the bridge go"
+    gnome-extensions enable linuxxy@smlblr.github.io
+    for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] && break; sleep 0.05; done
+    [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] || fail "lock cycle $cycle: the bridge never came back"
+done
+before="$(count_log 'shortcut event received')"
+ts TriggerShortcut >/dev/null
+wait_rect >/dev/null || fail "after two lock cycles the popup did not open"
+sleep 0.5
+after="$(count_log 'shortcut event received')"
+[[ $((after - before)) -eq 1 ]] || fail "one shortcut press reached the app $((after - before)) times after two lock cycles"
+toggle
+wait_no_popup || fail "the popup did not close"
+# Searching, pasting and the bridge changes above must not have started the pool either.
+! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread started during the run"
 stop_app
 
 echo "=== All check-popup tests passed ==="

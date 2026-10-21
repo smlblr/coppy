@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         eprintln!(
-            "Usage: read_history <count|read|read_first|wait_for_count|print_e1_text|verify_e1|verify_blobs> <data_dir> [args...]"
+            "Usage: read_history <count|types|read|read_first|wait_for_count|print_e1_text|verify_e1|verify_blobs> <data_dir> [args...]"
         );
         std::process::exit(1);
     }
@@ -78,6 +78,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let store = Store::open_in_shared(&data_dir)?;
             let bytes = store.read_content(item_id, mime_type)?;
             io::stdout().write_all(&bytes)?;
+        }
+        "types" => {
+            // One line per item, id ascending: id, pin, number of copies, title, stored MIME types.
+            let store = Store::open_in_shared(&data_dir)?;
+            let mut items = store.load_items(false)?;
+            items.sort_by_key(|i| i.id);
+            for item in items {
+                let mimes: Vec<&str> = item.contents.iter().map(|c| c.mime_type.as_str()).collect();
+                println!(
+                    "{}\t{}\t{}\t{}\t{}",
+                    item.id,
+                    item.pin.as_deref().unwrap_or("-"),
+                    item.number_of_copies,
+                    item.title.replace(['\t', '\n'], " "),
+                    mimes.join(",")
+                );
+            }
         }
         "read_first" => {
             if args.len() < 4 {

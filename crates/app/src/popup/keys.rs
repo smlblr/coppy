@@ -251,6 +251,9 @@ pub enum CycleOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutCycleMachine {
     mode: ShortcutMode,
+    /// Until the user acts, the latest Alt state the seat reports wins: an early read before the
+    /// keyboard's enter must not lock the mode (Phase-2.3 review R-01).
+    opening: bool,
 }
 
 impl ShortcutCycleMachine {
@@ -261,12 +264,14 @@ impl ShortcutCycleMachine {
             } else {
                 ShortcutMode::Toggle
             },
+            opening: alt_held_at_open,
         }
     }
 
     pub fn for_toggle_popup() -> Self {
         Self {
             mode: ShortcutMode::Toggle,
+            opening: false,
         }
     }
 
@@ -276,6 +281,7 @@ impl ShortcutCycleMachine {
     }
 
     pub fn on_shortcut_activated(&mut self) -> CycleOutcome {
+        self.opening = false;
         match self.mode {
             ShortcutMode::OpenedWithAlt | ShortcutMode::Cycle => {
                 self.mode = ShortcutMode::Cycle;
@@ -289,12 +295,21 @@ impl ShortcutCycleMachine {
     /// focus: a shortcut tapped and released before focus arrived is toggle mode
     /// (Maccy `Popup.swift:6-16`; TASK-2.3.3-R2).
     pub fn settle_opening(&mut self, alt_down: bool) {
-        if self.mode == ShortcutMode::OpenedWithAlt && !alt_down {
-            self.mode = ShortcutMode::Toggle;
+        if self.opening {
+            self.mode = if alt_down {
+                ShortcutMode::OpenedWithAlt
+            } else {
+                ShortcutMode::Toggle
+            };
         }
     }
 
+    pub fn on_key_pressed(&mut self) {
+        self.opening = false;
+    }
+
     pub fn on_alt_released(&mut self) -> CycleOutcome {
+        self.opening = false;
         match self.mode {
             ShortcutMode::OpenedWithAlt => {
                 self.mode = ShortcutMode::Toggle;
@@ -714,5 +729,25 @@ mod tests {
         assert_eq!(cycling.on_shortcut_activated(), CycleOutcome::NextWithWrap);
         cycling.settle_opening(false);
         assert_eq!(cycling.on_alt_released(), CycleOutcome::SelectCurrent);
+
+        // R-01: an early read (no keyboard focus yet) says Alt is up, the enter then says down.
+        let mut early = ShortcutCycleMachine::new(true);
+        early.settle_opening(false);
+        early.settle_opening(true);
+        assert_eq!(early.on_shortcut_activated(), CycleOutcome::NextWithWrap);
+
+        // The Alt release of Alt+V went to the shell; the user's later Alt press must not re-arm
+        // cycling (seen live 2026-10-21: the `modifiers` signal follows the Alt key event).
+        let mut later = ShortcutCycleMachine::new(true);
+        later.settle_opening(false);
+        later.on_key_pressed();
+        later.settle_opening(true);
+        assert_eq!(later.on_shortcut_activated(), CycleOutcome::Close);
+
+        // A real Alt release ends the opening: pressing Alt again does not re-arm cycling.
+        let mut released = ShortcutCycleMachine::new(true);
+        assert_eq!(released.on_alt_released(), CycleOutcome::None);
+        released.settle_opening(true);
+        assert_eq!(released.on_shortcut_activated(), CycleOutcome::Close);
     }
 }

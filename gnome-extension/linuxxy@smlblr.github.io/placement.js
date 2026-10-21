@@ -27,6 +27,10 @@ function clampToWorkArea(x, y, width, height, workArea) {
     };
 }
 
+// Linux windows take resize input just outside their frame, which macOS has none of: the popup
+// opens this far past the pointer so it never starts on a resize cursor (C-028).
+export const POINTER_OFFSET = 16;
+
 /**
  * The popup's top-left for one request, per §5.9. Rounding happens before the clamp, so a
  * clamped result still sits inside the work area.
@@ -93,8 +97,8 @@ export function computePopupPosition({
         break;
     case 'cursor':
     default:
-        x = pointer[0];
-        y = pointer[1];
+        x = pointer[0] + POINTER_OFFSET;
+        y = pointer[1] + POINTER_OFFSET;
         break;
     }
 

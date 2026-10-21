@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# E2E test runner for Phase 1.3: executes E1, E5, E9 inside headless GNOME Shell.
+# E2E runner: E1, E5, E9 (Phase-1.3) and E2, E3, E4, E7, E8 and the round trip (Phase-2.4), each in
+# its own headless GNOME Shell.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
 DATE_STR="$(date +%Y-%m-%d)"
-ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3"
-mkdir -p "$ARCHIVE_DIR"
 
 echo "=== Building prerequisite binaries for E2E tests ==="
 LINUXXY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
@@ -19,6 +18,12 @@ export LINUXXY_TARGET_DIR
     cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" \
         --target-dir "$LINUXXY_TARGET_DIR"
 )
+LINUXXY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test -p linuxxy --bin linuxxy --no-run --message-format=json 2>/dev/null \
+    | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+[[ -x "$LINUXXY_TEST_BIN" ]] || { echo "run.sh: the linuxxy test binary was not built" >&2; exit 1; }
+(cd "$REPO_ROOT" && cargo build -p linuxxy-core --example linuxxy-fixture)
+GSETTINGS_SCHEMA_DIR="$(dirname "$(find -L "$LINUXXY_TARGET_DIR" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+# The harness passes an allow-list only; these reach the flow through its command line.
 
 FLOWS=("$@")
 if [[ ${#FLOWS[@]} -eq 0 ]]; then
@@ -34,7 +39,13 @@ for flow in "${FLOWS[@]}"; do
         exit 1
     fi
 
-    SHELL_LOG="$ARCHIVE_DIR/shell_${flow}.log"
+    case "$flow" in
+        e1 | e5 | e9) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3" ;;
+        *) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-2.4" ;;
+    esac
+    export E2E_ARCHIVE_DIR
+    mkdir -p "$E2E_ARCHIVE_DIR"
+    SHELL_LOG="$E2E_ARCHIVE_DIR/shell_${flow}.log"
     echo "------------------------------------------------------------------"
     echo "Running flow $flow through headless-shell.sh..."
     echo "------------------------------------------------------------------"
@@ -44,7 +55,8 @@ for flow in "${FLOWS[@]}"; do
         --extension linuxxy-test-source@smlblr.github.io \
         --x11 \
         --log "$SHELL_LOG" \
-        -- bash "$flow_script"
+        -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" LINUXXY_TEST_BIN="$LINUXXY_TEST_BIN" \
+        GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$flow_script"
     FLOW_CODE=$?
     set -e
 
@@ -66,6 +78,6 @@ fi
 
 echo "=================================================================="
 echo "All E2E flows (${FLOWS[*]}) passed successfully!"
-echo "Evidence reports generated in: $ARCHIVE_DIR"
+echo "Evidence reports generated in: ${E2E_ARCHIVE_DIR:-}"
 echo "=================================================================="
 exit 0

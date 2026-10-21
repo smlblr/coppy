@@ -640,3 +640,31 @@ fn a_lowered_history_size_applies_at_the_next_add() {
     let titles: Vec<&str> = items.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(titles, ["item 3", "item 4"]);
 }
+
+#[test]
+fn a_content_stays_readable_by_hash_after_its_item_merges_into_a_new_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    let mut history = open(&dir, 200);
+    let mime = "text/plain;charset=utf-8";
+    let large = "x".repeat(300_000);
+
+    for text in ["small", large.as_str()] {
+        let first = history.add(text_item(text, 1_000)).unwrap();
+        let hash = history
+            .store()
+            .load_item(first.id, false)
+            .unwrap()
+            .unwrap()
+            .contents[0]
+            .hash;
+        let second = history.add(text_item(text, 2_000)).unwrap();
+        assert!(second.merged && second.id != first.id);
+
+        assert!(history.store().read_content(first.id, mime).is_err());
+        assert_eq!(
+            history.store().read_content_by_hash(&hash, mime).unwrap(),
+            text.as_bytes()
+        );
+    }
+}

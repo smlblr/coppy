@@ -194,6 +194,11 @@ pub enum ReaderRequest {
         mime_type: String,
         reply: Sender<Result<Vec<u8>, StoreError>>,
     },
+    ReadContentByHash {
+        hash: [u8; 32],
+        mime_type: String,
+        reply: Sender<Result<Vec<u8>, StoreError>>,
+    },
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     ExecuteForTest {
@@ -271,6 +276,23 @@ impl StoreReaderHandle {
         self.tx
             .send(ReaderRequest::ReadContent {
                 id,
+                mime_type: mime_type.to_string(),
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| channel_closed())?;
+        reply_rx.recv().await.map_err(|_| channel_closed())?
+    }
+
+    pub async fn read_content_by_hash(
+        &self,
+        hash: [u8; 32],
+        mime_type: &str,
+    ) -> Result<Vec<u8>, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.tx
+            .send(ReaderRequest::ReadContentByHash {
+                hash,
                 mime_type: mime_type.to_string(),
                 reply: reply_tx,
             })
@@ -708,7 +730,8 @@ pub fn start_store_worker(
                                 ReaderRequest::LoadItem { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
-                                ReaderRequest::ReadContent { reply, .. } => {
+                                ReaderRequest::ReadContent { reply, .. }
+                                | ReaderRequest::ReadContentByHash { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
                                 #[cfg(any(test, feature = "test-support"))]
@@ -735,7 +758,8 @@ pub fn start_store_worker(
                         ReaderRequest::LoadItem { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
-                        ReaderRequest::ReadContent { reply, .. } => {
+                        ReaderRequest::ReadContent { reply, .. }
+                        | ReaderRequest::ReadContentByHash { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
                         #[cfg(any(test, feature = "test-support"))]
@@ -760,6 +784,14 @@ pub fn start_store_worker(
                         reply,
                     } => {
                         let result = s.read_content(id, &mime_type);
+                        let _ = reply.send_blocking(result);
+                    }
+                    ReaderRequest::ReadContentByHash {
+                        hash,
+                        mime_type,
+                        reply,
+                    } => {
+                        let result = s.read_content_by_hash(&hash, &mime_type);
                         let _ = reply.send_blocking(result);
                     }
                     #[cfg(any(test, feature = "test-support"))]

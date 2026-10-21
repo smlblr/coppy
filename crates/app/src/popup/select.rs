@@ -89,6 +89,7 @@ mod imp {
         pub(super) offer: RefCell<Vec<OfferEntry>>,
         pub(super) item_id: RefCell<Option<i64>>,
         pub(super) reader: RefCell<Option<StoreReaderHandle>>,
+        pub(super) hashes: RefCell<std::collections::HashMap<String, [u8; 32]>>,
     }
 
     #[glib::object_subclass]
@@ -122,6 +123,7 @@ mod imp {
                 .cloned();
             let item_id = *self.item_id.borrow();
             let reader = self.reader.borrow().clone();
+            let hashes = self.hashes.borrow().clone();
             let stream = stream.clone();
             let mime_str = mime_type.to_string();
 
@@ -145,9 +147,7 @@ mod imp {
                                 "no reader or item id for stored content",
                             ));
                         };
-                        reader.read_content(id, &stored_mime).await.map_err(|_e| {
-                            glib::Error::new(gio::IOErrorEnum::Failed, "item unavailable")
-                        })?
+                        read_stored(&reader, id, hashes.get(&stored_mime), &stored_mime).await?
                     }
                     OfferSource::GnomeCopiedFilesFrom {
                         mime_type: stored_mime,
@@ -158,9 +158,8 @@ mod imp {
                                 "no reader or item id for gnome copied files",
                             ));
                         };
-                        let raw = reader.read_content(id, &stored_mime).await.map_err(|_e| {
-                            glib::Error::new(gio::IOErrorEnum::Failed, "item unavailable")
-                        })?;
+                        let raw = read_stored(&reader, id, hashes.get(&stored_mime), &stored_mime)
+                            .await?;
                         linuxxy_core::select::gnome_copied_files(&raw)
                     }
                 };
@@ -175,6 +174,20 @@ mod imp {
             })
         }
     }
+}
+
+/// By hash when known: the recapture of a write-back merges the item into a new id (§5.2).
+async fn read_stored(
+    reader: &StoreReaderHandle,
+    id: i64,
+    hash: Option<&[u8; 32]>,
+    mime_type: &str,
+) -> Result<Vec<u8>, glib::Error> {
+    let result = match hash {
+        Some(hash) => reader.read_content_by_hash(*hash, mime_type).await,
+        None => reader.read_content(id, mime_type).await,
+    };
+    result.map_err(|_e| glib::Error::new(gio::IOErrorEnum::Failed, "item unavailable"))
 }
 
 glib::wrapper! {
@@ -194,6 +207,11 @@ impl LinuxxyContentProvider {
         *imp.item_id.borrow_mut() = item_id;
         *imp.reader.borrow_mut() = reader;
         obj
+    }
+
+    pub fn with_hashes(self, hashes: std::collections::HashMap<String, [u8; 32]>) -> Self {
+        *self.imp().hashes.borrow_mut() = hashes;
+        self
     }
 
     pub fn for_query(query: &str) -> Self {

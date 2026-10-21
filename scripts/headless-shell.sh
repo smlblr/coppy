@@ -185,6 +185,9 @@ trap 'exit 143' TERM
 mkdir -p "$ROOT/home" "$ROOT/data" "$ROOT/config" "$ROOT/cache" "$ROOT/state"
 mkdir -m 700 "$ROOT/run"
 
+# Resolved with the user's HOME: under the throwaway one rustup finds no toolchain and downloads
+# one on every run, which loaded the machine enough to flake check-popup's drag (TASK-2.4.1).
+TARGET_DEBUG_DIR="${LINUXXY_TARGET_DIR:-$("$REPO_ROOT/scripts/target-dir.sh")}/debug"
 export HOME="$ROOT/home"
 export XDG_DATA_HOME="$ROOT/data"
 export XDG_CONFIG_HOME="$ROOT/config"
@@ -238,7 +241,7 @@ set +e
 # isolated shell or the test command. Only PATH, HOME, LANG, XDG_* and the harness' own
 # LINUXXY_* contract cross the boundary.
 env -i \
-    PATH="$("$REPO_ROOT/scripts/target-dir.sh")/debug:$PATH" \
+    PATH="$TARGET_DEBUG_DIR:$PATH" \
     HOME="$HOME" \
     LANG="${LANG:-C.UTF-8}" \
     XDG_DATA_HOME="$XDG_DATA_HOME" \

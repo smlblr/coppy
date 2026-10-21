@@ -34,6 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     targets_spec.push((name, bytes));
                 }
             }
+            "--read" => {
+                if let Some(target) = args.next() {
+                    return read_selection(&target);
+                }
+            }
             "--hold-ms" => {
                 if let Some(ms_str) = args.next() {
                     hold_ms = ms_str.parse()?;
@@ -179,3 +184,48 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+
+/// The XWayland reader's side (TASK-2.4.1): converts CLIPBOARD to `target` the way an X11 app
+/// pastes and writes the bytes to stdout; exit 2 when the owner refuses or never answers.
+fn read_selection(target: &str) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Write as _;
+    let (conn, screen_num) = x11rb::connect(None)?;
+    let screen = &conn.setup().roots[screen_num];
+    let clipboard = conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
+    let target_atom = conn.intern_atom(false, target.as_bytes())?.reply()?.atom;
+    let property = conn.intern_atom(false, b"LINUXXY_READ")?.reply()?.atom;
+    let wid = conn.generate_id()?;
+    conn.create_window(
+        screen.root_depth,
+        wid,
+        screen.root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        screen.root_visual,
+        &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE),
+    )?;
+    conn.convert_selection(wid, clipboard, target_atom, property, Time::CURRENT_TIME)?;
+    conn.flush()?;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if let Some(x11rb::protocol::Event::SelectionNotify(ev)) = conn.poll_for_event()? {
+            if ev.property == x11rb::NONE {
+                eprintln!("x11-source: owner refused {target}");
+                std::process::exit(2);
+            }
+            let reply = conn
+                .get_property(true, wid, property, AtomEnum::ANY, 0, u32::MAX / 4)?
+                .reply()?;
+            std::io::stdout().write_all(&reply.value)?;
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    eprintln!("x11-source: no SelectionNotify for {target}");
+    std::process::exit(2);
+}
+

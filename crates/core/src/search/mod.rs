@@ -59,6 +59,43 @@ pub struct SearchHit {
 }
 
 pub fn search(query: &str, mode: SearchMode, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
+    search_prepared(query, mode, items, None)
+}
+
+/// A title prepared once per snapshot by the caller (§14 search budget, TASK-2.4.2).
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct FoldedTitle {
+    /// The full case fold, as `exact` compares it.
+    pub text: String,
+    /// Every grapheme of the title is one scalar: a byte offset's grapheme is its char count.
+    pub single_char_graphemes: bool,
+    /// Also every scalar folds to exactly one: offsets in `text` count the same graphemes.
+    pub one_to_one: bool,
+    /// The title's grapheme start offsets, kept only when some grapheme has several scalars.
+    pub grapheme_starts: Option<Box<[u32]>>,
+}
+
+// Folds are clipboard contents: `Debug` prints the length only (§16.5).
+impl std::fmt::Debug for FoldedTitle {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FoldedTitle")
+            .field("len", &self.text.len())
+            .field("single_char_graphemes", &self.single_char_graphemes)
+            .field("one_to_one", &self.one_to_one)
+            .finish()
+    }
+}
+
+/// [`search`] with every title's [`FoldedTitle`] in `items` order: `exact` rejects a title with
+/// one `find` and counts graphemes only when it must.
+pub fn search_prepared(
+    query: &str,
+    mode: SearchMode,
+    items: &[SearchItem<'_>],
+    folded: Option<&[FoldedTitle]>,
+) -> Vec<SearchHit> {
+    debug_assert!(folded.is_none_or(|f| f.len() == items.len()));
     if query.is_empty() {
         return items
             .iter()
@@ -69,15 +106,15 @@ pub fn search(query: &str, mode: SearchMode, items: &[SearchItem<'_>]) -> Vec<Se
             .collect();
     }
     match mode {
-        SearchMode::Exact => search_exact(query, items),
-        SearchMode::Regexp => search_regexp(query, items),
+        SearchMode::Exact => search_exact(query, items, folded),
+        SearchMode::Regexp => search_regexp(query, items, folded),
         SearchMode::Fuzzy => search_fuzzy(query, items),
         SearchMode::Mixed => {
-            let hits = search_exact(query, items);
+            let hits = search_exact(query, items, folded);
             if !hits.is_empty() {
                 return hits;
             }
-            let hits = search_regexp(query, items);
+            let hits = search_regexp(query, items, folded);
             if !hits.is_empty() {
                 return hits;
             }
@@ -102,22 +139,54 @@ pub fn byte_ranges(title: &str, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
         .collect()
 }
 
-fn search_exact(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
+/// Prepares a title for [`search_prepared`].
+pub fn fold_title(title: &str) -> FoldedTitle {
+    let mut text = String::with_capacity(title.len());
+    let mut single_char_graphemes = true;
+    let mut one_to_one = true;
+    let mut starts = Vec::new();
+    for (byte, grapheme) in title.grapheme_indices(true) {
+        starts.push(byte as u32);
+        single_char_graphemes &= grapheme.chars().nth(1).is_none();
+        for c in grapheme.chars() {
+            let before = text.len();
+            push_folded(c, &mut text);
+            one_to_one &= text[before..].chars().nth(1).is_none();
+        }
+    }
+    FoldedTitle {
+        text,
+        single_char_graphemes,
+        one_to_one: one_to_one && single_char_graphemes,
+        grapheme_starts: (!single_char_graphemes).then(|| starts.into_boxed_slice()),
+    }
+}
+
+fn search_exact(
+    query: &str,
+    items: &[SearchItem<'_>],
+    folded: Option<&[FoldedTitle]>,
+) -> Vec<SearchHit> {
     let mut q_folded = String::with_capacity(query.len());
     for c in query.chars() {
         push_folded(c, &mut q_folded);
     }
     let q_ascii = query.is_ascii().then_some(query.as_bytes());
+    let finder = memchr::memmem::Finder::new(q_folded.as_bytes());
     let mut hits = Vec::new();
-    for item in items {
-        let range = match q_ascii {
-            Some(qb) if item.title.is_ascii() && !item.title.as_bytes().contains(&b'\r') => item
-                .title
-                .as_bytes()
-                .windows(qb.len())
-                .position(|w| w.eq_ignore_ascii_case(qb))
-                .map(|start| start..start + qb.len()),
-            _ => find_exact_grapheme_range(item.title, &q_folded),
+    for (index, item) in items.iter().enumerate() {
+        let range = match (folded, q_ascii) {
+            (Some(f), _) => find_in_folded(item.title, &f[index], &finder),
+            (None, Some(qb))
+                if item.title.is_ascii() && !item.title.as_bytes().contains(&b'\r') =>
+            {
+                item.title
+                    .as_bytes()
+                    .windows(qb.len())
+                    .position(|w| w.eq_ignore_ascii_case(qb))
+                    .map(|start| start..start + qb.len())
+            }
+            (None, _) => find_exact_grapheme_range(item.title, &q_folded),
         };
         if let Some(range) = range {
             hits.push(SearchHit {
@@ -132,43 +201,166 @@ fn search_exact(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
 /// A match is accepted only when it starts at a grapheme's first folded byte and ends at a
 /// grapheme's last one; otherwise the scan continues from the next folded position — so `s`
 /// cannot match half of `ß`'s two-byte fold (C-018).
+/// With the title's fold known, each candidate comes from one `find`; graphemes are folded only
+/// as far as the candidate's end to check it starts and ends on a grapheme (C-018).
+fn find_in_folded(
+    title: &str,
+    prepared: &FoldedTitle,
+    finder: &memchr::memmem::Finder<'_>,
+) -> Option<Range<usize>> {
+    let folded_title = prepared.text.as_str();
+    let q_len = finder.needle().len();
+    let mut candidate = finder.find(folded_title.as_bytes())?;
+    if prepared.one_to_one {
+        let start = folded_title[..candidate].chars().count();
+        return Some(start..start + folded_title[candidate..candidate + q_len].chars().count());
+    }
+    // The scalar whose fold holds the candidate, kept across candidates: they only grow, so the
+    // walk stays linear in the title however many are rejected (Phase-2.4 review).
+    let (mut byte, mut at) = (0, 0);
+    loop {
+        let end = candidate + q_len;
+        // The candidate must start and end on a scalar's fold, and those scalars on grapheme
+        // boundaries (C-018) — no segmentation needed.
+        for c in title[byte..].chars() {
+            let len = folded_len(c);
+            if at + len > candidate {
+                break;
+            }
+            at += len;
+            byte += c.len_utf8();
+        }
+        let start = (at == candidate).then_some(byte);
+        let mut stop = None;
+        if start.is_some() {
+            let mut reach = at;
+            for (offset, c) in title[byte..].char_indices() {
+                reach += folded_len(c);
+                if reach >= end {
+                    stop = (reach == end).then_some(byte + offset + c.len_utf8());
+                    break;
+                }
+            }
+        }
+        if let (Some(start), Some(stop)) = (start, stop) {
+            if prepared.is_grapheme_boundary(title, start)
+                && prepared.is_grapheme_boundary(title, stop)
+            {
+                return Some(
+                    prepared.grapheme_index(title, start)..prepared.grapheme_index(title, stop),
+                );
+            }
+        }
+        let mut next = candidate + 1;
+        while !folded_title.is_char_boundary(next) {
+            next += 1;
+        }
+        candidate = next + finder.find(&folded_title.as_bytes()[next..])?;
+    }
+}
+
+impl FoldedTitle {
+    fn is_grapheme_boundary(&self, title: &str, byte: usize) -> bool {
+        byte == title.len()
+            || self
+                .grapheme_starts
+                .as_ref()
+                .is_none_or(|s| s.binary_search(&(byte as u32)).is_ok())
+    }
+
+    /// The number of graphemes before `byte`, a grapheme boundary of `title`.
+    fn grapheme_index(&self, title: &str, byte: usize) -> usize {
+        match &self.grapheme_starts {
+            None => title[..byte].chars().count(),
+            Some(starts) => starts.partition_point(|&s| (s as usize) < byte),
+        }
+    }
+}
+
+fn folded_len(c: char) -> usize {
+    if c.is_ascii() {
+        return 1;
+    }
+    // CJK, Hangul and the emoji planes have no case folding: skip the table lookups.
+    if matches!(c as u32, 0x2E80..=0xA4FF | 0xAC00..=0xD7FF | 0x1E944..) {
+        return c.len_utf8();
+    }
+    if let Ok(idx) = CASE_FOLD_F.binary_search_by_key(&c, |&(k, _)| k) {
+        return CASE_FOLD_F[idx].1.len();
+    }
+    match CASE_FOLD_C_S.binary_search_by_key(&c, |&(k, _)| k) {
+        Ok(idx) => CASE_FOLD_C_S[idx].1.len_utf8(),
+        Err(_) => c.len_utf8(),
+    }
+}
+
+/// Folds one grapheme at a time and stops at the first accepted match, so a hit near the start of
+/// a long title costs only its prefix (§14, TASK-2.4.2).
 fn find_exact_grapheme_range(title: &str, q_folded: &str) -> Option<Range<usize>> {
     let mut folded = String::with_capacity(title.len());
     let mut grapheme_of_byte: Vec<usize> = Vec::with_capacity(title.len());
+    let mut search_from = 0;
     for (grapheme_index, grapheme) in title.graphemes(true).enumerate() {
         for c in grapheme.chars() {
             push_folded(c, &mut folded);
         }
         grapheme_of_byte.resize(folded.len(), grapheme_index);
-    }
-
-    let mut search_from = 0;
-    loop {
-        let offset = folded[search_from..].find(q_folded)?;
-        let start = search_from + offset;
-        let end = start + q_folded.len();
-        let starts_on_grapheme =
-            start == 0 || grapheme_of_byte[start] != grapheme_of_byte[start - 1];
-        let ends_on_grapheme =
-            end == folded.len() || grapheme_of_byte[end] != grapheme_of_byte[end - 1];
-        if starts_on_grapheme && ends_on_grapheme {
-            return Some(grapheme_of_byte[start]..grapheme_of_byte[end - 1] + 1);
+        // Whole graphemes only: `folded.len()` is a grapheme boundary here.
+        while let Some(offset) = folded[search_from..].find(q_folded) {
+            let start = search_from + offset;
+            let end = start + q_folded.len();
+            let starts_on_grapheme =
+                start == 0 || grapheme_of_byte[start] != grapheme_of_byte[start - 1];
+            let ends_on_grapheme =
+                end == folded.len() || grapheme_of_byte[end] != grapheme_of_byte[end - 1];
+            if starts_on_grapheme && ends_on_grapheme {
+                return Some(grapheme_of_byte[start]..grapheme_of_byte[end - 1] + 1);
+            }
+            search_from = start + 1;
+            while !folded.is_char_boundary(search_from) {
+                search_from += 1;
+            }
         }
-        search_from = start + 1;
-        while !folded.is_char_boundary(search_from) {
-            search_from += 1;
+        // No match ends inside the folded prefix: later ones start at most |q| - 1 bytes back.
+        let mut keep = folded
+            .len()
+            .saturating_sub(q_folded.len().saturating_sub(1));
+        while !folded.is_char_boundary(keep) {
+            keep -= 1;
         }
+        search_from = search_from.max(keep);
     }
+    None
 }
 
-fn search_regexp(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
+fn search_regexp(
+    query: &str,
+    items: &[SearchItem<'_>],
+    folded: Option<&[FoldedTitle]>,
+) -> Vec<SearchHit> {
     let Ok(re) = regex::Regex::new(query) else {
         return Vec::new();
     };
     let mut hits = Vec::new();
-    for item in items {
+    for (index, item) in items.iter().enumerate() {
         if let Some(m) = re.find(item.title) {
-            let range = byte_to_grapheme_range(item.title, m.start(), m.end());
+            let range = if m.start() == m.end() {
+                0..0
+            } else if let Some(prepared) = folded.map(|f| &f[index]) {
+                match &prepared.grapheme_starts {
+                    None => {
+                        let start = item.title[..m.start()].chars().count();
+                        start..start + item.title[m.start()..m.end()].chars().count()
+                    }
+                    // The graphemes the match touches, as byte_to_grapheme_range counts them.
+                    Some(starts) => {
+                        starts.partition_point(|&s| s as usize <= m.start()) - 1
+                            ..starts.partition_point(|&s| (s as usize) < m.end())
+                    }
+                }
+            } else {
+                byte_to_grapheme_range(item.title, m.start(), m.end())
+            };
             hits.push(SearchHit {
                 id: item.id,
                 ranges: cut_highlight_range(range).into_iter().collect(),
@@ -193,6 +385,8 @@ fn byte_to_grapheme_range(title: &str, byte_start: usize, byte_end: usize) -> Ra
         }
         if g_start < byte_end {
             end_g = idx + 1;
+        } else {
+            break;
         }
     }
     start_g..end_g
@@ -216,29 +410,70 @@ fn search_fuzzy(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
                 .iter()
                 .take_while(|it| it.section == sec)
                 .count();
-        let mut section_hits: Vec<(f64, SearchHit)> = Vec::new();
-        for item in &items[start..end] {
-            let candidate = fuse::truncate_to_fuzzy_limit(item.title);
-            if let Some(res) = fuse::search(pattern.as_ref(), candidate) {
-                let ranges = res
-                    .ranges
-                    .into_iter()
-                    .filter_map(|r| cut_highlight_range(*r.start()..(*r.end() + 1)))
-                    .collect();
-                section_hits.push((
-                    res.score,
-                    SearchHit {
-                        id: item.id,
-                        ranges,
-                    },
-                ));
-            }
-        }
+        let mut section_hits = fuzzy_scores(pattern.as_ref(), &items[start..end]);
         section_hits.sort_by(|a, b| a.0.total_cmp(&b.0));
         hits.extend(section_hits.into_iter().map(|(_, h)| h));
         start = end;
     }
     hits
+}
+
+/// Items are scored independently, so a long section is split across up to four threads and the
+/// pieces joined in item order: the stable sort then sees the sequential order (§14, TASK-2.4.2).
+fn fuzzy_scores(
+    pattern: Option<&fuse::Pattern>,
+    items: &[SearchItem<'_>],
+) -> Vec<(f64, SearchHit)> {
+    const PER_THREAD_MIN: usize = 1_000;
+    let score = |chunk: &[SearchItem<'_>]| -> Vec<(f64, SearchHit)> {
+        chunk
+            .iter()
+            .filter_map(|item| {
+                let res = fuse::search(pattern, fuse::truncate_to_fuzzy_limit(item.title))?;
+                let ranges = res
+                    .ranges
+                    .into_iter()
+                    .filter_map(|r| cut_highlight_range(*r.start()..(*r.end() + 1)))
+                    .collect();
+                Some((
+                    res.score,
+                    SearchHit {
+                        id: item.id,
+                        ranges,
+                    },
+                ))
+            })
+            .collect()
+    };
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(4)
+        .min(items.len().div_ceil(PER_THREAD_MIN));
+    if threads <= 1 {
+        return score(items);
+    }
+    let chunk = items.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        // A chunk whose thread cannot start (thread limit, memory) is scored here instead, so a
+        // failed spawn never takes the search thread down (Phase-2.4 review).
+        let workers: Vec<_> = items
+            .chunks(chunk)
+            .map(|c| {
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || score(c))
+                    .map_err(|_| c)
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| match w {
+                Ok(handle) => handle
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                Err(c) => score(c),
+            })
+            .collect()
+    })
 }
 
 // Full case folding: statuses C + F of Unicode 16.0.0 CaseFolding.txt, as Foundation's
@@ -669,3 +904,70 @@ const CASE_FOLD_C_S: &[(char, char)] = &[
     ('\u{1E91C}', '\u{1E93E}'), ('\u{1E91D}', '\u{1E93F}'), ('\u{1E91E}', '\u{1E940}'), ('\u{1E91F}', '\u{1E941}'),
     ('\u{1E920}', '\u{1E942}'), ('\u{1E921}', '\u{1E943}'),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folded_len_matches_the_fold_including_its_skipped_blocks() {
+        let keys = CASE_FOLD_F
+            .iter()
+            .map(|&(k, _)| k)
+            .chain(CASE_FOLD_C_S.iter().map(|&(k, _)| k));
+        for c in keys.chain(['a', 'é', 'ß', '中', '한', '🚀', '\u{1E943}']) {
+            let mut folded = String::new();
+            push_folded(c, &mut folded);
+            assert_eq!(folded_len(c), folded.len(), "{c:?}");
+        }
+    }
+
+    fn prepared_exact(query: &str, title: &str) -> Option<Vec<Range<usize>>> {
+        let items = [SearchItem {
+            id: 1,
+            title,
+            section: Section::Unpinned,
+        }];
+        let folded = [fold_title(title)];
+        search_prepared(query, SearchMode::Exact, &items, Some(&folded))
+            .pop()
+            .map(|h| h.ranges)
+    }
+
+    #[test]
+    #[allow(clippy::single_range_in_vec_init)]
+    fn rejected_candidates_keep_the_exact_walk_linear() {
+        // Every `s` of `ß`'s fold `ss` is a rejected candidate: the walk from the title's start
+        // per candidate took ~10^8 steps on this title.
+        let title = "ß".repeat(20_000);
+        let started = std::time::Instant::now();
+        assert_eq!(prepared_exact("s", &title), None);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(prepared_exact("ss", &title), Some(vec![0..1]));
+        assert_eq!(prepared_exact("a", &"ßa".repeat(3)), Some(vec![1..2]));
+        assert_eq!(
+            prepared_exact("ßb", &format!("{}b", "ß".repeat(5))),
+            Some(vec![4..6])
+        );
+    }
+
+    #[test]
+    fn threaded_fuzzy_keeps_the_sequential_order_of_ties() {
+        let items: Vec<SearchItem<'_>> = (0..2_500)
+            .map(|id| SearchItem {
+                id,
+                title: "same title",
+                section: Section::Unpinned,
+            })
+            .collect();
+        let ids: Vec<i64> = search("same", SearchMode::Fuzzy, &items)
+            .into_iter()
+            .map(|h| h.id)
+            .collect();
+        assert_eq!(ids, (0..2_500).collect::<Vec<i64>>());
+    }
+}

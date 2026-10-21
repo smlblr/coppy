@@ -6,9 +6,51 @@ use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 use gtk4::glib;
-use linuxxy_core::search::{SearchHit, SearchItem, SearchMode, Section, search};
+use linuxxy_core::search::{
+    FoldedTitle, SearchHit, SearchItem, SearchMode, Section, fold_title, search_prepared,
+};
 use linuxxy_desktop::store_worker::Snapshot;
-use tracing::error;
+use tracing::{error, info};
+
+/// Each title's case fold, kept across snapshots by item id so a new capture refolds one title, not
+/// ten thousand (§14 search budget, TASK-2.4.2).
+#[derive(Default)]
+struct FoldCache {
+    snapshot: Option<Arc<Snapshot>>,
+    folded: Vec<FoldedTitle>,
+    index_of: std::collections::HashMap<i64, usize>,
+}
+
+impl FoldCache {
+    fn for_snapshot(&mut self, snapshot: &Arc<Snapshot>) -> &[FoldedTitle] {
+        if self.snapshot.as_ref().map(|s| s.generation) != Some(snapshot.generation) {
+            let mut old = std::mem::take(&mut self.folded);
+            let previous = self.snapshot.take();
+            self.folded =
+                snapshot
+                    .rows
+                    .iter()
+                    .map(|row| {
+                        let reused = previous.as_ref().zip(self.index_of.get(&row.id)).and_then(
+                            |(prev, &i)| {
+                                (prev.rows[i].title == row.title)
+                                    .then(|| std::mem::take(&mut old[i]))
+                            },
+                        );
+                        reused.unwrap_or_else(|| fold_title(&row.title))
+                    })
+                    .collect();
+            self.index_of = snapshot
+                .rows
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (r.id, i))
+                .collect();
+            self.snapshot = Some(snapshot.clone());
+        }
+        &self.folded
+    }
+}
 
 /// Trailing debounce duration for search field input (SCR-01; §5.6).
 pub const SEARCH_DEBOUNCE_MS: u64 = 200;
@@ -51,7 +93,9 @@ impl SearchController {
         if let Err(e) = std::thread::Builder::new()
             .name("linuxxy-search".to_string())
             .spawn(move || {
+                let mut folds = FoldCache::default();
                 while let Ok(job) = job_rx.recv_blocking() {
+                    let started = crate::timing::enabled().then(std::time::Instant::now);
                     let items: Vec<SearchItem> = job
                         .snapshot
                         .rows
@@ -67,7 +111,17 @@ impl SearchController {
                         })
                         .collect();
 
-                    let hits = search(&job.query, job.mode, &items);
+                    let folded = folds.for_snapshot(&job.snapshot);
+                    let hits = search_prepared(&job.query, job.mode, &items, Some(folded));
+                    if let Some(started) = started {
+                        info!(
+                            mode = ?job.mode,
+                            items = items.len(),
+                            hits = hits.len(),
+                            us = started.elapsed().as_micros() as u64,
+                            "timing search compute"
+                        );
+                    }
                     let _ = job.reply.send_blocking(SearchResults {
                         generation: job.generation,
                         query: job.query,
@@ -175,6 +229,16 @@ impl SearchController {
             reply: tx,
         };
         Some((job, self.job_tx.clone(), rx))
+    }
+
+    #[cfg(test)]
+    pub fn latest_applied(&self) -> u64 {
+        self.latest_applied
+    }
+
+    #[cfg(test)]
+    pub fn latest_dispatched(&self) -> u64 {
+        self.latest_dispatched
     }
 
     /// Checks whether an arriving search result should be applied.
@@ -315,5 +379,41 @@ mod tests {
             assert!(controller.take_pending().is_none());
         })
         .unwrap();
+    }
+
+    #[test]
+    fn fold_cache_refolds_only_new_or_changed_titles() {
+        let row = |id: i64, title: &str| Summary {
+            id,
+            title: title.to_string(),
+            pin: None,
+            application: None,
+            first_copied_at: 0,
+            last_copied_at: 0,
+            number_of_copies: 1,
+            kinds: Default::default(),
+        };
+        let mut cache = FoldCache::default();
+        let first = Arc::new(Snapshot {
+            generation: 1,
+            rows: vec![row(1, "Straße"), row(2, "ÉCOLE")],
+        });
+        let texts = |f: &[FoldedTitle]| f.iter().map(|t| t.text.clone()).collect::<Vec<_>>();
+        assert_eq!(texts(cache.for_snapshot(&first)), ["strasse", "école"]);
+        let ecole = cache.folded[1].text.as_ptr();
+        let second = Arc::new(Snapshot {
+            generation: 2,
+            rows: vec![row(2, "ÉCOLE"), row(3, "NEW"), row(1, "Changed")],
+        });
+        assert_eq!(
+            texts(cache.for_snapshot(&second)),
+            ["école", "new", "changed"]
+        );
+        assert_eq!(cache.index_of.get(&1), Some(&2));
+        assert_eq!(
+            cache.folded[0].text.as_ptr(),
+            ecole,
+            "the unchanged title was refolded"
+        );
     }
 }

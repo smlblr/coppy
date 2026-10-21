@@ -21,6 +21,13 @@ const INTERFACE_XML = `<node>
       <arg name="mime" type="s" direction="in"/>
       <arg name="path" type="s" direction="in"/>
     </method>
+    <method name="ClipboardMimetypes">
+      <arg name="mimetypes" type="as" direction="out"/>
+    </method>
+    <method name="ReadClipboard">
+      <arg name="mime" type="s" direction="in"/>
+      <arg name="bytes" type="ay" direction="out"/>
+    </method>
     <method name="SetPrimaryText">
       <arg name="text" type="s" direction="in"/>
     </method>
@@ -28,7 +35,9 @@ const INTERFACE_XML = `<node>
     <method name="StopFrameProbe">
       <arg name="intervals_ms" type="ad" direction="out"/>
     </method>
-    <method name="TriggerShortcut"/>
+    <method name="TriggerShortcut">
+      <arg name="t0_us" type="x" direction="out"/>
+    </method>
     <method name="ShortcutActionMode">
       <arg name="mode" type="u" direction="out"/>
     </method>
@@ -102,6 +111,25 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 }
                 global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, this._source);
             },
+            // The shell's own view of the clipboard: a headless client sees no offers (TASK-2.4.1).
+            ClipboardMimetypes: () => {
+                return global.display.get_selection().get_mimetypes(Meta.SelectionType.SELECTION_CLIPBOARD);
+            },
+            ReadClipboardAsync: ([mime], invocation) => {
+                const stream = Gio.MemoryOutputStream.new_resizable();
+                global.display.get_selection().transfer_async(
+                    Meta.SelectionType.SELECTION_CLIPBOARD, mime, -1, stream, null,
+                    (selection, res) => {
+                        try {
+                            selection.transfer_finish(res);
+                            stream.close(null);
+                            const data = stream.steal_as_bytes().get_data() ?? new Uint8Array();
+                            invocation.return_value(new GLib.Variant('(ay)', [data]));
+                        } catch (e) {
+                            invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', e.message);
+                        }
+                    });
+            },
             SetPrimaryText: text => {
                 this._primarySource = Meta.SelectionSourceMemory.new('text/plain', new GLib.Bytes(text));
                 global.display.get_selection().set_owner(Meta.SelectionType.SELECTION_PRIMARY, this._primarySource);
@@ -117,7 +145,10 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 const extension = Main.extensionManager.lookup(PRODUCT_UUID);
                 if (!extension?.stateObj)
                     throw new Error('linuxxy extension is not running');
+                // The §14 shortcut row starts here, on the shell's monotonic clock (TASK-2.4.2).
+                const t0 = GLib.get_monotonic_time();
                 extension.stateObj._onShortcut();
+                return t0;
             },
             ShortcutActionMode: () => {
                 return Main.wm._allowedKeybindings['popup-shortcut'] ?? 0;
@@ -214,7 +245,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
     /// Watch the next created window until its actor's first frame — the zero-jump evidence.
     _armPopupObserver() {
         this._stopPopupObserver();
-        this._observe = {firstFrame: null, identity: '', window: null};
+        this._observe = {firstFrame: null, firstFrameUs: 0, identity: '', window: null};
         this._observeCreatedId = global.display.connect('window-created', (_display, window) => {
             if (!this._observe || this._observe.window || window.is_override_redirect())
                 return;
@@ -226,6 +257,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 actor.disconnect(frameId);
                 if (!this._observe)
                     return;
+                this._observe.firstFrameUs = GLib.get_monotonic_time();
                 const rect = window.get_frame_rect();
                 const appId = window.get_gtk_application_id?.() ||
                     window.get_sandboxed_app_id?.() || '';
@@ -248,6 +280,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
             return 'no-window';
         const rect = this._observe.window.get_frame_rect();
         return `first_frame=${this._observe.firstFrame ?? 'none'} ` +
+            `first_frame_us=${this._observe.firstFrameUs} window_id=${this._observe.window.get_id()} ` +
             `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
             `identity=${this._observe.identity}`;
     }
@@ -271,15 +304,19 @@ export default class LinuxxyTestSourceExtension extends Extension {
         this._flush(20);
 
         device.notify_button(time, 1, Clutter.ButtonState.PRESSED);
-        for (let step = 1; step <= 8; step++) {
+        // Held and moved at a human pace: GTK asks for the move only after its drag threshold, and
+        // Mutter ignores a move request that arrives after the release (check-popup.sh flaked).
+        this._flush(100);
+        for (let step = 1; step <= 16; step++) {
             device.notify_absolute_motion(
-                time + step * 10,
-                startX + Math.round(dx * step / 8),
-                startY + Math.round(dy * step / 8)
+                time + 100 + step * 20,
+                startX + Math.round(dx * step / 16),
+                startY + Math.round(dy * step / 16)
             );
-            this._flush(20);
+            this._flush(30);
         }
-        device.notify_button(time + 100, 1, Clutter.ButtonState.RELEASED);
+        this._flush(150);
+        device.notify_button(time + 700, 1, Clutter.ButtonState.RELEASED);
         this._flush(50);
         return `start=${startX},${startY} end=${startX + dx},${startY + dy}`;
     }

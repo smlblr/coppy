@@ -40,6 +40,29 @@ export const KEY_COMBOS = Object.freeze({
 // The paste waits this long for the target's focus-in before answering "timeout" (PROJECT-PLAN §11.3).
 export const FOCUS_TIMEOUT_MS = 500;
 
+// Keys sent in the same turn as the focus change can reach the closing popup instead of the
+// target: 20 of 100 live pastes into gedit were lost that way (TASK-2.4.2, popup-performance.md).
+export const PASTE_SETTLE_MS = 40;
+
+// Keys sent while the user still holds the selecting chord's Ctrl or Alt become another shortcut
+// (Ctrl+Shift+Insert copies), so the paste waits for them to lift (C-029).
+export const MODIFIER_WAIT_MS = 1000;
+
+/// 'send' once no modifier is held, 'wait' while one is, 'timeout' after MODIFIER_WAIT_MS.
+export function modifierWait(held, waitedMs) {
+    if (!held)
+        return 'send';
+    return waitedMs >= MODIFIER_WAIT_MS ? 'timeout' : 'wait';
+}
+
+/// Checked right before the keys go out, after every wait: 'abort' under a shell modal, 'refocus'
+/// when focus left the target meanwhile (wait for it again), 'send' otherwise (Phase-2.4 review).
+export function sendGate({focused, normalMode}) {
+    if (!normalMode)
+        return 'abort';
+    return focused ? 'send' : 'refocus';
+}
+
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">

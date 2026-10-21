@@ -5,6 +5,8 @@ pub mod editor;
 pub mod footer;
 pub mod keys;
 pub mod list;
+#[cfg(test)]
+mod loop_tests;
 pub mod preview;
 pub mod row;
 pub mod search;
@@ -29,8 +31,8 @@ use linuxxy_core::order::PinTo;
 use linuxxy_core::select::{Modifiers, write_back_offer};
 use linuxxy_desktop::gnome::popup::GnomePopup;
 use linuxxy_desktop::popup::{
-    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PresentOutcome, PresentRequest,
-    SlideOutcome, Target, choose_combo,
+    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome,
+    PresentRequest, SlideOutcome, Target, choose_combo,
 };
 use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
@@ -103,6 +105,9 @@ impl BackendInvoker {
     }
 }
 
+/// A row's `height_request` (DESIGN-LAYOUT → Row), the estimate before any row is measured.
+const ROW_MIN_HEIGHT: i32 = 24;
+
 /// Shared state of the popup window.
 struct PopupState {
     window: adw::ApplicationWindow,
@@ -151,6 +156,8 @@ struct PopupState {
     keyboard_navigating: Rc<Cell<bool>>,
     notification_sink: Option<NotificationSink>,
     gsettings: gio::Settings,
+    /// Set once the bridge answered `Degraded`: placement modes act as `center` (§15 item 21).
+    placement_degraded: bool,
 }
 
 #[derive(Clone)]
@@ -390,11 +397,7 @@ impl PopupController {
         let c_fhover = ctrl_cell.clone();
         let on_footer_hover = Rc::new(move |idx: usize| {
             if let Some(ref c) = *c_fhover.borrow() {
-                if !c.0.borrow().keyboard_navigating.get() {
-                    c.close_preview(false);
-                    c.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
-                    c.apply_selection_target(SelectionTarget::Footer(idx));
-                }
+                c.on_footer_hover(idx);
             }
         });
         footer.setup_events(on_footer_click, on_footer_hover);
@@ -560,6 +563,7 @@ impl PopupController {
             keyboard_navigating,
             notification_sink: None,
             gsettings: gsettings.clone(),
+            placement_degraded: false,
         }));
 
         let controller = Self(state);
@@ -595,26 +599,46 @@ impl PopupController {
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
 
         let c_key = controller.clone();
+        // The `modifiers` signal carries the state before the key on Wayland, so Shift is followed
+        // through its own key events (MC-20, 2026-10-20).
         key_controller.connect_key_pressed(move |_, keyval, _keycode, state| {
+            if matches!(keyval, gdk::Key::Shift_L | gdk::Key::Shift_R) {
+                c_key.0.borrow_mut().footer.update_shift_state(true);
+            }
             c_key.handle_key_pressed(keyval, state)
         });
 
         let c_rel = controller.clone();
         key_controller.connect_key_released(move |_, keyval, _keycode, _state| {
+            if matches!(keyval, gdk::Key::Shift_L | gdk::Key::Shift_R) {
+                c_rel.0.borrow_mut().footer.update_shift_state(false);
+            }
             c_rel.handle_key_released(keyval);
         });
 
         let c_mod = controller.clone();
         key_controller.connect_modifiers(move |_, state| {
-            let shift = state.contains(gdk::ModifierType::SHIFT_MASK);
             let mut s = c_mod.0.borrow_mut();
-            s.footer.update_shift_state(shift);
             s.cycle_machine
                 .settle_opening(state.contains(gdk::ModifierType::ALT_MASK));
             glib::Propagation::Proceed
         });
 
         window.add_controller(key_controller);
+
+        // Keyboard navigation mutes hover so a row scrolled under a still pointer cannot take the
+        // selection; a real pointer move in window coordinates lifts it (SCR-01 → Keyboard).
+        let pointer_motion = gtk4::EventControllerMotion::new();
+        pointer_motion.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let last_pointer = Rc::new(Cell::new((f64::NAN, f64::NAN)));
+        let c_motion = controller.clone();
+        pointer_motion.connect_motion(move |_, x, y| {
+            let (lx, ly) = last_pointer.replace((x, y));
+            if (x - lx).abs() > 1.0 || (y - ly).abs() > 1.0 {
+                c_motion.0.borrow().keyboard_navigating.set(false);
+            }
+        });
+        window.add_controller(pointer_motion);
 
         // Connect search text changed
         let c_search = controller.clone();
@@ -978,18 +1002,56 @@ impl PopupController {
 
     pub fn update_window_height(&self) {
         let s = self.0.borrow();
-        let total_items = s.pins_store.n_items() + s.history_store.n_items();
+        // The window takes its minimum height: the measured fixed parts plus a history viewport
+        // that follows its rows between the three-row floor and `window-size.1` (§5.9, C-026).
+        s.history_scrolled.set_min_content_height(0);
+        s.history_scrolled.set_max_content_height(-1);
+        let (fixed, ..) = s.list_column_box.measure(gtk4::Orientation::Vertical, -1);
+        let (_, rows_natural, ..) = s.history_list_view.measure(gtk4::Orientation::Vertical, -1);
+        let rows = s.history_store.n_items() as i32;
+        let row_height = if rows > 0 && rows_natural > 0 {
+            (rows_natural / rows).max(ROW_MIN_HEIGHT)
+        } else {
+            ROW_MIN_HEIGHT
+        };
+        let floor = 3 * row_height;
+        let room = (s.current_settings.window_size.1 - fixed).max(floor);
+        let viewport = rows_natural.clamp(floor, room);
+        s.history_scrolled.set_min_content_height(viewport);
+        s.history_scrolled.set_max_content_height(viewport);
 
-        // Minimum 150 floor while preview is open (§5.9), or minimum 420 floor while a dialog is open (TASK-2.3.5)
-        let min_floor = if s.dialog_open { 420 } else { 150 };
-        let base_h = 50 + 24 * (total_items as i32).min(30) + 120;
-        let clamped_h = base_h.clamp(min_floor, s.current_settings.window_size.1.max(min_floor));
         let width = if s.preview_open.get() {
             s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
         } else {
             s.current_settings.window_size.0
         };
-        s.window.set_default_size(width, clamped_h);
+        // An editor dialog needs room of its own (TASK-2.3.5).
+        let height = if s.dialog_open { 420 } else { 1 };
+        s.window.set_default_size(width, height);
+    }
+
+    /// Pointer motion over footer row `idx`; a disabled row takes no selection (TASK-2.3.3-R4).
+    pub fn on_footer_hover(&self, idx: usize) {
+        {
+            let s = self.0.borrow();
+            tracing::debug!(
+                idx,
+                selectable = s.footer.is_selectable(idx),
+                preview_open = s.preview_open.get(),
+                width = s.window.width(),
+                focus = ?gtk4::prelude::RootExt::focus(&s.window).map(|w| w.type_().name()),
+                "footer hover"
+            );
+            if s.keyboard_navigating.get() || !s.footer.is_selectable(idx) {
+                return;
+            }
+        }
+        // Each footer motion lands here; a second close would slide the frame back again.
+        if self.0.borrow().preview_open.get() {
+            self.close_preview(false);
+        }
+        self.0.borrow_mut().selected_target = SelectionTarget::Footer(idx);
+        self.apply_selection_target(SelectionTarget::Footer(idx));
     }
 
     pub fn focus_search_entry(&self) {
@@ -1163,6 +1225,13 @@ impl PopupController {
     pub fn open_preview(&self) {
         let (backend, current_width) = {
             let s = self.0.borrow();
+            // An auto-open timer can fire while a hand-opened pane is still sliding in: a second
+            // slide would widen the window again (TASK-2.3.4-R3).
+            s.preview.cancel_auto_open();
+            if s.preview_open.replace(true) {
+                return;
+            }
+            tracing::debug!(width = s.window.width(), "preview opening");
             (s.backend.clone(), s.current_settings.window_size.0)
         };
 
@@ -1254,8 +1323,21 @@ impl PopupController {
 
         let this = self.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
+            // GTK cannot shrink the window below the pane while it still slides out, and keeps the
+            // wider size afterwards (TASK-2.3.4-R3).
+            let slide_ms = this.0.borrow().preview.revealer().transition_duration();
+            glib::timeout_future(Duration::from_millis(u64::from(slide_ms) + 50)).await;
+            if this.0.borrow().preview_open.get() {
+                tracing::debug!("preview reopened before its close finished");
+                return;
+            }
             if let Some(ref b) = backend {
-                let _ = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+                let outcome = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+                tracing::debug!(
+                    ?outcome,
+                    width = this.0.borrow().window.width(),
+                    "preview closed"
+                );
             }
             this.0
                 .borrow()
@@ -1268,7 +1350,7 @@ impl PopupController {
     pub fn close_preview_now(&self) {
         let s = self.0.borrow();
         s.preview_open.set(false);
-        s.preview.reveal(false);
+        s.preview.collapse_now();
         s.preview_divider.set_visible(false);
         s.preview_toggle.remove_css_class("active");
         s.preview.cancel_auto_open();
@@ -1291,6 +1373,8 @@ impl PopupController {
             return glib::Propagation::Proceed;
         }
 
+        // A key the popup receives is the user acting: an Alt pressed now is not the opening's.
+        self.0.borrow_mut().cycle_machine.on_key_pressed();
         let action = classify_key(keyval, modifiers, &config, false);
         match action {
             KeyAction::Proceed => glib::Propagation::Proceed,
@@ -1442,11 +1526,7 @@ impl PopupController {
                 }
             }
             SelectionTarget::Footer(idx) => {
-                if idx + 1 < 4 {
-                    SelectionTarget::Footer(idx + 1)
-                } else {
-                    SelectionTarget::Footer(3)
-                }
+                SelectionTarget::Footer(s.footer.next_selectable(idx, true).unwrap_or(idx))
             }
         };
 
@@ -1495,8 +1575,8 @@ impl PopupController {
                 }
             }
             SelectionTarget::Footer(idx) => {
-                if idx > 0 {
-                    SelectionTarget::Footer(idx - 1)
+                if let Some(prev) = s.footer.next_selectable(idx, false) {
+                    SelectionTarget::Footer(prev)
                 } else if pin_to == PinTo::Bottom && pin_count > 0 {
                     SelectionTarget::Pin(pin_count - 1)
                 } else if hist_count > 0 {
@@ -1673,6 +1753,7 @@ impl PopupController {
             s.search_controller.take_pending()
         };
         if let Some((job, job_tx, rx)) = pending {
+            info!("pending search flushed before selection");
             if job_tx.send(job).await.is_ok() {
                 if let Ok(res) = rx.recv().await {
                     self.apply_search_results(res);
@@ -1682,6 +1763,7 @@ impl PopupController {
     }
 
     pub async fn execute_selection(&self, modifiers: Modifiers) {
+        let started = crate::timing::enabled().then(std::time::Instant::now);
         // 1. Flush pending search (D19)
         self.flush_search_if_pending().await;
 
@@ -1740,14 +1822,25 @@ impl PopupController {
 
         match decision {
             SelectionDecision::Item { id, action } => {
+                info!(?target, id, ?action, "selection decided");
                 let Some(reader) = reader else {
+                    warn!(id, "selection dropped: no store reader");
                     return;
                 };
                 let Ok(Some(item)) = reader.load_item(id, false).await else {
+                    warn!(id, "selection dropped: item not loaded");
                     return;
                 };
                 let offer = write_back_offer(&item, action.plain);
-                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()));
+                let types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
+                info!(id, ?types, "write-back offered");
+                let hashes = item
+                    .contents
+                    .iter()
+                    .map(|c| (c.mime_type.clone(), c.hash))
+                    .collect();
+                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()))
+                    .with_hashes(hashes);
 
                 // Set clipboard while popup still has focus (§2.2 F)
                 let display = gdk::Display::default();
@@ -1773,6 +1866,19 @@ impl PopupController {
                         None
                     };
 
+                    info!(
+                        ?outcome,
+                        ?combo,
+                        token = target_info.token.0,
+                        "paste delivery"
+                    );
+                    if let (Some(started), Some(result)) = (started, outcome) {
+                        info!(
+                            result = ?result,
+                            us = started.elapsed().as_micros() as u64,
+                            "timing paste"
+                        );
+                    }
                     let delivery = decide_paste_delivery(outcome, target_info.token.0 != 0);
                     if delivery == PasteDelivery::NotifyFailed {
                         self.trigger_paste_failed_notification();
@@ -1782,6 +1888,7 @@ impl PopupController {
                 self.search_entry().set_text("");
             }
             SelectionDecision::CopyQuery { query } => {
+                info!(?target, "selection decided: copy query");
                 let provider = LinuxxyContentProvider::for_query(&query);
                 let display = gdk::Display::default();
                 if let Some(disp) = display {
@@ -1791,7 +1898,7 @@ impl PopupController {
                 self.hide();
                 self.search_entry().set_text("");
             }
-            SelectionDecision::None => {}
+            SelectionDecision::None => info!(?target, "selection decided: nothing"),
         }
     }
 
@@ -1931,12 +2038,30 @@ impl PopupController {
         window.present();
 
         if let Some(ref b) = backend {
-            let req = self.0.borrow().current_settings.present_request.clone();
+            let (mut req, degraded) = {
+                let s = self.0.borrow();
+                (
+                    s.current_settings.present_request.clone(),
+                    s.placement_degraded,
+                )
+            };
+            let acts_as_center = matches!(
+                req.position,
+                PopupPosition::Cursor | PopupPosition::Window | PopupPosition::LastPosition
+            );
+            if degraded && acts_as_center {
+                req.position = PopupPosition::Center;
+            }
             let outcome = (b.present)(&req).await;
             match outcome {
                 PresentOutcome::Placed => {}
                 PresentOutcome::Degraded => {
-                    info!("popup placement degraded; Mutter placed window");
+                    info!(position = ?req.position, "popup placement degraded; falling back to center");
+                    if acts_as_center && req.position != PopupPosition::Center {
+                        self.0.borrow_mut().placement_degraded = true;
+                        req.position = PopupPosition::Center;
+                        let _ = (b.present)(&req).await;
+                    }
                 }
                 PresentOutcome::NoWindow => {
                     warn!("popup placement failed: no window found");
@@ -1970,9 +2095,10 @@ impl PopupController {
     pub fn hide(&self) {
         self.close_preview_now();
         {
-            let s = self.0.borrow();
+            let mut s = self.0.borrow_mut();
             s.preview.cancel_auto_open();
             s.preview.auto_open.borrow_mut().on_popup_hidden();
+            s.footer.update_shift_state(false);
         }
         let win = self.window();
         win.set_visible(false);
