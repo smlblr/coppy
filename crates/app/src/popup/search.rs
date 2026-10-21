@@ -10,7 +10,7 @@ use linuxxy_core::search::{
     FoldedTitle, SearchHit, SearchItem, SearchMode, Section, fold_title, search_prepared,
 };
 use linuxxy_desktop::store_worker::Snapshot;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 /// Each title's case fold, kept across snapshots by item id so a new capture refolds one title, not
 /// ten thousand (§14 search budget, TASK-2.4.2).
@@ -112,7 +112,15 @@ impl SearchController {
                         .collect();
 
                     let folded = folds.for_snapshot(&job.snapshot);
-                    let hits = search_prepared(&job.query, job.mode, &items, Some(folded));
+                    // A panicking search (a thread that cannot start, a bug) answers no hits for
+                    // this query instead of ending the thread every later search needs.
+                    let hits = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        search_prepared(&job.query, job.mode, &items, Some(folded))
+                    }))
+                    .unwrap_or_else(|_| {
+                        warn!(mode = ?job.mode, "search panicked; answered no hits");
+                        Vec::new()
+                    });
                     if let Some(started) = started {
                         info!(
                             mode = ?job.mode,

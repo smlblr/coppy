@@ -370,10 +370,8 @@ fn search_regexp(
     hits
 }
 
+/// The graphemes a non-empty byte match touches (the caller handles an empty match).
 fn byte_to_grapheme_range(title: &str, byte_start: usize, byte_end: usize) -> Range<usize> {
-    if byte_start == byte_end {
-        return 0..0;
-    }
     let mut start_g = 0;
     let mut end_g = 0;
     let mut found_start = false;
@@ -418,14 +416,11 @@ fn search_fuzzy(query: &str, items: &[SearchItem<'_>]) -> Vec<SearchHit> {
     hits
 }
 
-/// Items are scored independently, so a long section is split across up to four threads and the
-/// pieces joined in item order: the stable sort then sees the sequential order (§14, TASK-2.4.2).
 fn fuzzy_scores(
     pattern: Option<&fuse::Pattern>,
     items: &[SearchItem<'_>],
 ) -> Vec<(f64, SearchHit)> {
-    const PER_THREAD_MIN: usize = 1_000;
-    let score = |chunk: &[SearchItem<'_>]| -> Vec<(f64, SearchHit)> {
+    score_in_parallel(items, &|chunk| {
         chunk
             .iter()
             .filter_map(|item| {
@@ -444,7 +439,19 @@ fn fuzzy_scores(
                 ))
             })
             .collect()
-    };
+    })
+}
+
+type Scored = Vec<(f64, SearchHit)>;
+
+/// Items are scored independently, so a long section is split across up to four threads and the
+/// pieces joined in item order: the stable sort then sees the sequential order (§14, TASK-2.4.2).
+/// A panicking chunk re-raises its panic here, where the app's search thread catches it.
+fn score_in_parallel(
+    items: &[SearchItem<'_>],
+    score: &(dyn Fn(&[SearchItem<'_>]) -> Scored + Sync),
+) -> Scored {
+    const PER_THREAD_MIN: usize = 1_000;
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
         .min(4)
@@ -454,23 +461,15 @@ fn fuzzy_scores(
     }
     let chunk = items.len().div_ceil(threads);
     std::thread::scope(|scope| {
-        // A chunk whose thread cannot start (thread limit, memory) is scored here instead, so a
-        // failed spawn never takes the search thread down (Phase-2.4 review).
         let workers: Vec<_> = items
             .chunks(chunk)
-            .map(|c| {
-                std::thread::Builder::new()
-                    .spawn_scoped(scope, move || score(c))
-                    .map_err(|_| c)
-            })
+            .map(|c| scope.spawn(move || score(c)))
             .collect();
         workers
             .into_iter()
-            .flat_map(|w| match w {
-                Ok(handle) => handle
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
-                Err(c) => score(c),
+            .flat_map(|w| {
+                w.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
             })
             .collect()
     })
@@ -942,17 +941,32 @@ mod tests {
         let title = "ß".repeat(20_000);
         let started = std::time::Instant::now();
         assert_eq!(prepared_exact("s", &title), None);
-        assert!(
-            started.elapsed() < std::time::Duration::from_secs(2),
-            "{:?}",
-            started.elapsed()
-        );
+        let elapsed = started.elapsed();
+        assert!(elapsed.as_secs() < 2, "{elapsed:?}");
         assert_eq!(prepared_exact("ss", &title), Some(vec![0..1]));
         assert_eq!(prepared_exact("a", &"ßa".repeat(3)), Some(vec![1..2]));
         assert_eq!(
             prepared_exact("ßb", &format!("{}b", "ß".repeat(5))),
             Some(vec![4..6])
         );
+    }
+
+    #[test]
+    fn a_panicking_scoring_thread_panics_the_caller() {
+        let items: Vec<SearchItem<'_>> = (0..2_500)
+            .map(|id| SearchItem {
+                id,
+                title: "t",
+                section: Section::Unpinned,
+            })
+            .collect();
+        let outcome = std::panic::catch_unwind(|| {
+            score_in_parallel(&items, &|chunk| -> Scored {
+                assert!(chunk.first().is_none_or(|i| i.id != 0), "first chunk fails");
+                Vec::new()
+            })
+        });
+        assert!(outcome.is_err());
     }
 
     #[test]
