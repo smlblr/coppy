@@ -143,6 +143,17 @@ pub enum EditOutcome {
     Refused(Reason),
 }
 
+/// The names one stored kind goes by: the RTF names are aliases of each other (§4.3), so a
+/// write-back offering both comes back under the first and still matches an item stored under
+/// the other (M2 milestone test review).
+fn kind_names(mime_type: &str) -> Vec<&str> {
+    if crate::content::RTF_NAMES.contains(&mime_type) {
+        crate::content::RTF_NAMES.to_vec()
+    } else {
+        vec![mime_type]
+    }
+}
+
 /// Maccy's history operations over an open store.
 pub struct History {
     store: Store,
@@ -492,7 +503,14 @@ impl History {
         let Some((mime_type, hash)) = wanted.first() else {
             return Ok(None);
         };
-        let candidates = items::items_with_content(self.store.connection(), mime_type, hash)?;
+        let mut candidates = Vec::new();
+        for name in kind_names(mime_type) {
+            candidates.extend(items::items_with_content(
+                self.store.connection(),
+                name,
+                hash,
+            )?);
+        }
         if candidates.is_empty() {
             return Ok(None);
         }
@@ -508,10 +526,10 @@ impl History {
                 continue;
             };
             let superset = wanted.iter().all(|(mime_type, hash)| {
-                candidate
-                    .contents
-                    .iter()
-                    .any(|content| content.mime_type == *mime_type && content.hash == *hash)
+                candidate.contents.iter().any(|content| {
+                    kind_names(mime_type).contains(&content.mime_type.as_str())
+                        && content.hash == *hash
+                })
             });
             if superset {
                 return Ok(Some(candidate.clone()));

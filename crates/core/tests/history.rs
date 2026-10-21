@@ -668,3 +668,76 @@ fn a_content_stays_readable_by_hash_after_its_item_merges_into_a_new_id() {
         );
     }
 }
+
+/// What a selection offers comes back through §4.3's normalisation as a recapture: it must merge
+/// into the item it came from, whichever RTF name that item stored (§5.2, §5.7; M2 test review 1).
+#[test]
+fn a_write_back_recapture_merges_into_its_item_for_every_kind() {
+    use linuxxy_core::content::{Group, choose_types};
+    use linuxxy_core::select::{OfferSource, write_back_offer};
+    let plain = |t: &[u8]| content("text/plain;charset=utf-8", t);
+    let cases: Vec<(&str, Vec<Content>)> = vec![
+        ("plain text", vec![plain(b"rich")]),
+        (
+            "html",
+            vec![plain(b"rich"), content("text/html", b"<b>rich</b>")],
+        ),
+        (
+            "text/rtf",
+            vec![plain(b"rich"), content("text/rtf", b"{\\rtf1 rich}")],
+        ),
+        (
+            "application/rtf",
+            vec![plain(b"rich"), content("application/rtf", b"{\\rtf1 rich}")],
+        ),
+        (
+            "image",
+            vec![content("image/png", b"\x89PNG\r\n\x1a\n-not-decoded-here")],
+        ),
+        (
+            "files",
+            vec![
+                plain(b"/tmp/a.txt"),
+                content("text/uri-list", b"file:///tmp/a.txt\r\n"),
+            ],
+        ),
+    ];
+    for (case, kind) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let mut history = open(dir.path(), 100);
+        let mut original = text_item("rich", 1_000);
+        original.contents = kind;
+        history.add(original).unwrap();
+        let stored = history.store().load_items(true).unwrap().remove(0);
+
+        let offer = write_back_offer(&stored, false);
+        let offered: Vec<String> = offer.iter().map(|e| e.mime_type.clone()).collect();
+        let contents = choose_types(&offered, &[Group::Text, Group::Images, Group::Files])
+            .into_iter()
+            .map(|chosen| {
+                let entry = offer
+                    .iter()
+                    .find(|e| e.mime_type == chosen.read_as)
+                    .unwrap();
+                let bytes = match &entry.source {
+                    OfferSource::Stored { mime_type } => stored
+                        .contents
+                        .iter()
+                        .find(|c| &c.mime_type == mime_type)
+                        .and_then(|c| c.value.clone())
+                        .unwrap(),
+                    OfferSource::Derived(bytes) => bytes.clone(),
+                    other => panic!("unexpected source {other:?}"),
+                };
+                content(&chosen.stored_as, &bytes)
+            })
+            .collect();
+        let mut recapture = text_item("rich", 2_000);
+        recapture.contents = contents;
+        history.add(recapture).unwrap();
+
+        let items = history.store().load_items(false).unwrap();
+        assert_eq!(items.len(), 1, "{case}: the recapture added a row");
+        assert_eq!(items[0].number_of_copies, 2, "{case}");
+    }
+}
