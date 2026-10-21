@@ -3,6 +3,7 @@
 pub mod clear;
 pub mod editor;
 pub mod footer;
+pub mod header;
 pub mod keys;
 pub mod list;
 #[cfg(test)]
@@ -53,6 +54,8 @@ use self::settings::PopupSettings;
 
 pub const POPUP_TITLE: &str = "linuxxy-popup";
 pub const MIN_POPUP_WIDTH: i32 = 200;
+/// libadwaita's dialogs lay out at 360 px; a narrower popup widens while one is open (C-034).
+pub const DIALOG_MIN_WIDTH: i32 = 360;
 #[allow(dead_code)]
 pub const DEFAULT_POPUP_WIDTH: i32 = 450;
 #[allow(dead_code)]
@@ -177,6 +180,8 @@ impl PopupController {
             .build();
 
         window.set_accessible_role(gtk4::AccessibleRole::Dialog);
+        // AdwApplicationWindow's own minimum is 360×200; the popup's floor is 200 px (SCR-01).
+        window.set_size_request(MIN_POPUP_WIDTH, 200);
 
         let list_column_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
@@ -222,6 +227,7 @@ impl PopupController {
             .tooltip_text(gettext("Toggle preview"))
             .build();
         header_box.append(&preview_toggle);
+        header_box.set_layout_manager(Some(header::HeaderLayout::default()));
 
         list_column_box.append(&header_box);
 
@@ -330,7 +336,15 @@ impl PopupController {
             Some(pins_factory),
         );
         pins_list_view.set_focusable(false);
-        pins_box.append(&pins_list_view);
+        // Pins are whole at their natural height; only a screen too short for them scrolls them,
+        // so the footer stays reachable (C-034, amending C-026).
+        let pins_scrolled = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Never)
+            .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .propagate_natural_height(true)
+            .child(&pins_list_view)
+            .build();
+        pins_box.append(&pins_scrolled);
 
         let pins_divider = gtk4::Separator::builder()
             .orientation(gtk4::Orientation::Horizontal)
@@ -357,6 +371,7 @@ impl PopupController {
         let history_scrolled = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .propagate_natural_height(true)
             .vexpand(true)
             .child(&history_list_view)
             .build();
@@ -1002,11 +1017,12 @@ impl PopupController {
 
     pub fn update_window_height(&self) {
         let s = self.0.borrow();
-        // The window takes its minimum height: the measured fixed parts plus a history viewport
-        // that follows its rows between the three-row floor and `window-size.1` (§5.9, C-026).
+        // The window asks for its natural height: the fixed parts with every pin, plus a history
+        // viewport that follows its rows between the three-row floor and `window-size.1` (§5.9,
+        // C-026). Its minimum keeps only the floor, so a short screen shrinks pins first (C-034).
         s.history_scrolled.set_min_content_height(0);
-        s.history_scrolled.set_max_content_height(-1);
-        let (fixed, ..) = s.list_column_box.measure(gtk4::Orientation::Vertical, -1);
+        s.history_scrolled.set_max_content_height(0);
+        let (_, fixed, ..) = s.list_column_box.measure(gtk4::Orientation::Vertical, -1);
         let (_, rows_natural, ..) = s.history_list_view.measure(gtk4::Orientation::Vertical, -1);
         let rows = s.history_store.n_items() as i32;
         let row_height = if rows > 0 && rows_natural > 0 {
@@ -1017,16 +1033,27 @@ impl PopupController {
         let floor = 3 * row_height;
         let room = (s.current_settings.window_size.1 - fixed).max(floor);
         let viewport = rows_natural.clamp(floor, room);
-        s.history_scrolled.set_min_content_height(viewport);
         s.history_scrolled.set_max_content_height(viewport);
+        s.history_scrolled.set_min_content_height(floor);
 
         let width = if s.preview_open.get() {
             s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
         } else {
             s.current_settings.window_size.0
         };
+        let width = if s.dialog_open {
+            width.max(DIALOG_MIN_WIDTH)
+        } else {
+            width
+        };
         // An editor dialog needs room of its own (TASK-2.3.5).
-        let height = if s.dialog_open { 420 } else { 1 };
+        let height = if s.dialog_open {
+            420
+        } else {
+            s.window
+                .child()
+                .map_or(1, |child| child.measure(gtk4::Orientation::Vertical, -1).1)
+        };
         s.window.set_default_size(width, height);
     }
 
@@ -1176,6 +1203,10 @@ impl PopupController {
         }
 
         self.0.borrow_mut().dialog_open = true;
+        window.set_default_size(
+            window.default_width().max(DIALOG_MIN_WIDTH),
+            window.default_height(),
+        );
 
         let (alert, check) = clear::build_clear_alert();
         let this = self.clone();
@@ -1184,6 +1215,7 @@ impl PopupController {
 
         alert.choose(Some(&window), gio::Cancellable::NONE, move |response| {
             this.0.borrow_mut().dialog_open = false;
+            this.update_window_height();
             let decision = clear::handle_dialog_response(response.as_str(), check.is_active());
             match decision {
                 clear::ClearOutcomeDecision::Execute {

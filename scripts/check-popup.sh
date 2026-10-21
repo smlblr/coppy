@@ -89,6 +89,12 @@ IFS=, read -r px py pw ph <<<"$rect"
 # cursor placement (§5.9, placement.js): top-left 16 px past the pointer (C-028), kept inside the work area.
 IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
 ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
+# The window can be read in the instant between its mapping and the shell's placement: re-read.
+for _ in $(seq 1 50); do
+    (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) && break
+    sleep 0.05
+    IFS=, read -r px py pw ph <<<"$(popup_rect)"
+done
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
 for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
 [[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"

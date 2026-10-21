@@ -17,9 +17,103 @@ pub enum FooterItemId {
 }
 
 /// Narrow rule calculation: drops key hint before the label truncates (SCR-01, DESIGN-LAYOUT).
-#[allow(dead_code)]
 pub fn should_show_hint(available_width: i32, label_width: i32, hint_width: i32, gap: i32) -> bool {
     available_width >= label_width + gap + hint_width
+}
+
+/// `spacing.xl` between a row's label and its key hint (DESIGN-LAYOUT → Row).
+const HINT_GAP: i32 = 12;
+
+mod row_layout {
+    use super::{HINT_GAP, should_show_hint};
+    use gtk4::prelude::*;
+    use gtk4::subclass::prelude::*;
+    use gtk4::{glib, gsk};
+
+    /// A footer row's label never truncates: its width is the row's minimum, and the key hint
+    /// is laid out only while both fit (SCR-01 edge cases, DESIGN-LAYOUT → Narrow and long).
+    #[derive(Default)]
+    pub struct FooterRowLayout;
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for FooterRowLayout {
+        const NAME: &'static str = "LinuxxyFooterRowLayout";
+        type Type = super::FooterRowLayout;
+        type ParentType = gtk4::LayoutManager;
+    }
+
+    impl ObjectImpl for FooterRowLayout {}
+
+    fn parts(widget: &gtk4::Widget) -> Option<(gtk4::Widget, gtk4::Widget)> {
+        let label = widget.first_child()?;
+        let hint = label.next_sibling()?;
+        Some((label, hint))
+    }
+
+    impl LayoutManagerImpl for FooterRowLayout {
+        fn measure(
+            &self,
+            widget: &gtk4::Widget,
+            orientation: gtk4::Orientation,
+            for_size: i32,
+        ) -> (i32, i32, i32, i32) {
+            let Some((label, hint)) = parts(widget) else {
+                return (0, 0, -1, -1);
+            };
+            let (_, label_nat, ..) = label.measure(orientation, -1);
+            let (hint_min, hint_nat, ..) = if hint.is_visible() {
+                hint.measure(orientation, -1)
+            } else {
+                (0, 0, -1, -1)
+            };
+            if orientation == gtk4::Orientation::Horizontal {
+                let natural = if hint_nat > 0 {
+                    label_nat + HINT_GAP + hint_nat
+                } else {
+                    label_nat
+                };
+                (label_nat, natural, -1, -1)
+            } else {
+                let (label_min, ..) = label.measure(orientation, for_size);
+                (label_min.max(hint_min), label_nat.max(hint_nat), -1, -1)
+            }
+        }
+
+        fn allocate(&self, widget: &gtk4::Widget, width: i32, height: i32, _baseline: i32) {
+            let Some((label, hint)) = parts(widget) else {
+                return;
+            };
+            let (_, label_nat, ..) = label.measure(gtk4::Orientation::Horizontal, -1);
+            let (_, hint_nat, ..) = hint.measure(gtk4::Orientation::Horizontal, -1);
+            let show = hint.is_visible()
+                && hint_nat > 0
+                && should_show_hint(width, label_nat, hint_nat, HINT_GAP);
+            hint.set_child_visible(show);
+            if show {
+                label.allocate(width - HINT_GAP - hint_nat, height, -1, None);
+                let at = gtk4::graphene::Point::new((width - hint_nat) as f32, 0.0);
+                hint.allocate(
+                    hint_nat,
+                    height,
+                    -1,
+                    Some(gsk::Transform::new().translate(&at)),
+                );
+            } else {
+                label.allocate(width, height, -1, None);
+            }
+        }
+    }
+}
+
+gtk4::glib::wrapper! {
+    pub struct FooterRowLayout(ObjectSubclass<row_layout::FooterRowLayout>)
+        @extends gtk4::LayoutManager;
+}
+
+impl Default for FooterRowLayout {
+    fn default() -> Self {
+        gtk4::glib::Object::new()
+    }
 }
 
 /// The modifier text and the key text of an accelerator, the modifiers in SCR-01's order
@@ -85,6 +179,7 @@ impl FooterItemWidget {
 
         container.append(&label);
         container.append(&hint_box);
+        container.set_layout_manager(Some(FooterRowLayout::default()));
 
         let mut item = Self {
             container,
