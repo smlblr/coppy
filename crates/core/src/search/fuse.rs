@@ -119,13 +119,17 @@ fn search_inner(pattern: &Pattern, a_string: &str) -> FuseResult {
 
 #[allow(clippy::single_range_in_vec_init)]
 fn search_windowed(pattern: &Pattern, a_string: &str, window: usize) -> FuseResult {
-    let text = swift_lowercased(a_string);
-    let mut graphemes: Vec<(usize, &str)> = text.grapheme_indices(true).take(window + 1).collect();
+    let text = if a_string.is_ascii() {
+        a_string.to_ascii_lowercase()
+    } else {
+        swift_lowercased(a_string)
+    };
+    let mut graphemes = graphemes_of(&text, window + 1);
     if graphemes.len() > window {
         // A verbatim occurrence near or past the window's end marks the mask out there: take all.
         let cutoff = graphemes[window - pattern.len.min(64) - 2].0;
         if pattern.len > 64 || text[cutoff..].contains(pattern.text.as_str()) {
-            graphemes = text.grapheme_indices(true).collect();
+            graphemes = graphemes_of(&text, usize::MAX);
         }
     }
     let text_length = graphemes.len();
@@ -241,6 +245,18 @@ fn search_windowed(pattern: &Pattern, a_string: &str, window: usize) -> FuseResu
     }
 }
 
+/// Without `\r` (CR LF is one grapheme) every ASCII byte is a grapheme of its own (UAX #29), so
+/// the common title skips segmentation (§14, TASK-2.4.2).
+fn graphemes_of(text: &str, take: usize) -> Vec<(usize, &str)> {
+    if text.is_ascii() && !text.as_bytes().contains(&b'\r') {
+        (0..text.len().min(take))
+            .map(|i| (i, &text[i..=i]))
+            .collect()
+    } else {
+        text.grapheme_indices(true).take(take).collect()
+    }
+}
+
 fn calculate_score(pattern_length: usize, e: usize, x: usize, loc: usize, distance: usize) -> f64 {
     let accuracy = (e as f64) / (pattern_length as f64);
     let proximity = x.abs_diff(loc);
@@ -282,6 +298,21 @@ fn find_ranges(mask: &[u8]) -> Vec<RangeInclusive<usize>> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ascii_graphemes_are_what_segmentation_returns() {
+        for text in [
+            "plain ascii",
+            "a\r\nb",
+            "\r",
+            "tab\tand\x07bell",
+            "",
+            "\n\n",
+        ] {
+            let segmented: Vec<(usize, &str)> = text.grapheme_indices(true).collect();
+            assert_eq!(graphemes_of(text, usize::MAX), segmented, "{text:?}");
+        }
+    }
 
     #[test]
     fn the_window_changes_no_score_and_no_range() {

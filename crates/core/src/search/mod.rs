@@ -172,19 +172,21 @@ fn search_exact(
         push_folded(c, &mut q_folded);
     }
     let q_ascii = query.is_ascii().then_some(query.as_bytes());
+    let finder = memchr::memmem::Finder::new(q_folded.as_bytes());
     let mut hits = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        let range = match q_ascii {
-            Some(qb) if item.title.is_ascii() && !item.title.as_bytes().contains(&b'\r') => item
-                .title
-                .as_bytes()
-                .windows(qb.len())
-                .position(|w| w.eq_ignore_ascii_case(qb))
-                .map(|start| start..start + qb.len()),
-            _ => match folded {
-                Some(f) => find_in_folded(item.title, &f[index], &q_folded),
-                None => find_exact_grapheme_range(item.title, &q_folded),
-            },
+        let range = match (folded, q_ascii) {
+            (Some(f), _) => find_in_folded(item.title, &f[index], &finder),
+            (None, Some(qb))
+                if item.title.is_ascii() && !item.title.as_bytes().contains(&b'\r') =>
+            {
+                item.title
+                    .as_bytes()
+                    .windows(qb.len())
+                    .position(|w| w.eq_ignore_ascii_case(qb))
+                    .map(|start| start..start + qb.len())
+            }
+            (None, _) => find_exact_grapheme_range(item.title, &q_folded),
         };
         if let Some(range) = range {
             hits.push(SearchHit {
@@ -201,15 +203,20 @@ fn search_exact(
 /// cannot match half of `ß`'s two-byte fold (C-018).
 /// With the title's fold known, each candidate comes from one `find`; graphemes are folded only
 /// as far as the candidate's end to check it starts and ends on a grapheme (C-018).
-fn find_in_folded(title: &str, prepared: &FoldedTitle, q_folded: &str) -> Option<Range<usize>> {
+fn find_in_folded(
+    title: &str,
+    prepared: &FoldedTitle,
+    finder: &memchr::memmem::Finder<'_>,
+) -> Option<Range<usize>> {
     let folded_title = prepared.text.as_str();
-    let mut candidate = folded_title.find(q_folded)?;
+    let q_len = finder.needle().len();
+    let mut candidate = finder.find(folded_title.as_bytes())?;
     if prepared.one_to_one {
         let start = folded_title[..candidate].chars().count();
-        return Some(start..start + q_folded.chars().count());
+        return Some(start..start + folded_title[candidate..candidate + q_len].chars().count());
     }
     loop {
-        let end = candidate + q_folded.len();
+        let end = candidate + q_len;
         // Walk the title's scalars to the folded candidate: it must start and end on a scalar's
         // fold, and those scalars on grapheme boundaries (C-018) — no segmentation needed.
         let (mut at, mut start, mut stop) = (0, None, None);
@@ -236,7 +243,7 @@ fn find_in_folded(title: &str, prepared: &FoldedTitle, q_folded: &str) -> Option
         while !folded_title.is_char_boundary(next) {
             next += 1;
         }
-        candidate = next + folded_title[next..].find(q_folded)?;
+        candidate = next + finder.find(&folded_title.as_bytes()[next..])?;
     }
 }
 
