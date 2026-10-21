@@ -44,9 +44,17 @@ if h:
                      "test source `TriggerShortcut` stamp → `first-frame` stamp of the new popup window "
                      f"({h['first_frame_windows']} distinct windows)"))
     for mode, (b50, b95) in [("exact", (5, 16)), ("regexp", (5, 16)), ("fuzzy", (20, 50)), ("mixed", (20, 50))]:
-        lines.append(row(f"Search compute, `{mode}`", "in-process popup on the fixture store, release build",
+        lines.append(row(f"Search compute, `{mode}`", "in-process popup on the typical fixture, release build",
                          h["search_ms"].get(mode, []), b50, b95,
                          "`linuxxy-search` worker: job taken → hits ready (after the 200 ms debounce)"))
+    # C-033: the stress fixture only has to stay interactive.
+    for mode in ("exact", "regexp", "fuzzy", "mixed"):
+        vals = h.get("search_stress_ms", {}).get(mode, [])
+        st = stats(vals)
+        if st:
+            ok = st["p95"] <= 100
+            lines.append(f"| Stress ceiling, `{mode}` | same, on the stress fixture | in-process, release build | {st['n']} "
+                         f"| {st['p50']:.2f} | {st['p95']:.2f} | {st['max']:.2f} | P95 ≤ 100 ms | **{'pass' if ok else 'miss'}** |")
 if live:
     delivered = live.get("delivered", -1)
     lines.append(row("Return → paste delivered", live.get("where", "live GNOME 50"), live["paste_ms"], 80, 150,
@@ -65,9 +73,9 @@ if h:
               f"- RSS before the popup was ever opened (5 s after start-up): {never_rss:.1f} MB "
               f"(private {never_anon:.1f} MB) — budget ≤ 120 MB: **{'pass' if never_rss <= 120 else 'miss'}**.",
               f"- After one open/close: RSS {one_rss:.1f} MB (private {one_anon:.1f} MB); 5 s after {h['runs']} "
-              f"open/close cycles: RSS {after_rss:.1f} MB (private {after_anon:.1f} MB) — budget ≤ 120 MB: "
-              f"**{'pass' if after_rss <= 120 else 'miss'}** (the GL renderer's driver is mapped once the popup has "
-              "been drawn; headless that is llvmpipe)."]
+              f"open/close cycles: RSS {after_rss:.1f} MB (private {after_anon:.1f} MB) — budget ≤ 120 MB of private "
+              f"memory (C-033): **{'pass' if after_anon <= 120 else 'miss'}**; the shared rest is the GL driver, mapped "
+              "once the popup has been drawn (headless: llvmpipe)."]
     labels = ["5 s after start-up and one open/close (M1's method)", "5 s after the cycles",
               "20 s after one more open/close (past GLib's 15 s pool-thread retirement)"]
     for label, idle in zip(labels, h["idle"]):
@@ -78,7 +86,7 @@ if h:
                      f"seconds with a tick: {[i for i, t in enumerate(idle['ticks_per_second']) if t]}.")
     lines.append(f"- Timing lines with `LINUXXY_DEBUG_TIMING` unset: {h['timing_lines_without_flag']} (expected 0).")
     lines += ["", "## Conditions", "",
-              f"- Commit `{h['commit']}`; fixture 10,000 unpinned + 20 pinned text items.",
+              f"- Commit `{h['commit']}`; fixtures 10,000 unpinned + 20 pinned text items: {h.get('fixture', 'stress')}.",
               f"- Start: {h['conditions'][0]}", f"- End: {h['conditions'][1]}"]
 if live:
     lines += [f"- Live paste: commit `{live['commit']}`, {live['conditions'][0]} → {live['conditions'][1]}; "

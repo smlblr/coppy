@@ -553,6 +553,20 @@ fn flow_e8(l: &Loop) {
 
 /// §14 search compute (TASK-2.4.2): the popup's own debounced search on the fixture store; the
 /// `linuxxy-search` worker logs each compute when `LINUXXY_DEBUG_TIMING=1`.
+/// The everyday words and fragments of the `typical` fixture (C-033).
+const MEASURE_QUERIES_TYPICAL: [&str; 10] = [
+    "m",
+    "deploy",
+    "the meeting",
+    "https://",
+    "src/",
+    "café",
+    "İstanbul",
+    "item 42",
+    "zzqqxxjj",
+    "#",
+];
+
 const MEASURE_QUERIES: [&str; 10] = [
     "a",
     "fox",
@@ -578,6 +592,10 @@ fn popup_measure_search() {
         .with_ansi(false)
         .try_init();
     let mode = std::env::var("LINUXXY_MEASURE_MODE").expect("LINUXXY_MEASURE_MODE");
+    let queries = match std::env::var("LINUXXY_MEASURE_PROFILE").as_deref() {
+        Ok("typical") => MEASURE_QUERIES_TYPICAL,
+        _ => MEASURE_QUERIES,
+    };
     let runs: usize = std::env::var("LINUXXY_MEASURE_RUNS")
         .ok()
         .and_then(|r| r.parse().ok())
@@ -606,7 +624,7 @@ fn popup_measure_search() {
             // set_text clears the field first, which dispatches an instant empty search before the
             // delayed real one; GtkSearchEntry delays `search-changed`, the popup debounces 200 ms.
             let expected = dispatched + if entry.text().is_empty() { 1 } else { 2 };
-            entry.set_text(MEASURE_QUERIES[i % MEASURE_QUERIES.len()]);
+            entry.set_text(queries[i % queries.len()]);
             wait_until("the search to be dispatched", || {
                 search(&l.controller).0 >= expected
             });

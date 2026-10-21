@@ -43,8 +43,12 @@ TEST_BIN="$(cargo test --release -p linuxxy --bin linuxxy --no-run --message-for
     | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 [[ -x "$TEST_BIN" ]] || { echo "measure-popup: release test binary not built" >&2; exit 1; }
 
+# §14's budgets hold on the typical history; the stress history (M1's adversarial mix) only has to
+# stay interactive, P95 ≤ 100 ms (C-033).
 DATA="$TMP/data"
-"$FIXTURE_BIN" --dir "$DATA/linuxxy" --items 10000 --pins 20 >/dev/null
+"$FIXTURE_BIN" --dir "$DATA/linuxxy" --items 10000 --pins 20 --profile typical >/dev/null
+STRESS="$TMP/stress"
+"$FIXTURE_BIN" --dir "$STRESS/linuxxy" --items 10000 --pins 20 --profile stress >/dev/null
 COND_START="$(conditions)"
 
 cat >"$TMP/inner.sh" <<'INNER'
@@ -152,12 +156,18 @@ cp "$TMP/app.log" "$EVIDENCE/measure-popup-app.log"
 
 echo "== search compute per mode ($RUNS runs each, in-process on the fixture store)"
 : >"$TMP/search.log"
-for mode in exact regexp fuzzy mixed; do
-    GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" "$SCRIPT_DIR/headless-shell.sh" --no-extension -- \
-        env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" LINUXXY_HISTORY_SIZE=65535 LINUXXY_DEBUG_TIMING=1 \
-        LINUXXY_E2E_STORE="$DATA/linuxxy" LINUXXY_MEASURE_MODE="$mode" LINUXXY_MEASURE_RUNS="$RUNS" \
-        "$TEST_BIN" --ignored --exact popup::loop_tests::popup_measure_search --nocapture --test-threads=1 \
-        >>"$TMP/search.log" 2>&1
+: >"$TMP/search-stress.log"
+for profile in typical stress; do
+    store="$DATA/linuxxy"; log="$TMP/search.log"
+    [[ "$profile" == stress ]] && { store="$STRESS/linuxxy"; log="$TMP/search-stress.log"; }
+    for mode in exact regexp fuzzy mixed; do
+        GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" "$SCRIPT_DIR/headless-shell.sh" --no-extension -- \
+            env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" LINUXXY_HISTORY_SIZE=65535 LINUXXY_DEBUG_TIMING=1 \
+            LINUXXY_E2E_STORE="$store" LINUXXY_MEASURE_MODE="$mode" LINUXXY_MEASURE_RUNS="$RUNS" \
+            LINUXXY_MEASURE_PROFILE="$profile" \
+            "$TEST_BIN" --ignored --exact popup::loop_tests::popup_measure_search --nocapture --test-threads=1 \
+            >>"$log" 2>&1
+    done
 done
 # Criterion 2's negative: the same search without LINUXXY_DEBUG_TIMING logs no timing line.
 "$SCRIPT_DIR/headless-shell.sh" --no-extension -- \
@@ -166,23 +176,29 @@ done
     "$TEST_BIN" --ignored --exact popup::loop_tests::popup_measure_search --nocapture --test-threads=1 \
     >"$TMP/search-off.log" 2>&1
 cp "$TMP/search.log" "$EVIDENCE/measure-popup-search.log"
+cp "$TMP/search-stress.log" "$EVIDENCE/measure-popup-search-stress.log"
 COND_END="$(conditions)"
 
 python3 -I - "$TMP" "$RESULTS" "$COMMIT" "$RUNS" "$COND_START" "$COND_END" <<'PY'
 import json, re, sys
 tmp, out, commit, runs, cond_start, cond_end = sys.argv[1:7]
 ff = [line.split() for line in open(f"{tmp}/first-frame.txt")]
-search = {}
-for line in open(f"{tmp}/search.log"):
-    m = re.search(r"timing search compute.*mode=(\w+).*us=(\d+)", line)
-    if m:
-        search.setdefault(m.group(1).lower(), []).append(int(m.group(2)) / 1000)
+def searches(path):
+    out = {}
+    for line in open(path):
+        m = re.search(r"timing search compute.*mode=(\w+).*us=(\d+)", line)
+        if m:
+            out.setdefault(m.group(1).lower(), []).append(int(m.group(2)) / 1000)
+    return out
+search = searches(f"{tmp}/search.log")
+search_stress = searches(f"{tmp}/search-stress.log")
 off = sum("timing search compute" in line for line in open(f"{tmp}/search-off.log"))
 json.dump({
     "commit": commit, "runs": int(runs), "conditions": [cond_start, cond_end],
     "first_frame_ms": [int(r[4]) / 1000 for r in ff],
     "first_frame_windows": len({r[1] for r in ff}),
-    "search_ms": search, "timing_lines_without_flag": off,
+    "search_ms": search, "search_stress_ms": search_stress, "timing_lines_without_flag": off,
+    "fixture": "typical (C-033) for every budget row; stress for the search ceiling rows",
     "rss_kb": [[int(v) for v in open(f"{tmp}/{name}").read().split()]
                for name in ("rss-never-opened", "rss-before", "rss-after")],
     "idle": [json.load(open(f"{tmp}/idle-{n}.json")) for n in ("before", "after", "settled")],
