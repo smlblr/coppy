@@ -112,6 +112,23 @@ for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Linuxxy window-pos
 after_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
 [[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
 
+# last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
+# placement must agree on which corner they mean (M2 milestone test review 4).
+IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
+toggle
+wait_no_popup || fail "TogglePopup did not hide the popup"
+gsettings set io.github.smlblr.Linuxxy popup-position last-position
+toggle
+IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
+for _ in $(seq 1 50); do
+    (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
+    sleep 0.05
+    IFS=, read -r lx ly _ _ <<<"$(popup_rect)"
+done
+(( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
+    || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
+gsettings reset io.github.smlblr.Linuxxy popup-position
+
 gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.LinuxxyOther --stay-ms=0 >/dev/null 2>&1 &
 OTHER_PID=$!
 for _ in $(seq 1 100); do layout | grep -q 'window=other|' && break; sleep 0.05; done

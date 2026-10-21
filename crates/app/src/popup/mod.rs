@@ -52,6 +52,7 @@ use self::select::{
 };
 use self::settings::PopupSettings;
 
+/// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
 pub const POPUP_TITLE: &str = "linuxxy-popup";
 pub const MIN_POPUP_WIDTH: i32 = 200;
 /// libadwaita's dialogs lay out at 360 px; a narrower popup widens while one is open (C-034).
