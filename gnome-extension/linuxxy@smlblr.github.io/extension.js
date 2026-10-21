@@ -31,6 +31,7 @@ import {
     fromLinuxxy,
     isTerminal,
     modifierWait,
+    sendGate,
     pasteResult,
     shellVersion,
     validateKeyCombo,
@@ -507,45 +508,53 @@ export default class LinuxxyExtension extends Extension {
         });
         if (global.display.focus_window !== target.window)
             Main.activateWindow(target.window);
-        if (global.display.focus_window === target.window) {
+        if (global.display.focus_window === target.window)
             this._sendComboAndFinish(state);
-        } else {
-            state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_TIMEOUT_MS, () => {
-                state.timeoutId = 0;
-                if (this._pasting === state)
-                    this._finishPasteState(state, 'timeout', 0, 0);
-                return GLib.SOURCE_REMOVE;
-            });
-        }
+        else
+            this._armFocusTimeout(state);
+    }
+
+    /// Waits FOCUS_TIMEOUT_MS for the target's focus; focus arriving cancels it (_sendComboAndFinish).
+    _armFocusTimeout(state) {
+        state.timeoutId ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_TIMEOUT_MS, () => {
+            state.timeoutId = 0;
+            if (this._pasting === state)
+                this._finishPasteState(state, 'timeout', 0, 0);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _sendComboAndFinish(state) {
         if (this._pasting !== state || state.settleId)
             return;
+        // The focus timeout bounds the wait for focus only: the modifier wait has its own limit.
+        if (state.timeoutId && global.display.focus_window === state.window) {
+            GLib.source_remove(state.timeoutId);
+            state.timeoutId = 0;
+        }
         if (!state.settled) {
             state.settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_SETTLE_MS, () => {
                 state.settleId = 0;
                 state.settled = true;
-                if (global.display.focus_window === state.window) {
-                    this._sendComboAndFinish(state);
-                } else {
-                    state.settled = false;
-                    state.timeoutId ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_TIMEOUT_MS, () => {
-                        state.timeoutId = 0;
-                        if (this._pasting === state)
-                            this._finishPasteState(state, 'timeout', 0, 0);
-                        return GLib.SOURCE_REMOVE;
-                    });
-                }
+                this._sendComboAndFinish(state);
                 return GLib.SOURCE_REMOVE;
             });
             return;
         }
         const sendStart = this._debugTiming ? GLib.get_monotonic_time() : 0;
         // A shell modal (polkit, run dialog) can rise during the wait while focus_window stays
-        // the target: keys would land in its entry, so the binding's own gate applies here too.
-        if (Main.actionMode !== Shell.ActionMode.NORMAL) {
+        // the target, and focus can move while a modifier is held: keys would land elsewhere.
+        const gate = sendGate({
+            focused: global.display.focus_window === state.window,
+            normalMode: Main.actionMode === Shell.ActionMode.NORMAL,
+        });
+        if (gate === 'abort') {
             this._finishPasteState(state, 'timeout', 0, 0);
+            return;
+        }
+        if (gate === 'refocus') {
+            state.settled = false;
+            this._armFocusTimeout(state);
             return;
         }
         if (state.combo !== 'none' && !this._modifiersLifted(state))

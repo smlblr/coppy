@@ -55,6 +55,14 @@ export function modifierWait(held, waitedMs) {
     return waitedMs >= MODIFIER_WAIT_MS ? 'timeout' : 'wait';
 }
 
+/// Checked right before the keys go out, after every wait: 'abort' under a shell modal, 'refocus'
+/// when focus left the target meanwhile (wait for it again), 'send' otherwise (Phase-2.4 review).
+export function sendGate({focused, normalMode}) {
+    if (!normalMode)
+        return 'abort';
+    return focused ? 'send' : 'refocus';
+}
+
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">

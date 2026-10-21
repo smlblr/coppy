@@ -23,6 +23,7 @@ import {
     MODIFIER_WAIT_MS,
     modifierWait,
     pasteResult,
+    sendGate,
     shellVersion,
     validateKeyCombo,
     validatePresentRequest,
@@ -288,6 +289,15 @@ export default [
                 assertEq(validateKeyCombo(combo), true, `${combo} accepted`);
             for (const bad of ['', 'Shift-Insert', 'ctrl+v', 'shift_insert', null, 5])
                 assertEq(validateKeyCombo(bad), false, `${bad} rejected`);
+        },
+    },
+    {
+        name: 'sendGate sends only to the still-focused target outside a shell modal',
+        fn() {
+            assertEq(sendGate({focused: true, normalMode: true}), 'send', 'target focused');
+            assertEq(sendGate({focused: false, normalMode: true}), 'refocus', 'focus moved during the wait');
+            assertEq(sendGate({focused: true, normalMode: false}), 'abort', 'a modal rose');
+            assertEq(sendGate({focused: false, normalMode: false}), 'abort', 'modal wins over focus');
         },
     },
     {
