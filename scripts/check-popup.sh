@@ -191,8 +191,10 @@ count_log() { grep -c "$1" "$APP_LOG" || true; }
 start_app
 for cycle in 1 2; do
     oks="$(count_log 'bridge state: Ok')"
+    missing="$(count_log 'bridge state: Missing')"
     gnome-extensions disable linuxxy@smlblr.github.io
-    for _ in $(seq 1 100); do grep -q 'bridge state: Missing' "$APP_LOG" && break; sleep 0.05; done
+    for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] && break; sleep 0.05; done
+    [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] || fail "lock cycle $cycle: the app never saw the bridge go"
     gnome-extensions enable linuxxy@smlblr.github.io
     for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] && break; sleep 0.05; done
     [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] || fail "lock cycle $cycle: the bridge never came back"
@@ -205,6 +207,8 @@ after="$(count_log 'shortcut event received')"
 [[ $((after - before)) -eq 1 ]] || fail "one shortcut press reached the app $((after - before)) times after two lock cycles"
 toggle
 wait_no_popup || fail "the popup did not close"
+# Searching, pasting and the bridge changes above must not have started the pool either.
+! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread started during the run"
 stop_app
 
 echo "=== All check-popup tests passed ==="

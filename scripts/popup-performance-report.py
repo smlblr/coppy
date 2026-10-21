@@ -7,12 +7,12 @@ import sys
 evidence = sys.argv[1]
 
 
-def load(name):
+def load(name: str) -> dict | None:
     path = os.path.join(evidence, name)
     return json.load(open(path)) if os.path.exists(path) else None
 
 
-def stats(vals):
+def stats(vals: list[float]) -> dict | None:
     # The percentile measure-capture.sh uses (M1): the value at index int(n * p) of the sorted list.
     s = sorted(vals)
     n = len(s)
@@ -21,7 +21,7 @@ def stats(vals):
     return {"n": n, "p50": s[min(n - 1, int(n * 0.50))], "p95": s[min(n - 1, int(n * 0.95))], "max": s[-1]}
 
 
-def row(name, env, vals, p50_budget, p95_budget, method):
+def row(name: str, env: str, vals: list[float], p50_budget: float, p95_budget: float, method: str) -> str:
     st = stats(vals)
     if st is None:
         return f"| {name} | {method} | {env} | 0 | — | — | — | ≤ {p50_budget} / ≤ {p95_budget} ms | not measured |"

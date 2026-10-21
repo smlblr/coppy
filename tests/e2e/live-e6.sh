@@ -27,9 +27,7 @@ diff -rq -x gschemas.compiled "$REPO_ROOT/gnome-extension/linuxxy@smlblr.github.
     "$HOME/.local/share/gnome-shell/extensions/linuxxy@smlblr.github.io" >/dev/null \
     || { echo "live-e6: the installed extension differs from the repo" >&2; exit 1; }
 
-WORK="$HOME/linuxxy-e6-tmp"   # under $HOME: the Firefox snap cannot read the host's /tmp
-rm -rf "$WORK"
-mkdir -p "$WORK"
+WORK="$(mktemp -d "$HOME/linuxxy-e6.XXXXXX")"   # under $HOME: the Firefox snap cannot read the host's /tmp
 APP_LOG="$EVIDENCE/e6-app.log"
 APP_PID="" TARGET_PID="" DRIVER_PID=""
 cleanup() {

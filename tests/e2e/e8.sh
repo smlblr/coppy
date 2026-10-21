@@ -21,10 +21,14 @@ STORE="$DATA/linuxxy"
 
 unpinned() { store_types "$STORE" | awk -F'\t' '$2 == "-" {print $4}' | paste -sd' ' -; }
 pins() { store_types "$STORE" | awk -F'\t' '$2 != "-" {print $4}'; }
+copies_of() { store_types "$STORE" | awk -F'\t' -v t="$1" '$4 == t {print $3}'; }
+# A re-copy merges into the existing row: wait for its copy count to rise, not for the title.
 copy() {
+    local before
+    before="$(copies_of "$1")"
     set_clipboard_text "text/plain;charset=utf-8" "$1"
     for _ in $(seq 1 100); do
-        store_types "$STORE" | awk -F'\t' '{print $4}' | grep -qx -- "$1" && return 0
+        [[ "$(copies_of "$1")" -gt "${before:-0}" ]] && return 0
         sleep 0.05
     done
     fail "copy \"$1\" was not stored"

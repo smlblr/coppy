@@ -400,6 +400,7 @@ mod tests {
         });
         let texts = |f: &[FoldedTitle]| f.iter().map(|t| t.text.clone()).collect::<Vec<_>>();
         assert_eq!(texts(cache.for_snapshot(&first)), ["strasse", "école"]);
+        let ecole = cache.folded[1].text.as_ptr();
         let second = Arc::new(Snapshot {
             generation: 2,
             rows: vec![row(2, "ÉCOLE"), row(3, "NEW"), row(1, "Changed")],
@@ -409,5 +410,10 @@ mod tests {
             ["école", "new", "changed"]
         );
         assert_eq!(cache.index_of.get(&1), Some(&2));
+        assert_eq!(
+            cache.folded[0].text.as_ptr(),
+            ecole,
+            "the unchanged title was refolded"
+        );
     }
 }

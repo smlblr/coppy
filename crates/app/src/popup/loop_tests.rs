@@ -494,6 +494,7 @@ fn flow_e7(l: &Loop) {
         &format!("e7 ctrl+{c} copies the pin"),
     );
 
+    assert!(l.pastes.borrow().is_empty(), "ctrl+1 / ctrl+{c} pasted");
     l.pastes.borrow_mut().clear();
     key_select(
         l,
@@ -502,7 +503,7 @@ fn flow_e7(l: &Loop) {
         &text_of(l, other),
         "e7 ctrl+1 (reset)",
     );
-    l.pastes.borrow_mut().clear();
+    assert!(l.pastes.borrow().is_empty(), "ctrl+1 pasted");
     key_select(
         l,
         key_for(c),
