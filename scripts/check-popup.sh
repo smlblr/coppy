@@ -184,6 +184,29 @@ slide_case 100 right
 slide_case 2500 left
 stop_app
 
+echo "=== Screen lock (2026-10-21): the extension's disable/enable leaves one live subscription ==="
+# A lock disables and re-enables the extension under the same shell connection; every re-enable used
+# to add a shortcut stream, so one press opened the popup and the extra events cycled it (user report).
+count_log() { grep -c "$1" "$APP_LOG" || true; }
+start_app
+for cycle in 1 2; do
+    oks="$(count_log 'bridge state: Ok')"
+    gnome-extensions disable linuxxy@smlblr.github.io
+    for _ in $(seq 1 100); do grep -q 'bridge state: Missing' "$APP_LOG" && break; sleep 0.05; done
+    gnome-extensions enable linuxxy@smlblr.github.io
+    for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] && break; sleep 0.05; done
+    [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] || fail "lock cycle $cycle: the bridge never came back"
+done
+before="$(count_log 'shortcut event received')"
+ts TriggerShortcut >/dev/null
+wait_rect >/dev/null || fail "after two lock cycles the popup did not open"
+sleep 0.5
+after="$(count_log 'shortcut event received')"
+[[ $((after - before)) -eq 1 ]] || fail "one shortcut press reached the app $((after - before)) times after two lock cycles"
+toggle
+wait_no_popup || fail "the popup did not close"
+stop_app
+
 echo "=== All check-popup tests passed ==="
 INNER_EOF
 

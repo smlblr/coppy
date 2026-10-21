@@ -367,6 +367,16 @@ impl LinuxxyApp {
 
         let main_ctx = glib::MainContext::ref_thread_default();
         let ctx_for_sub = main_ctx.clone();
+        // A screen lock disables and re-enables the extension under the same shell connection, so
+        // an old subscription keeps receiving: each bridge change ends the previous ones (2026-10-21).
+        let subscriptions: Rc<RefCell<Vec<glib::JoinHandle<()>>>> =
+            Rc::new(RefCell::new(Vec::new()));
+        let subscriptions_for_track = subscriptions.clone();
+        let end_subscriptions = move || {
+            for task in subscriptions.borrow_mut().drain(..) {
+                task.abort();
+            }
+        };
 
         main_ctx.spawn_local(async move {
             let conn_for_track = connection.clone();
@@ -385,6 +395,7 @@ impl LinuxxyApp {
                             return;
                         }
                         *active_unique.borrow_mut() = Some(unique.clone());
+                        end_subscriptions();
 
                         if let Some(ref worker) = *active_worker.borrow() {
                             worker.attach_gnome_reader(connection.clone(), unique.clone());
@@ -392,7 +403,7 @@ impl LinuxxyApp {
                             let reader_for_events = settings_reader.clone();
                             let conn_for_sub = connection.clone();
                             let unique_for_sub = unique.clone();
-                            ctx_for_sub.spawn_local(async move {
+                            let task = ctx_for_sub.spawn_local(async move {
                                 let stream = match subscribe_selection_changed(
                                     &conn_for_sub,
                                     &unique_for_sub,
@@ -425,6 +436,7 @@ impl LinuxxyApp {
                                 }
                                 info!("selection changed stream ended");
                             });
+                            subscriptions_for_track.borrow_mut().push(task);
                         }
 
                         let backend: Rc<GnomePopup> =
@@ -438,7 +450,7 @@ impl LinuxxyApp {
                         let snap_for_shortcut = snap_for_tracking.clone();
                         let worker_for_shortcut = active_worker.clone();
                         let ctx_shortcut = ctx_for_sub.clone();
-                        ctx_shortcut.spawn_local(async move {
+                        let task = ctx_shortcut.spawn_local(async move {
                             info!("shortcut stream subscribed for {unique}");
                             let stream = b_for_shortcut.shortcut_events();
                             futures_lite::pin!(stream);
@@ -483,18 +495,22 @@ impl LinuxxyApp {
                             }
                         });
 
+                        subscriptions_for_track.borrow_mut().push(task);
+
                         let b_for_moved = backend.clone();
                         let s_for_moved = gsettings_for_popup.clone();
                         let ctx_moved = ctx_for_sub.clone();
-                        ctx_moved.spawn_local(async move {
+                        let task = ctx_moved.spawn_local(async move {
                             let stream = b_for_moved.moved_events();
                             futures_lite::pin!(stream);
                             while let Some((rel_x, rel_y)) = stream.next().await {
                                 let _ = s_for_moved.set("window-position", (rel_x, rel_y));
                             }
                         });
+                        subscriptions_for_track.borrow_mut().push(task);
                     }
                     _ => {
+                        end_subscriptions();
                         *active_unique.borrow_mut() = None;
                         *popup_backend.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
