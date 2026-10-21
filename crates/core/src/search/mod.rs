@@ -215,19 +215,31 @@ fn find_in_folded(
         let start = folded_title[..candidate].chars().count();
         return Some(start..start + folded_title[candidate..candidate + q_len].chars().count());
     }
+    // The scalar whose fold holds the candidate, kept across candidates: they only grow, so the
+    // walk stays linear in the title however many are rejected (Phase-2.4 review).
+    let (mut byte, mut at) = (0, 0);
     loop {
         let end = candidate + q_len;
-        // Walk the title's scalars to the folded candidate: it must start and end on a scalar's
-        // fold, and those scalars on grapheme boundaries (C-018) — no segmentation needed.
-        let (mut at, mut start, mut stop) = (0, None, None);
-        for (byte, c) in title.char_indices() {
-            if at == candidate {
-                start = Some(byte);
-            }
-            at += folded_len(c);
-            if at >= end {
-                stop = (at == end).then_some(byte + c.len_utf8());
+        // The candidate must start and end on a scalar's fold, and those scalars on grapheme
+        // boundaries (C-018) — no segmentation needed.
+        for c in title[byte..].chars() {
+            let len = folded_len(c);
+            if at + len > candidate {
                 break;
+            }
+            at += len;
+            byte += c.len_utf8();
+        }
+        let start = (at == candidate).then_some(byte);
+        let mut stop = None;
+        if start.is_some() {
+            let mut reach = at;
+            for (offset, c) in title[byte..].char_indices() {
+                reach += folded_len(c);
+                if reach >= end {
+                    stop = (reach == end).then_some(byte + offset + c.len_utf8());
+                    break;
+                }
             }
         }
         if let (Some(start), Some(stop)) = (start, stop) {
@@ -442,15 +454,23 @@ fn fuzzy_scores(
     }
     let chunk = items.len().div_ceil(threads);
     std::thread::scope(|scope| {
+        // A chunk whose thread cannot start (thread limit, memory) is scored here instead, so a
+        // failed spawn never takes the search thread down (Phase-2.4 review).
         let workers: Vec<_> = items
             .chunks(chunk)
-            .map(|c| scope.spawn(move || score(c)))
+            .map(|c| {
+                std::thread::Builder::new()
+                    .spawn_scoped(scope, move || score(c))
+                    .map_err(|_| c)
+            })
             .collect();
         workers
             .into_iter()
-            .flat_map(|w| {
-                w.join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            .flat_map(|w| match w {
+                Ok(handle) => handle
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                Err(c) => score(c),
             })
             .collect()
     })
@@ -900,5 +920,54 @@ mod tests {
             push_folded(c, &mut folded);
             assert_eq!(folded_len(c), folded.len(), "{c:?}");
         }
+    }
+
+    fn prepared_exact(query: &str, title: &str) -> Option<Vec<Range<usize>>> {
+        let items = [SearchItem {
+            id: 1,
+            title,
+            section: Section::Unpinned,
+        }];
+        let folded = [fold_title(title)];
+        search_prepared(query, SearchMode::Exact, &items, Some(&folded))
+            .pop()
+            .map(|h| h.ranges)
+    }
+
+    #[test]
+    #[allow(clippy::single_range_in_vec_init)]
+    fn rejected_candidates_keep_the_exact_walk_linear() {
+        // Every `s` of `ß`'s fold `ss` is a rejected candidate: the walk from the title's start
+        // per candidate took ~10^8 steps on this title.
+        let title = "ß".repeat(20_000);
+        let started = std::time::Instant::now();
+        assert_eq!(prepared_exact("s", &title), None);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(prepared_exact("ss", &title), Some(vec![0..1]));
+        assert_eq!(prepared_exact("a", &"ßa".repeat(3)), Some(vec![1..2]));
+        assert_eq!(
+            prepared_exact("ßb", &format!("{}b", "ß".repeat(5))),
+            Some(vec![4..6])
+        );
+    }
+
+    #[test]
+    fn threaded_fuzzy_keeps_the_sequential_order_of_ties() {
+        let items: Vec<SearchItem<'_>> = (0..2_500)
+            .map(|id| SearchItem {
+                id,
+                title: "same title",
+                section: Section::Unpinned,
+            })
+            .collect();
+        let ids: Vec<i64> = search("same", SearchMode::Fuzzy, &items)
+            .into_iter()
+            .map(|h| h.id)
+            .collect();
+        assert_eq!(ids, (0..2_500).collect::<Vec<i64>>());
     }
 }

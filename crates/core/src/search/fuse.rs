@@ -124,6 +124,15 @@ fn search_windowed(pattern: &Pattern, a_string: &str, window: usize) -> FuseResu
     } else {
         swift_lowercased(a_string)
     };
+    // Past 64 graphemes `pattern.mask` is 0 (smart shift), so Bitap can never report a match and
+    // Swift scores 1.0 unless the whole title equals the query; returning before segmentation keeps
+    // a pasted 5,000-character query from costing seconds per keystroke (Phase-2.1 security M2).
+    if pattern.len > 64 && pattern.text != text {
+        return FuseResult {
+            score: 1.0,
+            ranges: Vec::new(),
+        };
+    }
     let mut graphemes = graphemes_of(&text, window + 1);
     if graphemes.len() > window {
         // A verbatim occurrence near or past the window's end marks the mask out there: take all.
@@ -138,16 +147,6 @@ fn search_windowed(pattern: &Pattern, a_string: &str, window: usize) -> FuseResu
         return FuseResult {
             score: 0.0,
             ranges: vec![0..=text_length - 1],
-        };
-    }
-
-    // Past 64 graphemes `pattern.mask` is 0 (smart shift), so Bitap can never report a match and
-    // Swift scores 1.0; skipping the loop keeps a pasted 5,000-character query from costing
-    // seconds per keystroke (Phase-2.1 security review M2).
-    if pattern.len > 64 {
-        return FuseResult {
-            score: 1.0,
-            ranges: Vec::new(),
         };
     }
 
@@ -298,6 +297,12 @@ fn find_ranges(mask: &[u8]) -> Vec<RangeInclusive<usize>> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_assumes_threshold_times_distance_is_70_at_location_0() {
+        assert_eq!(FUSE_LOCATION, 0);
+        assert_eq!(FUSE_THRESHOLD * FUSE_DISTANCE as f64, 70.0);
+    }
 
     #[test]
     fn ascii_graphemes_are_what_segmentation_returns() {
