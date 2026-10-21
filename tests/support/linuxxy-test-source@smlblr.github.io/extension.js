@@ -304,15 +304,19 @@ export default class LinuxxyTestSourceExtension extends Extension {
         this._flush(20);
 
         device.notify_button(time, 1, Clutter.ButtonState.PRESSED);
-        for (let step = 1; step <= 8; step++) {
+        // Held and moved at a human pace: GTK asks for the move only after its drag threshold, and
+        // Mutter ignores a move request that arrives after the release (check-popup.sh flaked).
+        this._flush(100);
+        for (let step = 1; step <= 16; step++) {
             device.notify_absolute_motion(
-                time + step * 10,
-                startX + Math.round(dx * step / 8),
-                startY + Math.round(dy * step / 8)
+                time + 100 + step * 20,
+                startX + Math.round(dx * step / 16),
+                startY + Math.round(dy * step / 16)
             );
-            this._flush(20);
+            this._flush(30);
         }
-        device.notify_button(time + 100, 1, Clutter.ButtonState.RELEASED);
+        this._flush(150);
+        device.notify_button(time + 700, 1, Clutter.ButtonState.RELEASED);
         this._flush(50);
         return `start=${startX},${startY} end=${startX + dx},${startY + dy}`;
     }
