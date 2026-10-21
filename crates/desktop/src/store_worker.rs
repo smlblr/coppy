@@ -55,6 +55,19 @@ pub enum CommandOutcome {
     ClearAll(ClearOutcome),
 }
 
+/// True once the WAL is truncated into the database; a reader's snapshot answers `Busy`, which
+/// the caller retries at the next command or reader-finished notice.
+fn try_checkpoint(history: &History) -> bool {
+    match history.checkpoint() {
+        Ok(Checkpoint::Done) => true,
+        Ok(Checkpoint::Busy) => false,
+        Err(e) => {
+            tracing::warn!(kind = e.kind(), "checkpoint failed");
+            false
+        }
+    }
+}
+
 /// Executes a store command directly on the writer thread (TASK-2.3.1).
 pub fn execute_command(
     history: &mut History,
@@ -917,12 +930,22 @@ pub fn start_store_worker(
                         }
 
                         let Some(h) = history.as_mut() else { continue };
+                        if checkpoint_pending {
+                            checkpoint_pending = !try_checkpoint(h);
+                        }
                         let res = execute_command(h, command, &alphabet);
                         let mutated = match &res {
                             Ok(CommandOutcome::Pin(PinOutcome::Pinned(_))) => true,
                             Ok(CommandOutcome::Unpin(true)) => true,
-                            Ok(CommandOutcome::Delete(true)) => true,
-                            Ok(CommandOutcome::Edit(EditOutcome::Saved)) => true,
+                            // A deleted or edited item's old bytes leave the database and the WAL
+                            // now, not at some later checkpoint (§16.4, C-004).
+                            Ok(CommandOutcome::Delete(true))
+                            | Ok(CommandOutcome::Edit(EditOutcome::Saved)) => {
+                                if !try_checkpoint(h) {
+                                    checkpoint_pending = true;
+                                }
+                                true
+                            }
                             Ok(CommandOutcome::Clear(co)) | Ok(CommandOutcome::ClearAll(co)) => {
                                 if co.checkpoint == Checkpoint::Busy {
                                     checkpoint_pending = true;
@@ -1003,15 +1026,7 @@ pub fn start_store_worker(
                     WorkerRequest::NotifyReaderFinished => {
                         if checkpoint_pending {
                             if let Some(h) = history.as_mut() {
-                                match h.checkpoint() {
-                                    Ok(Checkpoint::Done) => {
-                                        checkpoint_pending = false;
-                                    }
-                                    Ok(Checkpoint::Busy) => {}
-                                    Err(e) => {
-                                        tracing::warn!(kind = e.kind(), "checkpoint retry failed");
-                                    }
-                                }
+                                checkpoint_pending = !try_checkpoint(h);
                             }
                         }
                     }
