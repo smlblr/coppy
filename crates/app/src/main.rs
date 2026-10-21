@@ -54,7 +54,7 @@ pub fn toggle_channel() -> (
 
 /// zbus connects a unix socket on the `blocking` crate's pool, whose last idle thread then wakes
 /// every 500 ms for the life of the process (§14 idle CPU); a socket connected here never starts
-/// the pool (TASK-2.4.2, `popup-performance.md`).
+/// the pool (ADR-013).
 async fn session_connection() -> zbus::Result<zbus::Connection> {
     match session_bus_path().and_then(|path| std::os::unix::net::UnixStream::connect(path).ok()) {
         Some(stream) => zbus::connection::Builder::unix_stream(stream).build().await,
