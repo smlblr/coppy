@@ -86,7 +86,10 @@ separator.divider {
     margin-right: 5px;
 }
 
+/* DESIGN-LAYOUT → Row: a thumbnail row is its image plus spacing.sm above and below. */
 .row-thumbnail {
+    margin-top: 5px;
+    margin-bottom: 5px;
     margin-right: 5px;
 }
 

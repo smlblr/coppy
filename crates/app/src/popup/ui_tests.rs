@@ -714,6 +714,31 @@ fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
                 p.has_css_class("row-thumbnail") && p.is_visible() && p.paintable().is_some()
             })
         });
+        // DESIGN-LAYOUT → Row: the thumbnail row is the image plus spacing.sm (5 px) above and below.
+        // libadwaita loads style.css from the app id's resource path, which this suite does not use.
+        let provider = gtk4::CssProvider::new();
+        provider.load_from_string(include_str!("../../data/style.css"));
+        let display = gtk4::prelude::WidgetExt::display(&window);
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        drain_main_context(10);
+        let picture = descendants::<gtk4::Picture>(&window)
+            .into_iter()
+            .find(|p| p.has_css_class("row-thumbnail") && p.is_visible() && p.paintable().is_some())
+            .expect("the thumbnail");
+        let row = std::iter::successors(picture.parent(), |w| w.parent())
+            .find(|w| w.has_css_class("row-item"))
+            .expect("the thumbnail's row");
+        assert!(
+            row.height() >= picture.height() + 10,
+            "thumbnail row {} px for a {} px image",
+            row.height(),
+            picture.height()
+        );
+        gtk4::style_context_remove_provider_for_display(&display, &provider);
         let swatches: Vec<gtk4::DrawingArea> = descendants::<gtk4::DrawingArea>(&window)
             .into_iter()
             .filter(|d| d.has_css_class("color-swatch") && d.is_visible())
