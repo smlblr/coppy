@@ -33,6 +33,9 @@ APP_PID=$!
 for _ in $(seq 1 200); do grep -Fq 'bridge state: Ok' "$APP_LOG" && break; sleep 0.05; done
 grep -Fq 'bridge state: Ok' "$APP_LOG" || { echo "app did not reach bridge state Ok" >&2; exit 1; }
 
+# With paste-by-default on, Return pastes and Alt+Return only copies (§5.7, C-023).
+PASTE="combo Alt+Return"
+[[ "$(GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" gsettings get io.github.smlblr.Linuxxy paste-by-default)" == true ]] && PASTE="tap Return"
 CANARY="linuxxy-paste-canary"
 wl-copy "$CANARY"
 sleep 1
@@ -67,16 +70,29 @@ for i in $(seq 1 "$RUNS"); do
         exit 1
     fi
     drive "sleep 250"
-    drive "combo Alt+Return"
+    drive "$PASTE"
     for _ in $(seq 1 150); do [[ "$(count 'timing paste')" -gt "$before_paste" ]] && break; sleep 0.02; done
     drive "sleep 250"
 done
 drive "shot $EVIDENCE/live-paste-after.png"
+# "pasted" means the keys were sent; what reached gedit is what it saves. Alt+V then Escape names the
+# focused window in the app log before Ctrl+S goes anywhere.
+before_short="$(count 'shortcut event received')"
+drive "combo Alt+v"
+for _ in $(seq 1 100); do [[ "$(count 'shortcut event received')" -gt "$before_short" ]] && break; sleep 0.02; done
+drive "tap Escape"
+drive "sleep 300"
+DELIVERED=-1
+if grep 'shortcut event received' "$APP_LOG" | tail -1 | grep -q 'app_id: "org.gnome.gedit"'; then
+    drive "combo Ctrl+s"
+    drive "sleep 800"
+    DELIVERED="$(grep -o "$CANARY" "$TMP/target.txt" | wc -l)"
+fi
 COND_END="$(cond)"
 
-python3 -I - "$APP_LOG" "$RESULTS" "$COMMIT" "$COND_START" "$COND_END" "$RUNS" <<'PY'
+python3 -I - "$APP_LOG" "$RESULTS" "$COMMIT" "$COND_START" "$COND_END" "$RUNS" "$DELIVERED" <<'PY'
 import json, re, sys
-log, out, commit, c0, c1, runs = sys.argv[1:7]
+log, out, commit, c0, c1, runs, delivered = sys.argv[1:8]
 spans, results = [], {}
 for line in open(log):
     m = re.search(r"timing paste.*result=(\w+).*us=(\d+)", line)
@@ -84,8 +100,9 @@ for line in open(log):
         results[m.group(1)] = results.get(m.group(1), 0) + 1
         if m.group(1) == "Pasted":
             spans.append(int(m.group(2)) / 1000)
-json.dump({"where": "live GNOME 50 (this machine), release build, gedit", "commit": commit,
+json.dump({"where": "live GNOME 50 (this machine), release build, gedit, Alt+V then the paste key", "commit": commit,
            "conditions": [c0, c1], "paste_ms": spans, "results": results, "runs": int(runs),
+           "delivered": int(delivered),
            "target": "gedit (GTK 3), started and stopped by the script"}, open(out, "w"), indent=1)
 if len(spans) != int(runs):
     sys.exit(f"only {len(spans)} of {runs} runs answered pasted: {results}")

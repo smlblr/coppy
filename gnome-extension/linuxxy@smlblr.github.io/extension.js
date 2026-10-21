@@ -19,6 +19,7 @@ import {
     INVALID_ARGUMENT_ERROR,
     KEY_COMBOS,
     OBJECT_PATH,
+    PASTE_SETTLE_MS,
     POPUP_TITLE,
     PRESENT_TIMEOUT_MS,
     PROTOCOL_VERSION,
@@ -519,8 +520,27 @@ export default class LinuxxyExtension extends Extension {
     }
 
     _sendComboAndFinish(state) {
-        if (this._pasting !== state)
+        if (this._pasting !== state || state.settleId)
             return;
+        if (!state.settled) {
+            state.settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_SETTLE_MS, () => {
+                state.settleId = 0;
+                state.settled = true;
+                if (global.display.focus_window === state.window) {
+                    this._sendComboAndFinish(state);
+                } else {
+                    state.settled = false;
+                    state.timeoutId ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_TIMEOUT_MS, () => {
+                        state.timeoutId = 0;
+                        if (this._pasting === state)
+                            this._finishPasteState(state, 'timeout', 0, 0);
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
         const sendStart = this._debugTiming ? GLib.get_monotonic_time() : 0;
         // A shell modal (polkit, run dialog) can rise during the wait while focus_window stays
         // the target: keys would land in its entry, so the binding's own gate applies here too.
@@ -606,6 +626,10 @@ export default class LinuxxyExtension extends Extension {
         if (state.modifierPollId) {
             GLib.source_remove(state.modifierPollId);
             state.modifierPollId = 0;
+        }
+        if (state.settleId) {
+            GLib.source_remove(state.settleId);
+            state.settleId = 0;
         }
         if (this._pasting === state)
             this._pasting = null;

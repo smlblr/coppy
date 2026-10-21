@@ -40,6 +40,10 @@ export const KEY_COMBOS = Object.freeze({
 // The paste waits this long for the target's focus-in before answering "timeout" (PROJECT-PLAN §11.3).
 export const FOCUS_TIMEOUT_MS = 500;
 
+// Keys sent in the same turn as the focus change can reach the closing popup instead of the
+// target: 20 of 100 live pastes into gedit were lost that way (TASK-2.4.2, popup-performance.md).
+export const PASTE_SETTLE_MS = 40;
+
 // Keys sent while the user still holds the selecting chord's Ctrl or Alt become another shortcut
 // (Ctrl+Shift+Insert copies), so the paste waits for them to lift (C-029).
 export const MODIFIER_WAIT_MS = 1000;

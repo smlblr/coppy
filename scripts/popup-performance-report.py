@@ -48,8 +48,12 @@ if h:
                          h["search_ms"].get(mode, []), b50, b95,
                          "`linuxxy-search` worker: job taken → hits ready (after the 200 ms debounce)"))
 if live:
+    delivered = live.get("delivered", -1)
     lines.append(row("Return → paste delivered", live.get("where", "live GNOME 50"), live["paste_ms"], 80, 150,
-                     "app span: selection entered → `ReturnFocusAndPaste` reply `pasted`"))
+                     "app span: selection entered → `ReturnFocusAndPaste` reply `pasted`; text that reached "
+                     f"the target, counted in the file it saved: {delivered} of {live['runs']}"))
+    if delivered != live["runs"]:
+        lines[-1] = lines[-1].replace("**pass**", "**miss** (not every paste arrived)")
 else:
     lines.append("| Return → paste delivered | app span: selection → `ReturnFocusAndPaste` reply | live GNOME 50 "
                  "| 0 | — | — | — | ≤ 80 / ≤ 150 ms | not measured yet |")
