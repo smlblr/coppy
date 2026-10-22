@@ -1,5 +1,6 @@
 mod app1_handler;
 mod application;
+mod banner;
 mod capture_settings;
 #[cfg(test)]
 mod capture_tests;

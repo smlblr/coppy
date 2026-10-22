@@ -1,0 +1,252 @@
+//! §15's banner model (TASK-3.1.5): one banner at a time, ranked by SCR-01's table order
+//! (1, 2, 3, 22, 4, 10, 11, paused — C-038), not by the §15 row number. Pure: no GTK, no
+//! gettext; Phase-3.2 resolves the copy from the condition.
+// Until Phase-3.2 draws it, only these tests read the model.
+#![allow(dead_code)]
+
+use std::path::PathBuf;
+
+use linuxxy_desktop::{BridgeState, Probe};
+
+use crate::application::PauseKind;
+
+/// What the bridge means to the user, from the probe and the session (§15 items 1–4, 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BridgeView {
+    Ok,
+    NotInstalled,
+    NeedsLogout,
+    Disabled,
+    OutOfDate,
+    Error,
+    ProtocolSkew {
+        protocol: u32,
+    },
+    /// Between states (no owner, a squatter, a read failure): no banner.
+    Transient,
+    NotGnome,
+}
+
+pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
+    if !is_gnome {
+        return BridgeView::NotGnome;
+    }
+    match &probe.state {
+        BridgeState::Ok { .. } => BridgeView::Ok,
+        BridgeState::Incompatible { protocol } => BridgeView::ProtocolSkew {
+            protocol: *protocol,
+        },
+        BridgeState::Missing => match probe.reason {
+            Some(linuxxy_desktop::MissingReason::NotInstalled) => BridgeView::NotInstalled,
+            Some(linuxxy_desktop::MissingReason::NeedsLogout) => BridgeView::NeedsLogout,
+            Some(linuxxy_desktop::MissingReason::Disabled) => BridgeView::Disabled,
+            Some(linuxxy_desktop::MissingReason::OutOfDate) => BridgeView::OutOfDate,
+            Some(linuxxy_desktop::MissingReason::Error) => BridgeView::Error,
+            _ => BridgeView::Transient,
+        },
+    }
+}
+
+/// The one condition the popup shows (§15 items 1–4, 10, 11, 22 + the paused capture).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Condition {
+    NotInstalled,
+    NeedsLogout,
+    Disabled,
+    CannotRun { out_of_date: bool },
+    ProtocolSkew,
+    CannotSave(PauseKind),
+    SetAside(PathBuf),
+    CapturePaused,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BannerButton {
+    LogOut,
+    Enable,
+    DeleteSetAside,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Banner {
+    pub condition: Condition,
+    pub button: Option<BannerButton>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BannerInputs {
+    pub bridge: BridgeView,
+    pub capture_pause: Option<PauseKind>,
+    pub set_aside: Option<PathBuf>,
+    pub ignore_events: bool,
+}
+
+/// Every condition that holds, in SCR-01's table order; the first one is the banner.
+fn ranked(inputs: &BannerInputs) -> Vec<Condition> {
+    let mut conditions = Vec::new();
+    match &inputs.bridge {
+        BridgeView::NotInstalled => conditions.push(Condition::NotInstalled),
+        BridgeView::NeedsLogout => conditions.push(Condition::NeedsLogout),
+        BridgeView::Disabled => conditions.push(Condition::Disabled),
+        BridgeView::OutOfDate => conditions.push(Condition::CannotRun { out_of_date: true }),
+        BridgeView::Error => conditions.push(Condition::CannotRun { out_of_date: false }),
+        BridgeView::ProtocolSkew { .. } => conditions.push(Condition::ProtocolSkew),
+        BridgeView::Ok | BridgeView::Transient | BridgeView::NotGnome => {}
+    }
+    if let Some(pause) = inputs.capture_pause {
+        // Both kinds are one condition (§15 item 10); the kind picks the copy (C-041).
+        conditions.push(Condition::CannotSave(pause));
+    }
+    if let Some(path) = &inputs.set_aside {
+        conditions.push(Condition::SetAside(path.clone()));
+    }
+    if inputs.ignore_events {
+        conditions.push(Condition::CapturePaused);
+    }
+    conditions
+}
+
+pub fn banner_for(inputs: &BannerInputs) -> Option<Banner> {
+    let condition = ranked(inputs).into_iter().next()?;
+    let button = match condition {
+        Condition::NeedsLogout | Condition::ProtocolSkew => Some(BannerButton::LogOut),
+        Condition::Disabled => Some(BannerButton::Enable),
+        Condition::SetAside(_) => Some(BannerButton::DeleteSetAside),
+        _ => None,
+    };
+    Some(Banner { condition, button })
+}
+
+/// §15 items 1 and 22's "panel icon disabled" (§13 item 9): the bridge cannot capture, or the
+/// user paused it.
+pub fn capture_off(inputs: &BannerInputs) -> bool {
+    matches!(
+        inputs.bridge,
+        BridgeView::NotInstalled
+            | BridgeView::NeedsLogout
+            | BridgeView::Disabled
+            | BridgeView::OutOfDate
+            | BridgeView::Error
+    ) || inputs.ignore_events
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+
+    fn inputs(condition: &Condition) -> BannerInputs {
+        let mut inputs = BannerInputs {
+            bridge: BridgeView::Ok,
+            capture_pause: None,
+            set_aside: None,
+            ignore_events: false,
+        };
+        match condition {
+            Condition::NotInstalled => inputs.bridge = BridgeView::NotInstalled,
+            Condition::NeedsLogout => inputs.bridge = BridgeView::NeedsLogout,
+            Condition::Disabled => inputs.bridge = BridgeView::Disabled,
+            Condition::CannotRun { out_of_date } => {
+                inputs.bridge = if *out_of_date {
+                    BridgeView::OutOfDate
+                } else {
+                    BridgeView::Error
+                }
+            }
+            Condition::ProtocolSkew => inputs.bridge = BridgeView::ProtocolSkew { protocol: 9 },
+            Condition::CannotSave(kind) => inputs.capture_pause = Some(*kind),
+            Condition::SetAside(path) => inputs.set_aside = Some(path.clone()),
+            Condition::CapturePaused => inputs.ignore_events = true,
+        }
+        inputs
+    }
+
+    fn conditions() -> Vec<Condition> {
+        vec![
+            Condition::NotInstalled,
+            Condition::NeedsLogout,
+            Condition::Disabled,
+            Condition::CannotRun { out_of_date: true },
+            Condition::ProtocolSkew,
+            Condition::CannotSave(PauseKind::DiskFull),
+            Condition::SetAside(PathBuf::from("/tmp/history.corrupt-1.sqlite3")),
+            Condition::CapturePaused,
+        ]
+    }
+
+    #[test]
+    fn every_pair_resolves_to_the_higher_one_in_scrs_order() {
+        let all = conditions();
+        for (higher, high) in all.iter().enumerate() {
+            for low in all.iter().skip(higher + 1) {
+                let mut combined = inputs(high);
+                let other = inputs(low);
+                if other.capture_pause.is_some() {
+                    combined.capture_pause = other.capture_pause;
+                }
+                if other.set_aside.is_some() {
+                    combined.set_aside = other.set_aside;
+                }
+                combined.ignore_events |= other.ignore_events;
+                let banner = banner_for(&combined).unwrap();
+                assert_eq!(&banner.condition, high, "{high:?} must beat {low:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn buttons_follow_the_condition() {
+        let button = |condition: &Condition| banner_for(&inputs(condition)).unwrap().button;
+        assert_eq!(button(&Condition::NeedsLogout), Some(BannerButton::LogOut));
+        assert_eq!(button(&Condition::ProtocolSkew), Some(BannerButton::LogOut));
+        assert_eq!(button(&Condition::Disabled), Some(BannerButton::Enable));
+        assert_eq!(
+            button(&Condition::SetAside(PathBuf::from("/x"))),
+            Some(BannerButton::DeleteSetAside)
+        );
+        assert_eq!(button(&Condition::NotInstalled), None);
+        assert_eq!(button(&Condition::CapturePaused), None);
+    }
+
+    #[test]
+    fn transient_states_and_a_healthy_bridge_show_nothing() {
+        for bridge in [BridgeView::Ok, BridgeView::Transient, BridgeView::NotGnome] {
+            let inputs = BannerInputs {
+                bridge,
+                capture_pause: None,
+                set_aside: None,
+                ignore_events: false,
+            };
+            assert_eq!(banner_for(&inputs), None);
+        }
+        // CannotSave carries the kind, but both kinds rank as one condition (§15 item 10).
+        assert_eq!(
+            banner_for(&inputs(&Condition::CannotSave(PauseKind::WriteFailed)))
+                .unwrap()
+                .condition,
+            Condition::CannotSave(PauseKind::WriteFailed)
+        );
+    }
+
+    #[test]
+    fn capture_off_is_true_only_for_the_bridge_conditions_and_pause() {
+        for condition in [
+            Condition::NotInstalled,
+            Condition::NeedsLogout,
+            Condition::Disabled,
+            Condition::CannotRun { out_of_date: true },
+            Condition::CannotRun { out_of_date: false },
+        ] {
+            assert!(capture_off(&inputs(&condition)), "{condition:?}");
+        }
+        for condition in [
+            Condition::ProtocolSkew,
+            Condition::CannotSave(PauseKind::DiskFull),
+            Condition::SetAside(PathBuf::from("/x")),
+        ] {
+            assert!(!capture_off(&inputs(&condition)), "{condition:?}");
+        }
+        assert!(capture_off(&inputs(&Condition::CapturePaused)));
+    }
+}

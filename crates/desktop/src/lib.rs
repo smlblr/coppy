@@ -44,6 +44,16 @@ pub enum MissingReason {
     /// The owner answered, but reading `ProtocolVersion`/`ShellVersion` failed (the extension went
     /// away mid-probe).
     ReadFailed,
+    /// §15 item 1: the shell does not know the UUID and no extension directory exists.
+    NotInstalled,
+    /// §15 item 2: installed in this session — GNOME loads extensions only at login.
+    NeedsLogout,
+    /// §15 item 3: loaded, but disabled.
+    Disabled,
+    /// §15 item 22: installed but this shell will not run it (`OUT_OF_DATE`).
+    OutOfDate,
+    /// §15 item 22: the extension stopped with an error (`ERROR`).
+    Error,
 }
 
 /// Whether the app accepts a bridge protocol version (PROJECT-PLAN §2.4: "the app must speak the
@@ -93,6 +103,11 @@ impl fmt::Display for MissingReason {
             MissingReason::NoOwner => f.write_str("no owner"),
             MissingReason::NonShellOwner => f.write_str("name held by a non-Shell owner"),
             MissingReason::ReadFailed => f.write_str("property read failed"),
+            MissingReason::NotInstalled => f.write_str("extension not installed"),
+            MissingReason::NeedsLogout => f.write_str("extension needs a logout"),
+            MissingReason::Disabled => f.write_str("extension disabled"),
+            MissingReason::OutOfDate => f.write_str("extension out of date"),
+            MissingReason::Error => f.write_str("extension error"),
         }
     }
 }

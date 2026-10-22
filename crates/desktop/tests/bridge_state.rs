@@ -334,7 +334,10 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
     let first = rx
         .recv_timeout(Duration::from_secs(2))
         .expect("initial probe report");
-    assert_eq!(first, Probe::missing(MissingReason::NoOwner));
+    // The first report is `Missing`; its reason depends on the machine (the private bus will
+    // activate the real `org.gnome.Shell.Extensions` helper, which answers `{}`).
+    assert_eq!(first.state, BridgeState::Missing);
+    assert!(first.reason.is_some());
 
     // The extension appears at protocol 1 as the Shell's own connection.
     zbus::block_on(claim_as_shell(&double));
@@ -359,4 +362,229 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
     // Closing the connection ends the NameOwnerChanged stream, so the tracker thread returns.
     zbus::block_on(connection.close()).unwrap();
     tracker.join().unwrap();
+}
+
+// ---------- TASK-3.1.5: the extension states and the two actions ----------
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use zbus::zvariant::OwnedValue;
+
+/// The GNOME 50 extension service (D-Bus-activatable in a real session): answers
+/// `GetExtensionInfo` from a scripted state and records `EnableExtension`.
+#[derive(Clone)]
+struct FakeExtensions {
+    state: Arc<Mutex<Option<f64>>>,
+    enable_calls: Arc<Mutex<Vec<String>>>,
+}
+
+#[interface(name = "org.gnome.Shell.Extensions")]
+impl FakeExtensions {
+    fn get_extension_info(&self, uuid: String) -> HashMap<String, OwnedValue> {
+        let state = *self.state.lock().unwrap();
+        let Some(state) = state else {
+            return HashMap::new();
+        };
+        let mut info = HashMap::new();
+        info.insert(
+            "uuid".to_string(),
+            OwnedValue::from(zbus::zvariant::Str::from(uuid)),
+        );
+        info.insert("state".to_string(), OwnedValue::from(state));
+        info
+    }
+
+    fn enable_extension(&self, uuid: String) -> bool {
+        self.enable_calls.lock().unwrap().push(uuid);
+        true
+    }
+}
+
+/// A recording `org.gnome.SessionManager`: `Logout(mode)` only, which is the one call the banner's
+/// *Log out now* makes.
+#[derive(Clone, Default)]
+struct FakeSessionManager {
+    logout_modes: Arc<Mutex<Vec<u32>>>,
+}
+
+#[interface(name = "org.gnome.SessionManager")]
+impl FakeSessionManager {
+    fn logout(&self, mode: u32) {
+        self.logout_modes.lock().unwrap().push(mode);
+    }
+}
+
+async fn serve_name<T>(object: T, name: &str, path: &str) -> zbus::Connection
+where
+    T: zbus::object_server::Interface + Send + Sync + 'static,
+{
+    let connection = zbus::Connection::session().await.unwrap();
+    connection.object_server().at(path, object).await.unwrap();
+    connection
+        .request_name(zbus::names::BusName::try_from(name.to_string()).unwrap())
+        .await
+        .unwrap();
+    connection
+}
+
+#[test]
+fn probe_reports_every_extension_state_from_the_service() {
+    assert_private_bus();
+    let _lock = bus_lock();
+    zbus::block_on(async {
+        let extensions = FakeExtensions {
+            state: Arc::new(Mutex::new(None)),
+            enable_calls: Arc::new(Mutex::new(Vec::new())),
+        };
+        let _service = serve_name(
+            extensions.clone(),
+            "org.gnome.Shell.Extensions",
+            "/org/gnome/Shell/Extensions",
+        )
+        .await;
+
+        let connection = zbus::Connection::session().await.unwrap();
+        for (state, expected) in [
+            (2.0, MissingReason::Disabled),
+            (6.0, MissingReason::Disabled),
+            (4.0, MissingReason::OutOfDate),
+            (3.0, MissingReason::Error),
+            // ACTIVE without a bridge owner is the extension between enable() steps.
+            (1.0, MissingReason::NoOwner),
+        ] {
+            *extensions.state.lock().unwrap() = Some(state);
+            let probe = gnome::probe(&connection).await;
+            assert_eq!(probe.reason, Some(expected), "state {state}");
+            assert_eq!(probe.state, BridgeState::Missing);
+        }
+
+        // `{}`: the shell does not know the UUID — installed-on-disk decides which reason.
+        *extensions.state.lock().unwrap() = None;
+        let probe = gnome::probe(&connection).await;
+        assert!(
+            matches!(
+                probe.reason,
+                Some(MissingReason::NotInstalled | MissingReason::NeedsLogout)
+            ),
+            "empty info answered {:?}",
+            probe.reason
+        );
+    });
+}
+
+#[test]
+fn the_two_actions_reach_the_shell_services_and_nothing_else_calls_them() {
+    assert_private_bus();
+    let _lock = bus_lock();
+    zbus::block_on(async {
+        let extensions = FakeExtensions {
+            state: Arc::new(Mutex::new(Some(2.0))),
+            enable_calls: Arc::new(Mutex::new(Vec::new())),
+        };
+        let _extensions = serve_name(
+            extensions.clone(),
+            "org.gnome.Shell.Extensions",
+            "/org/gnome/Shell/Extensions",
+        )
+        .await;
+        let session = FakeSessionManager::default();
+        let _session = serve_name(
+            session.clone(),
+            "org.gnome.SessionManager",
+            "/org/gnome/SessionManager",
+        )
+        .await;
+
+        let connection = zbus::Connection::session().await.unwrap();
+        // The probe path never enables or logs out: both lists stay empty after a probe.
+        let _ = gnome::probe(&connection).await;
+        assert!(extensions.enable_calls.lock().unwrap().is_empty());
+        assert!(session.logout_modes.lock().unwrap().is_empty());
+
+        assert!(gnome::enable_extension(&connection).await.unwrap());
+        assert_eq!(
+            extensions.enable_calls.lock().unwrap().as_slice(),
+            [gnome::EXTENSION_UUID]
+        );
+
+        gnome::log_out(&connection).await.unwrap();
+        // Mode 0: GNOME shows its own confirmation, never 1 or 2.
+        assert_eq!(session.logout_modes.lock().unwrap().as_slice(), [0]);
+    });
+}
+
+/// The directory rule's two roots, with the temp paths passed in (no env mutation).
+#[test]
+fn the_extension_directory_rule_reads_both_xdg_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    let system: PathBuf = temp.path().join("system");
+    std::fs::create_dir_all(
+        system
+            .join("gnome-shell/extensions")
+            .join(gnome::EXTENSION_UUID),
+    )
+    .unwrap();
+    assert!(linuxxy_desktop::gnome::extension_installed_for_test(
+        None,
+        system.to_str().unwrap()
+    ));
+    assert!(!linuxxy_desktop::gnome::extension_installed_for_test(
+        None, ""
+    ));
+}
+
+#[test]
+fn an_extension_state_change_reprobes_and_reports_the_new_state() {
+    assert_private_bus();
+    let _lock = bus_lock();
+    zbus::block_on(async {
+        let extensions = FakeExtensions {
+            state: Arc::new(Mutex::new(Some(2.0))),
+            enable_calls: Arc::new(Mutex::new(Vec::new())),
+        };
+        let service = serve_name(
+            extensions.clone(),
+            "org.gnome.Shell.Extensions",
+            "/org/gnome/Shell/Extensions",
+        )
+        .await;
+        // The shell's own connection is the only sender the tracker believes: the fake holds both
+        // names on one connection, as GNOME Shell does.
+        service
+            .request_name(zbus::names::BusName::try_from("org.gnome.Shell".to_string()).unwrap())
+            .await
+            .unwrap();
+
+        let (tx, rx) = mpsc::channel();
+        let tracker_connection = zbus::Connection::session().await.unwrap();
+        let tracker = thread::spawn(move || {
+            zbus::block_on(gnome::track(&tracker_connection, move |probe| {
+                let _ = tx.send(probe);
+            }))
+            .unwrap();
+        });
+
+        let first = rx.recv_timeout(Duration::from_secs(2)).expect("initial");
+        assert_eq!(first.reason, Some(MissingReason::Disabled));
+
+        // The shell reports the extension enabled: the tracker re-probes on the signal alone.
+        *extensions.state.lock().unwrap() = Some(1.0);
+        service
+            .emit_signal(
+                None::<&str>,
+                "/org/gnome/Shell/Extensions",
+                "org.gnome.Shell.Extensions",
+                "ExtensionStateChanged",
+                &(gnome::EXTENSION_UUID, HashMap::<String, OwnedValue>::new()),
+            )
+            .await
+            .unwrap();
+        let second = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("after the change");
+        assert_eq!(second.reason, Some(MissingReason::NoOwner));
+        drop(tracker);
+    });
 }
