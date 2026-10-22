@@ -23,10 +23,6 @@ use crate::capture_settings::CaptureSettingsReader;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
 
-/// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
-#[allow(dead_code)]
-pub const POPUP_TITLE: &str = "linuxxy-popup";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseKind {
     DiskFull,

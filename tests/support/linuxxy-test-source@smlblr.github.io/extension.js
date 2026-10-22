@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -57,6 +58,9 @@ const INTERFACE_XML = `<node>
     </method>
     <method name="Layout">
       <arg name="layout" type="s" direction="out"/>
+    </method>
+    <method name="Screenshot">
+      <arg name="path" type="s" direction="in"/>
     </method>
     <method name="MoveWindow">
       <arg name="title" type="s" direction="in"/>
@@ -167,6 +171,19 @@ export default class LinuxxyTestSourceExtension extends Extension {
             },
             Layout: () => {
                 return this._layout();
+            },
+            // The composited screen at the monitor's own scale: what a person would see (M2 gate 11).
+            ScreenshotAsync: ([path], invocation) => {
+                const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+                new Shell.Screenshot().screenshot(false, stream, (shooter, res) => {
+                    try {
+                        shooter.screenshot_finish(res);
+                        stream.close(null);
+                        invocation.return_value(null);
+                    } catch (e) {
+                        invocation.return_dbus_error('org.freedesktop.DBus.Error.Failed', e.message);
+                    }
+                });
             },
             MoveWindow: (title, x, y) => {
                 const window = global.display.list_all_windows()

@@ -810,7 +810,7 @@ fn search_mode_from_setting_parses_known_and_rejects_unknown() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "timing report; §14's verdicts come from scripts/measure-popup.sh"]
 fn timing_10020_titles_exact_and_regexp() {
     let owned: Vec<String> = (0..10_020)
         .map(|i| format!("clipboard history entry number {i} with some extra text payload"))

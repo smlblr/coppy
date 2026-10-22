@@ -24,38 +24,6 @@ const p = computePopupPosition(input);
 print(`${p.x},${p.y}`);
 EOF
 
-# Set one logical monitor's scale live through Mutter's display-config interface (what Settings
-# does): the headless shell has no monitors.xml, and the interface validates against scale 1.
-cat > "$TMP_DIR/scale.js" <<'EOF'
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-const DEST = 'org.gnome.Mutter.DisplayConfig';
-const PATH = '/org/gnome/Mutter/DisplayConfig';
-const IFACE = 'org.gnome.Mutter.DisplayConfig';
-const conn = Gio.DBus.session;
-
-function call(method, args) {
-    return conn.call_sync(DEST, PATH, IFACE, method, args, null, Gio.DBusCallFlags.NONE, -1, null);
-}
-
-const [serial, monitors, logicalMonitors] = call('GetCurrentState', null).deepUnpack();
-const currentMode = {};
-for (const entry of monitors) {
-    const info = entry[0];
-    const current = entry[1].find(mode => mode[6] && mode[6]['is-current']);
-    currentMode[info[0]] = current ? current[0] : '';
-}
-const target = Number.parseInt(ARGV[0], 10);
-const scale = Number.parseFloat(ARGV[1]);
-const newLogical = logicalMonitors.map((lm, i) => [
-    lm[0], lm[1], i === target ? scale : lm[2], lm[3], lm[4],
-    lm[5].map(ref => [ref[0], currentMode[ref[0]], {}]),
-    {},
-]);
-call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', [serial, 2, newLogical, {}]));
-print(`scale=${scale}`);
-EOF
 
 cat > "$TMP_DIR/inner.sh" <<'INNER'
 set -euo pipefail
@@ -64,7 +32,7 @@ TEST_DIR="__TMP__/inner"
 mkdir -p "$TEST_DIR"
 CLIENT_JS="$REPO_ROOT/tests/support/popup-client.js"
 EXPECTED_JS="__TMP__/expected.js"
-SCALE_JS="__TMP__/scale.js"
+SCALE_JS="$REPO_ROOT/tests/support/monitor-scale.js"
 
 TS_DEST="io.github.smlblr.LinuxxyTestSource"
 TS_OBJ="/io/github/smlblr/LinuxxyTestSource"

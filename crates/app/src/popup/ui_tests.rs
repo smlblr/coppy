@@ -34,10 +34,15 @@ fn today() -> String {
         .expect("local date")
 }
 
+/// `LINUXXY_UI_ARCHIVE` redirects every frame, so `check-envelope.sh` keeps one folder per
+/// envelope point (M2 exit gate item 11).
 fn archive_dir(folder: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../../verification-archive")
-        .join(format!("{}_{folder}", today()))
+    match std::env::var_os("LINUXXY_UI_ARCHIVE") {
+        Some(dir) => PathBuf::from(dir).join(folder),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../verification-archive")
+            .join(format!("{}_{folder}", today())),
+    }
 }
 
 /// Saves one frame into the phase folder (gate item 2) and the task's own folder.
@@ -294,9 +299,15 @@ fn save_window_screenshot(
 
     let native = window.native().ok_or("Window not realized/native")?;
     let renderer = native.renderer().ok_or("No renderer for native")?;
-    let width = window.width();
-    let height = window.height();
-    let bounds = gtk4::graphene::Rect::new(0.0, 0.0, width as f32, height as f32);
+    // At the surface's own scale, so a 2× or 1.25× frame shows what the screen shows.
+    let scale = native.surface().map_or(1.0, |surface| surface.scale()) as f32;
+    let scaled = gtk4::Snapshot::new();
+    scaled.scale(scale, scale);
+    scaled.append_node(&node);
+    let node = scaled.to_node().ok_or("Failed to scale the frame")?;
+    let width = window.width() as f32 * scale;
+    let height = window.height() as f32 * scale;
+    let bounds = gtk4::graphene::Rect::new(0.0, 0.0, width, height);
     let texture = renderer.render_texture(&node, Some(&bounds));
 
     if let Some(parent) = dest_path.parent() {
@@ -660,6 +671,46 @@ fn popup_ui_criterion_4i_window_height_scales(app: &adw::Application) {
         );
         assert!(small_h >= 100, "never below the three-row floor");
         assert!(large_h <= 800, "never above window-size.1 (800)");
+
+        // C-034: 20 pins outgrow 800 px and stay whole at the natural height, yet the window can
+        // be squeezed below it, so a short screen scrolls the pins instead of hiding the footer.
+        controller.set_snapshot(create_test_snapshot(10_000, 20));
+        drain_main_context(15);
+        let window = controller.window();
+        let child = window.child().expect("the window's content");
+        let (min, natural, ..) = child.measure(gtk4::Orientation::Vertical, -1);
+        assert!(
+            natural > 800,
+            "20 pins grow the window past window-size.1 ({natural})"
+        );
+        assert!(
+            min + 200 < natural,
+            "squeezable: minimum {min} against natural {natural}"
+        );
+        let pins = controller
+            .pins_box()
+            .first_child()
+            .and_downcast::<gtk4::ScrolledWindow>()
+            .expect("the pins scroller");
+        let footer = controller.0.borrow().footer.container.clone();
+        let bounds = footer.compute_bounds(&window).expect("the footer's bounds");
+        assert!(
+            bounds.y() + bounds.height() <= window.height() as f32 + 0.5,
+            "the footer ends inside the {} px window ({} + {})",
+            window.height(),
+            bounds.y(),
+            bounds.height()
+        );
+        // On a screen tall enough for the natural height, no pin scrolls (C-026).
+        if window.height() >= natural {
+            let adjustment = pins.vadjustment();
+            assert!(
+                adjustment.upper() <= adjustment.page_size() + 0.5,
+                "at the natural height every pin shows ({} of {})",
+                adjustment.page_size(),
+                adjustment.upper()
+            );
+        }
     });
 }
 
@@ -715,15 +766,6 @@ fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
             })
         });
         // DESIGN-LAYOUT → Row: the thumbnail row is the image plus spacing.sm (5 px) above and below.
-        // libadwaita loads style.css from the app id's resource path, which this suite does not use.
-        let provider = gtk4::CssProvider::new();
-        provider.load_from_string(include_str!("../../data/style.css"));
-        let display = gtk4::prelude::WidgetExt::display(&window);
-        gtk4::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
         drain_main_context(10);
         let picture = descendants::<gtk4::Picture>(&window)
             .into_iter()
@@ -738,7 +780,6 @@ fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
             row.height(),
             picture.height()
         );
-        gtk4::style_context_remove_provider_for_display(&display, &provider);
         let swatches: Vec<gtk4::DrawingArea> = descendants::<gtk4::DrawingArea>(&window)
             .into_iter()
             .filter(|d| d.has_css_class("color-swatch") && d.is_visible())
@@ -803,12 +844,18 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
             !controller.0.borrow().dialog_open,
             "Return opened no dialog"
         );
-        let formats = gtk4::prelude::WidgetExt::clipboard(&controller.window()).formats();
+        let clipboard = gtk4::prelude::WidgetExt::clipboard(&controller.window());
+        // The write-back lands a few frames later, more of them on a scaled monitor.
+        wait_until("the query copied as plain text", || {
+            clipboard
+                .formats()
+                .contain_mime_type("text/plain;charset=utf-8")
+        });
         assert!(
-            formats.contain_mime_type("text/plain;charset=utf-8"),
-            "the query was copied as plain text"
+            clipboard
+                .formats()
+                .contain_mime_type("application/x-linuxxy")
         );
-        assert!(formats.contain_mime_type("application/x-linuxxy"));
     });
 }
 
@@ -1492,6 +1539,90 @@ fn open_and_wait(
     drain_main_context(5);
 }
 
+/// §15 item 7 (M2 exit gate item 8): a paste that does not arrive leaves the item on the
+/// clipboard and sends the paste-failed notification once; a delivered one sends none.
+fn popup_ui_paste_failed_notifies(app: &adw::Application) {
+    use linuxxy_desktop::popup::{FocusToken, PasteOutcome, Target};
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings
+            .set_boolean("paste-by-default", true)
+            .expect("paste-by-default");
+        let fixture = StoreFixture::new(vec![new_item(
+            "notify me",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"notify me".to_vec())],
+        )]);
+        fixture.attach(controller);
+        let notified = Rc::new(std::cell::Cell::new(0));
+        let n = notified.clone();
+        controller.set_notification_sink(Some(Rc::new(move |id, _| {
+            assert_eq!(id, "paste-failed");
+            n.set(n.get() + 1);
+        })));
+        let cases = [
+            (Some(PasteOutcome::NoTarget), 7, 1),
+            (Some(PasteOutcome::Timeout), 7, 1),
+            (Some(PasteOutcome::Focused), 7, 1),
+            (Some(PasteOutcome::Pasted), 7, 0),
+            (None, 0, 1),
+        ];
+        for (outcome, token, expected) in cases {
+            notified.set(0);
+            let calls = Rc::new(std::cell::Cell::new(0));
+            let c = calls.clone();
+            let backend = super::BackendInvoker {
+                paste: Rc::new(move |_, _| {
+                    c.set(c.get() + 1);
+                    let answer = outcome.unwrap_or(PasteOutcome::Pasted);
+                    Box::pin(async move { answer })
+                }),
+                ..fake_backend(Rc::new(RefCell::new(Vec::new())))
+            };
+            let done = Rc::new(std::cell::Cell::new(false));
+            let (ctrl, d, g) = (controller.clone(), done.clone(), gsettings.clone());
+            glib::MainContext::default().spawn_local(async move {
+                let target = Target {
+                    token: FocusToken(token),
+                    app_id: "org.gnome.TextEditor".to_string(),
+                    wm_class: String::new(),
+                    is_terminal: false,
+                };
+                ctrl.open_with_target(Some(backend), target, false, &g)
+                    .await;
+                d.set(true);
+            });
+            wait_until("the popup to open", || done.get());
+            drain_main_context(5);
+            let this = controller.clone();
+            let finished = Rc::new(std::cell::Cell::new(false));
+            let f = finished.clone();
+            glib::MainContext::default().spawn_local(async move {
+                this.execute_selection(linuxxy_core::select::Modifiers::default())
+                    .await;
+                f.set(true);
+            });
+            wait_until("the selection to finish", || finished.get());
+            assert_eq!(notified.get(), expected, "{outcome:?} token {token}");
+            assert_eq!(
+                calls.get(),
+                usize::from(token != 0),
+                "{outcome:?}: backend calls"
+            );
+            let clipboard = gtk4::prelude::WidgetExt::clipboard(&controller.window());
+            assert!(
+                clipboard
+                    .formats()
+                    .contain_mime_type("text/plain;charset=utf-8"),
+                "{outcome:?}: the item stays on the clipboard"
+            );
+        }
+        controller.set_notification_sink(None);
+        gsettings.reset("paste-by-default");
+    });
+}
+
 fn emit_modifiers(controller: &PopupController, state: gtk4::gdk::ModifierType) {
     let controllers = controller.window().observe_controllers();
     for i in 0..controllers.n_items() {
@@ -1686,8 +1817,12 @@ fn popup_ui_full_suite() {
         let _ = libadwaita::init();
     }
 
+    // The app's own resource path, so libadwaita loads style.css and style-dark.css as it does
+    // for the shipped app; frames without them show a popup nobody ships (M2 exit gate).
+    gtk4::gio::resources_register_include!("linuxxy.gresource").expect("register gresource");
     let app = adw::Application::builder()
         .application_id("io.github.smlblr.Linuxxy.PopupUiTestSuite")
+        .resource_base_path("/io/github/smlblr/Linuxxy")
         .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
         .build();
 
@@ -1717,6 +1852,7 @@ fn popup_ui_full_suite() {
         popup_ui_footer_hint_says_backspace(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
+        popup_ui_paste_failed_notifies(application);
         application.quit();
     });
 

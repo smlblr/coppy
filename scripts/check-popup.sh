@@ -89,6 +89,12 @@ IFS=, read -r px py pw ph <<<"$rect"
 # cursor placement (§5.9, placement.js): top-left 16 px past the pointer (C-028), kept inside the work area.
 IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
 ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
+# The window can be read in the instant between its mapping and the shell's placement: re-read.
+for _ in $(seq 1 50); do
+    (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) && break
+    sleep 0.05
+    IFS=, read -r px py pw ph <<<"$(popup_rect)"
+done
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
 for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
 [[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
@@ -105,6 +111,23 @@ ts DragPopup 120 80 >/dev/null
 for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Linuxxy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
 after_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
 [[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
+
+# last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
+# placement must agree on which corner they mean (M2 milestone test review 4).
+IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
+toggle
+wait_no_popup || fail "TogglePopup did not hide the popup"
+gsettings set io.github.smlblr.Linuxxy popup-position last-position
+toggle
+IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
+for _ in $(seq 1 50); do
+    (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
+    sleep 0.05
+    IFS=, read -r lx ly _ _ <<<"$(popup_rect)"
+done
+(( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
+    || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
+gsettings reset io.github.smlblr.Linuxxy popup-position
 
 gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.LinuxxyOther --stay-ms=0 >/dev/null 2>&1 &
 OTHER_PID=$!

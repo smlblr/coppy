@@ -656,17 +656,86 @@ fn test_3h_checkpoint_retry_after_reader_finished() {
 
     assert!(wal_cleaned, "-wal file must be 0 bytes within 1 s");
 
-    // Check canary is absent from wal if file still exists
-    if wal_path.exists() {
-        let wal_bytes = fs::read(&wal_path).expect("read wal");
-        assert!(
-            !wal_bytes
-                .windows(canary.len())
-                .any(|w| w == canary.as_bytes()),
-            "wal must not contain canary after checkpoint"
-        );
-    }
+    // Neither the WAL nor the database file keeps the canary.
+    assert!(
+        !on_disk(temp_dir.path(), canary),
+        "the cleared canary is still on disk"
+    );
 
+    worker.stop_and_join();
+}
+
+/// True when `needle` appears in the database file or its WAL.
+fn on_disk(dir: &Path, needle: &str) -> bool {
+    ["history.sqlite3", "history.sqlite3-wal"]
+        .iter()
+        .any(|name| {
+            fs::read(dir.join(name))
+                .is_ok_and(|bytes| bytes.windows(needle.len()).any(|w| w == needle.as_bytes()))
+        })
+}
+
+/// Captures `text` through the worker and returns the stored id.
+fn capture_text(worker: &StoreWorkerHandle, rx: &StoreWorkerReceivers, text: &str) -> i64 {
+    let mock_reader = MockReader::new();
+    let event = make_text_event(1, text, &mock_reader);
+    worker.attach_reader(Box::new(mock_reader));
+    worker
+        .send_blocking(event, default_settings())
+        .expect("capture");
+    match rx.capture_rx.recv_blocking().expect("capture outcome").0 {
+        CaptureOutcome::Stored { id, .. } => id,
+        other => panic!("expected a stored item, got {other:?}"),
+    }
+}
+
+/// §16.4 / C-004: a single Delete takes the item's bytes out of the database and the WAL at
+/// once, not at a later checkpoint (M2 milestone security review M1).
+#[test]
+fn a_deleted_item_leaves_neither_the_database_nor_the_wal() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let secret = "DELETED_SECRET_CANARY_8c1f";
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    let _ = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
+    let id = capture_text(&worker, &rx, secret);
+    assert!(
+        on_disk(temp_dir.path(), secret),
+        "the canary is stored first"
+    );
+
+    assert!(worker.delete_blocking(id).expect("delete"));
+    assert!(
+        !on_disk(temp_dir.path(), secret),
+        "the deleted text is still on disk"
+    );
+    worker.stop_and_join();
+}
+
+/// The same for an edit that replaces an item's text.
+#[test]
+fn an_edited_item_leaves_no_old_text_on_disk() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let secret = "EDITED_SECRET_CANARY_51d0";
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    let _ = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
+    let id = capture_text(&worker, &rx, secret);
+
+    let outcome = worker
+        .edit_blocking(
+            id,
+            Edit {
+                content: Some("replacement text".to_string()),
+                ..Default::default()
+            },
+            true,
+            "Image".to_string(),
+        )
+        .expect("edit");
+    assert_eq!(outcome, EditOutcome::Saved);
+    assert!(
+        !on_disk(temp_dir.path(), secret),
+        "the edited-away text is still on disk"
+    );
     worker.stop_and_join();
 }
 

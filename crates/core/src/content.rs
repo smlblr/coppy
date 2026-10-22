@@ -48,6 +48,8 @@ pub const TEXT_PLAIN_WRITE_BACK_NAMES: [&str; 2] = ["text/plain;charset=utf-8", 
 /// `text/rtf` first: §4.3 normalises this pair to one stored name.
 pub(crate) const RTF_NAMES: [&str; 2] = ["text/rtf", "application/rtf"];
 pub(crate) const HTML: &str = "text/html";
+/// Qt's own raw image, offered beside `image/png` by every Qt app: an image encoding (C-035).
+pub(crate) const QT_IMAGE: &str = "application/x-qt-image";
 pub(crate) const URI_LIST: &str = "text/uri-list";
 
 /// Names §4.3 re-creates on write-back, so they are dropped rather than stored (TASK-1.1.1).
@@ -193,6 +195,7 @@ pub fn choose_types(offered: &[String], enabled: &[Group]) -> Vec<ChosenType> {
         if is_never_stored(name)
             || is_write_back_alias(name)
             || name.starts_with("image/") // one image encoding only (§4.3)
+            || name == QT_IMAGE
             || disabled_group
             || chosen.iter().any(|c| c.stored_as == *name)
         {
@@ -266,6 +269,16 @@ mod tests {
                 "offered alone: {name}"
             );
         }
+    }
+
+    #[test]
+    fn a_qt_screenshot_stores_its_png_and_not_qts_raw_image() {
+        // Flameshot (Qt 6) offers image/png and application/x-qt-image: the raw one is ~10× the
+        // PNG and a second encoding of the same picture (§4.3, C-035).
+        assert_eq!(
+            chosen(&["image/png", "application/x-qt-image"], &ALL),
+            vec![pair("image/png")]
+        );
     }
 
     #[test]

@@ -368,3 +368,17 @@ fn offer_leaves_x11_target_names_to_the_xwayland_bridge() {
         ]
     );
 }
+
+/// C-035: an item captured before Qt's raw image was dropped still pastes as its PNG only.
+#[test]
+fn a_stored_qt_raw_image_is_never_offered() {
+    let item = item_with(vec![
+        ("image/png", b"png"),
+        ("application/x-qt-image", b"raw"),
+    ]);
+    let names: Vec<String> = write_back_offer(&item, false)
+        .into_iter()
+        .map(|e| e.mime_type)
+        .collect();
+    assert_eq!(names, ["image/png", "application/x-linuxxy"]);
+}
