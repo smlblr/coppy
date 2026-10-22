@@ -1,0 +1,270 @@
+//! `linuxxy` CLI integration tests (TASK-3.1.3): every exit code against a test `App1` on the
+//! private session bus. Stdout content is asserted by `crates/app/tests/cli.rs`, which runs the
+//! real binary (an in-process test cannot capture `println!` without `unsafe`).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::ffi::OsString;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// One private bus, one app name: the tests take turns like separate machines would.
+static BUS_LOCK: Mutex<()> = Mutex::new(());
+
+fn bus_lock() -> MutexGuard<'static, ()> {
+    BUS_LOCK.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+use linuxxy_cli::{CliEnv, dispatch};
+use linuxxy_core::app1::{App1Error, App1Future, App1Handler, BUS_NAME, ItemView};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Normal,
+    TooLarge,
+    BridgeUnavailable,
+    Internal,
+}
+
+struct TestApp {
+    mode: Arc<Mutex<Mode>>,
+}
+
+fn text_view() -> ItemView {
+    ItemView {
+        title: "hello".to_string(),
+        application: Some("org.gnome.TextEditor".to_string()),
+        first_copied_at: 1_729_605_787_123,
+        last_copied_at: 1_729_605_787_123,
+        number_of_copies: 1,
+        pin: None,
+        types: vec!["text/plain;charset=utf-8".to_string()],
+        text: Some("hello".to_string()),
+    }
+}
+
+fn image_view() -> ItemView {
+    ItemView {
+        title: "Image · 2×2".to_string(),
+        application: None,
+        first_copied_at: 0,
+        last_copied_at: 0,
+        number_of_copies: 1,
+        pin: None,
+        types: vec!["image/png".to_string()],
+        text: None,
+    }
+}
+
+impl App1Handler for TestApp {
+    fn get(&self, number: u32, _selected: bool) -> App1Future<ItemView> {
+        let mode = *self.mode.lock().unwrap();
+        Box::pin(async move {
+            match mode {
+                Mode::Internal => Err(App1Error::ZBus(zbus::Error::Failure("boom".to_string()))),
+                _ => match number {
+                    1 => Ok(text_view()),
+                    2 => Ok(image_view()),
+                    other => Err(App1Error::NotFound(format!("No item {other}"))),
+                },
+            }
+        })
+    }
+
+    fn select(&self, number: u32, _paste: bool) -> App1Future<String> {
+        let mode = *self.mode.lock().unwrap();
+        Box::pin(async move {
+            match mode {
+                Mode::TooLarge => Err(App1Error::TooLarge("over 1 MiB".to_string())),
+                Mode::BridgeUnavailable => {
+                    Err(App1Error::BridgeUnavailable("no bridge".to_string()))
+                }
+                _ if number == 1 => Ok("hello".to_string()),
+                _ => Err(App1Error::NotFound(format!("No item {number}"))),
+            }
+        })
+    }
+
+    fn read_content(
+        &self,
+        number: u32,
+        mime_type: String,
+        mut file: std::fs::File,
+    ) -> App1Future<u64> {
+        Box::pin(async move {
+            if number == 2 && mime_type == "image/png" {
+                use std::io::Write;
+                let bytes = vec![7u8; 8];
+                file.write_all(&bytes)
+                    .map_err(|_| App1Error::ZBus(zbus::Error::Failure("write".to_string())))?;
+                return Ok(bytes.len() as u64);
+            }
+            if number == 1 && mime_type.starts_with("text/plain") {
+                return Ok(0);
+            }
+            Err(App1Error::NoSuchType(format!("no type {mime_type}")))
+        })
+    }
+
+    fn delete(&self, number: u32) -> App1Future<()> {
+        Box::pin(async move {
+            if number == 1 {
+                Ok(())
+            } else {
+                Err(App1Error::NotFound(format!("No item {number}")))
+            }
+        })
+    }
+
+    fn clear(&self, _all: bool) -> App1Future<()> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+fn env_none() -> CliEnv {
+    CliEnv {
+        suppress_clear_alert: || None,
+        current_exe: || Some(std::path::PathBuf::from("/bin/false")),
+    }
+}
+
+fn env_false() -> CliEnv {
+    CliEnv {
+        suppress_clear_alert: || Some(false),
+        current_exe: || Some(std::path::PathBuf::from("/bin/false")),
+    }
+}
+
+fn env_true() -> CliEnv {
+    CliEnv {
+        suppress_clear_alert: || Some(true),
+        current_exe: || Some(std::path::PathBuf::from("/bin/false")),
+    }
+}
+
+fn run(args: &[&str], env: &CliEnv) -> u8 {
+    let words: Vec<OsString> = args.iter().map(OsString::from).collect();
+    match dispatch(words, *env) {
+        None => panic!("no subcommand for {args:?}"),
+        Some(code) => code.exit_value(),
+    }
+}
+
+/// `ExitCode` exposes no getter; its `Debug` prints `ExitCode(unix_exit_status(N))` and the CLI
+/// only ever sets 0..=6.
+trait ExitCodeValue {
+    fn exit_value(self) -> u8;
+}
+
+impl ExitCodeValue for std::process::ExitCode {
+    fn exit_value(self) -> u8 {
+        let text = format!("{self:?}");
+        text.chars()
+            .filter(|ch| ch.is_ascii_digit())
+            .collect::<String>()
+            .parse()
+            .unwrap_or(7)
+    }
+}
+
+#[test]
+fn every_exit_code_comes_from_the_documented_error_name() {
+    assert!(
+        std::env::var("DBUS_SESSION_BUS_ADDRESS").is_ok(),
+        "run under dbus-run-session"
+    );
+    let _lock = bus_lock();
+
+    let mode = Arc::new(Mutex::new(Mode::Normal));
+    let server_mode = mode.clone();
+    // The connection must outlive the block: dropping it releases the name (exit 2 afterwards).
+    let server = zbus::block_on(async {
+        let server = zbus::Connection::session().await.unwrap();
+        linuxxy_core::app1::serve(&server, || (), TestApp { mode: server_mode })
+            .await
+            .unwrap();
+        server
+    });
+
+    // 0: the successful forms.
+    assert_eq!(run(&["toggle"], &env_none()), 0);
+    assert_eq!(run(&["get"], &env_none()), 0);
+    assert_eq!(run(&["get", "2"], &env_none()), 0);
+    assert_eq!(run(&["get", "2", "--mime", "image/png"], &env_none()), 0);
+    assert_eq!(run(&["get", "1", "--json"], &env_none()), 0);
+    assert_eq!(run(&["select", "1"], &env_none()), 0);
+    assert_eq!(run(&["select", "1", "--paste"], &env_none()), 0);
+    assert_eq!(run(&["delete", "1"], &env_none()), 0);
+    assert_eq!(run(&["clear", "--yes"], &env_none()), 0);
+    assert_eq!(run(&["clear", "--all", "--yes"], &env_none()), 0);
+    assert_eq!(run(&["clear"], &env_true()), 0);
+    assert_eq!(run(&["--version"], &env_none()), 0);
+    assert_eq!(run(&["--help"], &env_none()), 0);
+
+    // 1: usage errors.
+    for words in [
+        &["--bogus"][..],
+        &["select"][..],
+        &["select", "x"][..],
+        &["delete", "1", "2"][..],
+        &["get", "--json", "--mime", "text/plain"][..],
+        &["clear", "--yes", "--yes"][..],
+    ] {
+        assert_eq!(run(words, &env_none()), 1, "{words:?}");
+    }
+
+    // 3: no such item, no such type.
+    assert_eq!(run(&["get", "0"], &env_none()), 3);
+    assert_eq!(run(&["get", "99"], &env_none()), 3);
+    assert_eq!(run(&["delete", "99"], &env_none()), 3);
+    assert_eq!(run(&["get", "1", "--mime", "image/png"], &env_none()), 3);
+
+    // 4: the bridge, and the no-focus payload cap.
+    *mode.lock().unwrap() = Mode::TooLarge;
+    assert_eq!(run(&["select", "1"], &env_none()), 4);
+    *mode.lock().unwrap() = Mode::BridgeUnavailable;
+    assert_eq!(run(&["select", "1"], &env_none()), 4);
+
+    // 5: anything else (the zbus fallback).
+    *mode.lock().unwrap() = Mode::Internal;
+    assert_eq!(run(&["get", "1"], &env_none()), 5);
+    *mode.lock().unwrap() = Mode::Normal;
+
+    // 6: confirmation required.
+    assert_eq!(run(&["clear"], &env_none()), 6);
+    assert_eq!(run(&["clear"], &env_false()), 6);
+
+    // 2: nothing owns the name and the spawned helper (a binary that exits at once) never claims it.
+    // The name is requested by the serving connection; releasing it there is the only release
+    // the daemon honours (a fresh connection owns nothing).
+    zbus::block_on(server.release_name(BUS_NAME)).unwrap();
+    assert_eq!(run(&["get"], &env_none()), 2);
+}
+
+#[cfg(feature = "test-app")]
+#[test]
+fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
+    assert!(
+        std::env::var("DBUS_SESSION_BUS_ADDRESS").is_ok(),
+        "run under dbus-run-session"
+    );
+    let _lock = bus_lock();
+    static HELPER: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    fn helper_exe() -> Option<std::path::PathBuf> {
+        HELPER.get().cloned()
+    }
+    HELPER
+        .set(std::path::PathBuf::from(env!("CARGO_BIN_EXE_cli-test-app")))
+        .ok();
+    let env = CliEnv {
+        suppress_clear_alert: || None,
+        current_exe: helper_exe,
+    };
+    // No App1 is served: the CLI spawns the helper, waits for the name, then runs the command.
+    // `delete 1` against the helper's empty history answers NotFound (3) — the point is that the
+    // command RAN (no 2).
+    let code = run(&["delete", "1"], &env);
+    // The helper keeps the name for the rest of the session: end it before the lock releases.
+    let _ = std::process::Command::new("pkill")
+        .args(["-f", "debug/cli-test-app"])
+        .status();
+    assert_eq!(code, 3);
+}

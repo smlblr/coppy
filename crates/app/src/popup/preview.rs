@@ -169,7 +169,7 @@ pub fn format_copies(copies: u64, grouping_separator: &str) -> String {
         let mut out = String::new();
         let len = s.len();
         for (idx, ch) in s.chars().enumerate() {
-            if idx > 0 && (len - idx) % 3 == 0 {
+            if idx > 0 && (len - idx).is_multiple_of(3) {
                 out.push_str(grouping_separator);
             }
             out.push(ch);

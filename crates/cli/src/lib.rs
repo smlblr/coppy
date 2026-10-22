@@ -1,0 +1,176 @@
+//! The `linuxxy` command line (TASK-3.1.3; PROJECT-PLAN §5.12, C-036, ADR-003): a thin client of
+//! `App1` that the app binary dispatches to before logging, the bus or GTK. No GTK and no GLib
+//! live in this crate.
+
+mod args;
+mod client;
+mod output;
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::io::Write;
+use std::process::ExitCode;
+
+use linuxxy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
+use zbus::zvariant::OwnedValue;
+
+pub use args::USAGE;
+pub use client::{CliEnv, Failure, failure, is_no_owner, session_bus_path_from};
+pub use output::rfc3339_utc;
+
+/// Runs one CLI invocation. `None` means "no subcommand": the app's own start-up path continues.
+pub fn dispatch(args: impl IntoIterator<Item = OsString>, env: CliEnv) -> Option<ExitCode> {
+    let args: Vec<OsString> = args.into_iter().collect();
+    if args.is_empty() {
+        return None;
+    }
+    let command = match args::parse(args) {
+        Ok(command) => command,
+        Err(usage) => {
+            eprintln!("{usage}");
+            return Some(ExitCode::from(1));
+        }
+    };
+    match futures_lite::future::block_on(run(command, &env)) {
+        Ok(()) => Some(ExitCode::SUCCESS),
+        Err(failure) => {
+            eprintln!("{}", failure.message);
+            Some(ExitCode::from(failure.exit))
+        }
+    }
+}
+
+async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
+    use gettextrs::gettext;
+    match command {
+        args::Command::Help => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        args::Command::Version => {
+            println!("linuxxy {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        args::Command::Toggle => client::call_with_start(env, "TogglePopup", &())
+            .await
+            .map(|_| ()),
+        args::Command::Get { number, mime, json } => get(env, number, mime, json).await,
+        args::Command::Select { number, paste } => {
+            let reply = client::call_with_start(env, "Select", &(number, paste)).await?;
+            let title: String = reply
+                .body()
+                .deserialize()
+                .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
+            println!("{title}");
+            Ok(())
+        }
+        args::Command::Delete { number } => client::call_with_start(env, "Delete", &(number,))
+            .await
+            .map(|_| ()),
+        args::Command::Clear { all, yes } => {
+            if !yes && (env.suppress_clear_alert)() != Some(true) {
+                return Err(Failure::new(
+                    6,
+                    gettext("Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"),
+                ));
+            }
+            client::call_with_start(env, "Clear", &(all,))
+                .await
+                .map(|_| ())
+        }
+    }
+}
+
+async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Result<(), Failure> {
+    use gettextrs::gettext;
+    let reply = client::call_with_start(env, "Get", &(number, false)).await?;
+    let item: HashMap<String, OwnedValue> = reply
+        .body()
+        .deserialize()
+        .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
+
+    if let Some(mime_type) = mime {
+        return stream_type(env, number, &mime_type).await;
+    }
+    if json {
+        println!("{}", output::json_line(&item));
+        return Ok(());
+    }
+    match item
+        .get("text")
+        .and_then(|value| String::try_from(value.clone()).ok())
+    {
+        // A script piping `linuxxy get` must get the clipboard text itself: no added newline.
+        Some(text) => {
+            let mut stdout = std::io::stdout().lock();
+            stdout
+                .write_all(text.as_bytes())
+                .map_err(|error| Failure::new(5, error.to_string()))?;
+        }
+        None => {
+            let title = item
+                .get("title")
+                .and_then(|value| String::try_from(value.clone()).ok())
+                .unwrap_or_default();
+            println!("{title}");
+        }
+    }
+    Ok(())
+}
+
+/// `get --mime TYPE`: `ReadContent` streams into a pipe drained from the first byte (the 64 KiB
+/// buffer would otherwise stall the app's writer). A missing app is started once, like every call.
+async fn stream_type(env: &CliEnv, number: u32, mime_type: &str) -> Result<(), Failure> {
+    let connection = client::session_connection()
+        .await
+        .map_err(|error| Failure::new(2, format!("cannot reach the session bus: {error}")))?;
+    let first = stream_once(&connection, number, mime_type).await;
+    match first {
+        Ok(()) => Ok(()),
+        Err(error) if is_no_owner(&error) => {
+            client::start_the_app(&connection, env).await?;
+            stream_once(&connection, number, mime_type)
+                .await
+                .map_err(|error| failure(&error))
+        }
+        Err(error) => Err(failure(&error)),
+    }
+}
+
+async fn stream_once(
+    connection: &zbus::Connection,
+    number: u32,
+    mime_type: &str,
+) -> Result<(), zbus::Error> {
+    let (mut reader, writer) =
+        std::io::pipe().map_err(|error| zbus::Error::Failure(format!("pipe: {error}")))?;
+    let fd = zbus::zvariant::OwnedFd::from(std::os::fd::OwnedFd::from(writer));
+    let drain = std::thread::spawn(move || {
+        let mut stdout = std::io::stdout().lock();
+        std::io::copy(&mut reader, &mut stdout)
+    });
+    let body = (number, mime_type.to_string(), fd);
+    let reply = connection
+        .call_method(
+            Some(BUS_NAME),
+            OBJECT_PATH,
+            Some(INTERFACE),
+            "ReadContent",
+            &body,
+        )
+        .await?;
+    // The write end must close before the drain can see EOF: it is ours until `body` drops.
+    drop(body);
+    let written: u64 = reply
+        .body()
+        .deserialize()
+        .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+    let copied = drain
+        .join()
+        .map_err(|_| zbus::Error::Failure("the drain thread panicked".to_string()))?
+        .map_err(|error| zbus::Error::Failure(error.to_string()))?;
+    if copied != written {
+        return Err(zbus::Error::Failure("the stream ended early".to_string()));
+    }
+    Ok(())
+}

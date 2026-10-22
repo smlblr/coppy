@@ -207,6 +207,15 @@ fn init_logging() {
 
 fn main() -> ExitCode {
     init_gettext();
+    // ADR-003: the CLI path runs before logging, the bus and GTK, and `init_gettext` must run
+    // before any thread starts (RUSTSEC-2026-0244). No subcommand falls through to today's app.
+    let cli_env = linuxxy_cli::CliEnv {
+        suppress_clear_alert: settings::suppress_clear_alert,
+        current_exe: || std::env::current_exe().ok(),
+    };
+    if let Some(code) = linuxxy_cli::dispatch(std::env::args_os().skip(1), cli_env) {
+        return code;
+    }
     init_logging();
 
     let (connection, toggle_rx, app1_rx) = match glib::MainContext::default().block_on(start_bus())

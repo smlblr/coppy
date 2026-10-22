@@ -18,6 +18,7 @@ futures-lite = "2.6.0"
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
 gtk4 = { version = "0.10.3", features = ["v4_14"] }
 libadwaita = { version = "0.8.1", features = ["v1_5"] }
+linuxxy-cli = { path = "../cli" }
 linuxxy-core = { path = "../core" }
 linuxxy-desktop = { path = "../desktop" }
 tracing = "0.1.44"

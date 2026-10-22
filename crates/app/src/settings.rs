@@ -1,4 +1,5 @@
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExt;
 
 pub const SCHEMA_ID: &str = "io.github.smlblr.Linuxxy";
 
@@ -14,6 +15,31 @@ pub fn schema() -> gio::SettingsSchema {
     source
         .lookup(SCHEMA_ID, false)
         .unwrap_or_else(|| panic!("schema {SCHEMA_ID} not found in {dir}"))
+}
+
+/// The CLI's checked read (TASK-3.1.3): `gio::Settings::new` aborts when the schema is absent, so
+/// the schema is looked up first and `None` means "not suppressed".
+pub fn suppress_clear_alert() -> Option<bool> {
+    let source = settings_schema_source()?;
+    let schema = source.lookup(SCHEMA_ID, false)?;
+    let settings = gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None);
+    Some(settings.boolean("suppress-clear-alert"))
+}
+
+fn settings_schema_source() -> Option<gio::SettingsSchemaSource> {
+    #[cfg(debug_assertions)]
+    {
+        gio::SettingsSchemaSource::from_directory(
+            env!("LINUXXY_SCHEMA_DIR"),
+            gio::SettingsSchemaSource::default().as_ref(),
+            false,
+        )
+        .ok()
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        gio::SettingsSchemaSource::default()
+    }
 }
 
 pub fn settings() -> gio::Settings {
