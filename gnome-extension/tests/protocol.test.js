@@ -15,9 +15,13 @@ import {
     PRESENT_DEFAULTS,
     PROTOCOL_VERSION,
     STALE_ERROR,
+    TOO_LARGE_ERROR,
+    WRITE_SELECTION_MAX_BYTES,
+    WRITE_SELECTION_TYPES,
     SerialCounter,
     TokenCounter,
     callerAllowed,
+    focusTargetFor,
     fromLinuxxy,
     isTerminal,
     MODIFIER_WAIT_MS,
@@ -28,6 +32,7 @@ import {
     validateKeyCombo,
     validatePresentRequest,
     validateSlideExtraWidth,
+    validateWriteSelection,
     windowIdentity,
 } from '../linuxxy@smlblr.github.io/protocol.js';
 
@@ -64,6 +69,12 @@ export default [
             assertEq(STALE_ERROR, 'io.github.smlblr.Linuxxy.Error.Stale', 'STALE_ERROR');
             assertEq(ACCESS_DENIED_ERROR, 'io.github.smlblr.Linuxxy.Error.AccessDenied', 'ACCESS_DENIED_ERROR');
             assertEq(INVALID_ARGUMENT_ERROR, 'io.github.smlblr.Linuxxy.Error.InvalidArgument', 'INVALID_ARGUMENT_ERROR');
+            assertEq(TOO_LARGE_ERROR, 'io.github.smlblr.Linuxxy.Error.TooLarge', 'TOO_LARGE_ERROR');
+            assertEq(WRITE_SELECTION_MAX_BYTES, 1048576, 'WRITE_SELECTION_MAX_BYTES');
+            assertEq(WRITE_SELECTION_TYPES.length, 3, 'WRITE_SELECTION_TYPES length');
+            assertEq(WRITE_SELECTION_TYPES[0], 'text/plain;charset=utf-8', 'WRITE_SELECTION_TYPES[0]');
+            assertEq(WRITE_SELECTION_TYPES[1], 'image/png', 'WRITE_SELECTION_TYPES[1]');
+            assertEq(WRITE_SELECTION_TYPES[2], 'text/uri-list', 'WRITE_SELECTION_TYPES[2]');
             assertEq(LINUXXY_MARKER, 'application/x-linuxxy', 'LINUXXY_MARKER');
             assertEq(PRESENT_DEFAULTS.mode, 'cursor', 'PRESENT_DEFAULTS.mode');
             assertEq(PRESENT_DEFAULTS.screen, 0, 'PRESENT_DEFAULTS.screen');
@@ -72,7 +83,7 @@ export default [
         },
     },
     {
-        name: 'INTERFACE_XML exports exactly two properties, three signals and four methods',
+        name: 'INTERFACE_XML exports exactly two properties, three signals and seven methods',
         fn() {
             const node = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML);
             assertEq(node.interfaces.length, 1, 'interface count');
@@ -80,7 +91,7 @@ export default [
             assert(iface !== null, 'interface GnomeBridge1 not found');
             assertEq(iface.properties.length, 2, 'properties count');
             assertEq(iface.signals.length, 3, 'signals count');
-            assertEq(iface.methods.length, 5, 'methods count');
+            assertEq(iface.methods.length, 7, 'methods count');
 
             const protoProp = iface.lookup_property('ProtocolVersion');
             assert(protoProp !== null, 'ProtocolVersion property missing');
@@ -131,6 +142,20 @@ export default [
             assert(slide !== null, 'SlidePopup method missing');
             assertEq(slide.in_args.map(a => a.signature).join(''), 'i', 'SlidePopup in_args signature');
             assertEq(slide.out_args.map(a => a.signature).join(''), 's', 'SlidePopup out_args signature');
+
+            const focusTarget = iface.lookup_method('FocusTarget');
+            assert(focusTarget !== null, 'FocusTarget method missing');
+            assertEq(focusTarget.in_args.length, 0, 'FocusTarget in_args count');
+            assertEq(focusTarget.out_args.map(a => a.signature).join(''), 'uss', 'FocusTarget out_args signature');
+            assertEq(focusTarget.out_args.map(a => a.name).join(','), 'focus_token,app_id,wm_class',
+                'FocusTarget out_args names');
+
+            const writeSelection = iface.lookup_method('WriteSelection');
+            assert(writeSelection !== null, 'WriteSelection method missing');
+            assertEq(writeSelection.in_args.map(a => a.signature).join(''), 'say', 'WriteSelection in_args signature');
+            assertEq(writeSelection.in_args.map(a => a.name).join(','), 'mime_type,bytes',
+                'WriteSelection in_args names');
+            assertEq(writeSelection.out_args.length, 0, 'WriteSelection out_args count');
         },
     },
     {
@@ -353,6 +378,49 @@ export default [
             assertThrows(() => validateSlideExtraWidth(10.5), 'float rejected');
             assertThrows(() => validateSlideExtraWidth('400'), 'string rejected');
             assertThrows(() => validateSlideExtraWidth(null), 'null rejected');
+        },
+    },
+    {
+        name: 'validateWriteSelection takes the three types at 0 and 1 MiB, refuses the rest',
+        fn() {
+            for (const mimeType of ['text/plain;charset=utf-8', 'image/png', 'text/uri-list']) {
+                for (const length of [0, 1, 1048576]) {
+                    const ok = validateWriteSelection(mimeType, length);
+                    assertEq(ok.ok, true, `${mimeType} at ${length}`);
+                }
+            }
+
+            const tooLarge = validateWriteSelection('text/plain;charset=utf-8', 1048577);
+            assertEq(tooLarge.ok, false, '1048577 rejected');
+            assertEq(tooLarge.error, TOO_LARGE_ERROR, '1048577 is TooLarge');
+
+            for (const mimeType of ['text/plain', 'image/jpeg', '', 'TEXT/PLAIN;CHARSET=UTF-8']) {
+                const bad = validateWriteSelection(mimeType, 4);
+                assertEq(bad.ok, false, `${JSON.stringify(mimeType)} rejected`);
+                assertEq(bad.error, INVALID_ARGUMENT_ERROR, `${JSON.stringify(mimeType)} is InvalidArgument`);
+            }
+        },
+    },
+    {
+        name: 'focusTargetFor answers 0 for no window or the app, a fresh token otherwise',
+        fn() {
+            assertEq(JSON.stringify(focusTargetFor({focusWindow: null, isAppWindow: false, tokens: new TokenCounter()})),
+                '{"token":0,"appId":"","wmClass":""}', 'null window');
+
+            const win = {
+                get_gtk_application_id: () => 'io.github.smlblr.LinuxxyTestOne',
+                get_wm_class: () => 'FocusOne',
+            };
+            assertEq(JSON.stringify(focusTargetFor({focusWindow: win, isAppWindow: true, tokens: new TokenCounter()})),
+                '{"token":0,"appId":"","wmClass":""}', 'window of the app');
+
+            const tokens = new TokenCounter();
+            const first = focusTargetFor({focusWindow: win, isAppWindow: false, tokens});
+            assertEq(first.token, 1, 'fresh token');
+            assertEq(first.appId, 'io.github.smlblr.LinuxxyTestOne', 'appId from the window');
+            assertEq(first.wmClass, 'FocusOne', 'wmClass from the window');
+            const second = focusTargetFor({focusWindow: win, isAppWindow: false, tokens});
+            assertEq(second.token, 2, 'the next call mints a newer token');
         },
     },
 ];

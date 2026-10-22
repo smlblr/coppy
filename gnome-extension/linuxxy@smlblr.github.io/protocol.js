@@ -9,6 +9,15 @@ export const INTERFACE_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge1';
 export const STALE_ERROR = 'io.github.smlblr.Linuxxy.Error.Stale';
 export const ACCESS_DENIED_ERROR = 'io.github.smlblr.Linuxxy.Error.AccessDenied';
 export const INVALID_ARGUMENT_ERROR = 'io.github.smlblr.Linuxxy.Error.InvalidArgument';
+export const TOO_LARGE_ERROR = 'io.github.smlblr.Linuxxy.Error.TooLarge';
+
+// The three exact wire names WriteSelection accepts, at most 1 MiB (API-CONTRACT, spike S2).
+export const WRITE_SELECTION_TYPES = Object.freeze([
+    'text/plain;charset=utf-8',
+    'image/png',
+    'text/uri-list',
+]);
+export const WRITE_SELECTION_MAX_BYTES = 1048576;
 export const LINUXXY_MARKER = 'application/x-linuxxy';
 
 // The popup window's identity, matched at `shown` (§5.9; at window-created both fields are empty).
@@ -110,6 +119,15 @@ export const INTERFACE_XML = `<node>
       <arg name="extra_width" type="i" direction="in"/>
       <arg name="result" type="s" direction="out"/>
     </method>
+    <method name="FocusTarget">
+      <arg name="focus_token" type="u" direction="out"/>
+      <arg name="app_id" type="s" direction="out"/>
+      <arg name="wm_class" type="s" direction="out"/>
+    </method>
+    <method name="WriteSelection">
+      <arg name="mime_type" type="s" direction="in"/>
+      <arg name="bytes" type="ay" direction="in"/>
+    </method>
   </interface>
 </node>`;
 
@@ -137,6 +155,16 @@ export function windowIdentity(win) {
         appId: win.get_gtk_application_id?.() || win.get_sandboxed_app_id?.() || '',
         wmClass: win.get_wm_class?.() || '',
     };
+}
+
+/// FocusTarget's decision (TASK-3.1.1, ADR-015): nothing focused or a window of the app answers
+/// 0; otherwise mint through the shared token table, so a newer token expires the older one
+/// exactly as a shortcut's does. Minting stays with this one table — no remembered window.
+export function focusTargetFor({focusWindow, isAppWindow, tokens}) {
+    if (!focusWindow || isAppWindow)
+        return {token: 0, appId: '', wmClass: ''};
+    const {appId, wmClass} = windowIdentity(focusWindow);
+    return {token: tokens.next(), appId, wmClass};
 }
 
 /// Focus tokens are increasing u32s that never take 0 — 0 means "no target" everywhere in the
@@ -256,5 +284,18 @@ export function validateSlideExtraWidth(extraWidth) {
     if (typeof extraWidth !== 'number' || !Number.isInteger(extraWidth) || extraWidth === 0 || extraWidth < -32767 || extraWidth > 32767)
         throw new Error(`Invalid extra_width: ${String(extraWidth)}`);
     return extraWidth;
+}
+
+/// WriteSelection's gate, run before the selection is touched (TASK-3.1.1): exactly one of the
+/// three wire names, at most 1 MiB. The answer carries the wire error name, so the refusal kind
+/// is testable without a bus.
+export function validateWriteSelection(mimeType, length) {
+    if (typeof mimeType !== 'string' || !WRITE_SELECTION_TYPES.includes(mimeType))
+        return {ok: false, error: INVALID_ARGUMENT_ERROR};
+    if (!Number.isInteger(length) || length < 0)
+        return {ok: false, error: INVALID_ARGUMENT_ERROR};
+    if (length > WRITE_SELECTION_MAX_BYTES)
+        return {ok: false, error: TOO_LARGE_ERROR};
+    return {ok: true};
 }
 

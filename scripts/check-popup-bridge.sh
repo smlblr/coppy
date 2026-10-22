@@ -2,6 +2,7 @@
 # Headless round-trip check for GnomeBridge1's popup members (TASK-2.2.1).
 # Proves ShortcutActivated, PresentPopup and PopupMoved under headless gnome-shell with
 # linuxxy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
+# Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -785,6 +786,145 @@ wait_for_no_window linuxxy-popup
 
 echo '  Criterion 7: OK'
 
+echo '=== Criterion 8: FocusTarget and WriteSelection (TASK-3.1.1) ==='
+
+echo '  8a: a foreign caller is refused on FocusTarget and WriteSelection'
+focus_foreign="$(gdbus call --session \
+    --dest io.github.smlblr.Linuxxy.GnomeBridge \
+    --object-path /io/github/smlblr/Linuxxy/GnomeBridge \
+    --method io.github.smlblr.Linuxxy.GnomeBridge1.FocusTarget 2>&1 || true)"
+[[ "$focus_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+    fail "8a: foreign FocusTarget was not rejected: $focus_foreign"
+write_foreign="$(gdbus call --session \
+    --dest io.github.smlblr.Linuxxy.GnomeBridge \
+    --object-path /io/github/smlblr/Linuxxy/GnomeBridge \
+    --method io.github.smlblr.Linuxxy.GnomeBridge1.WriteSelection \
+    'text/plain;charset=utf-8' '[0x41]' 2>&1 || true)"
+[[ "$write_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+    fail "8a: foreign WriteSelection was not rejected: $write_foreign"
+echo '  8a: OK'
+
+echo '  8b: FocusTarget mints for a foreign window; a newer call expires the token'
+gjs -m "$CLIENT_JS" window focus-ft --app-id=io.github.smlblr.LinuxxyTestFT --stay-ms=0 > "$TEST_DIR/focus-ft.out" 2>&1 &
+FOCUS_FT_PID=$!
+wait_for_window focus-ft
+wait_for_window_sized focus-ft
+ts FocusWindow focus-ft >/dev/null
+wait_for_focus focus-ft
+ft1="$(gjs -m "$CLIENT_JS" focus-target --stay-ms=100 2>&1 || true)"
+ft_token1="$(sed -n 's/^focus_target=token=\([0-9][0-9]*\).*/\1/p' <<<"$ft1")"
+[[ -n "$ft_token1" && "$ft_token1" -gt 0 ]] || fail "8b: no token minted ($ft1)"
+read_layout
+wm_ft="$(field 'focus=' | cut -d'|' -f2)"
+[[ "$ft1" == *"app_id=io.github.smlblr.LinuxxyTestFT"* ]] || fail "8b: app id mismatch ($ft1)"
+[[ "$ft1" == *"wm_class=$wm_ft"* ]] || fail "8b: wm class mismatch ($ft1, expected $wm_ft)"
+paste_out="$(paste_call "$ft_token1" none --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=focused"* || "$paste_out" == *"result=pasted"* ]] || \
+    fail "8b: the minted token did not resolve ($paste_out)"
+ft2="$(gjs -m "$CLIENT_JS" focus-target --stay-ms=100 2>&1 || true)"
+ft_token2="$(sed -n 's/^focus_target=token=\([0-9][0-9]*\).*/\1/p' <<<"$ft2")"
+[[ "$ft_token2" -eq $((ft_token1 + 1)) ]] || fail "8b: second token $ft_token2 != $((ft_token1 + 1))"
+paste_out="$(paste_call "$ft_token1" none --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=no-target"* ]] || fail "8b: the older token still resolved ($paste_out)"
+echo '  8b: OK'
+
+echo '  8c: with the app popup focused, FocusTarget answers 0 and keeps the previous token'
+gjs -m "$CLIENT_JS" present cursor --call-focus-target --stay-ms=0 > "$TEST_DIR/popup-ft.out" 2>&1 &
+FT_POPUP_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=ok' "$TEST_DIR/popup-ft.out" 2>/dev/null && break
+    sleep 0.1
+done
+ts FocusWindow linuxxy-popup >/dev/null
+wait_for_focus linuxxy-popup
+for _ in $(seq 1 100); do
+    grep -q '^focus_target=' "$TEST_DIR/popup-ft.out" 2>/dev/null && break
+    sleep 0.1
+done
+ft3="$(grep '^focus_target=' "$TEST_DIR/popup-ft.out" | tail -n1)"
+[[ "$ft3" == "focus_target=token=0 app_id= wm_class=" ]] || fail "8c: the app window answered '$ft3'"
+paste_out="$(paste_call "$ft_token2" none --stay-ms=100 2>&1 || true)"
+[[ "$paste_out" == *"result=focused"* || "$paste_out" == *"result=pasted"* ]] || \
+    fail "8c: the previous token no longer resolves ($paste_out)"
+echo '  8c: OK'
+kill "$FT_POPUP_PID" 2>/dev/null || true
+wait "$FT_POPUP_PID" 2>/dev/null || true
+wait_for_no_window linuxxy-popup
+
+# The three VmRSS numbers AC 5 reports: the second 1 MiB write must not stack a second step.
+shell_pid="$(cat "$LINUXXY_PID_FILE")"
+rss_kb() { awk '/VmRSS/ {print $2}' "/proc/$shell_pid/status"; }
+
+echo '  8d: a 1 MiB WriteSelection reads back byte-identical and owns one MIME type'
+rss0="$(rss_kb)"
+ws_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 1048576 \
+    --ref="$TEST_DIR/ws-1m.bin" --stay-ms=100 2>&1 || true)"
+[[ "$ws_out" == *"write_selection=ok"* ]] || fail "8d: the 1 MiB write answered '$ws_out'"
+rss1_raw="$(rss_kb)"
+read_out="$(gjs -m "$CLIENT_JS" read-clipboard 'text/plain;charset=utf-8' \
+    --out="$TEST_DIR/ws-1m-read.bin" --stay-ms=100 2>&1 || true)"
+[[ "$read_out" == *"read=1048576 bytes"* ]] || fail "8d: read-back length ($read_out)"
+cmp -s "$TEST_DIR/ws-1m.bin" "$TEST_DIR/ws-1m-read.bin" || fail "8d: read-back differs from the written bytes"
+mimes_out="$(gjs -m "$CLIENT_JS" clipboard-mimetypes --stay-ms=100 2>&1 || true)"
+[[ "$mimes_out" == "mimetypes=text/plain;charset=utf-8" ]] || fail "8d: mimetypes ($mimes_out)"
+# Retention, not garbage lag: GJS collects lazily, so the reads are post-Collect (the raw
+# numbers are printed beside them — TASK-3.1.1's RSS criterion).
+ts Collect >/dev/null
+rss1="$(rss_kb)"
+ws2_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 1048576 --stay-ms=100 2>&1 || true)"
+[[ "$ws2_out" == *"write_selection=ok"* ]] || fail "8d: the second 1 MiB write answered '$ws2_out'"
+rss2_raw="$(rss_kb)"
+ts Collect >/dev/null
+rss2="$(rss_kb)"
+ws3_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 1048576 --stay-ms=100 2>&1 || true)"
+[[ "$ws3_out" == *"write_selection=ok"* ]] || fail "8d: the third 1 MiB write answered '$ws3_out'"
+ts Collect >/dev/null
+rss3="$(rss_kb)"
+delta1=$((rss1 - rss0))
+delta2=$((rss2 - rss1))
+delta3=$((rss3 - rss2))
+echo "  8d: VmRSS before=${rss0}kB after_one=${rss1}kB after_two=${rss2}kB after_three=${rss3}kB (raw after one/two: ${rss1_raw}/${rss2_raw}kB; deltas +${delta1}/+${delta2}/+${delta3}kB)"
+echo "  write-selection-rss: before=${rss0}kB after_one=${rss1}kB after_two=${rss2}kB after_three=${rss3}kB"
+[[ "$delta2" -lt 1024 && "$delta3" -lt 1024 ]] || \
+    fail "8d: a replaced source kept its step (+${delta2}/+${delta3} kB)"
+echo '  8d: OK'
+
+echo '  8f: 1,048,577 bytes and a foreign MIME are refused by name; the clipboard keeps its bytes'
+big_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 1048577 --stay-ms=100 2>&1 || true)"
+[[ "$big_out" == *"io.github.smlblr.Linuxxy.Error.TooLarge"* ]] || fail "8f: 1048577 bytes answered '$big_out'"
+jpeg_out="$(gjs -m "$CLIENT_JS" write-selection 'image/jpeg' 64 --stay-ms=100 2>&1 || true)"
+[[ "$jpeg_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "8f: image/jpeg answered '$jpeg_out'"
+read_out="$(gjs -m "$CLIENT_JS" read-clipboard 'text/plain;charset=utf-8' \
+    --out="$TEST_DIR/ws-after-refuse.bin" --stay-ms=100 2>&1 || true)"
+[[ "$read_out" == *"read=1048576 bytes"* ]] || fail "8f: read-back length ($read_out)"
+cmp -s "$TEST_DIR/ws-1m.bin" "$TEST_DIR/ws-after-refuse.bin" || fail "8f: the refused writes changed the clipboard"
+echo '  8f: OK'
+
+echo '  8e: an image/png of known bytes round-trips'
+png_out="$(gjs -m "$CLIENT_JS" write-selection 'image/png' 65536 --ref="$TEST_DIR/ws-png.bin" --stay-ms=100 2>&1 || true)"
+[[ "$png_out" == *"write_selection=ok"* ]] || fail "8e: the png write answered '$png_out'"
+read_out="$(gjs -m "$CLIENT_JS" read-clipboard 'image/png' --out="$TEST_DIR/ws-png-read.bin" --stay-ms=100 2>&1 || true)"
+[[ "$read_out" == *"read=65536 bytes"* ]] || fail "8e: read-back length ($read_out)"
+cmp -s "$TEST_DIR/ws-png.bin" "$TEST_DIR/ws-png-read.bin" || fail "8e: read-back differs from the written bytes"
+echo '  8e: OK'
+
+echo '  8g: a zero-byte text write — its result recorded for TASK-3.1.2'
+zero_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 0 --stay-ms=100 2>&1 || true)"
+if [[ "$zero_out" == *"write_selection=ok"* ]]; then
+    read_out="$(gjs -m "$CLIENT_JS" read-clipboard 'text/plain;charset=utf-8' \
+        --out="$TEST_DIR/ws-zero.bin" --stay-ms=100 2>&1 || true)"
+    [[ "$read_out" == *"read=0 bytes"* ]] || fail "8g: zero-byte write read back as '$read_out'"
+    echo '  8g: OK (owner set with zero bytes; read back 0 bytes)'
+else
+    [[ "$zero_out" == *"io.github.smlblr.Linuxxy.Error."* ]] || fail "8g: neither ok nor a named error ($zero_out)"
+    echo "  8g: OK (refused — ${zero_out//$'\n'/ })"
+fi
+
+kill "$FOCUS_FT_PID" 2>/dev/null || true
+wait "$FOCUS_FT_PID" 2>/dev/null || true
+wait_for_no_window focus-ft
+echo '  Criterion 8: OK'
+
 kill -TERM "$MONITOR_PID" 2>/dev/null || true
 wait "$MONITOR_PID" 2>/dev/null || true
 echo "All popup bridge criteria verified successfully."
@@ -792,7 +932,7 @@ INNER
 
 sed -i "s|__REPO__|$REPO_ROOT|g; s|__TMP__|$TMP_DIR|g" "$TMP_DIR/inner.sh" "$TMP_DIR/expected.js"
 
-echo "=== Running check-popup-bridge (criteria 5a-h and 6) ==="
+echo "=== Running check-popup-bridge (criteria 5a-h, 6 and 8) ==="
 LINUXXY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$SHELL_LOG" \
     --virtual-monitor 1920x1080 \

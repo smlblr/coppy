@@ -84,6 +84,13 @@ pub(crate) trait GnomeBridge1 {
 
     fn slide_popup(&self, extra_width: i32) -> zbus::Result<String>;
 
+    /// TASK-3.1.1: a token for the focused window now (openings without a shortcut). The token
+    /// table lives in the extension; 0 and empty strings mean "no target".
+    fn focus_target(&self) -> zbus::Result<(u32, String, String)>;
+
+    /// TASK-3.1.1: own the clipboard in the shell without focus, one type ≤ 1 MiB.
+    fn write_selection(&self, mime_type: &str, bytes: Vec<u8>) -> zbus::Result<()>;
+
     #[zbus(signal)]
     fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
 }

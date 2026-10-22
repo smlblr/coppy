@@ -16,6 +16,7 @@ GLib.PRIORITY_DEFAULT
 GLib.SOURCE_REMOVE
 GLib.Variant
 GLib.VariantType
+GLib.Bytes
 GLib.close
 GLib.get_monotonic_time
 GLib.getenv
@@ -45,6 +46,7 @@ Main.wm.removeKeybinding
 Meta.GrabOp.KEYBOARD_MOVING
 Meta.GrabOp.MOVING
 Meta.KeyBindingFlags.NONE
+Meta.SelectionSourceMemory
 Meta.SelectionType.SELECTION_CLIPBOARD
 Shell.ActionMode.NORMAL
 global.display
@@ -85,6 +87,7 @@ method:return_dbus_error
 method:return_gerror
 method:return_value
 method:run_dispose
+method:set_owner
 method:steal_fds
 method:transfer_async
 method:transfer_finish

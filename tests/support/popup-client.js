@@ -12,6 +12,9 @@ const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
 const BRIDGE_DEST = 'io.github.smlblr.Linuxxy.GnomeBridge';
 const BRIDGE_OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
 const BRIDGE_IFACE = 'io.github.smlblr.Linuxxy.GnomeBridge1';
+const TS_DEST = 'io.github.smlblr.LinuxxyTestSource';
+const TS_OBJECT_PATH = '/io/github/smlblr/LinuxxyTestSource';
+const TS_IFACE = 'io.github.smlblr.LinuxxyTestSource1';
 const POPUP_TITLE = 'linuxxy-popup';
 const CALL_TIMEOUT_MS = 3000;
 
@@ -45,11 +48,15 @@ function main() {
         .filter(s => s.length > 0)
         .map(s => Number.parseInt(s, 10));
     const slideDelayMs = Number.parseInt(argv.find(a => a.startsWith('--slide-delay='))?.split('=')[1] ?? '600', 10);
+    const refPath = argv.find(a => a.startsWith('--ref='))?.split('=')[1];
+    const outPath = argv.find(a => a.startsWith('--out='))?.split('=')[1];
+    // A second call from the presenting process itself (FocusTarget must see its own pid).
+    const callFocusTarget = argv.includes('--call-focus-target');
     const positional = argv.filter(a => !a.startsWith('--'));
     const command = positional.shift();
 
     if (!command) {
-        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width>');
+        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] [--call-focus-target] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width> | focus-target | write-selection <mime> <nbytes> [--ref=PATH] | read-clipboard <mime> [--out=PATH] | clipboard-mimetypes');
         system.exit(2);
     }
 
@@ -133,6 +140,12 @@ function main() {
                         }
                         if (window)
                             print(`window=${window.get_width()}x${window.get_height()}`);
+                        if (callFocusTarget) {
+                            callBridge('FocusTarget', null, new GLib.VariantType('(uss)'),
+                                ([token, app, wm]) =>
+                                    print(`focus_target=token=${token} app_id=${app} wm_class=${wm}`));
+                            return;
+                        }
                         if (again) {
                             callBridge('PresentPopup', buildRequest(['center']),
                                 new GLib.VariantType('(s)'), ([result2]) => print(`result2=${result2}`));
@@ -248,11 +261,75 @@ function main() {
                 return;
             }
 
+            if (command === 'focus-target') {
+                callBridge(
+                    'FocusTarget', null, new GLib.VariantType('(uss)'),
+                    ([token, app, wm]) => print(`focus_target=token=${token} app_id=${app} wm_class=${wm}`)
+                );
+                return;
+            }
+
+            if (command === 'write-selection') {
+                const mimeType = positional[0];
+                const nbytes = Number.parseInt(positional[1] ?? '0', 10);
+                // Deterministic bytes (i & 0xFF): NUL at 0 and non-UTF-8 all through, so the
+                // read-back proves byte fidelity rather than text conversion (TASK-3.1.1).
+                const bytes = new Uint8Array(nbytes);
+                for (let i = 0; i < nbytes; i++)
+                    bytes[i] = i & 0xFF;
+                if (refPath)
+                    GLib.file_set_contents(refPath, bytes);
+                callBridge(
+                    'WriteSelection', new GLib.Variant('(say)', [mimeType, bytes]), null,
+                    () => print('write_selection=ok')
+                );
+                return;
+            }
+
+            if (command === 'read-clipboard') {
+                const mimeType = positional[0];
+                connection.call(
+                    TS_DEST, TS_OBJECT_PATH, TS_IFACE, 'ReadClipboard',
+                    new GLib.Variant('(s)', [mimeType]), new GLib.VariantType('(ay)'),
+                    Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, null,
+                    (conn, res) => {
+                        try {
+                            const [data] = conn.call_finish(res).deepUnpack();
+                            if (outPath)
+                                GLib.file_set_contents(outPath, data);
+                            print(`read=${data.length} bytes`);
+                        } catch (error) {
+                            print(`ERROR ${error.message}`);
+                        }
+                        quitLater(app, stayMs);
+                    }
+                );
+                return;
+            }
+
+            if (command === 'clipboard-mimetypes') {
+                connection.call(
+                    TS_DEST, TS_OBJECT_PATH, TS_IFACE, 'ClipboardMimetypes',
+                    null, new GLib.VariantType('(as)'),
+                    Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, null,
+                    (conn, res) => {
+                        try {
+                            const [mimes] = conn.call_finish(res).deepUnpack();
+                            print(`mimetypes=${mimes.join(',')}`);
+                        } catch (error) {
+                            print(`ERROR ${error.message}`);
+                        }
+                        quitLater(app, stayMs);
+                    }
+                );
+                return;
+            }
+
             printerr(`unknown command: ${command}`);
             system.exit(2);
         };
 
-        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal', 'slide'].includes(command);
+        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal', 'slide', 'focus-target', 'write-selection'].includes(command);
         if (foreign || !needsOwner) {
             // Only the bridge methods need the app name; the extension accepts the current owner.
             runCommand();
