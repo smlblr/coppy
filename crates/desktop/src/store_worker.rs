@@ -42,6 +42,11 @@ pub enum StoreCommand {
     },
     Clear,
     ClearAll,
+    /// §5.3-A: a recognised title (or `None` for "nothing recognised") (TASK-3.1.4).
+    SetOcrTitle {
+        id: i64,
+        text: Option<String>,
+    },
 }
 
 /// Outcome of a [`StoreCommand`].
@@ -53,6 +58,7 @@ pub enum CommandOutcome {
     Edit(EditOutcome),
     Clear(ClearOutcome),
     ClearAll(ClearOutcome),
+    SetOcrTitle(bool),
 }
 
 /// Re-exported for the app-side handler (TASK-3.1.2).
@@ -95,6 +101,10 @@ pub fn execute_command(
         StoreCommand::Delete(id) => {
             let changed = history.delete(id)?;
             Ok(CommandOutcome::Delete(changed))
+        }
+        StoreCommand::SetOcrTitle { id, text } => {
+            let changed = history.set_ocr_title(id, text)?;
+            Ok(CommandOutcome::SetOcrTitle(changed))
         }
         StoreCommand::Edit {
             id,
@@ -198,6 +208,9 @@ impl EventSender {
     }
 }
 
+/// §5.3-A's queue rows: the item id and its PNG content hash (TASK-3.1.4).
+pub type OcrQueue = Vec<(i64, [u8; 32])>;
+
 /// Request sent to the reader thread.
 pub enum ReaderRequest {
     LoadItem {
@@ -214,6 +227,11 @@ pub enum ReaderRequest {
         hash: [u8; 32],
         mime_type: String,
         reply: Sender<Result<Vec<u8>, StoreError>>,
+    },
+    /// §5.3-A's queue: waiting, non-aliased image items with their PNG hash (TASK-3.1.4).
+    OcrQueue {
+        limit: usize,
+        reply: Sender<Result<OcrQueue, StoreError>>,
     },
     /// One content's location by item id and MIME name (already alias-resolved): inline bytes or
     /// the blob path (TASK-3.1.2's `ReadContent`).
@@ -353,6 +371,33 @@ impl StoreReaderHandle {
         reply_rx.recv().await.map_err(|_| channel_closed())?
     }
 
+    pub fn ocr_queue_blocking(&self, limit: usize) -> Result<Vec<(i64, [u8; 32])>, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.tx
+            .send_blocking(ReaderRequest::OcrQueue {
+                limit,
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        reply_rx.recv_blocking().map_err(|_| channel_closed())?
+    }
+
+    pub fn read_content_by_hash_blocking(
+        &self,
+        hash: [u8; 32],
+        mime_type: &str,
+    ) -> Result<Vec<u8>, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.tx
+            .send_blocking(ReaderRequest::ReadContentByHash {
+                hash,
+                mime_type: mime_type.to_string(),
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        reply_rx.recv_blocking().map_err(|_| channel_closed())?
+    }
+
     pub fn content_location_blocking(
         &self,
         id: i64,
@@ -387,6 +432,8 @@ impl StoreReaderHandle {
 pub struct StoreWorkerReceivers {
     pub snapshot_rx: Receiver<Arc<Snapshot>>,
     pub capture_rx: Receiver<(CaptureOutcome, Option<SettingsEffect>)>,
+    /// Fires after an image item is stored: the OCR worker blocks on it (idle = no timer).
+    pub ocr_rx: Receiver<()>,
 }
 
 struct StoreWorkerInner {
@@ -424,6 +471,26 @@ impl StoreWorkerHandle {
         settings: CaptureSettings,
     ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
         self.0.event_sender.send_blocking(event, settings)
+    }
+
+    /// §5.3-A: the OCR worker's write, answered by the store worker (ADR-010 — one writer).
+    pub fn set_ocr_title_blocking(
+        &self,
+        id: i64,
+        text: Option<String>,
+    ) -> Result<bool, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.0
+            .tx
+            .send_blocking(WorkerRequest::Command {
+                command: StoreCommand::SetOcrTitle { id, text },
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        match reply_rx.recv_blocking().map_err(|_| channel_closed())?? {
+            CommandOutcome::SetOcrTitle(changed) => Ok(changed),
+            _ => Err(channel_closed()),
+        }
     }
 
     pub async fn pin(&self, id: i64) -> Result<PinOutcome, StoreError> {
@@ -749,6 +816,7 @@ pub fn start_store_worker(
     let (worker_tx, worker_rx) = async_channel::unbounded::<WorkerRequest>();
     let (snapshot_tx, snapshot_rx) = async_channel::unbounded::<Arc<Snapshot>>();
     let (capture_tx, capture_rx) = async_channel::unbounded();
+    let (ocr_tx, ocr_rx) = async_channel::unbounded();
 
     let (reader_tx, reader_rx) = async_channel::unbounded::<ReaderRequest>();
 
@@ -764,6 +832,7 @@ pub fn start_store_worker(
     let worker_dir = data_dir.clone();
     let worker_snapshot_tx = snapshot_tx.clone();
     let worker_capture_tx = capture_tx.clone();
+    let worker_ocr_tx = ocr_tx.clone();
     let worker_rx_loop = worker_rx.clone();
 
     let reader_notify_tx = worker_tx.clone();
@@ -791,6 +860,9 @@ pub fn start_store_worker(
                                     let _ = reply.send_blocking(Err(e));
                                 }
                                 ReaderRequest::ContentLocation { reply, .. } => {
+                                    let _ = reply.send_blocking(Err(e));
+                                }
+                                ReaderRequest::OcrQueue { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
                                 #[cfg(any(test, feature = "test-support"))]
@@ -822,6 +894,9 @@ pub fn start_store_worker(
                             let _ = reply.send_blocking(Err(err));
                         }
                         ReaderRequest::ContentLocation { reply, .. } => {
+                            let _ = reply.send_blocking(Err(err));
+                        }
+                        ReaderRequest::OcrQueue { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
                         #[cfg(any(test, feature = "test-support"))]
@@ -862,6 +937,10 @@ pub fn start_store_worker(
                         reply,
                     } => {
                         let result = s.content_location(id, &mime_type);
+                        let _ = reply.send_blocking(result);
+                    }
+                    ReaderRequest::OcrQueue { limit, reply } => {
+                        let result = s.ocr_queue(limit);
                         let _ = reply.send_blocking(result);
                     }
                     #[cfg(any(test, feature = "test-support"))]
@@ -967,6 +1046,14 @@ pub fn start_store_worker(
                             publish_snapshot(h, &mut generation, &worker_snapshot_tx);
                         }
 
+                        if matches!(outcome, CaptureOutcome::Stored { .. })
+                            && event
+                                .mime_types
+                                .iter()
+                                .any(|mime| mime.starts_with("image/"))
+                        {
+                            let _ = worker_ocr_tx.try_send(());
+                        }
                         if worker_capture_tx.send_blocking((outcome, effect)).is_err() {
                             break;
                         }
@@ -994,6 +1081,7 @@ pub fn start_store_worker(
                         let mutated = match &res {
                             Ok(CommandOutcome::Pin(PinOutcome::Pinned(_))) => true,
                             Ok(CommandOutcome::Unpin(true)) => true,
+                            Ok(CommandOutcome::SetOcrTitle(true)) => true,
                             // A deleted or edited item's old bytes leave the database and the WAL
                             // now, not at some later checkpoint (§16.4, C-004).
                             Ok(CommandOutcome::Delete(true))
@@ -1111,6 +1199,7 @@ pub fn start_store_worker(
         StoreWorkerReceivers {
             snapshot_rx,
             capture_rx,
+            ocr_rx,
         },
     ))
 }

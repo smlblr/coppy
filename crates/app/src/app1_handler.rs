@@ -585,6 +585,7 @@ mod tests {
             last_copied_at: 2,
             number_of_copies: 1,
             kinds: Default::default(),
+            ocr_text: false,
         };
         let view = item_view(&summary, vec!["image/png".to_string()], None);
         assert_eq!(view.pin, None);

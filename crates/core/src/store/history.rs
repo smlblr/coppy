@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use rusqlite::OptionalExtension;
+use rusqlite::params;
 
 use super::{DB_FILENAME, Store, StoreError, StoredItem, is_set_aside_name, items};
 use crate::clock::Clock;
@@ -89,6 +90,8 @@ pub struct Summary {
     pub last_copied_at: i64,
     pub number_of_copies: i64,
     pub kinds: ContentKinds,
+    /// §5.3-A: the title is recognised text (state `1`) — the preview's *Copy text* shows then.
+    pub ocr_text: bool,
 }
 
 // §16.5: no log or panic message may carry clipboard contents (TASK-2.1.3).
@@ -439,6 +442,47 @@ impl History {
     /// value over the inline threshold is read back from its blob — and writes only the titles
     /// that changed, all in one `IMMEDIATE` transaction: a crash mid-regeneration leaves the old
     /// titles, never a mix. Returns how many rows changed (§5.13 D18; TASK-1.2.2).
+    /// §5.3-A's write: the alias guard lives in the `WHERE`, never in a read-then-write. A row
+    /// that gained an alias meanwhile keeps its title and closes as `2`; a missing id answers
+    /// `false` so the caller can re-resolve (a merge may have replaced it).
+    pub fn set_ocr_title(&mut self, id: i64, text: Option<String>) -> Result<bool, StoreError> {
+        let transaction = rusqlite::Transaction::new_unchecked(
+            self.store.connection(),
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        let exists: bool = transaction.query_row(
+            "SELECT EXISTS(SELECT 1 FROM items WHERE id = ?1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Ok(false);
+        }
+        match text {
+            Some(title) => {
+                let updated = transaction.execute(
+                    "UPDATE items SET title = ?1, ocr_state = 1
+                     WHERE id = ?2 AND ocr_state = 0 AND title_is_alias = 0",
+                    params![title, id],
+                )?;
+                if updated == 0 {
+                    transaction.execute(
+                        "UPDATE items SET ocr_state = 2 WHERE id = ?1 AND ocr_state = 0 AND title_is_alias = 1",
+                        [id],
+                    )?;
+                }
+            }
+            None => {
+                transaction.execute(
+                    "UPDATE items SET ocr_state = 2 WHERE id = ?1 AND ocr_state = 0",
+                    [id],
+                )?;
+            }
+        }
+        transaction.commit()?;
+        Ok(true)
+    }
+
     pub fn regenerate_titles(&mut self, show_special_symbols: bool) -> Result<usize, StoreError> {
         let items = self.store.load_items(false)?;
         let mut updates: Vec<(i64, String)> = Vec::new();
@@ -730,7 +774,7 @@ impl History {
     /// `display_order` under current `HistorySettings` (TASK-2.1.3).
     pub fn summaries(&self) -> Result<Vec<Summary>, StoreError> {
         let mut statement = self.store.connection().prepare(
-            "SELECT i.id, i.title, i.pin, i.application, i.first_copied_at, i.last_copied_at, i.number_of_copies, c.mime_type
+            "SELECT i.id, i.title, i.pin, i.application, i.first_copied_at, i.last_copied_at, i.number_of_copies, i.ocr_state, c.mime_type
              FROM items i
              LEFT JOIN contents c ON c.item_id = i.id
              ORDER BY i.id, c.id",
@@ -739,7 +783,7 @@ impl History {
         let mut by_id: Vec<Summary> = Vec::new();
         while let Some(row) = rows.next()? {
             let id: i64 = row.get(0)?;
-            let mime: Option<String> = row.get(7)?;
+            let mime: Option<String> = row.get(8)?;
             if let Some(last) = by_id.last_mut().filter(|s| s.id == id) {
                 if let Some(ref m) = mime {
                     last.kinds.record(m);
@@ -758,6 +802,7 @@ impl History {
                     last_copied_at: row.get(5)?,
                     number_of_copies: row.get(6)?,
                     kinds,
+                    ocr_text: row.get::<_, i64>(7)? == 1,
                 });
             }
         }

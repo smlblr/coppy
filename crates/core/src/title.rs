@@ -29,6 +29,17 @@ pub fn generate(
         };
     }
     let source = source_text(contents, existing_title);
+    let cut = cut_text(&source).replace('\u{FFFC}', "");
+    if show_special_symbols {
+        with_special_symbols(&cut)
+    } else {
+        cut.trim().to_string()
+    }
+}
+
+/// PROJECT-PLAN §5.3 rule 3, C-011: at most 1,000 grapheme clusters, capped at 16 KiB of UTF-8 —
+/// shared by titles and OCR's cleaned output (TASK-3.1.4).
+pub fn cut_text(source: &str) -> String {
     let mut total_bytes = 0;
     let mut cut = String::with_capacity(source.len().min(TITLE_MAX_BYTES));
     for g in source.graphemes(true).take(1_000) {
@@ -38,12 +49,7 @@ pub fn generate(
         cut.push_str(g);
         total_bytes += g.len();
     }
-    let cut = cut.replace('\u{FFFC}', "");
-    if show_special_symbols {
-        with_special_symbols(&cut)
-    } else {
-        cut.trim().to_string()
-    }
+    cut
 }
 
 /// Whether rule 2 can take its source text from a content of this stored type.
@@ -131,7 +137,7 @@ fn hex_value(byte: u8) -> Option<u8> {
 
 /// Rule 1's dimensions: the PNG `IHDR` only — signature at 0..8, `IHDR` at 12..16, width and
 /// height big-endian at 16..24. Anything else omits the dimensions (TASK-1.2.2); no image crate.
-fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
     if bytes.len() < 24 || bytes[..8] != PNG_SIGNATURE || bytes[12..16] != *b"IHDR" {
         return None;

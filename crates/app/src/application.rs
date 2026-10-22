@@ -173,6 +173,16 @@ impl LinuxxyApp {
             match start_store_worker(dir, history_settings) {
                 Ok((worker, receivers)) => {
                     worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
+                    // §5.3-A: the OCR thread blocks on the worker's wake; idle it holds no timer.
+                    let locale = glib::language_names()
+                        .first()
+                        .map(|name| name.to_string())
+                        .unwrap_or_else(|| "en".to_string());
+                    if let Err(error) =
+                        crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx, locale)
+                    {
+                        warn!("ocr worker failed to start: {error}");
+                    }
                     *active_worker.borrow_mut() = Some(worker.clone());
                     if let Some(ref p) = *popup_controller.borrow() {
                         p.set_worker(worker.clone());

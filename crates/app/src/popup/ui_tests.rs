@@ -227,6 +227,7 @@ fn create_test_snapshot(item_count: usize, pin_count: usize) -> Arc<Snapshot> {
                 image: false,
                 files: false,
             },
+            ocr_text: false,
         });
     }
 
@@ -259,6 +260,7 @@ fn create_test_snapshot(item_count: usize, pin_count: usize) -> Arc<Snapshot> {
                 image: false,
                 files: false,
             },
+            ocr_text: false,
         });
     }
 

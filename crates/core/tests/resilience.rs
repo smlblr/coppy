@@ -338,7 +338,7 @@ fn a_newer_schema_is_refused_and_never_set_aside() {
 
     match Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)) {
         Err(StoreError::NewerSchema { found, supported }) => {
-            assert_eq!((found, supported), (99, 1));
+            assert_eq!((found, supported), (99, 2));
         }
         Err(other) => panic!("expected NewerSchema, got {other:?}"),
         Ok(_) => panic!("expected NewerSchema, opening succeeded"),
