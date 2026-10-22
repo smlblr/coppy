@@ -3,7 +3,7 @@
 //! PROJECT-PLAN §4.3, §5.7).
 
 use crate::content::{
-    FILES_WRITE_BACK_NAMES, LINUXXY_MARKER, RTF_NAMES, TEXT_PLAIN_STORED,
+    FILES_WRITE_BACK_NAMES, LINUXXY_MARKER, QT_IMAGE, RTF_NAMES, TEXT_PLAIN_STORED,
     TEXT_PLAIN_WRITE_BACK_NAMES, URI_LIST,
 };
 use crate::store::StoredItem;
@@ -147,6 +147,11 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
             continue;
         }
         let stored_mime = content.mime_type.as_str();
+        // Items captured before C-035 keep Qt's raw image; a target that prefers it gets
+        // bytes no other process can decode, so the picture goes out as its PNG only.
+        if stored_mime == QT_IMAGE {
+            continue;
+        }
         if stored_mime == TEXT_PLAIN_STORED {
             for alias in TEXT_PLAIN_WRITE_BACK_NAMES {
                 push_unique(
