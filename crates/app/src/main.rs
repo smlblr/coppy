@@ -1,3 +1,4 @@
+mod app1_handler;
 mod application;
 mod capture_settings;
 #[cfg(test)]
@@ -100,14 +101,19 @@ fn session_bus_path_from(
     )))
 }
 
-async fn start_bus() -> StartupOutcome<(zbus::Connection, async_channel::Receiver<()>)> {
+async fn start_bus() -> StartupOutcome<(
+    zbus::Connection,
+    async_channel::Receiver<()>,
+    async_channel::Receiver<app1_handler::App1Request>,
+)> {
     let connection = match session_connection().await {
         Ok(connection) => connection,
         Err(err) => return StartupOutcome::BusError(err.to_string()),
     };
     let (on_toggle, toggle_rx) = toggle_channel();
-    match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle).await) {
-        StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx)),
+    let (app1_handler, app1_rx) = app1_handler::app1_channel();
+    match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle, app1_handler).await) {
+        StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx, app1_rx)),
         StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
         // A taken name means "already running" only when the owner speaks App1. A squatter that
         // owns the name without serving App1 must fail visibly, not exit 0 as the second instance
@@ -203,8 +209,11 @@ fn main() -> ExitCode {
     init_gettext();
     init_logging();
 
-    let (connection, toggle_rx) = match glib::MainContext::default().block_on(start_bus()) {
-        StartupOutcome::Run((connection, toggle_rx)) => (connection, Some(toggle_rx)),
+    let (connection, toggle_rx, app1_rx) = match glib::MainContext::default().block_on(start_bus())
+    {
+        StartupOutcome::Run((connection, toggle_rx, app1_rx)) => {
+            (connection, Some(toggle_rx), Some(app1_rx))
+        }
         StartupOutcome::AlreadyRunning(msg) => {
             if let Ok(connection) = glib::MainContext::default().block_on(session_connection()) {
                 glib::MainContext::default().block_on(call_toggle_popup(&connection));
@@ -228,6 +237,9 @@ fn main() -> ExitCode {
     }
 
     let app = LinuxxyApp::new(connection, toggle_rx);
+    if let Some(app1_rx) = app1_rx {
+        app.serve_app1(app1_rx);
+    }
     app.start_bridge_tracking();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS

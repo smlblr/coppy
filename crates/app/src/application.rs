@@ -341,6 +341,23 @@ impl LinuxxyApp {
     /// Run the bridge health check (TASK-0.3.1) and keep [`Self::bridge_state`] current. The zbus
     /// futures are polled on the GLib main context, so the change handler runs on the GTK side and
     /// M3's banner can bind to the state; nothing touches GTK from a zbus thread.
+    /// Serves `App1`'s five methods from the main context (TASK-3.1.2): each channel request is
+    /// answered against the snapshot, the reader and the bridge here.
+    pub fn serve_app1(&self, rx: async_channel::Receiver<crate::app1_handler::App1Request>) {
+        crate::app1_handler::spawn_app1_drain(
+            rx,
+            crate::app1_handler::App1Service {
+                snapshot: self.latest_snapshot.clone(),
+                worker: self.active_worker.clone(),
+                popup: self.popup_controller.clone(),
+                backend: self.popup_backend.clone(),
+                bridge_state: self.bridge_state.clone(),
+                app: self.app.clone(),
+                gsettings: self.settings_reader.settings().clone(),
+            },
+        );
+    }
+
     pub fn start_bridge_tracking(&self) {
         let is_gnome = is_gnome_session();
         if !is_gnome {

@@ -749,6 +749,20 @@ impl PopupController {
         self.0.borrow().selected_target
     }
 
+    /// The selected row's item id (TASK-3.1.2: `App1.Get(selected)`); `None` when the selection
+    /// is not a row (`Footer`, `None`) or the row left the stores meanwhile.
+    pub fn selected_item_id(&self) -> Option<i64> {
+        let state = self.0.borrow();
+        let (store, index) = match state.selected_target {
+            SelectionTarget::Pin(index) => (&state.pins_store, index),
+            SelectionTarget::History(index) => (&state.history_store, index),
+            SelectionTarget::Footer(_) | SelectionTarget::None => return None,
+        };
+        store
+            .item(u32::try_from(index).ok()?)
+            .and_then(|row| row.downcast_ref::<RowObject>().map(|row| row.id()))
+    }
+
     #[allow(dead_code)]
     pub fn pins_count(&self) -> u32 {
         self.0.borrow().pins_store.n_items()

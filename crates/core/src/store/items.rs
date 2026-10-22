@@ -62,6 +62,43 @@ impl std::fmt::Debug for StoredContent {
     }
 }
 
+/// Where one content's bytes live (TASK-3.1.2): inline in the database (≤ 256 KiB) or a blob
+/// file streamed from disk — never both in memory at once (D20).
+#[derive(Debug)]
+pub enum ContentLocation {
+    Inline(Vec<u8>),
+    Blob(std::path::PathBuf),
+}
+
+impl Store {
+    /// One content's location by item id and MIME name (`UNIQUE(item_id, mime_type)`): reads the
+    /// inline value or names the blob file. A blob is **not** read here — `load_item(.., true)`
+    /// would pull it into memory, which `ReadContent`'s RSS bound forbids.
+    pub fn content_location(
+        &self,
+        id: i64,
+        mime_type: &str,
+    ) -> Result<Option<ContentLocation>, StoreError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT value, hash FROM contents WHERE item_id = ?1 AND mime_type = ?2")?;
+        let mut rows = statement.query(rusqlite::params![id, mime_type])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+        let inline: Option<Vec<u8>> = row.get(0)?;
+        let hash: Vec<u8> = row.get(1)?;
+        let hash: [u8; 32] = hash.try_into().map_err(|_| StoreError::Io {
+            path: self.dir.join("history.sqlite3"),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidData, "bad content hash"),
+        })?;
+        Ok(Some(match inline {
+            Some(value) => ContentLocation::Inline(value),
+            None => ContentLocation::Blob(blobs::blob_path(&self.dir, &hash)),
+        }))
+    }
+}
+
 impl Store {
     /// Hashes every content and, when it is over the inline threshold, writes its blob **before**
     /// the transaction — a crash leaves an orphan file, never a row pointing at nothing — then

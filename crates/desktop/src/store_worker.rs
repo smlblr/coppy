@@ -55,6 +55,9 @@ pub enum CommandOutcome {
     ClearAll(ClearOutcome),
 }
 
+/// Re-exported for the app-side handler (TASK-3.1.2).
+pub use linuxxy_core::store::ContentLocation;
+
 /// True once the WAL is truncated into the database; a reader's snapshot answers `Busy`, which
 /// the caller retries at the next command or reader-finished notice.
 fn try_checkpoint(history: &History) -> bool {
@@ -212,6 +215,13 @@ pub enum ReaderRequest {
         mime_type: String,
         reply: Sender<Result<Vec<u8>, StoreError>>,
     },
+    /// One content's location by item id and MIME name (already alias-resolved): inline bytes or
+    /// the blob path (TASK-3.1.2's `ReadContent`).
+    ContentLocation {
+        id: i64,
+        mime_type: String,
+        reply: Sender<Result<Option<ContentLocation>, StoreError>>,
+    },
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     ExecuteForTest {
@@ -318,6 +328,39 @@ impl StoreReaderHandle {
         let (reply_tx, reply_rx) = async_channel::bounded(1);
         self.tx
             .send_blocking(ReaderRequest::ReadContent {
+                id,
+                mime_type: mime_type.to_string(),
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        reply_rx.recv_blocking().map_err(|_| channel_closed())?
+    }
+
+    pub async fn content_location(
+        &self,
+        id: i64,
+        mime_type: &str,
+    ) -> Result<Option<ContentLocation>, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.tx
+            .send(ReaderRequest::ContentLocation {
+                id,
+                mime_type: mime_type.to_string(),
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| channel_closed())?;
+        reply_rx.recv().await.map_err(|_| channel_closed())?
+    }
+
+    pub fn content_location_blocking(
+        &self,
+        id: i64,
+        mime_type: &str,
+    ) -> Result<Option<ContentLocation>, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.tx
+            .send_blocking(ReaderRequest::ContentLocation {
                 id,
                 mime_type: mime_type.to_string(),
                 reply: reply_tx,
@@ -747,6 +790,9 @@ pub fn start_store_worker(
                                 | ReaderRequest::ReadContentByHash { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
                                 }
+                                ReaderRequest::ContentLocation { reply, .. } => {
+                                    let _ = reply.send_blocking(Err(e));
+                                }
                                 #[cfg(any(test, feature = "test-support"))]
                                 ReaderRequest::ExecuteForTest { reply, .. } => {
                                     let _ = reply.send_blocking(Err(e));
@@ -773,6 +819,9 @@ pub fn start_store_worker(
                         }
                         ReaderRequest::ReadContent { reply, .. }
                         | ReaderRequest::ReadContentByHash { reply, .. } => {
+                            let _ = reply.send_blocking(Err(err));
+                        }
+                        ReaderRequest::ContentLocation { reply, .. } => {
                             let _ = reply.send_blocking(Err(err));
                         }
                         #[cfg(any(test, feature = "test-support"))]
@@ -805,6 +854,14 @@ pub fn start_store_worker(
                         reply,
                     } => {
                         let result = s.read_content_by_hash(&hash, &mime_type);
+                        let _ = reply.send_blocking(result);
+                    }
+                    ReaderRequest::ContentLocation {
+                        id,
+                        mime_type,
+                        reply,
+                    } => {
+                        let result = s.content_location(id, &mime_type);
                         let _ = reply.send_blocking(result);
                     }
                     #[cfg(any(test, feature = "test-support"))]
