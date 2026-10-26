@@ -447,7 +447,16 @@ impl PopupController {
             }
         });
 
-        let preview = PreviewWidget::new(on_pin_toggle, on_delete);
+        // SCR-02's *Copy text*: the recognised title as `text/plain` while the popup has focus,
+        // through the same GDK clipboard the write-back uses; the popup stays open (TASK-3.1.4).
+        let on_copy_text = Rc::new(move |title: String| {
+            if let Some(display) = gtk4::gdk::Display::default() {
+                let provider =
+                    gtk4::gdk::ContentProvider::for_value(&gtk4::glib::Value::from(title.as_str()));
+                let _ = display.clipboard().set_content(Some(&provider));
+            }
+        });
+        let preview = PreviewWidget::new(on_pin_toggle, on_delete, on_copy_text);
 
         content_box.append(&list_column_box);
         content_box.append(&preview_divider);
@@ -747,6 +756,20 @@ impl PopupController {
     #[allow(dead_code)]
     pub fn selected_target(&self) -> SelectionTarget {
         self.0.borrow().selected_target
+    }
+
+    /// The selected row's item id (TASK-3.1.2: `App1.Get(selected)`); `None` when the selection
+    /// is not a row (`Footer`, `None`) or the row left the stores meanwhile.
+    pub fn selected_item_id(&self) -> Option<i64> {
+        let state = self.0.borrow();
+        let (store, index) = match state.selected_target {
+            SelectionTarget::Pin(index) => (&state.pins_store, index),
+            SelectionTarget::History(index) => (&state.history_store, index),
+            SelectionTarget::Footer(_) | SelectionTarget::None => return None,
+        };
+        store
+            .item(u32::try_from(index).ok()?)
+            .and_then(|row| row.downcast_ref::<RowObject>().map(|row| row.id()))
     }
 
     #[allow(dead_code)]

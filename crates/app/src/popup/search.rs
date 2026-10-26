@@ -319,6 +319,7 @@ mod tests {
                     text: true,
                     ..Default::default()
                 },
+                ocr_text: false,
             }];
             let snapshot = Arc::new(Snapshot {
                 generation: 1,
@@ -400,6 +401,7 @@ mod tests {
             last_copied_at: 0,
             number_of_copies: 1,
             kinds: Default::default(),
+            ocr_text: false,
         };
         let mut cache = FoldCache::default();
         let first = Arc::new(Snapshot {

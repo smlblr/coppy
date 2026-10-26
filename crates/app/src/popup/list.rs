@@ -751,6 +751,7 @@ mod tests {
                 text: true,
                 ..Default::default()
             },
+            ocr_text: false,
         };
 
         let row_a = RowObject::new(&make_summary(1, "apple", None), None, false);
@@ -810,6 +811,7 @@ mod tests {
                     text: true,
                     ..Default::default()
                 },
+                ocr_text: false,
             };
             RowObject::new(&summary, None, false)
         };
@@ -847,6 +849,7 @@ mod tests {
                 text: true,
                 ..Default::default()
             },
+            ocr_text: false,
         };
         let row = RowObject::new(&summary, None, false);
         let count = Rc::new(Cell::new(0));

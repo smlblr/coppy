@@ -1,4 +1,5 @@
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExt;
 
 pub const SCHEMA_ID: &str = "io.github.smlblr.Linuxxy";
 
@@ -14,6 +15,43 @@ pub fn schema() -> gio::SettingsSchema {
     source
         .lookup(SCHEMA_ID, false)
         .unwrap_or_else(|| panic!("schema {SCHEMA_ID} not found in {dir}"))
+}
+
+/// The CLI's checked read (TASK-3.1.3): `gio::Settings::new` aborts when the schema is absent, so
+/// the schema is looked up first and `None` means "not suppressed".
+pub fn suppress_clear_alert() -> Option<bool> {
+    let source = settings_schema_source()?;
+    let schema = source.lookup(SCHEMA_ID, false)?;
+    let settings = gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None);
+    Some(settings.boolean("suppress-clear-alert"))
+}
+
+/// The CLI's read of `cli-paste` (ADR-017), checked like `suppress_clear_alert`; a schema without
+/// the key reads as "off".
+pub fn cli_paste() -> Option<bool> {
+    let source = settings_schema_source()?;
+    let schema = source.lookup(SCHEMA_ID, false)?;
+    if !schema.has_key("cli-paste") {
+        return None;
+    }
+    let settings = gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None);
+    Some(settings.boolean("cli-paste"))
+}
+
+fn settings_schema_source() -> Option<gio::SettingsSchemaSource> {
+    #[cfg(debug_assertions)]
+    {
+        gio::SettingsSchemaSource::from_directory(
+            env!("LINUXXY_SCHEMA_DIR"),
+            gio::SettingsSchemaSource::default().as_ref(),
+            false,
+        )
+        .ok()
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        gio::SettingsSchemaSource::default()
+    }
 }
 
 pub fn settings() -> gio::Settings {
@@ -42,6 +80,7 @@ mod tests {
     const EXPECTED_KEYS: &[&str] = &[
         "clear-on-quit",
         "clear-system-clipboard",
+        "cli-paste",
         "delete-shortcut",
         "enabled-types",
         "highlight-match",
@@ -130,6 +169,7 @@ mod tests {
         ("delete-shortcut", "'<Alt>BackSpace'"),
         ("toggle-preview-shortcut", "'<Control>space'"),
         ("paste-key-overrides", "@a{ss} {}"),
+        ("cli-paste", "false"),
     ];
 
     fn memory_settings() -> (gio::SettingsSchema, gio::Settings) {
@@ -140,13 +180,13 @@ mod tests {
     }
 
     #[test]
-    fn schema_has_exact_42_keys_and_defaults() {
+    fn schema_has_exact_43_keys_and_defaults() {
         let (schema, settings) = memory_settings();
         let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
         keys.sort();
-        assert_eq!(keys.len(), 42);
+        assert_eq!(keys.len(), 43);
         assert_eq!(keys, EXPECTED_KEYS);
-        assert_eq!(EXPECTED_DEFAULTS.len(), 42);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 43);
 
         for &(key, text) in EXPECTED_DEFAULTS {
             let value_type = schema.key(key).value_type();

@@ -891,14 +891,28 @@ dependencies = [
  "glib-build-tools",
  "gtk4",
  "libadwaita",
+ "linuxxy-cli",
  "linuxxy-core",
  "linuxxy-desktop",
  "rusqlite",
+ "rustix",
  "tempfile",
  "tracing",
  "tracing-journald",
  "tracing-subscriber",
  "unicode-segmentation",
+ "zbus",
+]
+
+[[package]]
+name = "linuxxy-cli"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "gettext-rs",
+ "linuxxy-core",
+ "serde",
+ "serde_json",
  "zbus",
 ]
 
@@ -910,6 +924,7 @@ dependencies = [
  "memchr",
  "regex",
  "rusqlite",
+ "rustix",
  "serde_json",
  "tempfile",
  "thiserror",

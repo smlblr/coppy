@@ -10,7 +10,7 @@ pub use history::{
     AddOutcome, Checkpoint, ClearOutcome, ContentKinds, Edit, EditOutcome, History,
     HistorySettings, PinOutcome, Reason, STORE_BYTES_CEILING, Summary,
 };
-pub use items::{StoredContent, StoredItem};
+pub use items::{ContentLocation, StoredContent, StoredItem};
 
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};

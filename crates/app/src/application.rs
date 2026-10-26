@@ -173,6 +173,20 @@ impl LinuxxyApp {
             match start_store_worker(dir, history_settings) {
                 Ok((worker, receivers)) => {
                     worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
+                    // §5.3-A: the OCR thread blocks on the worker's wake; idle it holds no timer.
+                    let locale = glib::language_names()
+                        .first()
+                        .map(|name| name.to_string())
+                        .unwrap_or_else(|| "en".to_string());
+                    // App tests drive the OCR worker directly; here it would race their store
+                    // reads and depend on the host's Tesseract (TASK-3.1.4-R1).
+                    if !cfg!(test) {
+                        if let Err(error) =
+                            crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx, locale)
+                        {
+                            warn!("ocr worker failed to start: {error}");
+                        }
+                    }
                     *active_worker.borrow_mut() = Some(worker.clone());
                     if let Some(ref p) = *popup_controller.borrow() {
                         p.set_worker(worker.clone());
@@ -341,6 +355,23 @@ impl LinuxxyApp {
     /// Run the bridge health check (TASK-0.3.1) and keep [`Self::bridge_state`] current. The zbus
     /// futures are polled on the GLib main context, so the change handler runs on the GTK side and
     /// M3's banner can bind to the state; nothing touches GTK from a zbus thread.
+    /// Serves `App1`'s five methods from the main context (TASK-3.1.2): each channel request is
+    /// answered against the snapshot, the reader and the bridge here.
+    pub fn serve_app1(&self, rx: async_channel::Receiver<crate::app1_handler::App1Request>) {
+        crate::app1_handler::spawn_app1_drain(
+            rx,
+            crate::app1_handler::App1Service {
+                snapshot: self.latest_snapshot.clone(),
+                worker: self.active_worker.clone(),
+                popup: self.popup_controller.clone(),
+                backend: self.popup_backend.clone(),
+                bridge_state: self.bridge_state.clone(),
+                app: self.app.clone(),
+                gsettings: self.settings_reader.settings().clone(),
+            },
+        );
+    }
+
     pub fn start_bridge_tracking(&self) {
         let is_gnome = is_gnome_session();
         if !is_gnome {
@@ -376,7 +407,8 @@ impl LinuxxyApp {
 
         main_ctx.spawn_local(async move {
             let conn_for_track = connection.clone();
-            let tracked = gnome::track(&conn_for_track, move |probe| {
+            let roots = gnome::XdgRoots::from_env();
+            let tracked = gnome::track(&conn_for_track, &roots, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
                 info!("bridge state: {probe}");
 

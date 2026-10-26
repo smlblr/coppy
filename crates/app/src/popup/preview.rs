@@ -169,7 +169,7 @@ pub fn format_copies(copies: u64, grouping_separator: &str) -> String {
         let mut out = String::new();
         let len = s.len();
         for (idx, ch) in s.chars().enumerate() {
-            if idx > 0 && (len - idx) % 3 == 0 {
+            if idx > 0 && (len - idx).is_multiple_of(3) {
                 out.push_str(grouping_separator);
             }
             out.push(ch);
@@ -397,6 +397,7 @@ pub struct PreviewWidget {
     #[allow(dead_code)]
     container: gtk4::Box,
     revealer: gtk4::Revealer,
+    copy_text_button: gtk4::Button,
     pin_button: gtk4::ToggleButton,
     edit_button: gtk4::Button,
     #[allow(dead_code)]
@@ -425,7 +426,11 @@ pub struct PreviewWidget {
 }
 
 impl PreviewWidget {
-    pub fn new(on_pin_toggle: Rc<dyn Fn(i64, bool)>, on_delete: Rc<dyn Fn(i64)>) -> Self {
+    pub fn new(
+        on_pin_toggle: Rc<dyn Fn(i64, bool)>,
+        on_delete: Rc<dyn Fn(i64)>,
+        on_copy_text: Rc<dyn Fn(String)>,
+    ) -> Self {
         let revealer = gtk4::Revealer::builder()
             .transition_type(gtk4::RevealerTransitionType::SlideLeft)
             .transition_duration(250)
@@ -462,6 +467,20 @@ impl PreviewWidget {
             .focusable(false)
             .build();
         inner_box.append(&toolbar);
+
+        // ■ SCR-02's toolbar: *Copy text* first, for an image whose text was recognised.
+        let copy_text_button = gtk4::Button::builder()
+            .icon_name("scanner-symbolic")
+            .css_classes(vec!["header-icon-button".to_string()])
+            .tooltip_text(gettext("Copy text"))
+            .width_request(24)
+            .height_request(24)
+            .focusable(true)
+            .visible(false)
+            .build();
+        copy_text_button
+            .update_property(&[gtk4::accessible::Property::Label(&gettext("Copy text"))]);
+        toolbar.append(&copy_text_button);
 
         let pin_button = gtk4::ToggleButton::builder()
             .icon_name("view-pin-symbolic")
@@ -664,6 +683,15 @@ impl PreviewWidget {
         }
         {
             let current_item = current_item.clone();
+            let on_copy = on_copy_text.clone();
+            copy_text_button.connect_clicked(move |_| {
+                if let Some(item) = current_item.borrow().as_ref() {
+                    on_copy(item.title.clone());
+                }
+            });
+        }
+        {
+            let current_item = current_item.clone();
             let on_del = on_delete.clone();
             delete_button.connect_clicked(move |_| {
                 if let Some(item) = current_item.borrow().as_ref() {
@@ -675,6 +703,7 @@ impl PreviewWidget {
         Self {
             container,
             revealer,
+            copy_text_button,
             pin_button,
             edit_button,
             delete_button,
@@ -752,8 +781,11 @@ impl PreviewWidget {
 
         let body_kind = choose_body_kind(&item.kinds);
 
-        // Edit button is absent for images
+        // Edit button is absent for images; *Copy text* shows only for a recognised image
+        // (SCR-02's "Image | Copy text present", §15 item 12 hides it without OCR).
         self.edit_button.set_visible(body_kind != BodyKind::Image);
+        self.copy_text_button
+            .set_visible(body_kind == BodyKind::Image && item.ocr_text);
 
         // Populate metadata
         // The same .desktop lookup as the row: its name and icon, else the raw id and the

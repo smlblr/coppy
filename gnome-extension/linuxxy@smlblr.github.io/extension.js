@@ -24,10 +24,12 @@ import {
     PRESENT_TIMEOUT_MS,
     PROTOCOL_VERSION,
     STALE_ERROR,
+    TOO_LARGE_ERROR,
     TRANSFER_TIMEOUT_SECONDS,
     SerialCounter,
     TokenCounter,
     callerAllowed,
+    focusTargetFor,
     fromLinuxxy,
     isTerminal,
     modifierWait,
@@ -37,6 +39,7 @@ import {
     validateKeyCombo,
     validatePresentRequest,
     validateSlideExtraWidth,
+    validateWriteSelection,
     windowIdentity,
 } from './protocol.js';
 
@@ -57,6 +60,7 @@ export default class LinuxxyExtension extends Extension {
         this._tokens = TOKENS;
         this._appPid = null;
         this._target = null;
+        this._selectionSource = null;
         this._present = null;
         this._pasting = null;
         this._lastSlideSide = null;
@@ -85,6 +89,12 @@ export default class LinuxxyExtension extends Extension {
             },
             SlidePopupAsync: (params, invocation) => {
                 this._handleSlidePopupAsync(params, invocation);
+            },
+            FocusTargetAsync: (params, invocation) => {
+                this._handleFocusTargetAsync(params, invocation);
+            },
+            WriteSelectionAsync: (params, invocation) => {
+                this._handleWriteSelectionAsync(params, invocation);
             },
         };
 
@@ -149,6 +159,7 @@ export default class LinuxxyExtension extends Extension {
         // A waiting paste ends "timeout" before the keyboard goes (API-CONTRACT).
         this._finishPaste('timeout');
         this._clearTarget();
+        this._selectionSource = null;
         this._tokens = null;
         this._lastSlideSide = null;
         if (this._keyboard) {
@@ -724,6 +735,69 @@ export default class LinuxxyExtension extends Extension {
             console.log(`linuxxy: timing SlidePopup extra=${extraWidth} side=${side} us=${dt}`);
         }
         invocation.return_value(new GLib.Variant('(s)', [side]));
+    }
+
+    /**
+     * Mint a focus token for the focused window *now* (TASK-3.1.1, ADR-015): openings without a
+     * shortcut and `select --paste` need the window the user was in. `_setTarget` is what makes
+     * "a newer token expires the older one" true — it clears the previous target first.
+     */
+    _handleFocusTargetAsync(params, invocation) {
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: FocusTarget refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const focus = global.display.focus_window;
+        // The pid covers every window of the app, not only the popup (TASK-3.1.1); while the
+        // async pid lookup is in flight, the popup's own identity is the fallback (see the task).
+        const isAppWindow = focus != null && (this._appPid !== null
+            ? focus.get_pid() === this._appPid
+            : windowIdentity(focus).appId === APP_BUS_NAME && focus.get_title() === POPUP_TITLE);
+        const {token, appId, wmClass} = focusTargetFor({
+            focusWindow: focus,
+            isAppWindow,
+            tokens: this._tokens,
+        });
+        if (token !== 0)
+            this._setTarget({token, window: focus, appId, wmClass});
+        invocation.return_value(new GLib.Variant('(uss)', [token, appId, wmClass]));
+    }
+
+    /// Own the clipboard in the shell without focus (TASK-3.1.1, spike S2): one MIME type, ≤ 1 MiB.
+    _handleWriteSelectionAsync(params, invocation) {
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('linuxxy: WriteSelection refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+            );
+            return;
+        }
+
+        const [mimeType, payload] = params;
+        const check = validateWriteSelection(mimeType, payload.length);
+        if (!check.ok) {
+            const tooLarge = check.error === TOO_LARGE_ERROR;
+            console.log(`linuxxy: WriteSelection refused (${tooLarge ? 'too large' : 'invalid argument'})`);
+            invocation.return_dbus_error(
+                check.error,
+                tooLarge ? 'Payload exceeds 1 MiB' : 'Invalid argument: mime_type'
+            );
+            return;
+        }
+
+        // One type only, so there is no marker and the echo merges by hash (TASK-3.1.1, §5.2).
+        this._selectionSource = Meta.SelectionSourceMemory.new(mimeType, new GLib.Bytes(payload));
+        this._selection.set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, this._selectionSource);
+        console.log('linuxxy: WriteSelection ok');
+        invocation.return_value(null);
     }
 
     _handleReadSelectionAsync(params, invocation, fdList) {

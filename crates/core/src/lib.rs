@@ -10,6 +10,7 @@ pub mod capture;
 pub mod clock;
 pub mod content;
 pub mod error;
+pub mod ocr;
 pub mod order;
 pub mod richtext;
 pub mod rules;

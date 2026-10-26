@@ -62,6 +62,65 @@ impl std::fmt::Debug for StoredContent {
     }
 }
 
+/// Where one content's bytes live (TASK-3.1.2): inline in the database (≤ 256 KiB) or a blob
+/// file streamed from disk — never both in memory at once (D20).
+#[derive(Debug)]
+pub enum ContentLocation {
+    Inline(Vec<u8>),
+    Blob(std::path::PathBuf),
+}
+
+impl Store {
+    /// §5.3-A's queue: waiting, non-aliased images in insertion order, with the PNG hash — ids
+    /// move on every merge, so the worker reads and writes by what the row is (TASK-3.1.4).
+    pub fn ocr_queue(&self, limit: usize) -> Result<Vec<(i64, [u8; 32])>, StoreError> {
+        let mut statement = self.connection.prepare(
+            "SELECT i.id, c.hash FROM items i
+             JOIN contents c ON c.item_id = i.id
+             WHERE i.ocr_state = 0 AND i.title_is_alias = 0 AND c.mime_type = 'image/png'
+             ORDER BY i.id ASC LIMIT ?1",
+        )?;
+        let rows = statement.query_map([limit as i64], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let mut queue = Vec::new();
+        for row in rows {
+            let (id, hash): (i64, Vec<u8>) = row?;
+            let hash: [u8; 32] = hash.try_into().map_err(|_| StoreError::Io {
+                path: self.dir.join("history.sqlite3"),
+                source: std::io::Error::new(std::io::ErrorKind::InvalidData, "bad content hash"),
+            })?;
+            queue.push((id, hash));
+        }
+        Ok(queue)
+    }
+
+    /// One content's location by item id and MIME name (`UNIQUE(item_id, mime_type)`): reads the
+    /// inline value or names the blob file. A blob is **not** read here — `load_item(.., true)`
+    /// would pull it into memory, which `ReadContent`'s RSS bound forbids.
+    pub fn content_location(
+        &self,
+        id: i64,
+        mime_type: &str,
+    ) -> Result<Option<ContentLocation>, StoreError> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT value, hash FROM contents WHERE item_id = ?1 AND mime_type = ?2")?;
+        let mut rows = statement.query(rusqlite::params![id, mime_type])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+        let inline: Option<Vec<u8>> = row.get(0)?;
+        let hash: Vec<u8> = row.get(1)?;
+        let hash: [u8; 32] = hash.try_into().map_err(|_| StoreError::Io {
+            path: self.dir.join("history.sqlite3"),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidData, "bad content hash"),
+        })?;
+        Ok(Some(match inline {
+            Some(value) => ContentLocation::Inline(value),
+            None => ContentLocation::Blob(blobs::blob_path(&self.dir, &hash)),
+        }))
+    }
+}
+
 impl Store {
     /// Hashes every content and, when it is over the inline threshold, writes its blob **before**
     /// the transaction — a crash leaves an orphan file, never a row pointing at nothing — then
@@ -224,7 +283,8 @@ pub(crate) fn insert_item_rows(
     prepared: &[([u8; 32], bool)],
     db_path: &Path,
 ) -> Result<i64, StoreError> {
-    let id = insert_item_row(transaction, item, db_path, 0)?;
+    let ocr_state = initial_ocr_state(item);
+    let id = insert_item_row(transaction, item, db_path, 0, ocr_state)?;
     for ((hash, inline), content) in prepared.iter().zip(&item.contents) {
         let stored: Option<&Vec<u8>> = inline.then_some(&content.bytes);
         transaction
@@ -253,7 +313,16 @@ pub(crate) fn insert_merged_item(
     contents_from: i64,
     db_path: &Path,
 ) -> Result<i64, StoreError> {
-    let id = insert_item_row(transaction, item, db_path, contents_from)?;
+    let ocr_state = initial_ocr_state(item);
+    let id = insert_item_row(transaction, item, db_path, contents_from, ocr_state)?;
+    // §5.2's merge keeps the old item's recognition: a recognised image stays `1` (its title is
+    // carried too) and a waiting one keeps its turn (TASK-3.1.4).
+    transaction
+        .execute(
+            "UPDATE items SET ocr_state = COALESCE((SELECT ocr_state FROM items WHERE id = ?2), ?3) WHERE id = ?1",
+            params![id, contents_from, ocr_state],
+        )
+        .map_err(|error| write_error(db_path, error))?;
     transaction
         .execute(
             "INSERT INTO contents (item_id, mime_type, hash, size, value)
@@ -512,11 +581,26 @@ pub(crate) fn begin_immediate<'a>(
         .map_err(|error| write_error(db_path, error))
 }
 
+/// §5.3-A: a PNG starts waiting for OCR — the only type `ocr_queue` reads (TASK-3.1.4-R1);
+/// everything else has nothing to recognise.
+fn initial_ocr_state(item: &NewItem) -> i64 {
+    if item
+        .contents
+        .iter()
+        .any(|content| content.mime_type == "image/png")
+    {
+        0
+    } else {
+        2
+    }
+}
+
 fn insert_item_row(
     connection: &Connection,
     item: &NewItem,
     db_path: &Path,
     id_floor: i64,
+    ocr_state: i64,
 ) -> Result<i64, StoreError> {
     // Row ids restart once the table empties (schema v1 has no AUTOINCREMENT), so a merge pins
     // its new row above the superseded one — D17's "newer row first" must hold even when the old
@@ -529,8 +613,8 @@ fn insert_item_row(
     let id = next.max(id_floor + 1);
     connection
         .execute(
-            "INSERT INTO items (id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO items (id, application, first_copied_at, last_copied_at, number_of_copies, pin, title, title_is_alias, ocr_state)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 id,
                 item.application,
@@ -540,6 +624,7 @@ fn insert_item_row(
                 item.pin,
                 item.title,
                 item.title_is_alias,
+                ocr_state,
             ],
         )
         .map_err(|error| write_error(db_path, error))?;

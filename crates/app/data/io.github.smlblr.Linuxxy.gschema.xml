@@ -213,5 +213,10 @@
       <summary>Per-application paste key chord overrides</summary>
       <description>Map from application ID to one of: shift-insert, ctrl-shift-insert, ctrl-v, ctrl-shift-v, none.</description>
     </key>
+    <key name="cli-paste" type="b">
+      <default>false</default>
+      <summary>Let the command line paste</summary>
+      <description>Lets linuxxy select N --paste and App1.Select(n, true) send the paste keys into the focused window; off, they copy only (ADR-017).</description>
+    </key>
   </schema>
 </schemalist>

@@ -21,6 +21,7 @@ const CALL_PRESENT: Duration = Duration::from_secs(2);
 const CALL_PASTE: Duration = Duration::from_secs(2);
 const CALL_TERMINAL: Duration = Duration::from_millis(500);
 const CALL_SLIDE: Duration = Duration::from_secs(2);
+const CALL_WRITE: Duration = Duration::from_secs(2);
 
 /// The GNOME `PopupBackend`. Construct only from a [`crate::Probe`] whose state is
 /// [`crate::BridgeState::Ok`]: `trusted_unique_name` is the connection `gnome::probe` verified as
@@ -49,7 +50,7 @@ impl GnomePopup {
 
     /// `TargetIsTerminal`, bounded; on timeout or failure the answer is `false` — the
     /// `KNOWN_TERMINALS` list still catches the listed terminals (§5.8).
-    async fn target_is_terminal(&self, token: FocusToken) -> bool {
+    pub async fn target_is_terminal(&self, token: FocusToken) -> bool {
         let Ok(proxy) = self.proxy().await else {
             return false;
         };
@@ -59,6 +60,42 @@ impl GnomePopup {
             None
         });
         timed.await.unwrap_or(false)
+    }
+
+    /// `FocusTarget`, bounded (TASK-3.1.1): a token for the focused window now, with the
+    /// boundary-checked identity. `None` is a bridge failure; token `0` is "no target".
+    pub async fn focus_target(&self) -> Option<(FocusToken, String, String)> {
+        let proxy = self.proxy().await.ok()?;
+        let call = async { proxy.focus_target().await.ok() };
+        let timed = future::or(call, async {
+            async_io::Timer::after(CALL_WRITE).await;
+            None
+        });
+        let (token, app_id, wm_class) = timed.await?;
+        let violations = [
+            boundary::check_id("app_id", &app_id),
+            boundary::check_id("wm_class", &wm_class),
+        ];
+        if let Some(violation) = violations.into_iter().find_map(|result| result.err()) {
+            boundary::warn_rejected("FocusTarget", violation);
+            return None;
+        }
+        Some((FocusToken(token), app_id, wm_class))
+    }
+
+    /// `WriteSelection`, bounded (TASK-3.1.1): the shell owns the clipboard with one type.
+    /// `false` is a refusal or a bridge failure; the caller has already checked the size.
+    pub async fn write_selection(&self, mime_type: &str, bytes: Vec<u8>) -> bool {
+        let Ok(proxy) = self.proxy().await else {
+            return false;
+        };
+        let mime_type = mime_type.to_string();
+        let call = async { proxy.write_selection(&mime_type, bytes).await.is_ok() };
+        let timed = future::or(call, async {
+            async_io::Timer::after(CALL_WRITE).await;
+            false
+        });
+        timed.await
     }
 
     async fn subscribe(&self, member: &str) -> Option<zbus::MessageStream> {

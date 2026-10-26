@@ -21,6 +21,12 @@ pub const BRIDGE_BUS_NAME: &str = "io.github.smlblr.Linuxxy.GnomeBridge";
 /// `GnomeBridge1`'s object path (PROJECT-PLAN §2.4).
 pub const BRIDGE_OBJECT_PATH: &str = "/io/github/smlblr/Linuxxy/GnomeBridge";
 
+/// The extension's UUID; `org.gnome.Shell.Extensions` answers for it (TASK-3.1.5).
+pub const EXTENSION_UUID: &str = "linuxxy@smlblr.github.io";
+
+const EXTENSIONS_OBJECT_PATH: &str = "/org/gnome/Shell/Extensions";
+const EXTENSIONS_INTERFACE: &str = "org.gnome.Shell.Extensions";
+
 /// GNOME Shell's own well-known name: the only connection the probe trusts with the bridge name.
 /// The extension owns `BRIDGE_BUS_NAME` on the shell's connection and releases it on every screen
 /// lock, so a same-user impostor can claim it meanwhile (Phase-0.2 carry-over, TASK-0.3.1).
@@ -84,21 +90,54 @@ pub(crate) trait GnomeBridge1 {
 
     fn slide_popup(&self, extra_width: i32) -> zbus::Result<String>;
 
+    /// TASK-3.1.1: a token for the focused window now (openings without a shortcut). The token
+    /// table lives in the extension; 0 and empty strings mean "no target".
+    fn focus_target(&self) -> zbus::Result<(u32, String, String)>;
+
+    /// TASK-3.1.1: own the clipboard in the shell without focus, one type ≤ 1 MiB.
+    fn write_selection(&self, mime_type: &str, bytes: Vec<u8>) -> zbus::Result<()>;
+
     #[zbus(signal)]
     fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
+}
+
+/// Where installed extensions are looked for (§15 items 1–2): `$XDG_DATA_HOME` and every
+/// `$XDG_DATA_DIRS` entry. A parameter, so tests pass temp dirs (TASK-3.1.5-R1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XdgRoots {
+    pub data_home: Option<std::path::PathBuf>,
+    pub data_dirs: String,
+}
+
+impl XdgRoots {
+    pub fn from_env() -> Self {
+        let data_home = std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|home| std::path::PathBuf::from(home).join(".local/share"))
+            });
+        let data_dirs = std::env::var("XDG_DATA_DIRS")
+            .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
+        Self {
+            data_home,
+            data_dirs,
+        }
+    }
 }
 
 /// Probe the bridge once. It is trusted only when GNOME Shell's own connection owns
 /// `BRIDGE_BUS_NAME`; every failure resolves to [`BridgeState::Missing`], never to an error — a
 /// half-disabled extension must not take the app down (TASK-0.3.1).
-pub async fn probe(connection: &zbus::Connection) -> Probe {
+pub async fn probe(connection: &zbus::Connection, roots: &XdgRoots) -> Probe {
     let dbus = match fdo::DBusProxy::new(connection).await {
         Ok(dbus) => dbus,
         Err(_) => return Probe::missing(MissingReason::ReadFailed),
     };
     let bridge_owner = match name_owner(&dbus, BRIDGE_BUS_NAME).await {
         Some(owner) => owner,
-        None => return Probe::missing(MissingReason::NoOwner),
+        // §15 items 1–3 and 22: ask the shell whose extension this is.
+        None => return Probe::missing(shell_missing_reason(connection, roots).await),
     };
     let shell_owner = match name_owner(&dbus, SHELL_BUS_NAME).await {
         Some(owner) => owner,
@@ -140,29 +179,202 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
 /// (TASK-0.3.1: "log the state and every change").
 pub async fn track(
     connection: &zbus::Connection,
+    roots: &XdgRoots,
     mut on_change: impl FnMut(Probe),
 ) -> zbus::Result<()> {
-    // Subscribe before the first probe, or a name that appears in between is never seen.
+    // Subscribe before the first probe, or a name that appears in between is never seen. All
+    // three streams are raw match rules so they compose (`stream::or` needs one item type).
     let dbus = fdo::DBusProxy::new(connection).await?;
-    let bridge_changes = dbus
-        .receive_name_owner_changed_with_args(&[(0, BRIDGE_BUS_NAME)])
-        .await?;
-    let shell_changes = dbus
-        .receive_name_owner_changed_with_args(&[(0, SHELL_BUS_NAME)])
-        .await?;
-    let mut changes = stream::or(bridge_changes, shell_changes);
+    let bridge_changes = signal_stream(
+        connection,
+        "org.freedesktop.DBus",
+        "NameOwnerChanged",
+        Some(BRIDGE_BUS_NAME),
+    )
+    .await?;
+    let shell_changes = signal_stream(
+        connection,
+        "org.freedesktop.DBus",
+        "NameOwnerChanged",
+        Some(SHELL_BUS_NAME),
+    )
+    .await?;
+    // The shell also reports the extension's own state (`enable`, a crash, an update); its sender
+    // is checked against the shell's connection in the loop (TASK-3.1.5).
+    let state_changes = signal_stream(
+        connection,
+        EXTENSIONS_INTERFACE,
+        "ExtensionStateChanged",
+        Some(EXTENSION_UUID),
+    )
+    .await?;
+    let mut changes = stream::or(stream::or(bridge_changes, shell_changes), state_changes);
 
-    let mut last = probe(connection).await;
+    let mut last = probe(connection, roots).await;
     on_change(last.clone());
 
-    while changes.next().await.is_some() {
-        let next = probe(connection).await;
+    while let Some(Ok(message)) = changes.next().await {
+        // Only the shell's own connection may report a state change, and only for our UUID.
+        if message.header().interface().map(|iface| iface.as_str()) == Some(EXTENSIONS_INTERFACE) {
+            let shell_owner = name_owner(&dbus, SHELL_BUS_NAME).await;
+            let sender = message.header().sender().map(|sender| sender.to_string());
+            if sender != shell_owner.map(|owner| owner.to_string()) {
+                continue;
+            }
+            let ours = message
+                .body()
+                .deserialize::<(
+                    String,
+                    std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+                )>()
+                .map(|(uuid, _)| uuid == EXTENSION_UUID)
+                .unwrap_or(false);
+            if !ours {
+                continue;
+            }
+        }
+        let next = probe(connection, roots).await;
         if next != last {
             last = next.clone();
             on_change(next);
         }
     }
     Ok(())
+}
+
+/// Why the bridge name has no owner (TASK-3.1.5). GNOME 50 serves `org.gnome.Shell.Extensions`
+/// as its own **activatable service** (`/usr/share/dbus-1/services/…service`, measured — it is
+/// not on the shell's connection), so the well-known name is the destination; the answer only
+/// drives banners, and the bridge name's own owner check stays the security boundary.
+async fn shell_missing_reason(connection: &zbus::Connection, roots: &XdgRoots) -> MissingReason {
+    let Some(info) = read_extension_info(connection).await else {
+        return MissingReason::NoOwner;
+    };
+    if info.is_empty() {
+        return if extension_installed(roots) {
+            MissingReason::NeedsLogout
+        } else {
+            MissingReason::NotInstalled
+        };
+    }
+    // GNOME 50's ExtensionState, read from the installed shell: ACTIVE 1, INACTIVE 2, ERROR 3,
+    // OUT_OF_DATE 4, DOWNLOADING 5, INITIALIZED 6, DEACTIVATING 7, ACTIVATING 8.
+    // The service reports `state` as a double (`<2.0>`); accept either form.
+    let state = info
+        .get("state")
+        .and_then(|value| {
+            u32::try_from(value.clone()).ok().or_else(|| {
+                f64::try_from(value.clone())
+                    .ok()
+                    .and_then(|number| u32::try_from(number as i64).ok())
+            })
+        })
+        .unwrap_or(0);
+    match state {
+        2 | 6 => MissingReason::Disabled,
+        4 => MissingReason::OutOfDate,
+        3 => MissingReason::Error,
+        // ACTIVE without a bridge owner is the extension between `enable()` steps.
+        _ => MissingReason::NoOwner,
+    }
+}
+
+/// The well-known name (the bus activates the service); its interface and object path.
+const EXTENSIONS_BUS_NAME: &str = "org.gnome.Shell.Extensions";
+
+async fn read_extension_info(
+    connection: &zbus::Connection,
+) -> Option<std::collections::HashMap<String, zbus::zvariant::OwnedValue>> {
+    let call = connection.call_method(
+        Some(EXTENSIONS_BUS_NAME),
+        EXTENSIONS_OBJECT_PATH,
+        Some(EXTENSIONS_INTERFACE),
+        "GetExtensionInfo",
+        &(EXTENSION_UUID,),
+    );
+    let timed = future::or(async { call.await.ok() }, async {
+        async_io::Timer::after(READ_TIMEOUT).await;
+        None
+    });
+    timed.await?.body().deserialize().ok()
+}
+
+/// Whether an extension directory exists under `$XDG_DATA_HOME` or any `$XDG_DATA_DIRS` entry.
+fn extension_installed(roots: &XdgRoots) -> bool {
+    roots
+        .data_home
+        .as_deref()
+        .into_iter()
+        .chain(
+            roots
+                .data_dirs
+                .split(':')
+                .filter(|entry| !entry.is_empty())
+                .map(std::path::Path::new),
+        )
+        .any(|root| {
+            root.join("gnome-shell/extensions")
+                .join(EXTENSION_UUID)
+                .is_dir()
+        })
+}
+
+/// §16.4 item 2: called only from an explicit button press (Phase-3.2); `EnableExtension` on the
+/// shell's verified unique name (TASK-3.1.5).
+pub async fn enable_extension(connection: &zbus::Connection) -> zbus::Result<bool> {
+    let call = connection.call_method(
+        Some(EXTENSIONS_BUS_NAME),
+        EXTENSIONS_OBJECT_PATH,
+        Some(EXTENSIONS_INTERFACE),
+        "EnableExtension",
+        &(EXTENSION_UUID,),
+    );
+    let reply = bounded(call).await?;
+    reply.body().deserialize()
+}
+
+/// §16.4 item 2's second action: GNOME's own confirmation dialog (mode 0, never 1 or 2).
+pub async fn log_out(connection: &zbus::Connection) -> zbus::Result<()> {
+    let call = connection.call_method(
+        Some("org.gnome.SessionManager"),
+        "/org/gnome/SessionManager",
+        Some("org.gnome.SessionManager"),
+        "Logout",
+        &(0u32,),
+    );
+    bounded(call).await.map(|_| ())
+}
+
+async fn bounded(
+    call: impl std::future::Future<Output = zbus::Result<zbus::Message>>,
+) -> zbus::Result<zbus::Message> {
+    let timed = future::or(async { Some(call.await) }, async {
+        async_io::Timer::after(READ_TIMEOUT).await;
+        None
+    });
+    timed
+        .await
+        .unwrap_or_else(|| Err(zbus::Error::Failure("bridge call timed out".to_string())))
+}
+
+async fn signal_stream(
+    connection: &zbus::Connection,
+    interface: &str,
+    member: &str,
+    arg0: Option<&str>,
+) -> zbus::Result<zbus::MessageStream> {
+    let mut rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(interface)
+        .map_err(|_| zbus::Error::Failure("signal rule".to_string()))?
+        .member(member)
+        .map_err(|_| zbus::Error::Failure("signal rule".to_string()))?;
+    if let Some(arg0) = arg0 {
+        rule = rule
+            .arg(0, arg0)
+            .map_err(|_| zbus::Error::Failure("signal rule".to_string()))?;
+    }
+    zbus::MessageStream::for_match_rule(rule.build(), connection, None).await
 }
 
 async fn name_owner(dbus: &fdo::DBusProxy<'_>, name: &'static str) -> Option<UniqueName<'static>> {
@@ -187,4 +399,39 @@ async fn read_properties(
     let protocol = bridge.protocol_version().await?;
     let shell_version = bridge.shell_version().await?;
     Ok((protocol, shell_version))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+
+    fn roots(data_home: Option<&std::path::Path>, data_dirs: &str) -> XdgRoots {
+        XdgRoots {
+            data_home: data_home.map(std::path::Path::to_path_buf),
+            data_dirs: data_dirs.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_directory_rule_walks_both_xdg_roots() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let system = temp.path().join("system");
+        assert!(!extension_installed(&roots(Some(&home), "")));
+        assert!(!extension_installed(&roots(
+            Some(&home),
+            system.to_str().unwrap()
+        )));
+
+        let installed = home.join("gnome-shell/extensions").join(EXTENSION_UUID);
+        std::fs::create_dir_all(&installed).unwrap();
+        assert!(extension_installed(&roots(Some(&home), "")));
+        // A directory only under a `$XDG_DATA_DIRS` entry counts too.
+        let system_installed = system.join("gnome-shell/extensions").join(EXTENSION_UUID);
+        std::fs::create_dir_all(&system_installed).unwrap();
+        assert!(extension_installed(&roots(None, system.to_str().unwrap())));
+        assert!(!extension_installed(&roots(None, "")));
+    }
 }

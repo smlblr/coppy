@@ -1,0 +1,211 @@
+//! The `linuxxy-ocr` thread (TASK-3.1.4; PROJECT-PLAN §5.3-A): blocks on a channel — idle it holds
+//! no timer — wakes when an image is stored (or at start-up), and answers through the store
+//! worker (ADR-010: the worker never writes).
+
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use async_channel::Receiver;
+use linuxxy_core::ocr::{self, MAX_PIXELS, TIMEOUT};
+use linuxxy_desktop::store_worker::StoreWorkerHandle;
+use tracing::{info, warn};
+
+/// Rows per `ocr_queue` read.
+const BATCH: usize = 64;
+
+/// How often a running Tesseract is checked against its deadline; no timer runs between runs.
+const POLL: Duration = Duration::from_millis(20);
+
+/// How the worker finds and runs Tesseract — parameters so tests drive it with fakes
+/// (TASK-3.1.4-R1).
+pub struct Engine {
+    pub lookup: Box<dyn Fn() -> Option<PathBuf> + Send>,
+    pub command: fn(&Path, &str) -> Vec<String>,
+}
+
+impl Engine {
+    /// `tesseract` on `PATH`, looked up again on every wake (§5.3-A), run through `ocr::command`.
+    pub fn system() -> Self {
+        Self {
+            lookup: Box::new(|| find_on_path(&std::env::var_os("PATH")?, "tesseract")),
+            command: resolved_command,
+        }
+    }
+}
+
+/// Starts the thread; `wake` fires once per stored image item (the store worker's `ocr_rx`).
+pub fn spawn(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name("linuxxy-ocr".to_string())
+        .spawn(move || run(worker, wake, locale, Engine::system()))
+        .map(|_| ())
+}
+
+fn run(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String, engine: Engine) {
+    let mut installed: Option<Vec<String>> = None;
+    // Start-up: pre-existing waiting images get their turn without a stored copy to wake them.
+    drain(&worker, &engine, &mut installed, &locale);
+    while wake.recv_blocking().is_ok() {
+        drain(&worker, &engine, &mut installed, &locale);
+    }
+}
+
+/// Every row taken ends in state 1 or 2; a batch holding only rows already taken in this drain
+/// (their writes failed) ends it, so a broken store cannot loop Tesseract (TASK-3.1.4-R1).
+pub(crate) fn drain(
+    worker: &StoreWorkerHandle,
+    engine: &Engine,
+    installed: &mut Option<Vec<String>>,
+    locale: &str,
+) {
+    let reader = worker.reader().clone();
+    let Some(tesseract) = (engine.lookup)() else {
+        return;
+    };
+    // `--list-langs` runs once per process: installing a language needs a restart, Tesseract
+    // itself does not.
+    let langs = ocr::languages(
+        installed.get_or_insert_with(|| list_langs(&tesseract)),
+        locale,
+    );
+    let words = (engine.command)(&tesseract, &langs);
+    let mut taken = HashSet::new();
+    loop {
+        let Ok(queue) = reader.ocr_queue_blocking(BATCH) else {
+            return;
+        };
+        let fresh: Vec<(i64, [u8; 32])> = queue
+            .iter()
+            .filter(|(id, _)| taken.insert(*id))
+            .copied()
+            .collect();
+        if fresh.is_empty() {
+            return;
+        }
+        for (id, hash) in fresh {
+            let text = match reader.read_content_by_hash_blocking(hash, "image/png") {
+                Err(_) => {
+                    info!(id, "ocr skipped (unreadable)");
+                    None
+                }
+                Ok(png) => recognise(id, &words, &png),
+            };
+            close(worker, id, text);
+        }
+        if queue.len() < BATCH {
+            return;
+        }
+    }
+}
+
+/// Fails closed (security MEDIUM 2): only a PNG whose IHDR is within 25 MP reaches Tesseract.
+fn recognise(id: i64, words: &[String], png: &[u8]) -> Option<String> {
+    let Some((width, height)) = ocr::png_dimensions(png) else {
+        info!(id, "ocr skipped (no PNG header)");
+        return None;
+    };
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        info!(id, width, height, "ocr skipped (too large)");
+        return None;
+    }
+    let text = run_tesseract(words, png);
+    match &text {
+        Some(title) => info!(id, bytes = title.len(), "ocr recognised"),
+        None => info!(id, "ocr failed (no text, exit, cap or timeout)"),
+    }
+    text
+}
+
+/// One retry, then the state-2 write: a row left at 0 would be queued again on every wake.
+fn close(worker: &StoreWorkerHandle, id: i64, text: Option<String>) {
+    if worker.set_ocr_title_blocking(id, text.clone()).is_ok()
+        || worker.set_ocr_title_blocking(id, text).is_ok()
+    {
+        return;
+    }
+    warn!(id, "ocr title not stored; closing the row");
+    let _ = worker.set_ocr_title_blocking(id, None);
+}
+
+/// Security LOW 5: an empty or relative `PATH` entry would resolve against the working directory.
+pub(crate) fn find_on_path(path: &OsStr, binary: &str) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(binary))
+        .find(|candidate| candidate.is_file())
+}
+
+/// `ocr::command` with `tesseract` replaced by the path the lookup found.
+fn resolved_command(tesseract: &Path, langs: &str) -> Vec<String> {
+    let mut words = ocr::command(langs);
+    if let Some(index) = words.iter().position(|word| word == "tesseract") {
+        words[index] = tesseract.to_string_lossy().into_owned();
+    }
+    words
+}
+
+fn list_langs(tesseract: &Path) -> Vec<String> {
+    let Ok(output) = std::process::Command::new(tesseract)
+        .arg("--list-langs")
+        .output()
+    else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("List of"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The command with the PNG on stdin, a 10 s deadline and stdout/stderr never logged (§16.4
+/// item 5, §16.5). The watchdog kills through the `Child`, never a PID that may be recycled.
+fn run_tesseract(words: &[String], png: &[u8]) -> Option<String> {
+    let (program, args) = words.split_first()?;
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let mut stdout = child.stdout.take()?;
+    let png = png.to_vec();
+    let writer = std::thread::spawn(move || {
+        let _ = stdin.write_all(&png);
+    });
+    let collector = std::thread::spawn(move || {
+        let mut out = Vec::new();
+        let _ = stdout.read_to_end(&mut out);
+        out
+    });
+
+    let deadline = Instant::now() + TIMEOUT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(POLL),
+            Ok(None) | Err(_) => {
+                warn!("ocr killed after the timeout");
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    let _ = writer.join();
+    let out = collector.join().ok()?;
+    if !status?.success() {
+        return None;
+    }
+    ocr::clean(&out)
+}
+
+#[cfg(test)]
+#[path = "ocr_worker_tests.rs"]
+mod tests;

@@ -42,6 +42,15 @@ fail() {
     exit 1
 }
 
+# True when a log line ENDS with the given text: the bridge-state lines carry an optional
+# parenthetical reason, and the check pins which one this step must produce (TASK-3.1.5).
+log_has_line() {
+    awk -v expected="$1" '
+        index($0, expected) && substr($0, length($0) - length(expected) + 1) == expected { found = 1 }
+        END { exit !found }
+    ' "$2"
+}
+
 has_bridge_owner() {
     gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.NameHasOwner "$BRIDGE_DEST"
@@ -79,14 +88,14 @@ second_code=0
 [[ "$(app_owner)" == "$owner_before" ]] || fail "a second linuxxy changed the owner of io.github.smlblr.Linuxxy"
 
 # 2b. The running app follows the extension being disabled and enabled again (M0 gate 7).
-# NoOwner prints as the bare `Missing` (TASK-0.3.1's log-line list), so match the line's end.
-gone_line='bridge state: Missing'
+# Since TASK-3.1.5 a loaded-but-disabled extension prints the reason, so match that line.
+gone_line='bridge state: Missing (extension disabled)'
 gnome-extensions disable linuxxy@smlblr.github.io
 for _ in $(seq 1 50); do
-    grep -Eq "$gone_line\$" "$OUT/app-ok.log" && break
+    log_has_line "$gone_line" "$OUT/app-ok.log" && break
     sleep 0.1
 done
-grep -Eq "$gone_line\$" "$OUT/app-ok.log" || fail "app never logged '$gone_line' after the extension was disabled"
+log_has_line "$gone_line" "$OUT/app-ok.log" || fail "app never logged '$gone_line' after the extension was disabled"
 gnome-extensions enable linuxxy@smlblr.github.io
 for _ in $(seq 1 50); do
     [[ "$(grep -Fc "$ok_line" "$OUT/app-ok.log")" -ge 2 ]] && break

@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import system from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -73,6 +74,10 @@ const INTERFACE_XML = `<node>
     <method name="SimulateInputPurpose">
       <arg name="clutter_purpose" type="u" direction="in"/>
       <arg name="focused" type="b" direction="in"/>
+    </method>
+    <method name="Collect"/>
+    <method name="ForgetAppPid">
+      <arg name="was_known" type="b" direction="out"/>
     </method>
   </interface>
 </node>`;
@@ -154,6 +159,16 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 extension.stateObj._onShortcut();
                 return t0;
             },
+            // FocusTarget's identity fallback runs only while the app's pid lookup is in flight
+            // (TASK-3.1.1-R1): put the product extension back in that state.
+            ForgetAppPid: () => {
+                const extension = Main.extensionManager.lookup(PRODUCT_UUID);
+                if (!extension?.stateObj)
+                    throw new Error('linuxxy extension is not running');
+                const wasKnown = extension.stateObj._appPid !== null;
+                extension.stateObj._appPid = null;
+                return wasKnown;
+            },
             ShortcutActionMode: () => {
                 return Main.wm._allowedKeybindings['popup-shortcut'] ?? 0;
             },
@@ -206,6 +221,11 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 // client triggers; `focused` stands in for a text-input context.
                 Main.inputMethod.vfunc_update_content_purpose(clutterPurpose);
                 Main.inputMethod._currentFocus = focused ? global.stage : null;
+            },
+            // Measurement aid (TASK-3.1.1): GJS collects lazily, so a replaced 1 MiB selection
+            // source reads as a leak in VmRSS until this runs. Retention is the real question.
+            Collect: () => {
+                system.gc();
             },
         };
 

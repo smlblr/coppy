@@ -8,7 +8,9 @@ use std::thread;
 use std::time::Duration;
 
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExt;
 use gtk4::glib;
+use linuxxy_core::app1::App1Handler;
 use linuxxy_core::store::Store;
 use linuxxy_desktop::BridgeState;
 use linuxxy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
@@ -87,6 +89,17 @@ fn init_test_logging() -> Buffer {
 struct FakeBridge {
     data: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     fail_mime: Arc<Mutex<Option<String>>>,
+    script: Arc<Mutex<BridgeScript>>,
+}
+
+/// What TASK-3.1.2's `App1` tests record on and answer from the bridge's `WriteSelection`,
+/// `FocusTarget`, `ReturnFocusAndPaste` and `TargetIsTerminal` members.
+#[derive(Clone, Default)]
+struct BridgeScript {
+    writes: Vec<(String, usize)>,
+    pastes: Vec<(u32, String)>,
+    focus: (u32, String, String),
+    paste_result: String,
 }
 
 #[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
@@ -127,12 +140,35 @@ impl FakeBridge {
         drop(file);
         Ok(len)
     }
+
+    fn write_selection(&self, mime_type: String, bytes: Vec<u8>) {
+        self.script
+            .lock()
+            .unwrap()
+            .writes
+            .push((mime_type, bytes.len()));
+    }
+
+    fn focus_target(&self) -> (u32, String, String) {
+        self.script.lock().unwrap().focus.clone()
+    }
+
+    fn return_focus_and_paste(&self, focus_token: u32, key_combo: String) -> String {
+        let mut script = self.script.lock().unwrap();
+        script.pastes.push((focus_token, key_combo));
+        script.paste_result.clone()
+    }
+
+    fn target_is_terminal(&self, _focus_token: u32) -> bool {
+        false
+    }
 }
 
 async fn setup_fake_bridge() -> (zbus::Connection, FakeBridge) {
     let bridge = FakeBridge {
         data: Arc::new(Mutex::new(HashMap::new())),
         fail_mime: Arc::new(Mutex::new(None)),
+        script: Arc::new(Mutex::new(BridgeScript::default())),
     };
     let conn = zbus::connection::Builder::session()
         .unwrap()
@@ -177,6 +213,34 @@ async fn emit_selection_changed(
     )
     .await
     .unwrap();
+}
+
+/// A test's first copy: the app subscribes in its own task after the bridge turns Ok, so the
+/// first signal can go out before the match rule exists and is lost — a lost signal never
+/// arrives late, so it is sent again until `landed` holds (TASK-3.1.5-R1, measured).
+fn emit_until(
+    ctx: &glib::MainContext,
+    conn: &zbus::Connection,
+    serial: u64,
+    mime_types: &[&str],
+    mut landed: impl FnMut() -> bool,
+) -> bool {
+    for _ in 0..5 {
+        if landed() {
+            return true;
+        }
+        zbus::block_on(emit_selection_changed(
+            conn,
+            serial,
+            "clipboard",
+            mime_types,
+            "test-app",
+            "test-app",
+            false,
+        ));
+        wait_for(ctx, Duration::from_secs(1), &mut landed);
+    }
+    landed()
 }
 
 fn memory_settings() -> gio::Settings {
@@ -304,18 +368,8 @@ fn paused_state_disk_full_and_resumes_when_space_restored() {
         let store = store_opt.unwrap();
 
         // 1. First event is stored cleanly
-        zbus::block_on(emit_selection_changed(
-            &fake_conn,
-            1,
-            "clipboard",
-            &["text/plain"],
-            "test-app",
-            "test-app",
-            false,
-        ));
-
         assert!(
-            wait_for(&ctx, Duration::from_secs(5), || {
+            emit_until(&ctx, &fake_conn, 1, &["text/plain"], || {
                 store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
             }),
             "first event was not stored"
@@ -439,17 +493,7 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
         let store = store_opt.unwrap();
 
         // 1. Successful capture with canary content
-        zbus::block_on(emit_selection_changed(
-            &fake_conn,
-            10,
-            "clipboard",
-            &["UTF8_STRING"],
-            "test-app",
-            "test-app",
-            false,
-        ));
-
-        if !wait_for(&ctx, Duration::from_secs(5), || {
+        if !emit_until(&ctx, &fake_conn, 10, &["UTF8_STRING"], || {
             store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
         }) {
             let guard = log_buf.0.lock().unwrap();
@@ -549,4 +593,885 @@ fn an_empty_offer_is_not_forwarded_so_it_cannot_use_up_ignore_next() {
     assert!(!should_forward(&event));
     event.mime_types.push("text/plain".into());
     assert!(should_forward(&event));
+}
+
+// ---------- App1 handler: TASK-3.1.2 acceptance criteria 3, 4 and 5 ----------
+
+fn vm_hwm_kb() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    status
+        .lines()
+        .find(|line| line.starts_with("VmHWM:"))
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+/// Drives one handler future to completion while the context keeps dispatching (the drain is a
+/// `spawn_local` task: `MainContext::block_on` alone never polls it, and the call would hang).
+fn run_on<T>(ctx: &glib::MainContext, fut: impl std::future::Future<Output = T>) -> T {
+    use std::task::{Context, Poll, Waker};
+    let mut fut = Box::pin(fut);
+    let waker = Waker::noop();
+    let mut cx = Context::from_waker(waker);
+    loop {
+        match fut.as_mut().poll(&mut cx) {
+            Poll::Ready(value) => return value,
+            Poll::Pending => {
+                // Not `iteration(true)`: the handler future is polled here, so a reply that
+                // only wakes it would never wake the context either.
+                ctx.iteration(false);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+}
+
+/// Seeds one copy and waits for it to reach the shared store (the capture path, not SQL).
+fn seed_copy(
+    ctx: &glib::MainContext,
+    fake_conn: &zbus::Connection,
+    fake_bridge: &FakeBridge,
+    store: &Store,
+    serial: u64,
+    mime: &str,
+    bytes: Vec<u8>,
+) {
+    fake_bridge
+        .data
+        .lock()
+        .unwrap()
+        .insert(mime.to_string(), bytes);
+    let count_before = store
+        .load_items(false)
+        .map(|items| items.len())
+        .unwrap_or(0);
+    if !emit_until(ctx, fake_conn, serial, &[mime], || {
+        store
+            .load_items(false)
+            .map(|items| items.len())
+            .unwrap_or(0)
+            > count_before
+    }) {
+        panic!(
+            "copy {serial} ({mime}) was not stored; load_items={:?}",
+            store.load_items(false).map(|items| items.len())
+        );
+    }
+}
+
+fn views_by_number(
+    ctx: &glib::MainContext,
+    app: &LinuxxyApp,
+    handler: &crate::app1_handler::App1RequestHandler,
+    count: u32,
+) -> Vec<(u32, linuxxy_core::app1::ItemView)> {
+    // The snapshot reaches the handler a beat after the store commits (TASK-3.1.2): wait for it,
+    // or `number` resolves against rows that are not there yet.
+    assert!(
+        wait_for(ctx, Duration::from_secs(5), || {
+            app.latest_snapshot()
+                .borrow()
+                .as_ref()
+                .map(|snapshot| snapshot.rows.len())
+                .unwrap_or(0)
+                == count as usize
+        }),
+        "the snapshot did not reach {count} rows"
+    );
+    (1..=count)
+        .map(|number| {
+            let view = run_on(ctx, handler.get(number, false)).unwrap();
+            (number, view)
+        })
+        .collect()
+}
+
+#[test]
+fn app1_select_writes_the_best_type_and_honours_the_cap_and_the_bridge() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
+        fake_bridge
+            .data
+            .lock()
+            .unwrap()
+            .insert("text/plain".into(), b"first".to_vec());
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("linuxxy");
+        let reader = std::rc::Rc::new(CaptureSettingsReader::new(memory_settings()));
+        let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        app.start_bridge_tracking();
+        let (handler, rx) = crate::app1_handler::app1_channel();
+        app.serve_app1(rx);
+        assert!(wait_for(&ctx, Duration::from_secs(5), || {
+            matches!(*app.bridge_state().borrow(), BridgeState::Ok { .. })
+        }));
+        let mut store_opt = None;
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                if store_opt.is_none() {
+                    store_opt = Store::open_in_shared(&data_dir).ok();
+                }
+                store_opt.is_some()
+            }),
+            "history store failed to open in shared mode"
+        );
+        let store = store_opt.unwrap();
+
+        // (a) a text item goes out as text/plain;charset=utf-8, an image as image/png.
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            1,
+            "text/plain",
+            b"first".to_vec(),
+        );
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            2,
+            "image/png",
+            vec![0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4],
+        );
+        let views = views_by_number(&ctx, &app, &handler, 2);
+        let text_n = views
+            .iter()
+            .find(|(_, view)| view.types.iter().any(|t| t == "text/plain;charset=utf-8"))
+            .map(|(number, _)| *number)
+            .unwrap();
+        let image_n = views
+            .iter()
+            .find(|(_, view)| view.types.iter().any(|t| t == "image/png"))
+            .map(|(number, _)| *number)
+            .unwrap();
+
+        let title = run_on(&ctx, handler.select(text_n, false)).unwrap();
+        assert_eq!(title, "first");
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes.last(),
+            Some(&("text/plain;charset=utf-8".to_string(), 5)),
+            "the text item did not go out as plain text"
+        );
+        run_on(&ctx, handler.select(image_n, false)).unwrap();
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes.last(),
+            Some(&("image/png".to_string(), 8)),
+            "the image did not go out as image/png"
+        );
+
+        // (b) a 2 MiB text-only item exceeds the 1 MiB bridge cap: TooLarge, no bridge call.
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            3,
+            "text/plain",
+            vec![b'x'; 2 * 1024 * 1024],
+        );
+        let count = store.load_items(false).unwrap().len() as u32;
+        let big_n = views_by_number(&ctx, &app, &handler, count)
+            .into_iter()
+            .find(|(_, view)| {
+                view.types.iter().any(|t| t == "text/plain;charset=utf-8")
+                    && view.title.starts_with('x')
+            })
+            .map(|(number, _)| number)
+            .unwrap();
+        let writes_before = fake_bridge.script.lock().unwrap().writes.len();
+        let error = run_on(&ctx, handler.select(big_n, false)).unwrap_err();
+        assert!(
+            matches!(error, linuxxy_core::app1::App1Error::TooLarge(_)),
+            "2 MiB item: {error:?}"
+        );
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes.len(),
+            writes_before,
+            "TooLarge still called the bridge"
+        );
+
+        // (c) a bridge that is not Ok answers BridgeUnavailable.
+        *app.bridge_state().borrow_mut() = BridgeState::Missing;
+        let error = run_on(&ctx, handler.select(text_n, false)).unwrap_err();
+        assert!(
+            matches!(error, linuxxy_core::app1::App1Error::BridgeUnavailable(_)),
+            "missing bridge: {error:?}"
+        );
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_select_paste_chains_focus_target_and_paste() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("linuxxy");
+        let gsettings = memory_settings();
+        let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
+        let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        app.start_bridge_tracking();
+        let (handler, rx) = crate::app1_handler::app1_channel();
+        app.serve_app1(rx);
+        assert!(wait_for(&ctx, Duration::from_secs(5), || {
+            matches!(*app.bridge_state().borrow(), BridgeState::Ok { .. })
+        }));
+        let mut store_opt = None;
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                if store_opt.is_none() {
+                    store_opt = Store::open_in_shared(&data_dir).ok();
+                }
+                store_opt.is_some()
+            }),
+            "history store failed to open in shared mode"
+        );
+        let store = store_opt.unwrap();
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            1,
+            "text/plain",
+            b"paste-me".to_vec(),
+        );
+        fake_bridge.script.lock().unwrap().focus = (
+            7,
+            "org.example.Terminal".to_string(),
+            "Terminal".to_string(),
+        );
+        fake_bridge.script.lock().unwrap().paste_result = "pasted".to_string();
+
+        // ADR-017: with `cli-paste` off (the default) a paste request copies and sends no key.
+        assert!(!gsettings.boolean("cli-paste"));
+        let writes_before = fake_bridge.script.lock().unwrap().writes.len();
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes.len(),
+            writes_before + 1,
+            "Select did not copy"
+        );
+        assert!(
+            fake_bridge.script.lock().unwrap().pastes.is_empty(),
+            "cli-paste off still sent ReturnFocusAndPaste"
+        );
+
+        // (d) Select(n, true) goes FocusTarget -> choose_combo's key -> ReturnFocusAndPaste.
+        gsettings.set_boolean("cli-paste", true).unwrap();
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        let target = linuxxy_desktop::popup::Target {
+            token: linuxxy_desktop::popup::FocusToken(7),
+            app_id: "org.example.Terminal".to_string(),
+            wm_class: "Terminal".to_string(),
+            is_terminal: false,
+        };
+        let expected_combo = linuxxy_desktop::popup::choose_combo(&target, &Default::default());
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().pastes,
+            vec![(7, expected_combo.as_wire().to_string())],
+            "the paste did not use choose_combo's key"
+        );
+
+        // (d) on "no-target" the title still returns and the paste-failed notification is sent.
+        let sent = || crate::app1_handler::PASTE_FAILED_SENT.with(std::cell::Cell::get);
+        let sent_before = sent();
+        fake_bridge.script.lock().unwrap().paste_result = "no-target".to_string();
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 1,
+            "a missed paste sent no notification"
+        );
+
+        // FocusTarget naming no window: nothing to paste into, so the notification again.
+        let pastes_before = fake_bridge.script.lock().unwrap().pastes.len();
+        fake_bridge.script.lock().unwrap().focus = (0, String::new(), String::new());
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 2,
+            "no focus target sent no notification"
+        );
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().pastes.len(),
+            pastes_before
+        );
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_delete_clear_read_content_and_the_echo_merge() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("linuxxy");
+        let gsettings = memory_settings();
+        let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
+        let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        app.start_bridge_tracking();
+        let (handler, rx) = crate::app1_handler::app1_channel();
+        app.serve_app1(rx);
+        assert!(wait_for(&ctx, Duration::from_secs(5), || {
+            matches!(*app.bridge_state().borrow(), BridgeState::Ok { .. })
+        }));
+        let mut store_opt = None;
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                if store_opt.is_none() {
+                    store_opt = Store::open_in_shared(&data_dir).ok();
+                }
+                store_opt.is_some()
+            }),
+            "history store failed to open in shared mode"
+        );
+        let store = store_opt.unwrap();
+
+        // (e) Delete removes exactly item n from the next snapshot.
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            1,
+            "text/plain",
+            b"keep".to_vec(),
+        );
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            2,
+            "text/plain",
+            b"drop".to_vec(),
+        );
+        let views = views_by_number(&ctx, &app, &handler, 2);
+        let drop_n = views
+            .iter()
+            .find(|(_, view)| view.text.as_deref() == Some("drop"))
+            .map(|(number, _)| *number)
+            .unwrap();
+        run_on(&ctx, handler.delete(drop_n)).unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                store
+                    .load_items(false)
+                    .map(|items| items.len())
+                    .unwrap_or(0)
+                    == 1
+            }),
+            "Delete did not remove exactly one item"
+        );
+        // `number` is a position in the display list, so the survivor is re-resolved (D9).
+        assert_eq!(
+            views_by_number(&ctx, &app, &handler, 1)
+                .remove(0)
+                .1
+                .text
+                .as_deref(),
+            Some("keep")
+        );
+
+        // AC 5: a Select echo merges by hash (§5.2) — the count does not change.
+        let count_before_echo = store.load_items(false).unwrap().len();
+        fake_bridge
+            .data
+            .lock()
+            .unwrap()
+            .insert("text/plain".into(), b"keep".to_vec());
+        run_on(&ctx, handler.select(1, false)).unwrap();
+        zbus::block_on(emit_selection_changed(
+            &fake_conn,
+            3,
+            "clipboard",
+            &["text/plain"],
+            "org.example",
+            "Example",
+            false,
+        ));
+        thread::sleep(Duration::from_millis(300));
+        for _ in 0..20 {
+            ctx.iteration(false);
+        }
+        assert_eq!(
+            store.load_items(false).unwrap().len(),
+            count_before_echo,
+            "the Select echo created a second item"
+        );
+        // The merge lands within ~30 ms and gives the item a new id (MEMORY trap): wait for the
+        // copy count to prove it merged before anything holds an id.
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                store
+                    .load_items(false)
+                    .unwrap()
+                    .iter()
+                    .any(|item| item.title == "keep" && item.number_of_copies == 2)
+            }),
+            "the echo did not merge into the keep item"
+        );
+
+        // (f) Clear(false) keeps pins, Clear(true) removes them.
+        let worker = app.active_worker().borrow().clone().unwrap();
+        let keep_id = store
+            .load_items(false)
+            .unwrap()
+            .iter()
+            .find(|item| item.title == "keep")
+            .map(|item| item.id)
+            .unwrap();
+        worker.pin_blocking(keep_id).unwrap();
+        seed_copy(
+            &ctx,
+            &fake_conn,
+            &fake_bridge,
+            &store,
+            4,
+            "text/plain",
+            b"unpinned".to_vec(),
+        );
+        // AC 4: with clear-system-clipboard on, Clear empties the clipboard through a zero-byte
+        // WriteSelection (§5.4; TASK-3.1.1 case 8g measured that it owns the selection).
+        gsettings
+            .set_boolean("clear-system-clipboard", true)
+            .unwrap();
+        let writes_before_clear = fake_bridge.script.lock().unwrap().writes.len();
+        run_on(&ctx, handler.clear(false)).unwrap();
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes[writes_before_clear..],
+            [("text/plain;charset=utf-8".to_string(), 0)],
+            "Clear(false) did not empty the clipboard with a zero-byte write"
+        );
+        if !wait_for(&ctx, Duration::from_secs(5), || {
+            let items = store.load_items(false).unwrap();
+            items.len() == 1 && items[0].pin.is_some()
+        }) {
+            let items = store.load_items(false).unwrap();
+            let dump: Vec<(String, Option<String>)> = items
+                .iter()
+                .map(|item| (item.title.clone(), item.pin.clone()))
+                .collect();
+            panic!("Clear(false) did not keep exactly the pin: {dump:?}");
+        }
+        run_on(&ctx, handler.clear(true)).unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                store
+                    .load_items(false)
+                    .map(|items| items.len())
+                    .unwrap_or(0)
+                    == 0
+            }),
+            "Clear(true) kept items"
+        );
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::content::{Content, NewItem};
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::store::{History, HistorySettings};
+
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let (_fake_conn, _fake_bridge) = zbus::block_on(setup_fake_bridge());
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("linuxxy");
+
+        // Capture caps one type at 10 MiB (MAX_TYPE_BYTES); D20's 64 MiB items only appear
+        // through History::add, so the streaming case seeds its 20 MiB blob at store level.
+        {
+            let mut history = History::open(
+                &data_dir,
+                SystemClock,
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            history
+                .add(NewItem {
+                    application: None,
+                    first_copied_at: 1,
+                    last_copied_at: 1,
+                    number_of_copies: 1,
+                    pin: None,
+                    title: "big".to_string(),
+                    title_is_alias: false,
+                    contents: vec![Content {
+                        mime_type: "image/png".to_string(),
+                        bytes: vec![0xAB; 20 * 1024 * 1024],
+                    }],
+                })
+                .unwrap();
+        }
+
+        let reader = std::rc::Rc::new(CaptureSettingsReader::new(memory_settings()));
+        let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let (handler, rx) = crate::app1_handler::app1_channel();
+        app.serve_app1(rx);
+
+        let store = {
+            let mut opened = None;
+            assert!(
+                wait_for(&ctx, Duration::from_secs(5), || {
+                    if opened.is_none() {
+                        opened = Store::open_in_shared(&data_dir).ok();
+                    }
+                    opened.is_some()
+                }),
+                "the pre-seeded store failed to open"
+            );
+            opened.unwrap()
+        };
+        assert_eq!(store.load_items(false).unwrap().len(), 1);
+
+        // A start-up publishes no snapshot without a change (TASK-3.1.2): pin and unpin to make
+        // one, leaving the item as it was.
+        let worker = app.active_worker().borrow().clone().unwrap();
+        let item_id = store.load_items(false).unwrap()[0].id;
+        worker.pin_blocking(item_id).unwrap();
+        worker.unpin_blocking(item_id).unwrap();
+        let _ = views_by_number(&ctx, &app, &handler, 1);
+        let (mut pipe_reader, pipe_writer) = std::io::pipe().unwrap();
+        let drain = thread::spawn(move || {
+            // Sum, do not keep: VmHWM is process-wide, and a sink Vec would fail the bound the
+            // handler is measured against (TASK-3.1.2 criterion 3).
+            let mut chunk = [0u8; 64 * 1024];
+            let mut total = 0u64;
+            let mut sum = 0u64;
+            loop {
+                let read = std::io::Read::read(&mut pipe_reader, &mut chunk).unwrap();
+                if read == 0 {
+                    break;
+                }
+                total += read as u64;
+                sum = sum.wrapping_add(chunk[..read].iter().map(|byte| *byte as u64).sum::<u64>());
+            }
+            (total, sum)
+        });
+        let file = std::fs::File::from(std::os::fd::OwnedFd::from(pipe_writer));
+        // An earlier test's peak would hide this one's (TASK-3.1.2-R1): "5" resets VmHWM to RSS.
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+        let before = vm_hwm_kb();
+        let written = ctx
+            .block_on(handler.read_content(1, "image/png".to_string(), file))
+            .unwrap();
+        let (total, sum) = drain.join().unwrap();
+        let after = vm_hwm_kb();
+        assert_eq!(written, 20 * 1024 * 1024);
+        assert_eq!(total, 20 * 1024 * 1024);
+        assert_eq!(sum, 0xABu64.wrapping_mul(20 * 1024 * 1024));
+        assert!(
+            after < before + 4096,
+            "the handler's peak RSS grew by {} kB",
+            after - before
+        );
+    })
+    .unwrap();
+}
+
+// ---------- App1 handler: TASK-3.1.2-R1 ----------
+
+/// One app with the fake bridge up, `App1` drained and the store open (the TASK-3.1.2 tests'
+/// set-up, shared by the revision's tests).
+struct App1Rig {
+    _temp: tempfile::TempDir,
+    data_dir: std::path::PathBuf,
+    fake_conn: zbus::Connection,
+    fake_bridge: FakeBridge,
+    gsettings: gio::Settings,
+    app: LinuxxyApp,
+    handler: crate::app1_handler::App1RequestHandler,
+    store: Store,
+}
+
+fn app1_rig(ctx: &glib::MainContext, seed: impl FnOnce(&std::path::Path)) -> App1Rig {
+    let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
+    let temp = tempfile::tempdir().unwrap();
+    let data_dir = temp.path().join("linuxxy");
+    seed(&data_dir);
+    let gsettings = memory_settings();
+    let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
+    let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+    let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+    app.start_bridge_tracking();
+    let (handler, rx) = crate::app1_handler::app1_channel();
+    app.serve_app1(rx);
+    assert!(wait_for(ctx, Duration::from_secs(5), || {
+        matches!(*app.bridge_state().borrow(), BridgeState::Ok { .. })
+    }));
+    let mut store = None;
+    assert!(
+        wait_for(ctx, Duration::from_secs(5), || {
+            if store.is_none() {
+                store = Store::open_in_shared(&data_dir).ok();
+            }
+            store.is_some()
+        }),
+        "history store failed to open in shared mode"
+    );
+    App1Rig {
+        _temp: temp,
+        data_dir,
+        fake_conn,
+        fake_bridge,
+        gsettings,
+        app,
+        handler,
+        store: store.unwrap(),
+    }
+}
+
+fn seed_blob_image(data_dir: &std::path::Path, bytes: usize) {
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::content::{Content, NewItem};
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::store::{History, HistorySettings};
+    let mut history = History::open(
+        data_dir,
+        SystemClock,
+        HistorySettings {
+            history_size: 200,
+            max_bytes: 1024 * 1_048_576,
+            sort_by: SortBy::LastCopiedAt,
+            pin_to: PinTo::Top,
+        },
+    )
+    .unwrap();
+    history
+        .add(NewItem {
+            application: None,
+            first_copied_at: 1,
+            last_copied_at: 1,
+            number_of_copies: 1,
+            pin: None,
+            title: "big".to_string(),
+            title_is_alias: false,
+            contents: vec![Content {
+                mime_type: "image/png".to_string(),
+                bytes: vec![0xAB; bytes],
+            }],
+        })
+        .unwrap();
+}
+
+#[test]
+fn app1_read_content_refuses_a_read_only_fd_on_the_wire() {
+    let _lock = bus_lock();
+    // No drain: a refused fd must never reach the handler, and one that does fails fast.
+    let (handler, rx) = crate::app1_handler::app1_channel();
+    drop(rx);
+    let server = zbus::block_on(zbus::Connection::session()).unwrap();
+    zbus::block_on(linuxxy_core::app1::serve(&server, || (), handler)).unwrap();
+    let client = zbus::block_on(zbus::Connection::session()).unwrap();
+    let call = |fd: std::os::fd::OwnedFd| -> String {
+        let body = (
+            1u32,
+            "text/plain".to_string(),
+            zbus::zvariant::OwnedFd::from(fd),
+        );
+        match zbus::block_on(client.call_method(
+            Some(linuxxy_core::app1::BUS_NAME),
+            linuxxy_core::app1::OBJECT_PATH,
+            Some(linuxxy_core::app1::INTERFACE),
+            "ReadContent",
+            &body,
+        )) {
+            Err(zbus::Error::MethodError(name, _, _)) => name.as_str().to_string(),
+            other => panic!("ReadContent answered {other:?}"),
+        }
+    };
+    let (read_end, _write_end) = std::io::pipe().unwrap();
+    assert_eq!(
+        call(read_end.into()),
+        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+    );
+    let temp = tempfile::NamedTempFile::new().unwrap();
+    let read_only = std::fs::File::open(temp.path()).unwrap();
+    assert_eq!(
+        call(read_only.into()),
+        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+    );
+    zbus::block_on(server.release_name(linuxxy_core::app1::BUS_NAME)).unwrap();
+}
+
+#[test]
+fn app1_read_content_runs_four_streams_and_ends_stalled_ones() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        // Over the 64 KiB pipe buffer, so a caller that never reads stalls the writer.
+        let rig = app1_rig(&ctx, |dir| seed_blob_image(dir, 300 * 1024));
+        let worker = rig.app.active_worker().borrow().clone().unwrap();
+        let id = rig.store.load_items(false).unwrap()[0].id;
+        worker.pin_blocking(id).unwrap();
+        worker.unpin_blocking(id).unwrap();
+        let _ = views_by_number(&ctx, &rig.app, &rig.handler, 1);
+
+        let mut unread = Vec::new();
+        let mut streams = Vec::new();
+        let started = std::time::Instant::now();
+        for _ in 0..4 {
+            let (read_end, write_end) = std::io::pipe().unwrap();
+            unread.push(read_end);
+            let file = std::fs::File::from(std::os::fd::OwnedFd::from(write_end));
+            let call = rig.handler.read_content(1, "image/png".to_string(), file);
+            streams.push(thread::spawn(move || zbus::block_on(call)));
+        }
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                crate::app1_handler::active_streams() == 4
+            }),
+            "four streams did not start"
+        );
+        let (read_end, write_end) = std::io::pipe().unwrap();
+        unread.push(read_end);
+        let fifth = run_on(
+            &ctx,
+            rig.handler.read_content(
+                1,
+                "image/png".to_string(),
+                std::fs::File::from(std::os::fd::OwnedFd::from(write_end)),
+            ),
+        );
+        assert!(
+            matches!(
+                fifth,
+                Err(linuxxy_core::app1::App1Error::InvalidArgument(_))
+            ),
+            "the fifth stream was not refused as busy: {fifth:?}"
+        );
+
+        assert!(
+            wait_for(&ctx, Duration::from_secs(10), || streams
+                .iter()
+                .all(thread::JoinHandle::is_finished)),
+            "a stalled stream outlived the deadline"
+        );
+        assert!(started.elapsed() >= Duration::from_secs(2));
+        for stream in streams {
+            assert!(
+                stream.join().unwrap().is_err(),
+                "a stalled stream succeeded"
+            );
+        }
+        assert_eq!(crate::app1_handler::active_streams(), 0);
+        drop(unread);
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_get_selected_mirrors_the_closed_popups_first_unpinned_row() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        assert!(
+            matches!(
+                run_on(&ctx, rig.handler.get(0, true)),
+                Err(linuxxy_core::app1::App1Error::NotFound(_))
+            ),
+            "an empty history must answer NotFound"
+        );
+        for (serial, text) in [(1, "pinned"), (2, "older"), (3, "newest")] {
+            seed_copy(
+                &ctx,
+                &rig.fake_conn,
+                &rig.fake_bridge,
+                &rig.store,
+                serial,
+                "text/plain",
+                text.as_bytes().to_vec(),
+            );
+        }
+        let worker = rig.app.active_worker().borrow().clone().unwrap();
+        let pinned = rig
+            .store
+            .load_items(false)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.title == "pinned")
+            .unwrap();
+        worker.pin_blocking(pinned.id).unwrap();
+        let views = views_by_number(&ctx, &rig.app, &rig.handler, 3);
+        assert_eq!(views[0].1.title, "pinned", "pins sit on top");
+        let selected = run_on(&ctx, rig.handler.get(0, true)).unwrap();
+        assert_eq!(selected.title, views[1].1.title);
+        assert_eq!(selected.title, "newest");
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_clear_leaves_the_clipboard_alone_when_asked_and_removes_set_aside_data() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        seed_copy(
+            &ctx,
+            &rig.fake_conn,
+            &rig.fake_bridge,
+            &rig.store,
+            1,
+            "text/plain",
+            b"item".to_vec(),
+        );
+        assert!(!rig.gsettings.boolean("clear-system-clipboard"));
+        let writes_before = rig.fake_bridge.script.lock().unwrap().writes.len();
+        run_on(&ctx, rig.handler.clear(false)).unwrap();
+        assert_eq!(
+            rig.fake_bridge.script.lock().unwrap().writes.len(),
+            writes_before,
+            "Clear(false) wrote the selection with clear-system-clipboard off"
+        );
+
+        let set_aside_db = rig.data_dir.join("history.sqlite3.corrupt-2026-10-18");
+        let set_aside_blobs = rig.data_dir.join("blobs.corrupt-2026-10-18");
+        std::fs::write(&set_aside_db, b"old").unwrap();
+        std::fs::create_dir_all(&set_aside_blobs).unwrap();
+        std::fs::write(set_aside_blobs.join("ab"), b"old").unwrap();
+        run_on(&ctx, rig.handler.clear(true)).unwrap();
+        assert!(
+            !set_aside_db.exists(),
+            "Clear(true) kept the set-aside database"
+        );
+        assert!(
+            !set_aside_blobs.exists(),
+            "Clear(true) kept the set-aside blob directory"
+        );
+    })
+    .unwrap();
 }
