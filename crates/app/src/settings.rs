@@ -26,6 +26,18 @@ pub fn suppress_clear_alert() -> Option<bool> {
     Some(settings.boolean("suppress-clear-alert"))
 }
 
+/// The CLI's read of `cli-paste` (ADR-017), checked like `suppress_clear_alert`; a schema without
+/// the key reads as "off".
+pub fn cli_paste() -> Option<bool> {
+    let source = settings_schema_source()?;
+    let schema = source.lookup(SCHEMA_ID, false)?;
+    if !schema.has_key("cli-paste") {
+        return None;
+    }
+    let settings = gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None);
+    Some(settings.boolean("cli-paste"))
+}
+
 fn settings_schema_source() -> Option<gio::SettingsSchemaSource> {
     #[cfg(debug_assertions)]
     {

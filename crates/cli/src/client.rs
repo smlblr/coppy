@@ -17,6 +17,7 @@ use std::os::unix::ffi::OsStringExt;
 #[derive(Clone, Copy)]
 pub struct CliEnv {
     pub suppress_clear_alert: fn() -> Option<bool>,
+    pub cli_paste: fn() -> Option<bool>,
     pub current_exe: fn() -> Option<std::path::PathBuf>,
 }
 
@@ -24,6 +25,7 @@ impl CliEnv {
     pub fn process() -> Self {
         Self {
             suppress_clear_alert: || None,
+            cli_paste: || None,
             current_exe: || std::env::current_exe().ok(),
         }
     }
@@ -158,6 +160,19 @@ pub async fn call_with_start(
     }
 }
 
+/// Security LOW 4 (TASK-3.1.3-R1): the app outlives the shell that ran the CLI, so it must not
+/// hold that shell's working directory (an unmountable disk, a deleted folder).
+fn spawn_command(executable: std::path::PathBuf) -> std::process::Command {
+    let mut command = std::process::Command::new(executable);
+    command
+        .current_dir("/")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .process_group(0);
+    command
+}
+
 /// Starts the app detached and waits up to 5 s for the name (§5.12): subscribe to
 /// `NameOwnerChanged` **before** the spawn, or a fast claim is missed; then verify `App1`.
 pub(crate) async fn start_the_app(
@@ -174,11 +189,7 @@ pub(crate) async fn start_the_app(
 
     let executable = (env.current_exe)()
         .ok_or_else(|| Failure::new(2, gettextrs::gettext("Linuxxy could not be started")))?;
-    std::process::Command::new(executable)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .process_group(0)
+    spawn_command(executable)
         .spawn()
         .map_err(|_| Failure::new(2, gettextrs::gettext("Linuxxy could not be started")))?;
 
@@ -217,4 +228,13 @@ pub(crate) async fn start_the_app(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_spawned_app_runs_from_the_root_directory() {
+        let command = super::spawn_command(std::path::PathBuf::from("/bin/true"));
+        assert_eq!(command.get_current_dir(), Some(std::path::Path::new("/")));
+    }
 }

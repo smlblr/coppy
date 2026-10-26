@@ -8,7 +8,7 @@ mod output;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 
 use linuxxy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
@@ -34,7 +34,10 @@ pub fn dispatch(args: impl IntoIterator<Item = OsString>, env: CliEnv) -> Option
     match futures_lite::future::block_on(run(command, &env)) {
         Ok(()) => Some(ExitCode::SUCCESS),
         Err(failure) => {
-            eprintln!("{}", failure.message);
+            eprintln!(
+                "{}",
+                for_terminal(&failure.message, std::io::stderr().is_terminal())
+            );
             Some(ExitCode::from(failure.exit))
         }
     }
@@ -61,7 +64,16 @@ async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
                 .body()
                 .deserialize()
                 .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
-            println!("{title}");
+            println!("{}", for_terminal(&title, std::io::stdout().is_terminal()));
+            // ADR-017: the app copied without pasting; the CLI reads the same key it gated on.
+            if paste && (env.cli_paste)() != Some(true) {
+                eprintln!(
+                    "{}",
+                    gettext(
+                        "Pasting from the command line is off — turn it on in Preferences → Advanced."
+                    )
+                );
+            }
             Ok(())
         }
         args::Command::Delete { number } => client::call_with_start(env, "Delete", &(number,))
@@ -83,15 +95,14 @@ async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
 
 async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Result<(), Failure> {
     use gettextrs::gettext;
+    if let Some(mime_type) = mime {
+        return stream_type(env, number, &mime_type).await;
+    }
     let reply = client::call_with_start(env, "Get", &(number, false)).await?;
     let item: HashMap<String, OwnedValue> = reply
         .body()
         .deserialize()
         .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
-
-    if let Some(mime_type) = mime {
-        return stream_type(env, number, &mime_type).await;
-    }
     if json {
         println!("{}", output::json_line(&item));
         return Ok(());
@@ -112,10 +123,22 @@ async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Res
                 .get("title")
                 .and_then(|value| String::try_from(value.clone()).ok())
                 .unwrap_or_default();
-            println!("{title}");
+            println!("{}", for_terminal(&title, std::io::stdout().is_terminal()));
         }
     }
     Ok(())
+}
+
+/// Security LOW 6 (TASK-3.1.3-R1): a title or an app's error text is not trusted to drive the
+/// terminal, so C0/C1 controls other than `\n` and `\t` go when the stream is a tty.
+fn for_terminal(text: &str, terminal: bool) -> std::borrow::Cow<'_, str> {
+    if !terminal {
+        return text.into();
+    }
+    text.chars()
+        .filter(|ch| !ch.is_control() || matches!(ch, '\n' | '\t'))
+        .collect::<String>()
+        .into()
 }
 
 /// `get --mime TYPE`: `ReadContent` streams into a pipe drained from the first byte (the 64 KiB
@@ -173,4 +196,16 @@ async fn stream_once(
         return Err(zbus::Error::Failure("the stream ended early".to_string()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::for_terminal;
+
+    #[test]
+    fn a_terminal_gets_no_control_characters_but_a_pipe_gets_the_text_unchanged() {
+        let title = "a\x1b]0;x\x07b\u{9b}31mc\td\ne\x7f";
+        assert_eq!(for_terminal(title, true), "a]0;xb31mc\td\ne");
+        assert_eq!(for_terminal(title, false), title);
+    }
 }

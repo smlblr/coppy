@@ -13,6 +13,42 @@ fn bus_lock() -> MutexGuard<'static, ()> {
     BUS_LOCK.lock().unwrap_or_else(|error| error.into_inner())
 }
 
+/// TASK-3.1.3-R1: a bus test run from a desktop terminal would call the user's own Linuxxy (one
+/// `delete 1` loses their newest item), so every bus test proves the bus is the private one
+/// `dbus-run-session` starts before its first call — the guard of `crates/core/tests/common`.
+fn assert_private_bus() {
+    let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+        .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
+    let parent = zbus::block_on(async {
+        let connection = zbus::Connection::session()
+            .await
+            .expect("connect to the session bus to check who runs it");
+        let dbus = zbus::fdo::DBusProxy::new(&connection)
+            .await
+            .expect("the session bus must answer org.freedesktop.DBus");
+        let daemon = dbus
+            .get_connection_unix_process_id("org.freedesktop.DBus".try_into().expect("static name"))
+            .await
+            .expect("the bus must name the process serving org.freedesktop.DBus");
+        let ppid = ppid_of(daemon).expect("read /proc/<pid>/stat of the bus daemon");
+        std::fs::read_to_string(format!("/proc/{ppid}/comm"))
+            .map(|comm| comm.trim_end().to_string())
+            .expect("read /proc/<ppid>/comm of the bus daemon's parent")
+    });
+    assert_eq!(
+        parent, "dbus-run-sessio",
+        "DBUS_SESSION_BUS_ADDRESS={address} is not the private bus `dbus-run-session` starts \
+         (its daemon's parent is {parent:?}) — run the tests under dbus-run-session"
+    );
+}
+
+/// Field 4 of `/proc/<pid>/stat`; the comm field can contain spaces, so split after the last ')'.
+fn ppid_of(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after_comm = stat.rsplit_once(')')?.1;
+    after_comm.split_whitespace().nth(1)?.parse().ok()
+}
+
 use linuxxy_cli::{CliEnv, dispatch};
 use linuxxy_core::app1::{App1Error, App1Future, App1Handler, BUS_NAME, ItemView};
 
@@ -26,6 +62,14 @@ enum Mode {
 
 struct TestApp {
     mode: Arc<Mutex<Mode>>,
+    /// The last `paste` and `all` arguments the CLI sent (TASK-3.1.3-R1).
+    sent: Arc<Mutex<Sent>>,
+}
+
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+struct Sent {
+    paste: Option<bool>,
+    all: Option<bool>,
 }
 
 fn text_view() -> ItemView {
@@ -69,7 +113,8 @@ impl App1Handler for TestApp {
         })
     }
 
-    fn select(&self, number: u32, _paste: bool) -> App1Future<String> {
+    fn select(&self, number: u32, paste: bool) -> App1Future<String> {
+        self.sent.lock().unwrap().paste = Some(paste);
         let mode = *self.mode.lock().unwrap();
         Box::pin(async move {
             match mode {
@@ -114,7 +159,8 @@ impl App1Handler for TestApp {
         })
     }
 
-    fn clear(&self, _all: bool) -> App1Future<()> {
+    fn clear(&self, all: bool) -> App1Future<()> {
+        self.sent.lock().unwrap().all = Some(all);
         Box::pin(async { Ok(()) })
     }
 }
@@ -122,6 +168,7 @@ impl App1Handler for TestApp {
 fn env_none() -> CliEnv {
     CliEnv {
         suppress_clear_alert: || None,
+        cli_paste: || None,
         current_exe: || Some(std::path::PathBuf::from("/bin/false")),
     }
 }
@@ -129,6 +176,7 @@ fn env_none() -> CliEnv {
 fn env_false() -> CliEnv {
     CliEnv {
         suppress_clear_alert: || Some(false),
+        cli_paste: || None,
         current_exe: || Some(std::path::PathBuf::from("/bin/false")),
     }
 }
@@ -136,6 +184,7 @@ fn env_false() -> CliEnv {
 fn env_true() -> CliEnv {
     CliEnv {
         suppress_clear_alert: || Some(true),
+        cli_paste: || None,
         current_exe: || Some(std::path::PathBuf::from("/bin/false")),
     }
 }
@@ -167,20 +216,26 @@ impl ExitCodeValue for std::process::ExitCode {
 
 #[test]
 fn every_exit_code_comes_from_the_documented_error_name() {
-    assert!(
-        std::env::var("DBUS_SESSION_BUS_ADDRESS").is_ok(),
-        "run under dbus-run-session"
-    );
+    assert_private_bus();
     let _lock = bus_lock();
 
     let mode = Arc::new(Mutex::new(Mode::Normal));
     let server_mode = mode.clone();
+    let sent = Arc::new(Mutex::new(Sent::default()));
+    let server_sent = sent.clone();
     // The connection must outlive the block: dropping it releases the name (exit 2 afterwards).
     let server = zbus::block_on(async {
         let server = zbus::Connection::session().await.unwrap();
-        linuxxy_core::app1::serve(&server, || (), TestApp { mode: server_mode })
-            .await
-            .unwrap();
+        linuxxy_core::app1::serve(
+            &server,
+            || (),
+            TestApp {
+                mode: server_mode,
+                sent: server_sent,
+            },
+        )
+        .await
+        .unwrap();
         server
     });
 
@@ -191,10 +246,14 @@ fn every_exit_code_comes_from_the_documented_error_name() {
     assert_eq!(run(&["get", "2", "--mime", "image/png"], &env_none()), 0);
     assert_eq!(run(&["get", "1", "--json"], &env_none()), 0);
     assert_eq!(run(&["select", "1"], &env_none()), 0);
+    assert_eq!(sent.lock().unwrap().paste, Some(false), "select 1");
     assert_eq!(run(&["select", "1", "--paste"], &env_none()), 0);
+    assert_eq!(sent.lock().unwrap().paste, Some(true), "select 1 --paste");
     assert_eq!(run(&["delete", "1"], &env_none()), 0);
-    assert_eq!(run(&["clear", "--yes"], &env_none()), 0);
     assert_eq!(run(&["clear", "--all", "--yes"], &env_none()), 0);
+    assert_eq!(sent.lock().unwrap().all, Some(true), "clear --all --yes");
+    assert_eq!(run(&["clear", "--yes"], &env_none()), 0);
+    assert_eq!(sent.lock().unwrap().all, Some(false), "clear --yes");
     assert_eq!(run(&["clear"], &env_true()), 0);
     assert_eq!(run(&["--version"], &env_none()), 0);
     assert_eq!(run(&["--help"], &env_none()), 0);
@@ -242,10 +301,7 @@ fn every_exit_code_comes_from_the_documented_error_name() {
 #[cfg(feature = "test-app")]
 #[test]
 fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
-    assert!(
-        std::env::var("DBUS_SESSION_BUS_ADDRESS").is_ok(),
-        "run under dbus-run-session"
-    );
+    assert_private_bus();
     let _lock = bus_lock();
     static HELPER: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     fn helper_exe() -> Option<std::path::PathBuf> {
@@ -256,15 +312,32 @@ fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
         .ok();
     let env = CliEnv {
         suppress_clear_alert: || None,
+        cli_paste: || None,
         current_exe: helper_exe,
     };
     // No App1 is served: the CLI spawns the helper, waits for the name, then runs the command.
     // `delete 1` against the helper's empty history answers NotFound (3) — the point is that the
     // command RAN (no 2).
     let code = run(&["delete", "1"], &env);
-    // The helper keeps the name for the rest of the session: end it before the lock releases.
-    let _ = std::process::Command::new("pkill")
-        .args(["-f", "debug/cli-test-app"])
-        .status();
+    // The CLI spawned the helper, so the test holds no `Child`: the bus names the PID that claimed
+    // the app name, and only that PID is ended — a pattern would hit other checkouts' helpers.
+    let helper = zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
+        dbus.get_connection_unix_process_id(BUS_NAME.try_into().unwrap())
+            .await
+            .unwrap()
+    });
+    let exe = std::fs::read_link(format!("/proc/{helper}/exe")).unwrap();
+    assert_eq!(
+        exe,
+        std::path::PathBuf::from(env!("CARGO_BIN_EXE_cli-test-app")),
+        "the app name is owned by something other than the spawned helper"
+    );
+    let killed = std::process::Command::new("kill")
+        .arg(helper.to_string())
+        .status()
+        .unwrap();
+    assert!(killed.success());
     assert_eq!(code, 3);
 }
