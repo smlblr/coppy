@@ -76,6 +76,9 @@ const INTERFACE_XML = `<node>
       <arg name="focused" type="b" direction="in"/>
     </method>
     <method name="Collect"/>
+    <method name="ForgetAppPid">
+      <arg name="was_known" type="b" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
@@ -155,6 +158,16 @@ export default class LinuxxyTestSourceExtension extends Extension {
                 const t0 = GLib.get_monotonic_time();
                 extension.stateObj._onShortcut();
                 return t0;
+            },
+            // FocusTarget's identity fallback runs only while the app's pid lookup is in flight
+            // (TASK-3.1.1-R1): put the product extension back in that state.
+            ForgetAppPid: () => {
+                const extension = Main.extensionManager.lookup(PRODUCT_UUID);
+                if (!extension?.stateObj)
+                    throw new Error('linuxxy extension is not running');
+                const wasKnown = extension.stateObj._appPid !== null;
+                extension.stateObj._appPid = null;
+                return wasKnown;
             },
             ShortcutActionMode: () => {
                 return Main.wm._allowedKeybindings['popup-shortcut'] ?? 0;

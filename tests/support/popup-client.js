@@ -50,13 +50,15 @@ function main() {
     const slideDelayMs = Number.parseInt(argv.find(a => a.startsWith('--slide-delay='))?.split('=')[1] ?? '600', 10);
     const refPath = argv.find(a => a.startsWith('--ref='))?.split('=')[1];
     const outPath = argv.find(a => a.startsWith('--out='))?.split('=')[1];
+    // `app-window` calls FocusTarget once this file exists (the script creates it after focusing).
+    const whenPath = argv.find(a => a.startsWith('--when='))?.split('=')[1];
     // A second call from the presenting process itself (FocusTarget must see its own pid).
     const callFocusTarget = argv.includes('--call-focus-target');
     const positional = argv.filter(a => !a.startsWith('--'));
     const command = positional.shift();
 
     if (!command) {
-        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] [--call-focus-target] | window <title> | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width> | focus-target | write-selection <mime> <nbytes> [--ref=PATH] | read-clipboard <mime> [--out=PATH] | clipboard-mimetypes');
+        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] [--call-focus-target] | window <title> | app-window <title> --when=PATH | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width> | focus-target | write-selection <mime> <nbytes> [--ref=PATH] | read-clipboard <mime> [--out=PATH] | clipboard-mimetypes');
         system.exit(2);
     }
 
@@ -201,6 +203,28 @@ function main() {
                 return;
             }
 
+            // A window of the app's own process that is not the popup (TASK-3.1.1-R1).
+            if (command === 'app-window') {
+                const title = positional[0] ?? 'linuxxy-preferences';
+                const window = new Gtk.Window({
+                    title,
+                    defaultWidth: 500,
+                    defaultHeight: 400,
+                });
+                app.add_window(window);
+                window.present();
+                print(`window=${title}`);
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                    if (!whenPath || !GLib.file_test(whenPath, GLib.FileTest.EXISTS))
+                        return GLib.SOURCE_CONTINUE;
+                    callBridge('FocusTarget', null, new GLib.VariantType('(uss)'),
+                        ([token, app, wm]) =>
+                            print(`focus_target=token=${token} app_id=${app} wm_class=${wm}`));
+                    return GLib.SOURCE_REMOVE;
+                });
+                return;
+            }
+
             if (command === 'paste' || command === 'canary-paste') {
                 const token = Number.parseInt(positional[0], 10);
                 const combo = positional[1];
@@ -329,7 +353,7 @@ function main() {
             system.exit(2);
         };
 
-        const needsOwner = ['present', 'paste', 'canary-paste', 'terminal', 'slide', 'focus-target', 'write-selection'].includes(command);
+        const needsOwner = ['present', 'app-window', 'paste', 'canary-paste', 'terminal', 'slide', 'focus-target', 'write-selection'].includes(command);
         if (foreign || !needsOwner) {
             // Only the bridge methods need the app name; the extension accepts the current owner.
             runCommand();

@@ -2,7 +2,8 @@
 # Headless round-trip check for GnomeBridge1's popup members (TASK-2.2.1).
 # Proves ShortcutActivated, PresentPopup and PopupMoved under headless gnome-shell with
 # linuxxy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
-# Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS.
+# Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS;
+# TASK-3.1.1-R1 adds 8h-8i (any app window refused by pid; the popup by identity while the pid is unknown).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -851,6 +852,42 @@ kill "$FT_POPUP_PID" 2>/dev/null || true
 wait "$FT_POPUP_PID" 2>/dev/null || true
 wait_for_no_window linuxxy-popup
 
+# TASK-3.1.1-R1: any window of the app's process is refused by pid, and while the pid is not yet
+# known the popup is refused by its identity.
+app_window_focus_target() {
+    local title="$1" label="$2" forget="${3:-}"
+    rm -f "$TEST_DIR/ft-go"
+    gjs -m "$CLIENT_JS" app-window "$title" --when="$TEST_DIR/ft-go" --stay-ms=0 \
+        > "$TEST_DIR/app-window-ft.out" 2>&1 &
+    local client=$!
+    wait_for_window "$title"
+    wait_for_window_sized "$title"
+    ts FocusWindow "$title" >/dev/null
+    wait_for_focus "$title"
+    if [[ -n "$forget" ]]; then
+        [[ "$(ts ForgetAppPid)" == "(true,)" ]] || fail "$label: the app's pid was not known before"
+    fi
+    touch "$TEST_DIR/ft-go"
+    for _ in $(seq 1 100); do
+        grep -q '^focus_target=' "$TEST_DIR/app-window-ft.out" 2>/dev/null && break
+        sleep 0.1
+    done
+    local answer
+    answer="$(grep '^focus_target=' "$TEST_DIR/app-window-ft.out" | tail -n1)"
+    kill "$client" 2>/dev/null || true
+    wait "$client" 2>/dev/null || true
+    wait_for_no_window "$title"
+    [[ "$answer" == "focus_target=token=0 app_id= wm_class=" ]] || fail "$label: answered '$answer'"
+}
+
+echo '  8h: another window of the app process (not the popup) focused, FocusTarget answers 0'
+app_window_focus_target linuxxy-preferences 8h
+echo '  8h: OK'
+
+echo '  8i: with the app pid not yet known, the popup is refused by its identity'
+app_window_focus_target linuxxy-popup 8i forget
+echo '  8i: OK'
+
 # The three VmRSS numbers AC 5 reports: the second 1 MiB write must not stack a second step.
 shell_pid="$(cat "$LINUXXY_PID_FILE")"
 rss_kb() { awk '/VmRSS/ {print $2}' "/proc/$shell_pid/status"; }
@@ -957,6 +994,8 @@ echo "=== without LINUXXY_DEBUG_TIMING: no timing line ==="
 QUIET_LOG="$TMP_DIR/quiet.log"
 cat > "$TMP_DIR/quiet.sh" <<QUIET
 set -euo pipefail
+# The harness waits for the product extension only; the test source exports its name a beat later.
+gdbus wait --session --timeout 10 io.github.smlblr.LinuxxyTestSource
 gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.TriggerShortcut >/dev/null
 gjs -m "$REPO_ROOT/tests/support/popup-client.js" terminal 0 --stay-ms=100 | grep -q terminal=
 QUIET
