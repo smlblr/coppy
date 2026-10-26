@@ -21,6 +21,7 @@ libadwaita = { version = "0.8.1", features = ["v1_5"] }
 linuxxy-cli = { path = "../cli" }
 linuxxy-core = { path = "../core" }
 linuxxy-desktop = { path = "../desktop" }
+rustix = { version = "1.1.5", features = ["event", "fs"] }
 tracing = "0.1.44"
 tracing-journald = "0.3.2"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

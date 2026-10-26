@@ -820,7 +820,8 @@ fn app1_select_paste_chains_focus_target_and_paste() {
         let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
         let temp = tempfile::tempdir().unwrap();
         let data_dir = temp.path().join("linuxxy");
-        let reader = std::rc::Rc::new(CaptureSettingsReader::new(memory_settings()));
+        let gsettings = memory_settings();
+        let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
         let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
@@ -849,14 +850,30 @@ fn app1_select_paste_chains_focus_target_and_paste() {
             "text/plain",
             b"paste-me".to_vec(),
         );
-
-        // (d) Select(n, true) goes FocusTarget -> choose_combo's key -> ReturnFocusAndPaste.
         fake_bridge.script.lock().unwrap().focus = (
             7,
             "org.example.Terminal".to_string(),
             "Terminal".to_string(),
         );
         fake_bridge.script.lock().unwrap().paste_result = "pasted".to_string();
+
+        // ADR-017: with `cli-paste` off (the default) a paste request copies and sends no key.
+        assert!(!gsettings.boolean("cli-paste"));
+        let writes_before = fake_bridge.script.lock().unwrap().writes.len();
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().writes.len(),
+            writes_before + 1,
+            "Select did not copy"
+        );
+        assert!(
+            fake_bridge.script.lock().unwrap().pastes.is_empty(),
+            "cli-paste off still sent ReturnFocusAndPaste"
+        );
+
+        // (d) Select(n, true) goes FocusTarget -> choose_combo's key -> ReturnFocusAndPaste.
+        gsettings.set_boolean("cli-paste", true).unwrap();
         let title = run_on(&ctx, handler.select(1, true)).unwrap();
         assert_eq!(title, "paste-me");
         let target = linuxxy_desktop::popup::Target {
@@ -872,10 +889,32 @@ fn app1_select_paste_chains_focus_target_and_paste() {
             "the paste did not use choose_combo's key"
         );
 
-        // (d) on "no-target" the title still returns and the paste-failed path runs.
+        // (d) on "no-target" the title still returns and the paste-failed notification is sent.
+        let sent = || crate::app1_handler::PASTE_FAILED_SENT.with(std::cell::Cell::get);
+        let sent_before = sent();
         fake_bridge.script.lock().unwrap().paste_result = "no-target".to_string();
         let title = run_on(&ctx, handler.select(1, true)).unwrap();
         assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 1,
+            "a missed paste sent no notification"
+        );
+
+        // FocusTarget naming no window: nothing to paste into, so the notification again.
+        let pastes_before = fake_bridge.script.lock().unwrap().pastes.len();
+        fake_bridge.script.lock().unwrap().focus = (0, String::new(), String::new());
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 2,
+            "no focus target sent no notification"
+        );
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().pastes.len(),
+            pastes_before
+        );
     })
     .unwrap();
 }
@@ -1143,6 +1182,8 @@ fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
             (total, sum)
         });
         let file = std::fs::File::from(std::os::fd::OwnedFd::from(pipe_writer));
+        // An earlier test's peak would hide this one's (TASK-3.1.2-R1): "5" resets VmHWM to RSS.
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
         let before = vm_hwm_kb();
         let written = ctx
             .block_on(handler.read_content(1, "image/png".to_string(), file))
@@ -1156,6 +1197,281 @@ fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
             after < before + 4096,
             "the handler's peak RSS grew by {} kB",
             after - before
+        );
+    })
+    .unwrap();
+}
+
+// ---------- App1 handler: TASK-3.1.2-R1 ----------
+
+/// One app with the fake bridge up, `App1` drained and the store open (the TASK-3.1.2 tests'
+/// set-up, shared by the revision's tests).
+struct App1Rig {
+    _temp: tempfile::TempDir,
+    data_dir: std::path::PathBuf,
+    fake_conn: zbus::Connection,
+    fake_bridge: FakeBridge,
+    gsettings: gio::Settings,
+    app: LinuxxyApp,
+    handler: crate::app1_handler::App1RequestHandler,
+    store: Store,
+}
+
+fn app1_rig(ctx: &glib::MainContext, seed: impl FnOnce(&std::path::Path)) -> App1Rig {
+    let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
+    let temp = tempfile::tempdir().unwrap();
+    let data_dir = temp.path().join("linuxxy");
+    seed(&data_dir);
+    let gsettings = memory_settings();
+    let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
+    let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+    let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+    app.start_bridge_tracking();
+    let (handler, rx) = crate::app1_handler::app1_channel();
+    app.serve_app1(rx);
+    assert!(wait_for(ctx, Duration::from_secs(5), || {
+        matches!(*app.bridge_state().borrow(), BridgeState::Ok { .. })
+    }));
+    let mut store = None;
+    assert!(
+        wait_for(ctx, Duration::from_secs(5), || {
+            if store.is_none() {
+                store = Store::open_in_shared(&data_dir).ok();
+            }
+            store.is_some()
+        }),
+        "history store failed to open in shared mode"
+    );
+    App1Rig {
+        _temp: temp,
+        data_dir,
+        fake_conn,
+        fake_bridge,
+        gsettings,
+        app,
+        handler,
+        store: store.unwrap(),
+    }
+}
+
+fn seed_blob_image(data_dir: &std::path::Path, bytes: usize) {
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::content::{Content, NewItem};
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::store::{History, HistorySettings};
+    let mut history = History::open(
+        data_dir,
+        SystemClock,
+        HistorySettings {
+            history_size: 200,
+            max_bytes: 1024 * 1_048_576,
+            sort_by: SortBy::LastCopiedAt,
+            pin_to: PinTo::Top,
+        },
+    )
+    .unwrap();
+    history
+        .add(NewItem {
+            application: None,
+            first_copied_at: 1,
+            last_copied_at: 1,
+            number_of_copies: 1,
+            pin: None,
+            title: "big".to_string(),
+            title_is_alias: false,
+            contents: vec![Content {
+                mime_type: "image/png".to_string(),
+                bytes: vec![0xAB; bytes],
+            }],
+        })
+        .unwrap();
+}
+
+#[test]
+fn app1_read_content_refuses_a_read_only_fd_on_the_wire() {
+    let _lock = bus_lock();
+    // No drain: a refused fd must never reach the handler, and one that does fails fast.
+    let (handler, rx) = crate::app1_handler::app1_channel();
+    drop(rx);
+    let server = zbus::block_on(zbus::Connection::session()).unwrap();
+    zbus::block_on(linuxxy_core::app1::serve(&server, || (), handler)).unwrap();
+    let client = zbus::block_on(zbus::Connection::session()).unwrap();
+    let call = |fd: std::os::fd::OwnedFd| -> String {
+        let body = (
+            1u32,
+            "text/plain".to_string(),
+            zbus::zvariant::OwnedFd::from(fd),
+        );
+        match zbus::block_on(client.call_method(
+            Some(linuxxy_core::app1::BUS_NAME),
+            linuxxy_core::app1::OBJECT_PATH,
+            Some(linuxxy_core::app1::INTERFACE),
+            "ReadContent",
+            &body,
+        )) {
+            Err(zbus::Error::MethodError(name, _, _)) => name.as_str().to_string(),
+            other => panic!("ReadContent answered {other:?}"),
+        }
+    };
+    let (read_end, _write_end) = std::io::pipe().unwrap();
+    assert_eq!(
+        call(read_end.into()),
+        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+    );
+    let temp = tempfile::NamedTempFile::new().unwrap();
+    let read_only = std::fs::File::open(temp.path()).unwrap();
+    assert_eq!(
+        call(read_only.into()),
+        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+    );
+    zbus::block_on(server.release_name(linuxxy_core::app1::BUS_NAME)).unwrap();
+}
+
+#[test]
+fn app1_read_content_runs_four_streams_and_ends_stalled_ones() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        // Over the 64 KiB pipe buffer, so a caller that never reads stalls the writer.
+        let rig = app1_rig(&ctx, |dir| seed_blob_image(dir, 300 * 1024));
+        let worker = rig.app.active_worker().borrow().clone().unwrap();
+        let id = rig.store.load_items(false).unwrap()[0].id;
+        worker.pin_blocking(id).unwrap();
+        worker.unpin_blocking(id).unwrap();
+        let _ = views_by_number(&ctx, &rig.app, &rig.handler, 1);
+
+        let mut unread = Vec::new();
+        let mut streams = Vec::new();
+        let started = std::time::Instant::now();
+        for _ in 0..4 {
+            let (read_end, write_end) = std::io::pipe().unwrap();
+            unread.push(read_end);
+            let file = std::fs::File::from(std::os::fd::OwnedFd::from(write_end));
+            let call = rig.handler.read_content(1, "image/png".to_string(), file);
+            streams.push(thread::spawn(move || zbus::block_on(call)));
+        }
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                crate::app1_handler::active_streams() == 4
+            }),
+            "four streams did not start"
+        );
+        let (read_end, write_end) = std::io::pipe().unwrap();
+        unread.push(read_end);
+        let fifth = run_on(
+            &ctx,
+            rig.handler.read_content(
+                1,
+                "image/png".to_string(),
+                std::fs::File::from(std::os::fd::OwnedFd::from(write_end)),
+            ),
+        );
+        assert!(
+            matches!(
+                fifth,
+                Err(linuxxy_core::app1::App1Error::InvalidArgument(_))
+            ),
+            "the fifth stream was not refused as busy: {fifth:?}"
+        );
+
+        assert!(
+            wait_for(&ctx, Duration::from_secs(10), || streams
+                .iter()
+                .all(thread::JoinHandle::is_finished)),
+            "a stalled stream outlived the deadline"
+        );
+        assert!(started.elapsed() >= Duration::from_secs(2));
+        for stream in streams {
+            assert!(
+                stream.join().unwrap().is_err(),
+                "a stalled stream succeeded"
+            );
+        }
+        assert_eq!(crate::app1_handler::active_streams(), 0);
+        drop(unread);
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_get_selected_mirrors_the_closed_popups_first_unpinned_row() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        assert!(
+            matches!(
+                run_on(&ctx, rig.handler.get(0, true)),
+                Err(linuxxy_core::app1::App1Error::NotFound(_))
+            ),
+            "an empty history must answer NotFound"
+        );
+        for (serial, text) in [(1, "pinned"), (2, "older"), (3, "newest")] {
+            seed_copy(
+                &ctx,
+                &rig.fake_conn,
+                &rig.fake_bridge,
+                &rig.store,
+                serial,
+                "text/plain",
+                text.as_bytes().to_vec(),
+            );
+        }
+        let worker = rig.app.active_worker().borrow().clone().unwrap();
+        let pinned = rig
+            .store
+            .load_items(false)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.title == "pinned")
+            .unwrap();
+        worker.pin_blocking(pinned.id).unwrap();
+        let views = views_by_number(&ctx, &rig.app, &rig.handler, 3);
+        assert_eq!(views[0].1.title, "pinned", "pins sit on top");
+        let selected = run_on(&ctx, rig.handler.get(0, true)).unwrap();
+        assert_eq!(selected.title, views[1].1.title);
+        assert_eq!(selected.title, "newest");
+    })
+    .unwrap();
+}
+
+#[test]
+fn app1_clear_leaves_the_clipboard_alone_when_asked_and_removes_set_aside_data() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        seed_copy(
+            &ctx,
+            &rig.fake_conn,
+            &rig.fake_bridge,
+            &rig.store,
+            1,
+            "text/plain",
+            b"item".to_vec(),
+        );
+        assert!(!rig.gsettings.boolean("clear-system-clipboard"));
+        let writes_before = rig.fake_bridge.script.lock().unwrap().writes.len();
+        run_on(&ctx, rig.handler.clear(false)).unwrap();
+        assert_eq!(
+            rig.fake_bridge.script.lock().unwrap().writes.len(),
+            writes_before,
+            "Clear(false) wrote the selection with clear-system-clipboard off"
+        );
+
+        let set_aside_db = rig.data_dir.join("history.sqlite3.corrupt-2026-10-18");
+        let set_aside_blobs = rig.data_dir.join("blobs.corrupt-2026-10-18");
+        std::fs::write(&set_aside_db, b"old").unwrap();
+        std::fs::create_dir_all(&set_aside_blobs).unwrap();
+        std::fs::write(set_aside_blobs.join("ab"), b"old").unwrap();
+        run_on(&ctx, rig.handler.clear(true)).unwrap();
+        assert!(
+            !set_aside_db.exists(),
+            "Clear(true) kept the set-aside database"
+        );
+        assert!(
+            !set_aside_blobs.exists(),
+            "Clear(true) kept the set-aside blob directory"
         );
     })
     .unwrap();

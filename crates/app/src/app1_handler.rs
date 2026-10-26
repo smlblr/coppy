@@ -7,9 +7,12 @@ use std::fs::File;
 use std::io::Write;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExt;
 use gtk4::glib;
 use libadwaita as adw;
 use linuxxy_core::app1::{App1Error, App1Future, App1Handler, ItemView, resolve_number};
@@ -35,6 +38,55 @@ const SELECT_MAX_BYTES: i64 = 1_048_576;
 
 /// `ReadContent`'s copy chunk (the pipe buffer is 64 KiB; copy in the same step).
 const READ_CHUNK: usize = 64 * 1024;
+
+/// Streams in flight at once; the next call is refused as busy, never queued (TASK-3.1.2-R1).
+const MAX_STREAMS: usize = 4;
+
+/// A write that makes no progress this long ends the stream and closes the file (TASK-3.1.2-R1).
+const STALL_DEADLINE: Duration = if cfg!(test) {
+    Duration::from_secs(2)
+} else {
+    Duration::from_secs(30)
+};
+
+static ACTIVE_STREAMS: AtomicUsize = AtomicUsize::new(0);
+
+/// One of the `MAX_STREAMS` slots, given back when the stream thread ends.
+struct StreamSlot;
+
+impl StreamSlot {
+    fn take() -> Option<Self> {
+        if ACTIVE_STREAMS.fetch_add(1, Ordering::SeqCst) < MAX_STREAMS {
+            Some(Self)
+        } else {
+            ACTIVE_STREAMS.fetch_sub(1, Ordering::SeqCst);
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn active_streams() -> usize {
+    ACTIVE_STREAMS.load(Ordering::SeqCst)
+}
+
+impl Drop for StreamSlot {
+    fn drop(&mut self) {
+        ACTIVE_STREAMS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The test notification sink: paste-failed notifications this thread sent.
+    pub(crate) static PASTE_FAILED_SENT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn notify_paste_failed(service: &App1Service) {
+    #[cfg(test)]
+    PASTE_FAILED_SENT.with(|sent| sent.set(sent.get() + 1));
+    send_paste_failed_notification(&service.app);
+}
 
 fn internal(message: &str) -> App1Error {
     App1Error::ZBus(zbus::Error::Failure(message.to_string()))
@@ -352,7 +404,10 @@ async fn select(service: &App1Service, number: u32, paste: bool) -> Result<Strin
     }
 
     // The echo comes back through capture and merges by hash (§5.2): nothing is recorded here.
-    if paste {
+    // ADR-017: without `cli-paste` a paste request copies only; the CLI reads the same key.
+    if paste && !service.gsettings.boolean("cli-paste") {
+        info!("select: paste skipped (cli-paste off)");
+    } else if paste {
         deliver_selection_paste(service, &backend).await;
     }
     Ok(summary.title)
@@ -361,10 +416,11 @@ async fn select(service: &App1Service, number: u32, paste: bool) -> Result<Strin
 async fn deliver_selection_paste(service: &App1Service, backend: &Rc<GnomePopup>) {
     let Some((token, app_id, wm_class)) = backend.focus_target().await else {
         warn!("select --paste: focus target unavailable");
+        notify_paste_failed(service);
         return;
     };
     if token == FocusToken(0) {
-        send_paste_failed_notification(&service.app);
+        notify_paste_failed(service);
         return;
     }
     let overrides = PopupSettings::from_settings(&service.gsettings).paste_key_overrides;
@@ -378,7 +434,7 @@ async fn deliver_selection_paste(service: &App1Service, backend: &Rc<GnomePopup>
     let combo = choose_combo(&target, &overrides);
     let outcome = backend.paste(&target, combo).await;
     if deliver_paste(outcome) == PasteDelivery::NotifyFailed {
-        send_paste_failed_notification(&service.app);
+        notify_paste_failed(service);
     }
 }
 
@@ -392,6 +448,12 @@ async fn read_content(
     file: File,
     reply: Sender<Result<u64, App1Error>>,
 ) {
+    let Some(slot) = StreamSlot::take() else {
+        let _ = reply.send_blocking(Err(App1Error::InvalidArgument(format!(
+            "Busy: {MAX_STREAMS} streams are already running"
+        ))));
+        return;
+    };
     let reader = service
         .worker
         .borrow()
@@ -423,6 +485,7 @@ async fn read_content(
     let thread = std::thread::Builder::new()
         .name("linuxxy-app1-read".to_string())
         .spawn(move || {
+            let _slot = slot;
             let _ = reply.send_blocking(stream_location(location, file));
         });
     if let Err(error) = thread {
@@ -454,12 +517,41 @@ fn prepare_read(
         .ok_or_else(|| App1Error::NoSuchType(format!("Item {number} has no type {requested}")))
 }
 
+/// Writes everything or gives up after `STALL_DEADLINE` without progress: the fd is made
+/// non-blocking, so a caller that never reads cannot hold the thread forever (security LOW 3).
+fn write_with_deadline(file: &mut File, mut bytes: &[u8]) -> Result<(), App1Error> {
+    use rustix::event::{PollFd, PollFlags, Timespec};
+    while !bytes.is_empty() {
+        match file.write(bytes) {
+            Ok(0) => return Err(internal("write failed")),
+            Ok(written) => bytes = &bytes[written..],
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                let deadline = Timespec {
+                    tv_sec: STALL_DEADLINE.as_secs() as i64,
+                    tv_nsec: 0,
+                };
+                let mut fds = [PollFd::new(&*file, PollFlags::OUT)];
+                let ready = rustix::event::poll(&mut fds, Some(&deadline))
+                    .map_err(|_| internal("write failed"))?;
+                if ready == 0 {
+                    warn!("read-content: the caller stopped reading; stream closed");
+                    return Err(internal("write stalled"));
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return Err(internal("write failed")),
+        }
+    }
+    Ok(())
+}
+
 fn stream_location(location: ContentLocation, mut file: File) -> Result<u64, App1Error> {
+    let flags = rustix::fs::fcntl_getfl(&file).map_err(|_| internal("write failed"))?;
+    rustix::fs::fcntl_setfl(&file, flags | rustix::fs::OFlags::NONBLOCK)
+        .map_err(|_| internal("write failed"))?;
     match location {
         ContentLocation::Inline(value) => {
-            file.write_all(&value)
-                .map_err(|_| internal("write failed"))?;
-            file.flush().map_err(|_| internal("write failed"))?;
+            write_with_deadline(&mut file, &value)?;
             Ok(value.len() as u64)
         }
         ContentLocation::Blob(path) => {
@@ -472,11 +564,9 @@ fn stream_location(location: ContentLocation, mut file: File) -> Result<u64, App
                 if read == 0 {
                     break;
                 }
-                file.write_all(&chunk[..read])
-                    .map_err(|_| internal("write failed"))?;
+                write_with_deadline(&mut file, &chunk[..read])?;
                 written += read as u64;
             }
-            file.flush().map_err(|_| internal("write failed"))?;
             Ok(written)
         }
     }

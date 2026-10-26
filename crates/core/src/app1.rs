@@ -111,14 +111,18 @@ pub fn validate_mime_type(mime_type: &str) -> Result<(), App1Error> {
 }
 
 /// `ReadContent`'s fd must be a pipe or a regular file the caller opened for writing — anything
-/// else (a directory, a socket) is a caller bug, refused before the store is touched.
+/// else (a directory, a socket, a read end) is a caller bug, refused before the store is touched.
 pub fn read_file_from_fd(fd: OwnedFd) -> Result<std::fs::File, App1Error> {
     let file = std::fs::File::from(std::os::fd::OwnedFd::from(fd));
     let file_type = file
         .metadata()
         .map_err(|_| App1Error::InvalidArgument("Invalid argument: fd".to_string()))?
         .file_type();
-    if file_type.is_fifo() || file_type.is_file() {
+    let access = rustix::fs::fcntl_getfl(&file)
+        .map_err(|_| App1Error::InvalidArgument("Invalid argument: fd".to_string()))?
+        & rustix::fs::OFlags::ACCMODE;
+    let writable = access == rustix::fs::OFlags::WRONLY || access == rustix::fs::OFlags::RDWR;
+    if writable && (file_type.is_fifo() || file_type.is_file()) {
         Ok(file)
     } else {
         Err(App1Error::InvalidArgument(
@@ -233,4 +237,43 @@ pub async fn serve(
         .request_name_with_flags(BUS_NAME, RequestNameFlags::DoNotQueue.into())
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+
+    fn fd(file: impl Into<std::os::fd::OwnedFd>) -> OwnedFd {
+        OwnedFd::from(file.into())
+    }
+
+    #[test]
+    fn read_file_from_fd_accepts_only_writable_pipes_and_files() {
+        let (reader, writer) = std::io::pipe().unwrap();
+        assert!(read_file_from_fd(fd(writer)).is_ok());
+        assert!(matches!(
+            read_file_from_fd(fd(reader)),
+            Err(App1Error::InvalidArgument(_))
+        ));
+
+        let temp = tempfile::NamedTempFile::new().unwrap();
+        let read_only = std::fs::File::open(temp.path()).unwrap();
+        assert!(matches!(
+            read_file_from_fd(fd(read_only)),
+            Err(App1Error::InvalidArgument(_))
+        ));
+        let write_only = std::fs::OpenOptions::new()
+            .write(true)
+            .open(temp.path())
+            .unwrap();
+        assert!(read_file_from_fd(fd(write_only)).is_ok());
+        let read_write = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(temp.path())
+            .unwrap();
+        assert!(read_file_from_fd(fd(read_write)).is_ok());
+    }
 }
