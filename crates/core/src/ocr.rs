@@ -1,11 +1,15 @@
 //! §5.3-A's OCR surface (TASK-3.1.4): the language table, the command line and the output
-//! cleaning. Nothing here runs Tesseract — the app's worker does, and `nice`/`ionice` wrappers
-//! keep its priority out of `unsafe` (`unsafe_code = "forbid"` rules out `pre_setpriority`).
+//! cleaning. Nothing here runs Tesseract — the app's worker does, and `prlimit`/`nice`/`ionice`
+//! wrappers keep its memory cap and priority out of `unsafe` (`unsafe_code = "forbid"`).
 
 use std::time::Duration;
 
 /// Images over 25 megapixels are skipped (fallback title kept, state `2`).
 pub const MAX_PIXELS: u64 = 25_000_000;
+
+/// Tesseract's address-space cap: a forged header in a format Leptonica sniffs could otherwise
+/// allocate gigabytes (TASK-3.1.4-R1, security MEDIUM 2; a 25 MP page peaks near 300 MB).
+pub const MEMORY_CAP_BYTES: u64 = 1_073_741_824;
 
 /// One run is killed after this (the worker's watchdog, the only timer it ever adds).
 pub const TIMEOUT: Duration = Duration::from_secs(10);
@@ -99,10 +103,14 @@ pub fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     crate::title::png_dimensions(bytes)
 }
 
-/// The exact command line: `nice`/`ionice` exec Tesseract, so the child's PID is Tesseract's and
-/// a kill reaches it. The image goes in on stdin, never as a path (§16.4 item 5).
+/// The exact command line: `prlimit`/`nice`/`ionice` exec Tesseract, so the child's PID is
+/// Tesseract's and a kill reaches it. The image goes in on stdin, never as a path (§16.4 item 5).
 pub fn command(langs: &str) -> Vec<String> {
+    let cap = format!("--as={MEMORY_CAP_BYTES}");
     [
+        "prlimit",
+        cap.as_str(),
+        "--",
         "nice",
         "-n",
         "19",
@@ -177,6 +185,9 @@ mod tests {
         assert_eq!(
             command("eng+tur"),
             vec![
+                "prlimit",
+                "--as=1073741824",
+                "--",
                 "nice",
                 "-n",
                 "19",

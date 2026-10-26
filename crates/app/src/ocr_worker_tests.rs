@@ -1,0 +1,259 @@
+//! The OCR worker against a real store worker and a fake Tesseract (TASK-3.1.4-R1): the command
+//! is the production `prlimit`/`nice`/`ionice` wrapper, only the binary it ends in is a script.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::ffi::OsString;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use linuxxy_core::clock::SystemClock;
+use linuxxy_core::content::{Content, NewItem};
+use linuxxy_core::order::{PinTo, SortBy};
+use linuxxy_core::store::{History, HistorySettings, Store};
+use linuxxy_desktop::store_worker::{StoreWorkerHandle, start_store_worker};
+
+use super::*;
+
+fn settings() -> HistorySettings {
+    HistorySettings {
+        history_size: 200,
+        max_bytes: 1024 * 1_048_576,
+        sort_by: SortBy::LastCopiedAt,
+        pin_to: PinTo::Top,
+    }
+}
+
+/// A PNG signature and IHDR — all `png_dimensions` reads; the fake never decodes it.
+fn png_header(width: u32, height: u32, tag: u32) -> Vec<u8> {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    png.extend_from_slice(&13u32.to_be_bytes());
+    png.extend_from_slice(b"IHDR");
+    png.extend_from_slice(&width.to_be_bytes());
+    png.extend_from_slice(&height.to_be_bytes());
+    png.extend_from_slice(&[8, 2, 0, 0, 0]);
+    // Distinct bytes per item, or the store merges them into one row.
+    png.extend_from_slice(&tag.to_be_bytes());
+    png
+}
+
+struct Fixture {
+    _temp: tempfile::TempDir,
+    data_dir: PathBuf,
+    bin_dir: PathBuf,
+    marker: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("linuxxy");
+        let bin_dir = temp.path().join("bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let marker = temp.path().join("ran");
+        Self {
+            _temp: temp,
+            data_dir,
+            bin_dir,
+            marker,
+        }
+    }
+
+    /// Seeds images (one `image/png` content each) before the worker opens the store.
+    fn seed(&self, images: &[Vec<u8>]) -> Vec<i64> {
+        let mut history = History::open(&self.data_dir, SystemClock, settings()).unwrap();
+        images
+            .iter()
+            .map(|bytes| {
+                history
+                    .add(NewItem {
+                        application: None,
+                        first_copied_at: 1,
+                        last_copied_at: 1,
+                        number_of_copies: 1,
+                        pin: None,
+                        title: "Image".to_string(),
+                        title_is_alias: false,
+                        contents: vec![Content {
+                            mime_type: "image/png".to_string(),
+                            bytes: bytes.clone(),
+                        }],
+                    })
+                    .unwrap()
+                    .id
+            })
+            .collect()
+    }
+
+    /// A fake `tesseract` whose recognition step is `body`; it answers `--list-langs` itself.
+    fn fake(&self, body: &str) {
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in --list-langs) echo eng; exit 0;; esac\necho $$ > '{}'\n{body}\n",
+            self.marker.display()
+        );
+        let path = self.bin_dir.join("tesseract");
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn state(&self, id: i64) -> (i64, String) {
+        let store = Store::open_in_shared(&self.data_dir).unwrap();
+        store
+            .connection()
+            .query_row(
+                "SELECT ocr_state, title FROM items WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    }
+}
+
+/// The engine the app uses, with the `PATH` it searches held by the test.
+fn engine(path: Arc<Mutex<OsString>>) -> Engine {
+    Engine {
+        lookup: Box::new(move || find_on_path(&path.lock().unwrap(), "tesseract")),
+        command: resolved_command,
+    }
+}
+
+fn path_of(dir: &Path) -> Arc<Mutex<OsString>> {
+    Arc::new(Mutex::new(dir.as_os_str().to_owned()))
+}
+
+fn worker(fixture: &Fixture) -> StoreWorkerHandle {
+    start_store_worker(fixture.data_dir.clone(), settings())
+        .unwrap()
+        .0
+}
+
+fn drain_once(fixture: &Fixture, engine: &Engine) {
+    let worker = worker(fixture);
+    drain(&worker, engine, &mut None, "en_US.UTF-8");
+}
+
+#[test]
+fn a_forged_over_budget_header_never_reaches_tesseract() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(6_000, 5_000, 1)]);
+    fixture.fake("cat > /dev/null; echo FAKE TEXT");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]).0, 2);
+    assert!(!fixture.marker.exists(), "Tesseract ran on a 30 MP header");
+}
+
+#[test]
+fn a_payload_without_a_png_header_fails_closed() {
+    let fixture = Fixture::new();
+    // A PNM header claiming 20000×20000 — what Leptonica would sniff and allocate for.
+    let ids = fixture.seed(&[b"P5\n20000 20000\n255\n".to_vec()]);
+    fixture.fake("cat > /dev/null; echo FAKE TEXT");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]).0, 2);
+    assert!(
+        !fixture.marker.exists(),
+        "Tesseract ran on a non-PNG payload"
+    );
+}
+
+#[test]
+fn a_readable_png_is_recognised_through_the_wrapper() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    fixture.fake("cat > /dev/null; echo FAKE TEXT");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]), (1, "FAKE TEXT".to_string()));
+}
+
+#[test]
+fn a_hung_tesseract_is_killed_through_its_handle() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    fixture.fake("exec sleep 15");
+    let started = std::time::Instant::now();
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert!(
+        started.elapsed() < Duration::from_secs(14),
+        "the watchdog did not end the run"
+    );
+    assert_eq!(fixture.state(ids[0]).0, 2);
+    let pid = std::fs::read_to_string(&fixture.marker).unwrap();
+    let alive = std::process::Command::new("/bin/kill")
+        .args(["-0", pid.trim()])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(
+        !alive.success(),
+        "the fake's PID {} still exists",
+        pid.trim()
+    );
+}
+
+#[test]
+fn tesseract_installed_later_is_found_without_a_restart() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1), png_header(10, 10, 2)]);
+    fixture.fake("cat > /dev/null; echo FAKE TEXT");
+    let path = Arc::new(Mutex::new(OsString::from("/nonexistent")));
+    let engine = engine(path.clone());
+    let worker = worker(&fixture);
+    let mut installed = None;
+    drain(&worker, &engine, &mut installed, "en_US.UTF-8");
+    assert_eq!(
+        fixture.state(ids[0]).0,
+        0,
+        "no Tesseract: the image keeps waiting"
+    );
+    assert_eq!(fixture.state(ids[1]).0, 0);
+
+    *path.lock().unwrap() = fixture.bin_dir.as_os_str().to_owned();
+    drain(&worker, &engine, &mut installed, "en_US.UTF-8");
+    assert_eq!(fixture.state(ids[0]).0, 1);
+    assert_eq!(fixture.state(ids[1]).0, 1);
+}
+
+#[test]
+fn a_full_batch_of_unreadable_rows_closes_and_returns() {
+    let fixture = Fixture::new();
+    // Over the inline limit, so each lives in a blob that is then removed.
+    let images: Vec<Vec<u8>> = (0..64u32)
+        .map(|tag| {
+            let mut png = png_header(10, 10, tag);
+            png.resize(300 * 1024, 0);
+            png
+        })
+        .collect();
+    let ids = fixture.seed(&images);
+    std::fs::remove_dir_all(fixture.data_dir.join("blobs")).unwrap();
+    fixture.fake("cat > /dev/null; echo FAKE TEXT");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    for id in ids {
+        assert_eq!(fixture.state(id).0, 2, "row {id} was left waiting");
+    }
+    assert!(!fixture.marker.exists());
+}
+
+#[test]
+fn the_memory_cap_fails_a_run_that_allocates_two_gib() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    // Uncapped, this prints and the row would become state 1 with that title.
+    fixture.fake(
+        "cat > /dev/null; exec /usr/bin/python3 -c 'b = bytearray(2 * 1024 ** 3); print(\"ALLOCATED\")'",
+    );
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]).0, 2);
+}
+
+#[test]
+fn path_lookup_skips_empty_and_relative_entries() {
+    // The test's working directory is the crate root, which holds Cargo.toml.
+    assert!(Path::new("Cargo.toml").is_file());
+    assert_eq!(find_on_path(OsStr::new(":.:crates"), "Cargo.toml"), None);
+    let here = std::env::current_dir().unwrap();
+    assert_eq!(
+        find_on_path(here.as_os_str(), "Cargo.toml"),
+        Some(here.join("Cargo.toml"))
+    );
+}

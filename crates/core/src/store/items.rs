@@ -581,12 +581,13 @@ pub(crate) fn begin_immediate<'a>(
         .map_err(|error| write_error(db_path, error))
 }
 
-/// §5.3-A: an image starts waiting for OCR, everything else has nothing to recognise.
+/// §5.3-A: a PNG starts waiting for OCR — the only type `ocr_queue` reads (TASK-3.1.4-R1);
+/// everything else has nothing to recognise.
 fn initial_ocr_state(item: &NewItem) -> i64 {
     if item
         .contents
         .iter()
-        .any(|content| content.mime_type.starts_with("image/"))
+        .any(|content| content.mime_type == "image/png")
     {
         0
     } else {

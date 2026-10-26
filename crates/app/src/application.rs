@@ -178,10 +178,14 @@ impl LinuxxyApp {
                         .first()
                         .map(|name| name.to_string())
                         .unwrap_or_else(|| "en".to_string());
-                    if let Err(error) =
-                        crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx, locale)
-                    {
-                        warn!("ocr worker failed to start: {error}");
+                    // App tests drive the OCR worker directly; here it would race their store
+                    // reads and depend on the host's Tesseract (TASK-3.1.4-R1).
+                    if !cfg!(test) {
+                        if let Err(error) =
+                            crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx, locale)
+                        {
+                            warn!("ocr worker failed to start: {error}");
+                        }
                     }
                     *active_worker.borrow_mut() = Some(worker.clone());
                     if let Some(ref p) = *popup_controller.borrow() {

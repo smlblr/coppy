@@ -1125,20 +1125,6 @@ fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
         worker.pin_blocking(item_id).unwrap();
         worker.unpin_blocking(item_id).unwrap();
         let _ = views_by_number(&ctx, &app, &handler, 1);
-        // The OCR worker's start-up pass legitimately reads the image once (state 0 → 2): wait
-        // for it, or its allocation lands inside the handler's measured window.
-        assert!(
-            wait_for(&ctx, Duration::from_secs(20), || {
-                store
-                    .connection()
-                    .query_row("SELECT ocr_state FROM items WHERE id = 1", [], |row| {
-                        row.get::<_, i64>(0)
-                    })
-                    .map(|state| state != 0)
-                    .unwrap_or(false)
-            }),
-            "the OCR pass did not finish"
-        );
         let (mut pipe_reader, pipe_writer) = std::io::pipe().unwrap();
         let drain = thread::spawn(move || {
             // Sum, do not keep: VmHWM is process-wide, and a sink Vec would fail the bound the

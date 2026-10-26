@@ -50,6 +50,17 @@ fn text_item(text: &str) -> NewItem {
     }
 }
 
+fn jpeg_item(bytes: &[u8]) -> NewItem {
+    NewItem {
+        contents: vec![Content {
+            mime_type: "image/jpeg".to_string(),
+            bytes: bytes.to_vec(),
+        }],
+        title: "jpeg".to_string(),
+        ..image_item(Vec::new())
+    }
+}
+
 fn ocr_state(history: &History, id: i64) -> i64 {
     history
         .store()
@@ -85,6 +96,12 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
         history
             .pin(pinned.id, &mut linuxxy_core::order::random_pick())
             .unwrap();
+        history.add(jpeg_item(b"jpeg-only")).unwrap();
+        // A v1 store has no `ocr_state`: drop back to v1 so the migration runs on these rows.
+        let connection = history.store().connection();
+        connection
+            .execute_batch("ALTER TABLE items DROP COLUMN ocr_state; PRAGMA user_version = 1;")
+            .unwrap();
     }
     // Reopen through the migration: images wait (0), everything else is done (2).
     let history = History::open(&dir, SystemClock, settings()).unwrap();
@@ -100,8 +117,12 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
         rows.map(|row| row.unwrap()).collect()
     };
     assert!(states.contains(&("text".to_string(), 2)));
+    assert!(
+        states.contains(&("jpeg".to_string(), 2)),
+        "a JPEG-only item is never queued, so it must not wait: {states:?}"
+    );
     assert_eq!(states.iter().filter(|(_, state)| *state == 0).count(), 3);
-    assert_eq!(states.iter().filter(|(_, state)| *state == 2).count(), 1);
+    assert_eq!(states.iter().filter(|(_, state)| *state == 2).count(), 2);
 
     // Reopening the already-v2 store is a no-op.
     drop(history);
@@ -114,7 +135,7 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
             .unwrap(),
         2
     );
-    assert_eq!(history.store().load_items(false).unwrap().len(), 4);
+    assert_eq!(history.store().load_items(false).unwrap().len(), 5);
 }
 
 #[test]
@@ -126,6 +147,12 @@ fn inserts_and_merges_carry_the_ocr_state() {
         ocr_state(&history, text.id),
         2,
         "a text item has nothing to recognise"
+    );
+    let jpeg = history.add(jpeg_item(b"jpeg-bytes")).unwrap();
+    assert_eq!(
+        ocr_state(&history, jpeg.id),
+        2,
+        "only image/png is ever queued"
     );
     let image = history.add(image_item(b"png-bytes".to_vec())).unwrap();
     assert_eq!(ocr_state(&history, image.id), 0, "an image waits");
@@ -251,4 +278,33 @@ fn an_over_budget_image_is_skipped_by_its_ihdr() {
     png.extend_from_slice(&[8, 2, 0, 0, 0]);
     let (width, height) = linuxxy_core::ocr::png_dimensions(&png).expect("IHDR");
     assert!(u64::from(width) * u64::from(height) > linuxxy_core::ocr::MAX_PIXELS);
+}
+
+#[test]
+fn summaries_offer_copy_text_only_for_a_recognised_image() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut history = History::open(temp.path(), SystemClock, settings()).unwrap();
+    let text = history.add(text_item("plain")).unwrap();
+    let waiting = history.add(image_item(b"waiting".to_vec())).unwrap();
+    let recognised = history.add(image_item(b"recognised".to_vec())).unwrap();
+    let failed = history.add(image_item(b"failed".to_vec())).unwrap();
+    assert!(
+        history
+            .set_ocr_title(recognised.id, Some("words".into()))
+            .unwrap()
+    );
+    assert!(history.set_ocr_title(failed.id, None).unwrap());
+    let ocr_text = |id: i64| {
+        history
+            .summaries()
+            .unwrap()
+            .into_iter()
+            .find(|summary| summary.id == id)
+            .unwrap()
+            .ocr_text
+    };
+    assert!(ocr_text(recognised.id));
+    assert!(!ocr_text(waiting.id));
+    assert!(!ocr_text(failed.id));
+    assert!(!ocr_text(text.id));
 }
