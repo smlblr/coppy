@@ -11,10 +11,62 @@ use std::{
     time::Duration,
 };
 
+use linuxxy_desktop::gnome::XdgRoots;
 use linuxxy_desktop::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify, gnome};
 use zbus::interface;
 
-/// The tests share the one private bus of `dbus-run-session`, and every test asserts on who owns
+/// The address of this binary's own bus: `dbus-run-session` with `tests/no-activation-bus.conf`,
+/// which activates nothing, so no probe can start the real `org.gnome.Shell.Extensions` service
+/// (TASK-3.1.5-R1). Its child waits on our stdin, so the bus ends when this process does.
+fn test_bus_address() -> &'static str {
+    static BUS: std::sync::OnceLock<(String, std::process::ChildStdin, std::process::Child)> =
+        std::sync::OnceLock::new();
+    &BUS.get_or_init(|| {
+        let config = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/no-activation-bus.conf");
+        let mut child = std::process::Command::new("dbus-run-session")
+            .arg(format!("--config-file={config}"))
+            .args([
+                "--",
+                "sh",
+                "-c",
+                "echo \"$DBUS_SESSION_BUS_ADDRESS\"; exec cat >/dev/null",
+            ])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("start dbus-run-session with the test bus config");
+        let mut line = String::new();
+        std::io::BufRead::read_line(
+            &mut std::io::BufReader::new(child.stdout.take().unwrap()),
+            &mut line,
+        )
+        .unwrap();
+        let address = line.trim().to_string();
+        assert!(address.starts_with("unix:"), "no bus address: {line:?}");
+        let stdin = child.stdin.take().unwrap();
+        (address, stdin, child)
+    })
+    .0
+}
+
+/// A new connection to the test bus (never the session bus of the environment).
+async fn bus() -> zbus::Connection {
+    zbus::connection::Builder::address(test_bus_address())
+        .unwrap()
+        .build()
+        .await
+        .unwrap()
+}
+
+/// The `{}` answer reads the disk: the tests pass roots where nothing is installed.
+fn nothing_installed() -> XdgRoots {
+    XdgRoots {
+        data_home: None,
+        data_dirs: String::new(),
+    }
+}
+
+/// The tests share the one test bus, and every test asserts on who owns
 /// the bridge name — run them one at a time.
 static BUS_LOCK: Mutex<()> = Mutex::new(());
 
@@ -23,7 +75,7 @@ static BUS_LOCK: Mutex<()> = Mutex::new(());
 fn bus_lock() -> MutexGuard<'static, ()> {
     let guard = BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner());
     zbus::block_on(async {
-        let connection = zbus::Connection::session().await.unwrap();
+        let connection = bus().await;
         let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
         for _ in 0..200 {
             let mut taken = false;
@@ -65,6 +117,18 @@ fn assert_private_bus() {
         parent, "dbus-run-sessio",
         "DBUS_SESSION_BUS_ADDRESS={address} is not the private bus `dbus-run-session` starts \
          (its daemon's parent is {parent:?}) — run the tests under dbus-run-session"
+    );
+    let activatable = zbus::block_on(async {
+        let dbus = zbus::fdo::DBusProxy::new(&bus().await).await.unwrap();
+        dbus.list_activatable_names().await.unwrap()
+    });
+    assert_eq!(
+        activatable
+            .iter()
+            .map(|name| name.as_str())
+            .collect::<Vec<_>>(),
+        ["org.freedesktop.DBus"],
+        "the test bus must activate nothing"
     );
 }
 
@@ -137,7 +201,7 @@ async fn claim_as_shell(connection: &zbus::Connection) {
 /// tracker re-probes on bridge-name changes alone, so the other order would leave it seeing a
 /// bridge owner without a shell.
 async fn fake_bridge(protocol: u32, as_shell: bool) -> zbus::Connection {
-    let connection = zbus::Connection::session().await.unwrap();
+    let connection = bus().await;
     connection
         .object_server()
         .at(
@@ -183,8 +247,8 @@ fn probe_reports_missing_without_an_owner() {
     let _guard = bus_lock();
 
     zbus::block_on(async {
-        let connection = zbus::Connection::session().await.unwrap();
-        let probe = gnome::probe(&connection).await;
+        let connection = bus().await;
+        let probe = gnome::probe(&connection, &nothing_installed()).await;
         assert_eq!(probe, Probe::missing(MissingReason::NoOwner));
     });
 }
@@ -196,8 +260,8 @@ fn probe_reports_incompatible_protocol_from_the_double() {
 
     zbus::block_on(async {
         let _double = fake_bridge(99, true).await;
-        let connection = zbus::Connection::session().await.unwrap();
-        let probe = gnome::probe(&connection).await;
+        let connection = bus().await;
+        let probe = gnome::probe(&connection, &nothing_installed()).await;
         assert_eq!(
             probe,
             Probe {
@@ -218,8 +282,8 @@ fn probe_rejects_an_owner_that_is_not_the_shell() {
         // Protocol 1 would classify as `Ok` — only the Shell-ownership rule keeps an impostor at
         // `Missing` (Phase-0.2 carry-over).
         let _double = fake_bridge(1, false).await;
-        let connection = zbus::Connection::session().await.unwrap();
-        let probe = gnome::probe(&connection).await;
+        let connection = bus().await;
+        let probe = gnome::probe(&connection, &nothing_installed()).await;
         assert_eq!(probe, Probe::missing(MissingReason::NonShellOwner));
     });
 }
@@ -230,15 +294,15 @@ fn probe_reports_read_failed_for_a_malformed_property() {
     let _guard = bus_lock();
 
     zbus::block_on(async {
-        let double = zbus::Connection::session().await.unwrap();
+        let double = bus().await;
         double
             .object_server()
             .at(gnome::BRIDGE_OBJECT_PATH, MalformedBridge)
             .await
             .unwrap();
         claim_as_shell(&double).await;
-        let connection = zbus::Connection::session().await.unwrap();
-        let probe = gnome::probe(&connection).await;
+        let connection = bus().await;
+        let probe = gnome::probe(&connection, &nothing_installed()).await;
         assert_eq!(probe, Probe::missing(MissingReason::ReadFailed));
     });
 }
@@ -250,12 +314,16 @@ fn start_tracker() -> (
     thread::JoinHandle<()>,
 ) {
     let (tx, rx) = mpsc::channel();
-    let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+    let connection = zbus::block_on(bus());
     let tracker_connection = connection.clone();
     let tracker = thread::spawn(move || {
-        zbus::block_on(gnome::track(&tracker_connection, move |probe| {
-            let _ = tx.send(probe);
-        }))
+        zbus::block_on(gnome::track(
+            &tracker_connection,
+            &nothing_installed(),
+            move |probe| {
+                let _ = tx.send(probe);
+            },
+        ))
         .unwrap();
     });
     (connection, rx, tracker)
@@ -307,7 +375,7 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
     // report. This narrows, but does not reliably hit, a subscribe-after-probe race (0/10 on the
     // old order); `gnome::track` subscribing first is what closes it.
     let double = zbus::block_on(async {
-        let connection = zbus::Connection::session().await.unwrap();
+        let connection = bus().await;
         connection
             .object_server()
             .at(
@@ -322,22 +390,24 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
         connection
     });
     let (tx, rx) = mpsc::channel();
-    let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+    let connection = zbus::block_on(bus());
     let tracker_connection = connection.clone();
     let tracker = thread::spawn(move || {
-        zbus::block_on(gnome::track(&tracker_connection, move |probe| {
-            let _ = tx.send(probe);
-        }))
+        zbus::block_on(gnome::track(
+            &tracker_connection,
+            &nothing_installed(),
+            move |probe| {
+                let _ = tx.send(probe);
+            },
+        ))
         .unwrap();
     });
 
     let first = rx
         .recv_timeout(Duration::from_secs(2))
         .expect("initial probe report");
-    // The first report is `Missing`; its reason depends on the machine (the private bus will
-    // activate the real `org.gnome.Shell.Extensions` helper, which answers `{}`).
-    assert_eq!(first.state, BridgeState::Missing);
-    assert!(first.reason.is_some());
+    // Nothing answers `GetExtensionInfo` on the test bus: no owner, nothing else.
+    assert_eq!(first, Probe::missing(MissingReason::NoOwner));
 
     // The extension appears at protocol 1 as the Shell's own connection.
     zbus::block_on(claim_as_shell(&double));
@@ -367,7 +437,6 @@ fn tracked_state_moves_missing_to_ok_within_two_seconds() {
 // ---------- TASK-3.1.5: the extension states and the two actions ----------
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use zbus::zvariant::OwnedValue;
@@ -420,7 +489,7 @@ async fn serve_name<T>(object: T, name: &str, path: &str) -> zbus::Connection
 where
     T: zbus::object_server::Interface + Send + Sync + 'static,
 {
-    let connection = zbus::Connection::session().await.unwrap();
+    let connection = bus().await;
     connection.object_server().at(path, object).await.unwrap();
     connection
         .request_name(zbus::names::BusName::try_from(name.to_string()).unwrap())
@@ -445,7 +514,7 @@ fn probe_reports_every_extension_state_from_the_service() {
         )
         .await;
 
-        let connection = zbus::Connection::session().await.unwrap();
+        let connection = bus().await;
         for (state, expected) in [
             (2.0, MissingReason::Disabled),
             (6.0, MissingReason::Disabled),
@@ -455,21 +524,49 @@ fn probe_reports_every_extension_state_from_the_service() {
             (1.0, MissingReason::NoOwner),
         ] {
             *extensions.state.lock().unwrap() = Some(state);
-            let probe = gnome::probe(&connection).await;
+            let probe = gnome::probe(&connection, &nothing_installed()).await;
             assert_eq!(probe.reason, Some(expected), "state {state}");
             assert_eq!(probe.state, BridgeState::Missing);
         }
 
         // `{}`: the shell does not know the UUID — installed-on-disk decides which reason.
         *extensions.state.lock().unwrap() = None;
-        let probe = gnome::probe(&connection).await;
-        assert!(
-            matches!(
-                probe.reason,
-                Some(MissingReason::NotInstalled | MissingReason::NeedsLogout)
-            ),
-            "empty info answered {:?}",
-            probe.reason
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let system = temp.path().join("system");
+        let reason = |roots: XdgRoots| {
+            let connection = connection.clone();
+            async move { gnome::probe(&connection, &roots).await.reason }
+        };
+        let both = XdgRoots {
+            data_home: Some(home.clone()),
+            data_dirs: system.to_str().unwrap().to_string(),
+        };
+        assert_eq!(
+            reason(both.clone()).await,
+            Some(MissingReason::NotInstalled),
+            "no directory under either root"
+        );
+        let installed = home
+            .join("gnome-shell/extensions")
+            .join(gnome::EXTENSION_UUID);
+        std::fs::create_dir_all(&installed).unwrap();
+        assert_eq!(
+            reason(both.clone()).await,
+            Some(MissingReason::NeedsLogout),
+            "a directory under XDG_DATA_HOME"
+        );
+        std::fs::remove_dir_all(&installed).unwrap();
+        std::fs::create_dir_all(
+            system
+                .join("gnome-shell/extensions")
+                .join(gnome::EXTENSION_UUID),
+        )
+        .unwrap();
+        assert_eq!(
+            reason(both).await,
+            Some(MissingReason::NeedsLogout),
+            "a directory under an XDG_DATA_DIRS entry"
         );
     });
 }
@@ -497,9 +594,9 @@ fn the_two_actions_reach_the_shell_services_and_nothing_else_calls_them() {
         )
         .await;
 
-        let connection = zbus::Connection::session().await.unwrap();
+        let connection = bus().await;
         // The probe path never enables or logs out: both lists stay empty after a probe.
-        let _ = gnome::probe(&connection).await;
+        let _ = gnome::probe(&connection, &nothing_installed()).await;
         assert!(extensions.enable_calls.lock().unwrap().is_empty());
         assert!(session.logout_modes.lock().unwrap().is_empty());
 
@@ -513,26 +610,6 @@ fn the_two_actions_reach_the_shell_services_and_nothing_else_calls_them() {
         // Mode 0: GNOME shows its own confirmation, never 1 or 2.
         assert_eq!(session.logout_modes.lock().unwrap().as_slice(), [0]);
     });
-}
-
-/// The directory rule's two roots, with the temp paths passed in (no env mutation).
-#[test]
-fn the_extension_directory_rule_reads_both_xdg_roots() {
-    let temp = tempfile::tempdir().unwrap();
-    let system: PathBuf = temp.path().join("system");
-    std::fs::create_dir_all(
-        system
-            .join("gnome-shell/extensions")
-            .join(gnome::EXTENSION_UUID),
-    )
-    .unwrap();
-    assert!(linuxxy_desktop::gnome::extension_installed_for_test(
-        None,
-        system.to_str().unwrap()
-    ));
-    assert!(!linuxxy_desktop::gnome::extension_installed_for_test(
-        None, ""
-    ));
 }
 
 #[test]
@@ -558,11 +635,15 @@ fn an_extension_state_change_reprobes_and_reports_the_new_state() {
             .unwrap();
 
         let (tx, rx) = mpsc::channel();
-        let tracker_connection = zbus::Connection::session().await.unwrap();
+        let tracker_connection = bus().await;
         let tracker = thread::spawn(move || {
-            zbus::block_on(gnome::track(&tracker_connection, move |probe| {
-                let _ = tx.send(probe);
-            }))
+            zbus::block_on(gnome::track(
+                &tracker_connection,
+                &nothing_installed(),
+                move |probe| {
+                    let _ = tx.send(probe);
+                },
+            ))
             .unwrap();
         });
 
@@ -584,6 +665,71 @@ fn an_extension_state_change_reprobes_and_reports_the_new_state() {
         let second = rx
             .recv_timeout(Duration::from_secs(2))
             .expect("after the change");
+        assert_eq!(second.reason, Some(MissingReason::NoOwner));
+        drop(tracker);
+    });
+}
+
+#[test]
+fn a_state_change_from_a_connection_that_is_not_the_shell_is_ignored() {
+    assert_private_bus();
+    let _lock = bus_lock();
+    zbus::block_on(async {
+        let extensions = FakeExtensions {
+            state: Arc::new(Mutex::new(Some(2.0))),
+            enable_calls: Arc::new(Mutex::new(Vec::new())),
+        };
+        let shell = serve_name(
+            extensions.clone(),
+            "org.gnome.Shell.Extensions",
+            "/org/gnome/Shell/Extensions",
+        )
+        .await;
+        shell
+            .request_name(zbus::names::BusName::try_from("org.gnome.Shell".to_string()).unwrap())
+            .await
+            .unwrap();
+        let impostor = bus().await;
+
+        let (tx, rx) = mpsc::channel();
+        let tracker_connection = bus().await;
+        let tracker = thread::spawn(move || {
+            zbus::block_on(gnome::track(
+                &tracker_connection,
+                &nothing_installed(),
+                move |probe| {
+                    let _ = tx.send(probe);
+                },
+            ))
+            .unwrap();
+        });
+        let first = rx.recv_timeout(Duration::from_secs(2)).expect("initial");
+        assert_eq!(first.reason, Some(MissingReason::Disabled));
+
+        // The state did change, so a re-probe would report it: only the sender check stops it.
+        *extensions.state.lock().unwrap() = Some(1.0);
+        let state_changed = |from: zbus::Connection| async move {
+            from.emit_signal(
+                None::<&str>,
+                "/org/gnome/Shell/Extensions",
+                "org.gnome.Shell.Extensions",
+                "ExtensionStateChanged",
+                &(gnome::EXTENSION_UUID, HashMap::<String, OwnedValue>::new()),
+            )
+            .await
+            .unwrap();
+        };
+        state_changed(impostor.clone()).await;
+        assert!(
+            rx.recv_timeout(Duration::from_millis(500)).is_err(),
+            "the tracker re-probed on a signal the shell did not send"
+        );
+
+        // The same signal from the shell's connection is believed.
+        state_changed(shell.clone()).await;
+        let second = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("from the shell");
         assert_eq!(second.reason, Some(MissingReason::NoOwner));
         drop(tracker);
     });

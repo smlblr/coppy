@@ -407,7 +407,8 @@ impl LinuxxyApp {
 
         main_ctx.spawn_local(async move {
             let conn_for_track = connection.clone();
-            let tracked = gnome::track(&conn_for_track, move |probe| {
+            let roots = gnome::XdgRoots::from_env();
+            let tracked = gnome::track(&conn_for_track, &roots, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
                 info!("bridge state: {probe}");
 

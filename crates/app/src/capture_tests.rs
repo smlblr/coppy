@@ -215,6 +215,34 @@ async fn emit_selection_changed(
     .unwrap();
 }
 
+/// A test's first copy: the app subscribes in its own task after the bridge turns Ok, so the
+/// first signal can go out before the match rule exists and is lost — a lost signal never
+/// arrives late, so it is sent again until `landed` holds (TASK-3.1.5-R1, measured).
+fn emit_until(
+    ctx: &glib::MainContext,
+    conn: &zbus::Connection,
+    serial: u64,
+    mime_types: &[&str],
+    mut landed: impl FnMut() -> bool,
+) -> bool {
+    for _ in 0..5 {
+        if landed() {
+            return true;
+        }
+        zbus::block_on(emit_selection_changed(
+            conn,
+            serial,
+            "clipboard",
+            mime_types,
+            "test-app",
+            "test-app",
+            false,
+        ));
+        wait_for(ctx, Duration::from_secs(1), &mut landed);
+    }
+    landed()
+}
+
 fn memory_settings() -> gio::Settings {
     let schema = settings::schema();
     let backend = gio::memory_settings_backend_new();
@@ -340,18 +368,8 @@ fn paused_state_disk_full_and_resumes_when_space_restored() {
         let store = store_opt.unwrap();
 
         // 1. First event is stored cleanly
-        zbus::block_on(emit_selection_changed(
-            &fake_conn,
-            1,
-            "clipboard",
-            &["text/plain"],
-            "test-app",
-            "test-app",
-            false,
-        ));
-
         assert!(
-            wait_for(&ctx, Duration::from_secs(5), || {
+            emit_until(&ctx, &fake_conn, 1, &["text/plain"], || {
                 store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
             }),
             "first event was not stored"
@@ -475,17 +493,7 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
         let store = store_opt.unwrap();
 
         // 1. Successful capture with canary content
-        zbus::block_on(emit_selection_changed(
-            &fake_conn,
-            10,
-            "clipboard",
-            &["UTF8_STRING"],
-            "test-app",
-            "test-app",
-            false,
-        ));
-
-        if !wait_for(&ctx, Duration::from_secs(5), || {
+        if !emit_until(&ctx, &fake_conn, 10, &["UTF8_STRING"], || {
             store.load_items(false).map(|i| i.len()).unwrap_or(0) == 1
         }) {
             let guard = log_buf.0.lock().unwrap();
@@ -641,16 +649,7 @@ fn seed_copy(
         .load_items(false)
         .map(|items| items.len())
         .unwrap_or(0);
-    zbus::block_on(emit_selection_changed(
-        fake_conn,
-        serial,
-        "clipboard",
-        &[mime],
-        "test-app",
-        "test-app",
-        false,
-    ));
-    if !wait_for(ctx, Duration::from_secs(5), || {
+    if !emit_until(ctx, fake_conn, serial, &[mime], || {
         store
             .load_items(false)
             .map(|items| items.len())

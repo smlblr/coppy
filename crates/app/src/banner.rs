@@ -168,6 +168,7 @@ mod tests {
             Condition::NeedsLogout,
             Condition::Disabled,
             Condition::CannotRun { out_of_date: true },
+            Condition::CannotRun { out_of_date: false },
             Condition::ProtocolSkew,
             Condition::CannotSave(PauseKind::DiskFull),
             Condition::SetAside(PathBuf::from("/tmp/history.corrupt-1.sqlite3")),
@@ -175,11 +176,21 @@ mod tests {
         ]
     }
 
+    /// One `BridgeView` holds one bridge condition, so two of them never meet in one input.
+    fn from_the_bridge(condition: &Condition) -> bool {
+        inputs(condition).bridge != BridgeView::Ok
+    }
+
     #[test]
     fn every_pair_resolves_to_the_higher_one_in_scrs_order() {
         let all = conditions();
+        let mut pairs = 0;
         for (higher, high) in all.iter().enumerate() {
             for low in all.iter().skip(higher + 1) {
+                if from_the_bridge(high) && from_the_bridge(low) {
+                    continue;
+                }
+                pairs += 1;
                 let mut combined = inputs(high);
                 let other = inputs(low);
                 if other.capture_pause.is_some() {
@@ -193,6 +204,53 @@ mod tests {
                 assert_eq!(&banner.condition, high, "{high:?} must beat {low:?}");
             }
         }
+        // Six bridge conditions against three others, and the three others among themselves.
+        assert_eq!(pairs, 6 * 3 + 3);
+    }
+
+    #[test]
+    fn bridge_view_maps_every_probe_and_reason() {
+        use linuxxy_desktop::MissingReason;
+        let missing = |reason| bridge_view(&Probe::missing(reason), true);
+        assert_eq!(
+            missing(MissingReason::NotInstalled),
+            BridgeView::NotInstalled
+        );
+        assert_eq!(missing(MissingReason::NeedsLogout), BridgeView::NeedsLogout);
+        assert_eq!(missing(MissingReason::Disabled), BridgeView::Disabled);
+        assert_eq!(missing(MissingReason::OutOfDate), BridgeView::OutOfDate);
+        assert_eq!(missing(MissingReason::Error), BridgeView::Error);
+        for transient in [
+            MissingReason::NoOwner,
+            MissingReason::NonShellOwner,
+            MissingReason::ReadFailed,
+        ] {
+            assert_eq!(missing(transient), BridgeView::Transient, "{transient:?}");
+        }
+        let ok = Probe {
+            state: BridgeState::Ok {
+                protocol: 1,
+                shell_version: "50.1".to_string(),
+            },
+            reason: None,
+            unique_name: None,
+        };
+        assert_eq!(bridge_view(&ok, true), BridgeView::Ok);
+        let skew = Probe {
+            state: BridgeState::Incompatible { protocol: 9 },
+            reason: None,
+            unique_name: None,
+        };
+        assert_eq!(
+            bridge_view(&skew, true),
+            BridgeView::ProtocolSkew { protocol: 9 }
+        );
+        // Outside GNOME no probe result means anything.
+        assert_eq!(
+            bridge_view(&Probe::missing(MissingReason::Disabled), false),
+            BridgeView::NotGnome
+        );
+        assert_eq!(bridge_view(&ok, false), BridgeView::NotGnome);
     }
 
     #[test]
@@ -207,6 +265,9 @@ mod tests {
         );
         assert_eq!(button(&Condition::NotInstalled), None);
         assert_eq!(button(&Condition::CapturePaused), None);
+        assert_eq!(button(&Condition::CannotRun { out_of_date: true }), None);
+        assert_eq!(button(&Condition::CannotRun { out_of_date: false }), None);
+        assert_eq!(button(&Condition::CannotSave(PauseKind::DiskFull)), None);
     }
 
     #[test]

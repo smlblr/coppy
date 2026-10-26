@@ -101,10 +101,35 @@ pub(crate) trait GnomeBridge1 {
     fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
 }
 
+/// Where installed extensions are looked for (§15 items 1–2): `$XDG_DATA_HOME` and every
+/// `$XDG_DATA_DIRS` entry. A parameter, so tests pass temp dirs (TASK-3.1.5-R1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XdgRoots {
+    pub data_home: Option<std::path::PathBuf>,
+    pub data_dirs: String,
+}
+
+impl XdgRoots {
+    pub fn from_env() -> Self {
+        let data_home = std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|home| std::path::PathBuf::from(home).join(".local/share"))
+            });
+        let data_dirs = std::env::var("XDG_DATA_DIRS")
+            .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
+        Self {
+            data_home,
+            data_dirs,
+        }
+    }
+}
+
 /// Probe the bridge once. It is trusted only when GNOME Shell's own connection owns
 /// `BRIDGE_BUS_NAME`; every failure resolves to [`BridgeState::Missing`], never to an error — a
 /// half-disabled extension must not take the app down (TASK-0.3.1).
-pub async fn probe(connection: &zbus::Connection) -> Probe {
+pub async fn probe(connection: &zbus::Connection, roots: &XdgRoots) -> Probe {
     let dbus = match fdo::DBusProxy::new(connection).await {
         Ok(dbus) => dbus,
         Err(_) => return Probe::missing(MissingReason::ReadFailed),
@@ -112,7 +137,7 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
     let bridge_owner = match name_owner(&dbus, BRIDGE_BUS_NAME).await {
         Some(owner) => owner,
         // §15 items 1–3 and 22: ask the shell whose extension this is.
-        None => return Probe::missing(shell_missing_reason(connection).await),
+        None => return Probe::missing(shell_missing_reason(connection, roots).await),
     };
     let shell_owner = match name_owner(&dbus, SHELL_BUS_NAME).await {
         Some(owner) => owner,
@@ -154,6 +179,7 @@ pub async fn probe(connection: &zbus::Connection) -> Probe {
 /// (TASK-0.3.1: "log the state and every change").
 pub async fn track(
     connection: &zbus::Connection,
+    roots: &XdgRoots,
     mut on_change: impl FnMut(Probe),
 ) -> zbus::Result<()> {
     // Subscribe before the first probe, or a name that appears in between is never seen. All
@@ -184,7 +210,7 @@ pub async fn track(
     .await?;
     let mut changes = stream::or(stream::or(bridge_changes, shell_changes), state_changes);
 
-    let mut last = probe(connection).await;
+    let mut last = probe(connection, roots).await;
     on_change(last.clone());
 
     while let Some(Ok(message)) = changes.next().await {
@@ -207,7 +233,7 @@ pub async fn track(
                 continue;
             }
         }
-        let next = probe(connection).await;
+        let next = probe(connection, roots).await;
         if next != last {
             last = next.clone();
             on_change(next);
@@ -220,12 +246,12 @@ pub async fn track(
 /// as its own **activatable service** (`/usr/share/dbus-1/services/…service`, measured — it is
 /// not on the shell's connection), so the well-known name is the destination; the answer only
 /// drives banners, and the bridge name's own owner check stays the security boundary.
-async fn shell_missing_reason(connection: &zbus::Connection) -> MissingReason {
+async fn shell_missing_reason(connection: &zbus::Connection, roots: &XdgRoots) -> MissingReason {
     let Some(info) = read_extension_info(connection).await else {
         return MissingReason::NoOwner;
     };
     if info.is_empty() {
-        return if extension_installed() {
+        return if extension_installed(roots) {
             MissingReason::NeedsLogout
         } else {
             MissingReason::NotInstalled
@@ -274,30 +300,14 @@ async fn read_extension_info(
 }
 
 /// Whether an extension directory exists under `$XDG_DATA_HOME` or any `$XDG_DATA_DIRS` entry.
-fn extension_installed() -> bool {
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".local/share"))
-        });
-    let data_dirs = std::env::var("XDG_DATA_DIRS")
-        .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
-    extension_installed_in(data_home.as_deref(), &data_dirs)
-}
-
-/// Test hook for the integration tests (TASK-3.1.5): the pure rule, private otherwise.
-#[doc(hidden)]
-pub fn extension_installed_for_test(data_home: Option<&std::path::Path>, data_dirs: &str) -> bool {
-    extension_installed_in(data_home, data_dirs)
-}
-
-/// The directory rule as a pure function, so tests point the XDG roots at a temp dir
-/// (TASK-3.1.5's "takes the XDG paths as parameters").
-fn extension_installed_in(data_home: Option<&std::path::Path>, data_dirs: &str) -> bool {
-    data_home
+fn extension_installed(roots: &XdgRoots) -> bool {
+    roots
+        .data_home
+        .as_deref()
         .into_iter()
         .chain(
-            data_dirs
+            roots
+                .data_dirs
                 .split(':')
                 .filter(|entry| !entry.is_empty())
                 .map(std::path::Path::new),
@@ -397,24 +407,31 @@ mod tests {
 
     use super::*;
 
+    fn roots(data_home: Option<&std::path::Path>, data_dirs: &str) -> XdgRoots {
+        XdgRoots {
+            data_home: data_home.map(std::path::Path::to_path_buf),
+            data_dirs: data_dirs.to_string(),
+        }
+    }
+
     #[test]
     fn the_directory_rule_walks_both_xdg_roots() {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
         let system = temp.path().join("system");
-        assert!(!extension_installed_in(Some(&home), ""));
-        assert!(!extension_installed_in(
+        assert!(!extension_installed(&roots(Some(&home), "")));
+        assert!(!extension_installed(&roots(
             Some(&home),
             system.to_str().unwrap()
-        ));
+        )));
 
         let installed = home.join("gnome-shell/extensions").join(EXTENSION_UUID);
         std::fs::create_dir_all(&installed).unwrap();
-        assert!(extension_installed_in(Some(&home), ""));
+        assert!(extension_installed(&roots(Some(&home), "")));
         // A directory only under a `$XDG_DATA_DIRS` entry counts too.
         let system_installed = system.join("gnome-shell/extensions").join(EXTENSION_UUID);
         std::fs::create_dir_all(&system_installed).unwrap();
-        assert!(extension_installed_in(None, system.to_str().unwrap()));
-        assert!(!extension_installed_in(None, ""));
+        assert!(extension_installed(&roots(None, system.to_str().unwrap())));
+        assert!(!extension_installed(&roots(None, "")));
     }
 }
