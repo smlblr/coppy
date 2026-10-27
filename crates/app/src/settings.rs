@@ -245,6 +245,11 @@ pub const KEY_EFFECTS: &[KeyEffect] = &[
         effect: Effect::NextOpening,
         owner: "TASK-3.2.1",
     },
+    KeyEffect {
+        key: "welcome-shown",
+        effect: Effect::Deferred("TASK-3.2.2"),
+        owner: "TASK-3.2.2",
+    },
 ];
 
 #[allow(dead_code)] // see Effect
@@ -368,6 +373,7 @@ mod tests {
         "sort-by",
         "suppress-clear-alert",
         "toggle-preview-shortcut",
+        "welcome-shown",
         "window-position",
         "window-size",
     ];
@@ -419,6 +425,7 @@ mod tests {
         ("toggle-preview-shortcut", "'<Control>space'"),
         ("paste-key-overrides", "@a{ss} {}"),
         ("cli-paste", "false"),
+        ("welcome-shown", "false"),
     ];
 
     fn memory_settings() -> (gio::SettingsSchema, gio::Settings) {
@@ -458,13 +465,13 @@ mod tests {
     }
 
     #[test]
-    fn schema_has_exact_43_keys_and_defaults() {
+    fn schema_has_exact_44_keys_and_defaults() {
         let (schema, settings) = memory_settings();
         let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
         keys.sort();
-        assert_eq!(keys.len(), 43);
+        assert_eq!(keys.len(), 44);
         assert_eq!(keys, EXPECTED_KEYS);
-        assert_eq!(EXPECTED_DEFAULTS.len(), 43);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 44);
 
         for &(key, text) in EXPECTED_DEFAULTS {
             let value_type = schema.key(key).value_type();

@@ -8,9 +8,12 @@ mod notify;
 mod ocr_worker;
 mod popup;
 mod settings;
+mod shortcut_row;
+mod shortcuts;
 #[cfg(test)]
 mod stylesheet_rules;
 mod timing;
+mod welcome;
 
 use std::io::IsTerminal;
 use std::os::unix::ffi::OsStringExt;
@@ -254,6 +257,7 @@ fn main() -> ExitCode {
         app.serve_app1(app1_rx);
     }
     app.start_bridge_tracking();
+    app.show_welcome_if_needed();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS
     } else {

@@ -22,6 +22,7 @@ linuxxy-cli = { path = "../cli" }
 linuxxy-core = { path = "../core" }
 linuxxy-desktop = { path = "../desktop" }
 rustix = { version = "1.1.5", features = ["event", "fs"] }
+serde_json = "1.0.151"
 tracing = "0.1.44"
 tracing-journald = "0.3.2"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

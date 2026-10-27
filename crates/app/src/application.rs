@@ -21,9 +21,12 @@ use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
 
+use crate::banner::{self, BridgeView};
 use crate::capture_settings::CaptureSettingsReader;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
+use crate::shortcuts;
+use crate::welcome::{Welcome, WelcomeActions};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseKind {
@@ -64,6 +67,8 @@ pub fn pause_kind(error: &StoreError) -> PauseKind {
 pub struct LinuxxyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
+    bridge_view: Rc<RefCell<BridgeView>>,
+    welcome: Rc<RefCell<Option<Welcome>>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
@@ -335,6 +340,8 @@ impl LinuxxyApp {
         }
 
         let bridge_state = Rc::new(RefCell::new(BridgeState::Missing));
+        let bridge_view = Rc::new(RefCell::new(BridgeView::Transient));
+        let welcome = Rc::new(RefCell::new(None));
         install_quit_path(
             &app,
             active_worker.clone(),
@@ -346,6 +353,8 @@ impl LinuxxyApp {
         Self {
             app,
             bridge_state,
+            bridge_view,
+            welcome,
             capture_paused,
             active_worker,
             latest_snapshot,
@@ -427,6 +436,8 @@ impl LinuxxyApp {
 
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();
+        let view_state = self.bridge_view.clone();
+        let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
         let settings_reader = self.settings_reader.clone();
@@ -454,6 +465,11 @@ impl LinuxxyApp {
             let roots = gnome::XdgRoots::from_env();
             let tracked = gnome::track(&conn_for_track, &roots, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
+                let view = banner::bridge_view(&probe, is_gnome);
+                *view_state.borrow_mut() = view.clone();
+                if let Some(welcome) = welcome.borrow().as_ref() {
+                    welcome.set_bridge_view(view);
+                }
                 info!("bridge state: {probe}");
 
                 if !is_gnome {
@@ -597,6 +613,28 @@ impl LinuxxyApp {
                 warn!("bridge state tracking stopped: {err}");
             }
         });
+    }
+
+    /// SCR-05: present the Welcome window once on the first GNOME launch. Called by `main` after
+    /// bridge tracking starts, so tests that construct `LinuxxyApp` directly do not open it.
+    pub fn show_welcome_if_needed(&self) {
+        if !gtk4::is_initialized()
+            || !crate::welcome::should_present(
+                is_gnome_session(),
+                self.settings_reader.settings().boolean("welcome-shown"),
+            )
+        {
+            return;
+        }
+        let welcome = Welcome::new(
+            &self.app,
+            self.settings_reader.settings().clone(),
+            WelcomeActions::from_connection(&self.bus),
+            shortcuts::system(),
+        );
+        welcome.set_bridge_view(self.bridge_view.borrow().clone());
+        *self.welcome.borrow_mut() = Some(welcome.clone());
+        welcome.present();
     }
 
     pub fn run(&self) -> glib::ExitCode {

@@ -279,9 +279,10 @@ pub(super) fn drain_main_context(iterations: usize) {
 }
 
 fn save_window_screenshot(
-    window: &adw::ApplicationWindow,
+    window: &impl IsA<gtk4::Window>,
     dest_path: PathBuf,
 ) -> Result<(), String> {
+    let window = window.upcast_ref::<gtk4::Window>();
     // A window remapped after a hide (focus loss in the shell) paints nothing until its next frame.
     let mut node = None;
     for _ in 0..200 {
@@ -336,6 +337,121 @@ where
 
 fn save_scr(window: &adw::ApplicationWindow, filename: &str) {
     save_frame(window, "TASK-2.3.2", filename);
+}
+
+fn welcome_test_settings() -> gtk4::gio::Settings {
+    let schema = crate::settings::schema();
+    let backend = gtk4::gio::memory_settings_backend_new();
+    gtk4::gio::Settings::new_full(&schema, Some(&backend), None)
+}
+
+fn welcome_scan() -> crate::shortcuts::Scan {
+    crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>v".to_string()),
+        holders: Vec::new(),
+    }
+}
+
+fn save_welcome(window: &adw::Window, state: &str, mode: &str) {
+    let path = archive_dir("TASK-3.2.2").join(format!("headless-scr-05-{state}-{mode}.png"));
+    save_window_screenshot(window, path).expect("welcome frame");
+}
+
+fn welcome_buttons(welcome: &crate::welcome::Welcome) -> Vec<gtk4::Button> {
+    descendants::<gtk4::Button>(&welcome.status_row())
+}
+
+fn button_named(welcome: &crate::welcome::Welcome, label: &str) -> Option<gtk4::Button> {
+    welcome_buttons(welcome)
+        .into_iter()
+        .find(|button| button.label().is_some_and(|text| text == label))
+}
+
+fn popup_ui_scr05_welcome(app: &adw::Application) {
+    let settings = welcome_test_settings();
+    let enabled = Rc::new(std::cell::Cell::new(0));
+    let logged_out = Rc::new(std::cell::Cell::new(0));
+    let actions = crate::welcome::WelcomeActions {
+        enable: {
+            let enabled = enabled.clone();
+            Rc::new(move || enabled.set(enabled.get() + 1))
+        },
+        logout: {
+            let logged_out = logged_out.clone();
+            Rc::new(move || logged_out.set(logged_out.get() + 1))
+        },
+    };
+    let welcome = crate::welcome::Welcome::new(app, settings.clone(), actions, welcome_scan());
+    welcome.present();
+    drain_main_context(5);
+    assert!(welcome.window().is_visible(), "Welcome was not presented");
+    assert!(
+        settings.boolean("welcome-shown"),
+        "welcome-shown was not set at presentation"
+    );
+    assert_eq!(welcome.status_row().title().as_str(), "Capture is on");
+
+    let style_manager = adw::StyleManager::default();
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "capture-on", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "capture-on", "dark");
+
+    welcome.set_bridge_view(crate::banner::BridgeView::Disabled);
+    drain_main_context(20);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Capture is on",
+        "a non-Ok view applied before the 2 s settle"
+    );
+    drain_main_context(200);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Enable the GNOME extension"
+    );
+    let enable = button_named(&welcome, "Enable").expect("Enable button");
+    enable.emit_clicked();
+    assert_eq!(enabled.get(), 1, "Enable action ran more than once");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "extension-disabled", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "extension-disabled", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+
+    welcome.set_bridge_view(crate::banner::BridgeView::Ok);
+    welcome.set_bridge_view(crate::banner::BridgeView::NeedsLogout);
+    drain_main_context(210);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Log out and back in once to finish setup"
+    );
+    let logout = button_named(&welcome, "Log out now").expect("Log out now button");
+    let later = button_named(&welcome, "Later").expect("Later button");
+    save_welcome(welcome.window(), "logout-needed", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "logout-needed", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    logout.emit_clicked();
+    assert_eq!(logged_out.get(), 1);
+    later.emit_clicked();
+    assert!(!logout.is_visible());
+    assert!(!later.is_visible());
+
+    welcome.set_bridge_view(crate::banner::BridgeView::NotInstalled);
+    drain_main_context(210);
+    assert!(
+        welcome
+            .status_row()
+            .title()
+            .contains("extension is not installed"),
+        "other bridge condition copy: {}",
+        welcome.status_row().title()
+    );
+    save_welcome(welcome.window(), "not-installed", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "not-installed", "dark");
+    welcome.window().close();
+    drain_main_context(5);
 }
 
 fn popup_ui_criterion_4a_pins_and_history_selection(app: &adw::Application) {
@@ -1833,6 +1949,7 @@ fn popup_ui_full_suite() {
 
     app.connect_activate(move |application| {
         activated_clone.set(true);
+        popup_ui_scr05_welcome(application);
         popup_ui_criterion_4a_pins_and_history_selection(application);
         popup_ui_criterion_4b_search_order_and_highlight(application);
         popup_ui_criterion_4c_grapheme_600_found_no_highlight(application);

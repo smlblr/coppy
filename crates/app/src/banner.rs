@@ -106,6 +106,39 @@ fn ranked(inputs: &BannerInputs) -> Vec<Condition> {
     conditions
 }
 
+/// The user-facing text for a condition (SCR-01 → Banner, after C-038/C-041). `%s` is the
+/// set-aside path, substituted after translation so a translator can move it.
+pub fn copy(condition: &Condition) -> String {
+    use gettextrs::gettext;
+    match condition {
+        Condition::NotInstalled => gettext(
+            "Clipboard capture is off — the Linuxxy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall linuxxy",
+        ),
+        Condition::NeedsLogout => gettext("Log out and back in once to finish setup"),
+        Condition::Disabled => {
+            gettext("Clipboard capture is off — the Linuxxy GNOME extension is turned off")
+        }
+        Condition::CannotRun { out_of_date: true } => gettext(
+            "Clipboard capture is off — the Linuxxy GNOME extension doesn't support this GNOME version",
+        ),
+        Condition::CannotRun { out_of_date: false } => gettext(
+            "Clipboard capture is off — the Linuxxy GNOME extension stopped with an error",
+        ),
+        Condition::ProtocolSkew => gettext("Log out to finish the update"),
+        Condition::CannotSave(crate::application::PauseKind::DiskFull) => {
+            gettext("History can't be saved — disk full")
+        }
+        Condition::CannotSave(crate::application::PauseKind::WriteFailed) => {
+            gettext("History can't be saved — the history file can't be written")
+        }
+        Condition::SetAside(path) => gettext(
+            "History was damaged, so a new one was started. The earlier history is still kept in %s",
+        )
+        .replace("%s", &path.display().to_string()),
+        Condition::CapturePaused => gettext("Capture is paused"),
+    }
+}
+
 pub fn banner_for(inputs: &BannerInputs) -> Option<Banner> {
     let condition = ranked(inputs).into_iter().next()?;
     let button = match condition {
