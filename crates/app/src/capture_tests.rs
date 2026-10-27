@@ -125,6 +125,12 @@ struct FakeBridge {
     script: Arc<Mutex<BridgeScript>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FocusFailure {
+    Error,
+    Hang,
+}
+
 /// What TASK-3.1.2's `App1` tests record on and answer from the bridge's `WriteSelection`,
 /// `FocusTarget`, `ReturnFocusAndPaste` and `TargetIsTerminal` members.
 #[derive(Clone, Default)]
@@ -132,6 +138,7 @@ struct BridgeScript {
     writes: Vec<(String, usize)>,
     pastes: Vec<(u32, String)>,
     focus: (u32, String, String),
+    focus_failure: Option<FocusFailure>,
     paste_result: String,
 }
 
@@ -182,8 +189,18 @@ impl FakeBridge {
             .push((mime_type, bytes.len()));
     }
 
-    fn focus_target(&self) -> (u32, String, String) {
-        self.script.lock().unwrap().focus.clone()
+    async fn focus_target(&self) -> Result<(u32, String, String), zbus::fdo::Error> {
+        let (failure, focus) = {
+            let script = self.script.lock().unwrap();
+            (script.focus_failure, script.focus.clone())
+        };
+        match failure {
+            Some(FocusFailure::Error) => Err(zbus::fdo::Error::Failed(
+                "simulated FocusTarget failure".to_string(),
+            )),
+            Some(FocusFailure::Hang) => std::future::pending().await,
+            None => Ok(focus),
+        }
     }
 
     fn return_focus_and_paste(&self, focus_token: u32, key_combo: String) -> String {
@@ -947,6 +964,42 @@ fn app1_select_paste_chains_focus_target_and_paste() {
             fake_bridge.script.lock().unwrap().pastes.len(),
             pastes_before
         );
+
+        // TASK-3.1.2-R2: a FocusTarget that answers a D-Bus error sends the notification and
+        // never calls ReturnFocusAndPaste.
+        let sent_before = sent();
+        fake_bridge.script.lock().unwrap().focus_failure = Some(FocusFailure::Error);
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 1,
+            "a FocusTarget error sent no notification"
+        );
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().pastes.len(),
+            pastes_before,
+            "a FocusTarget error still tried to paste"
+        );
+
+        // ... and one that never answers is bounded by focus_target's timeout.
+        let sent_before = sent();
+        fake_bridge.script.lock().unwrap().focus_failure = Some(FocusFailure::Hang);
+        let title = run_on(&ctx, handler.select(1, true)).unwrap();
+        assert_eq!(title, "paste-me");
+        assert_eq!(
+            sent(),
+            sent_before + 1,
+            "a FocusTarget timeout sent no notification"
+        );
+        assert_eq!(
+            fake_bridge.script.lock().unwrap().pastes.len(),
+            pastes_before,
+            "a FocusTarget timeout still tried to paste"
+        );
+        // The hanging FocusTarget is still parked in the fake connection's executor; close it so
+        // the next test on the shared private bus can claim the bridge and Shell names.
+        zbus::block_on(fake_conn.close()).unwrap();
     })
     .unwrap();
 }
@@ -1419,8 +1472,62 @@ fn app1_read_content_runs_four_streams_and_ends_stalled_ones() {
                 "a stalled stream succeeded"
             );
         }
-        assert_eq!(crate::app1_handler::active_streams(), 0);
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                crate::app1_handler::active_streams() == 0
+            }),
+            "the stream slots were not released after the replies"
+        );
         drop(unread);
+    })
+    .unwrap();
+}
+
+/// TASK-3.1.2-R2: `ReadContent` must not turn the caller's shared file description
+/// non-blocking (a third-party caller may pass stdout or a pipe it keeps using).
+#[test]
+fn app1_read_content_leaves_the_callers_fd_flags_alone() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        seed_copy(
+            &ctx,
+            &rig.fake_conn,
+            &rig.fake_bridge,
+            &rig.store,
+            1,
+            "text/plain",
+            b"fd-flags".to_vec(),
+        );
+        let _ = views_by_number(&ctx, &rig.app, &rig.handler, 1);
+
+        let (mut read_end, write_end) = std::io::pipe().unwrap();
+        let file = std::fs::File::from(std::os::fd::OwnedFd::from(write_end));
+        let observer = file.try_clone().unwrap();
+        let before = rustix::fs::fcntl_getfl(&observer).unwrap();
+        let drain = thread::spawn(move || {
+            let mut bytes = Vec::new();
+            std::io::Read::read_to_end(&mut read_end, &mut bytes).unwrap();
+            bytes
+        });
+        let written = run_on(
+            &ctx,
+            rig.handler.read_content(1, "text/plain".to_string(), file),
+        )
+        .unwrap();
+        let after = rustix::fs::fcntl_getfl(&observer).unwrap();
+        assert_eq!(after, before, "ReadContent changed the caller's fd flags");
+        assert!(
+            !after.contains(rustix::fs::OFlags::NONBLOCK),
+            "ReadContent left the caller's fd non-blocking"
+        );
+        // The observer is another copy of the pipe's write end; the drain sees EOF only once
+        // every copy is closed.
+        drop(observer);
+        let bytes = drain.join().unwrap();
+        assert_eq!(written, 8);
+        assert_eq!(bytes, b"fd-flags");
     })
     .unwrap();
 }

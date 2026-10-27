@@ -49,6 +49,18 @@ const STALL_DEADLINE: Duration = if cfg!(test) {
     Duration::from_secs(30)
 };
 
+/// The whole stream, however slowly it progresses, ends here (TASK-3.1.2-R2): a peer that accepts
+/// one byte every 29 s must not hold a slot forever.
+const STREAM_DEADLINE: Duration = if cfg!(test) {
+    Duration::from_secs(3)
+} else {
+    Duration::from_secs(60)
+};
+
+/// One pipe write never exceeds POSIX's atomic size; `poll` before each write means a blocking
+/// pipe cannot park the stream thread inside `write` (TASK-3.1.2-R2).
+const WRITE_CHUNK: usize = 4096;
+
 static ACTIVE_STREAMS: AtomicUsize = AtomicUsize::new(0);
 
 /// One of the `MAX_STREAMS` slots, given back when the stream thread ends.
@@ -517,27 +529,49 @@ fn prepare_read(
         .ok_or_else(|| App1Error::NoSuchType(format!("Item {number} has no type {requested}")))
 }
 
-/// Writes everything or gives up after `STALL_DEADLINE` without progress: the fd is made
-/// non-blocking, so a caller that never reads cannot hold the thread forever (security LOW 3).
-fn write_with_deadline(file: &mut File, mut bytes: &[u8]) -> Result<(), App1Error> {
+/// Waits until `file` accepts bytes or the earlier of `STALL_DEADLINE` and the whole-stream
+/// deadline expires. The caller's open file description keeps its flags (TASK-3.1.2-R2): a
+/// third-party caller may have passed its stdout or a pipe it uses after the call.
+fn wait_writable(file: &File, deadline: std::time::Instant) -> Result<(), App1Error> {
     use rustix::event::{PollFd, PollFlags, Timespec};
+    let now = std::time::Instant::now();
+    if now >= deadline {
+        warn!("read-content: whole-stream deadline reached; stream closed");
+        return Err(internal("write deadline exceeded"));
+    }
+    let wait = deadline.saturating_duration_since(now).min(STALL_DEADLINE);
+    let timeout = Timespec {
+        tv_sec: wait.as_secs() as i64,
+        tv_nsec: wait.subsec_nanos() as _,
+    };
+    let mut fds = [PollFd::new(file, PollFlags::OUT)];
+    let ready =
+        rustix::event::poll(&mut fds, Some(&timeout)).map_err(|_| internal("write failed"))?;
+    if ready == 0 {
+        if std::time::Instant::now() >= deadline {
+            warn!("read-content: whole-stream deadline reached; stream closed");
+            return Err(internal("write deadline exceeded"));
+        }
+        warn!("read-content: the caller stopped reading; stream closed");
+        return Err(internal("write stalled"));
+    }
+    Ok(())
+}
+
+/// Polls before every at-most-`PIPE_BUF` write; returns when all bytes are written or either
+/// deadline expires (TASK-3.1.2-R2).
+fn write_with_deadline(
+    file: &mut File,
+    mut bytes: &[u8],
+    deadline: std::time::Instant,
+) -> Result<(), App1Error> {
     while !bytes.is_empty() {
-        match file.write(bytes) {
+        wait_writable(file, deadline)?;
+        let chunk = bytes.len().min(WRITE_CHUNK);
+        match file.write(&bytes[..chunk]) {
             Ok(0) => return Err(internal("write failed")),
             Ok(written) => bytes = &bytes[written..],
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                let deadline = Timespec {
-                    tv_sec: STALL_DEADLINE.as_secs() as i64,
-                    tv_nsec: 0,
-                };
-                let mut fds = [PollFd::new(&*file, PollFlags::OUT)];
-                let ready = rustix::event::poll(&mut fds, Some(&deadline))
-                    .map_err(|_| internal("write failed"))?;
-                if ready == 0 {
-                    warn!("read-content: the caller stopped reading; stream closed");
-                    return Err(internal("write stalled"));
-                }
-            }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(_) => return Err(internal("write failed")),
         }
@@ -546,12 +580,10 @@ fn write_with_deadline(file: &mut File, mut bytes: &[u8]) -> Result<(), App1Erro
 }
 
 fn stream_location(location: ContentLocation, mut file: File) -> Result<u64, App1Error> {
-    let flags = rustix::fs::fcntl_getfl(&file).map_err(|_| internal("write failed"))?;
-    rustix::fs::fcntl_setfl(&file, flags | rustix::fs::OFlags::NONBLOCK)
-        .map_err(|_| internal("write failed"))?;
+    let deadline = std::time::Instant::now() + STREAM_DEADLINE;
     match location {
         ContentLocation::Inline(value) => {
-            write_with_deadline(&mut file, &value)?;
+            write_with_deadline(&mut file, &value, deadline)?;
             Ok(value.len() as u64)
         }
         ContentLocation::Blob(path) => {
@@ -564,7 +596,7 @@ fn stream_location(location: ContentLocation, mut file: File) -> Result<u64, App
                 if read == 0 {
                     break;
                 }
-                write_with_deadline(&mut file, &chunk[..read])?;
+                write_with_deadline(&mut file, &chunk[..read], deadline)?;
                 written += read as u64;
             }
             Ok(written)
@@ -642,6 +674,38 @@ mod tests {
         assert!(stored_name(URI_LIST, URI_LIST));
         // Derived, never stored under this name (TASK-3.1.2's comment).
         assert!(!stored_name("x-special/gnome-copied-files", URI_LIST));
+    }
+
+    /// TASK-3.1.2-R2: a reader that keeps accepting bytes, but slower than the whole-stream
+    /// ceiling, ends the stream at the ceiling instead of holding its slot.
+    #[test]
+    fn stream_location_ends_a_slow_stream_at_the_whole_stream_ceiling() {
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let drain = std::thread::spawn(move || {
+            let mut small = [0u8; 2048];
+            for _ in 0..40 {
+                match std::io::Read::read(&mut reader, &mut small) {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => std::thread::sleep(Duration::from_millis(100)),
+                }
+            }
+            let mut rest = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut reader, &mut rest);
+        });
+
+        let dir = std::env::temp_dir().join("linuxxy-app1-stream-ceiling-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let blob = dir.join("slow.bin");
+        std::fs::write(&blob, vec![7u8; 1024 * 1024]).unwrap();
+        let file = File::from(std::os::fd::OwnedFd::from(writer));
+        let started = std::time::Instant::now();
+        assert!(stream_location(ContentLocation::Blob(blob), file).is_err());
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the stream outlived its ceiling: {:?}",
+            started.elapsed()
+        );
+        drain.join().unwrap();
     }
 
     #[test]
