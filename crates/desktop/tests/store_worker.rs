@@ -913,6 +913,25 @@ fn regenerate_titles_skips_aliases_and_images_and_publishes_a_snapshot() {
     worker.stop_and_join();
 }
 
+/// TASK-3.2.3: the worker reports a recovered set-aside store at start-up and `None` after
+/// `DeleteSetAside`.
+#[test]
+fn the_worker_reports_and_deletes_a_set_aside_store() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    std::fs::write(temp_dir.path().join("history.sqlite3"), b"corrupt").unwrap();
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    let set_aside = rx
+        .set_aside_rx
+        .recv_blocking()
+        .expect("start-up set-aside report");
+    let set_aside = set_aside.expect("a recovered store must be reported");
+    assert!(set_aside.exists());
+    assert!(worker.delete_set_aside_blocking().unwrap() >= 1);
+    assert!(!set_aside.exists());
+    assert_eq!(rx.set_aside_rx.recv_blocking().unwrap(), None);
+    worker.stop_and_join();
+}
+
 /// TASK-2.3.1-R2 criterion 3: a reader that cannot open the database answers an error.
 #[test]
 fn a_reader_without_its_database_answers_an_error() {

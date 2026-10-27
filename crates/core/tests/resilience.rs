@@ -801,6 +801,35 @@ fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
 }
 
 // C-010 (TASK-2.3.6): Clear all deletes every set-aside database and blob directory without following symlinks.
+/// TASK-3.2.3: the banner's *Delete* removes the set-aside payloads and nothing of the live
+/// store; a symlink named like one is removed, never followed.
+#[test]
+fn delete_set_aside_removes_only_the_set_aside_entries() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("linuxxy");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("history.sqlite3"), b"corrupt db").unwrap();
+    let mut history = open(&dir);
+    let path = history.set_aside().unwrap().to_path_buf();
+    assert!(path.exists());
+    history.add(text_item("kept", 1_000)).unwrap();
+
+    let outside = temp.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let target = outside.join("keep.txt");
+    std::fs::write(&target, b"keep").unwrap();
+    let link = dir.join("blobs.corrupt-2024-01-01");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+
+    let removed = history.delete_set_aside().unwrap();
+    assert!(removed >= 1, "no set-aside entry was removed");
+    assert!(!path.exists());
+    assert!(!link.exists(), "the symlink itself must be removed");
+    assert!(target.exists(), "Delete followed the symlink");
+    assert!(history.set_aside().is_none());
+    assert_eq!(history.store().load_items(false).unwrap().len(), 1);
+}
+
 #[test]
 fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
     let temp = tempfile::tempdir().unwrap();

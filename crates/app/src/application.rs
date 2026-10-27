@@ -21,8 +21,10 @@ use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
 
-use crate::banner::{self, BridgeView};
+use crate::banner::{self, BannerInputs, BridgeView};
+use crate::bridge_settle::BridgeSettle;
 use crate::capture_settings::CaptureSettingsReader;
+use crate::popup::banner_view::BannerActions;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
 use crate::shortcuts;
@@ -68,7 +70,10 @@ pub struct LinuxxyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
     bridge_view: Rc<RefCell<BridgeView>>,
+    settled_bridge: Rc<RefCell<BridgeView>>,
+    banner_settle: BridgeSettle,
     welcome: Rc<RefCell<Option<Welcome>>>,
+    set_aside: Rc<RefCell<Option<PathBuf>>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
@@ -120,6 +125,11 @@ impl LinuxxyApp {
         let active_worker: Rc<RefCell<Option<StoreWorkerHandle>>> = Rc::new(RefCell::new(None));
         let latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>> = Rc::new(RefCell::new(None));
         let capture_paused = Rc::new(RefCell::new(None));
+        let bridge_view = Rc::new(RefCell::new(BridgeView::Transient));
+        let settled_bridge = Rc::new(RefCell::new(BridgeView::Transient));
+        let banner_settle = BridgeSettle::new(BridgeView::Transient);
+        let welcome = Rc::new(RefCell::new(None));
+        let set_aside = Rc::new(RefCell::new(None));
 
         // Wire D-Bus App1.TogglePopup channel
         if let Some(toggle_rx) = toggle_rx {
@@ -212,11 +222,40 @@ impl LinuxxyApp {
                         },
                     ));
 
+                    let set_aside_rx = receivers.set_aside_rx;
+                    let set_aside_for_rx = set_aside.clone();
+                    let popup_for_aside = popup_controller.clone();
+                    let bridge_for_aside = settled_bridge.clone();
+                    let paused_for_aside = capture_paused.clone();
+                    let actions_for_aside =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+                    let settings_for_aside = settings_reader.settings().clone();
+                    let ctx_aside = glib::MainContext::ref_thread_default();
+                    ctx_aside.spawn_local(async move {
+                        while let Ok(path) = set_aside_rx.recv().await {
+                            *set_aside_for_rx.borrow_mut() = path;
+                            apply_banner(
+                                &popup_for_aside,
+                                &bridge_for_aside,
+                                &paused_for_aside,
+                                &set_aside_for_rx,
+                                &settings_for_aside,
+                                &actions_for_aside,
+                            );
+                        }
+                    });
+
                     let outcome_rx = receivers.capture_rx;
                     let paused_cell = capture_paused.clone();
                     let reader_for_outcomes = settings_reader.clone();
                     let worker_for_notifications = worker.clone();
                     let app_for_notifications = app.clone();
+                    let popup_for_outcomes = popup_controller.clone();
+                    let bridge_for_outcomes = settled_bridge.clone();
+                    let set_aside_for_outcomes = set_aside.clone();
+                    let settings_for_outcomes = settings_reader.settings().clone();
+                    let actions_for_outcomes =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
                     let ctx_out = glib::MainContext::ref_thread_default();
                     ctx_out.spawn_local(async move {
                         while let Ok((outcome, effect)) = outcome_rx.recv().await {
@@ -268,6 +307,14 @@ impl LinuxxyApp {
                                     }
                                 }
                             }
+                            apply_banner(
+                                &popup_for_outcomes,
+                                &bridge_for_outcomes,
+                                &paused_cell,
+                                &set_aside_for_outcomes,
+                                &settings_for_outcomes,
+                                &actions_for_outcomes,
+                            );
                         }
                     });
 
@@ -329,6 +376,26 @@ impl LinuxxyApp {
                         },
                     );
 
+                    let popup_for_ignore = popup_controller.clone();
+                    let bridge_for_ignore = settled_bridge.clone();
+                    let paused_for_ignore = capture_paused.clone();
+                    let set_aside_for_ignore = set_aside.clone();
+                    let actions_for_ignore =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+                    settings_reader.settings().connect_changed(
+                        Some("ignore-events"),
+                        move |settings, _| {
+                            apply_banner(
+                                &popup_for_ignore,
+                                &bridge_for_ignore,
+                                &paused_for_ignore,
+                                &set_aside_for_ignore,
+                                settings,
+                                &actions_for_ignore,
+                            );
+                        },
+                    );
+
                     *active_worker.borrow_mut() = Some(worker);
                 }
                 Err(err) => {
@@ -340,8 +407,19 @@ impl LinuxxyApp {
         }
 
         let bridge_state = Rc::new(RefCell::new(BridgeState::Missing));
-        let bridge_view = Rc::new(RefCell::new(BridgeView::Transient));
-        let welcome = Rc::new(RefCell::new(None));
+        {
+            let popup = popup_controller.clone();
+            let settled = settled_bridge.clone();
+            let paused = capture_paused.clone();
+            let aside = set_aside.clone();
+            let settings = settings_reader.settings().clone();
+            let actions =
+                make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+            banner_settle.set_callback(Rc::new(move |view| {
+                *settled.borrow_mut() = view;
+                apply_banner(&popup, &settled, &paused, &aside, &settings, &actions);
+            }));
+        }
         install_quit_path(
             &app,
             active_worker.clone(),
@@ -350,11 +428,14 @@ impl LinuxxyApp {
             bridge_state.clone(),
         );
 
-        Self {
+        let linuxxy_app = Self {
             app,
             bridge_state,
             bridge_view,
+            settled_bridge,
+            banner_settle,
             welcome,
+            set_aside,
             capture_paused,
             active_worker,
             latest_snapshot,
@@ -365,6 +446,27 @@ impl LinuxxyApp {
             settings_reader,
             _hold: hold_guard,
             data_dir,
+        };
+        linuxxy_app.refresh_banner();
+        linuxxy_app
+    }
+
+    fn refresh_banner(&self) {
+        let inputs = BannerInputs {
+            bridge: self.settled_bridge.borrow().clone(),
+            capture_pause: *self.capture_paused.borrow(),
+            set_aside: self.set_aside.borrow().clone(),
+            ignore_events: self.settings_reader.settings().boolean("ignore-events"),
+        };
+        if let Some(popup) = self.popup_controller.borrow().as_ref() {
+            popup.apply_banner(
+                crate::banner::banner_for(&inputs),
+                make_banner_actions(
+                    self.bus.clone(),
+                    self.active_worker.clone(),
+                    self.set_aside.clone(),
+                ),
+            );
         }
     }
 
@@ -437,6 +539,7 @@ impl LinuxxyApp {
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();
         let view_state = self.bridge_view.clone();
+        let banner_settle = self.banner_settle.clone();
         let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
@@ -468,8 +571,9 @@ impl LinuxxyApp {
                 let view = banner::bridge_view(&probe, is_gnome);
                 *view_state.borrow_mut() = view.clone();
                 if let Some(welcome) = welcome.borrow().as_ref() {
-                    welcome.set_bridge_view(view);
+                    welcome.set_bridge_view(view.clone());
                 }
+                banner_settle.update(view);
                 info!("bridge state: {probe}");
 
                 if !is_gnome {
@@ -639,6 +743,69 @@ impl LinuxxyApp {
 
     pub fn run(&self) -> glib::ExitCode {
         self.app.run_with_args::<&str>(&[])
+    }
+}
+
+fn apply_banner(
+    popup: &Rc<RefCell<Option<PopupController>>>,
+    bridge: &Rc<RefCell<BridgeView>>,
+    paused: &Rc<RefCell<Option<PauseKind>>>,
+    set_aside: &Rc<RefCell<Option<PathBuf>>>,
+    settings: &gio::Settings,
+    actions: &BannerActions,
+) {
+    let inputs = BannerInputs {
+        bridge: bridge.borrow().clone(),
+        capture_pause: *paused.borrow(),
+        set_aside: set_aside.borrow().clone(),
+        ignore_events: settings.boolean("ignore-events"),
+    };
+    if let Some(popup) = popup.borrow().as_ref() {
+        popup.apply_banner(crate::banner::banner_for(&inputs), actions.clone());
+    }
+}
+
+fn make_banner_actions(
+    connection: zbus::Connection,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    set_aside: Rc<RefCell<Option<PathBuf>>>,
+) -> BannerActions {
+    let enable_connection = connection.clone();
+    let logout_connection = connection;
+    BannerActions {
+        enable: Rc::new(move || {
+            let connection = enable_connection.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                if let Err(error) = gnome::enable_extension(&connection).await {
+                    warn!(?error, "enabling the GNOME extension failed");
+                }
+            });
+        }),
+        logout: Rc::new(move || {
+            let connection = logout_connection.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                if let Err(error) = gnome::log_out(&connection).await {
+                    warn!(?error, "requesting logout failed");
+                }
+            });
+        }),
+        delete: Rc::new(move || {
+            let Some(worker) = worker.borrow().clone() else {
+                return;
+            };
+            let set_aside = set_aside.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                match gio::spawn_blocking(move || worker.delete_set_aside_blocking()).await {
+                    Ok(Ok(_)) => {
+                        *set_aside.borrow_mut() = None;
+                    }
+                    Ok(Err(error)) => {
+                        warn!(kind = error.kind(), "deleting the set-aside history failed");
+                    }
+                    Err(_) => warn!("deleting the set-aside history failed"),
+                }
+            });
+        }),
     }
 }
 

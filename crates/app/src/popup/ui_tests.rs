@@ -454,6 +454,154 @@ fn popup_ui_scr05_welcome(app: &adw::Application) {
     drain_main_context(5);
 }
 
+#[allow(deprecated)] // Gtk4.12 deprecates allocation; the list shift is a layout assertion
+fn popup_ui_scr01_banners(app: &adw::Application) {
+    use crate::application::PauseKind;
+    use crate::banner::{Banner, BannerButton, Condition};
+    use crate::popup::banner_view::BannerActions;
+
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(3, 1));
+        drain_main_context(5);
+        let enabled = Rc::new(std::cell::Cell::new(0));
+        let logged_out = Rc::new(std::cell::Cell::new(0));
+        let deleted = Rc::new(std::cell::Cell::new(0));
+        let actions = BannerActions {
+            enable: {
+                let enabled = enabled.clone();
+                Rc::new(move || enabled.set(enabled.get() + 1))
+            },
+            logout: {
+                let logged_out = logged_out.clone();
+                Rc::new(move || logged_out.set(logged_out.get() + 1))
+            },
+            delete: {
+                let deleted = deleted.clone();
+                Rc::new(move || deleted.set(deleted.get() + 1))
+            },
+        };
+        assert_eq!(
+            (enabled.get(), logged_out.get(), deleted.get()),
+            (0, 0, 0),
+            "a banner action ran before its button was pressed"
+        );
+        let before = controller.pins_box().allocation().y();
+        let conditions = [
+            (Condition::NotInstalled, None, "not-installed"),
+            (
+                Condition::NeedsLogout,
+                Some(BannerButton::LogOut),
+                "needs-logout",
+            ),
+            (Condition::Disabled, Some(BannerButton::Enable), "disabled"),
+            (
+                Condition::CannotRun { out_of_date: true },
+                None,
+                "out-of-date",
+            ),
+            (Condition::CannotRun { out_of_date: false }, None, "error"),
+            (Condition::ProtocolSkew, Some(BannerButton::LogOut), "skew"),
+            (
+                Condition::CannotSave(PauseKind::DiskFull),
+                None,
+                "disk-full",
+            ),
+            (
+                Condition::CannotSave(PauseKind::WriteFailed),
+                None,
+                "write-failed",
+            ),
+            (
+                Condition::SetAside(PathBuf::from("/tmp/history.sqlite3.corrupt-1")),
+                Some(BannerButton::DeleteSetAside),
+                "set-aside",
+            ),
+            (Condition::CapturePaused, None, "paused"),
+        ];
+        let mut first = true;
+        for (condition, button, slug) in conditions {
+            let banner = Banner {
+                condition: condition.clone(),
+                button,
+            };
+            controller.apply_banner(Some(banner), actions.clone());
+            if first {
+                first = false;
+                assert_eq!(
+                    (enabled.get(), logged_out.get(), deleted.get()),
+                    (0, 0, 0),
+                    "constructing the banner ran an action"
+                );
+            }
+            drain_main_context(3);
+            let widget = controller.banner();
+            assert!(widget.is_revealed(), "{slug} was not revealed");
+            assert_eq!(widget.title().as_str(), crate::banner::copy(&condition));
+            match button {
+                Some(BannerButton::Enable) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Enable"));
+                    let before = enabled.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(enabled.get(), before + 1);
+                }
+                Some(BannerButton::LogOut) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Log out now"));
+                    let before = logged_out.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(logged_out.get(), before + 1);
+                }
+                Some(BannerButton::DeleteSetAside) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Delete"));
+                    let before = deleted.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(deleted.get(), before + 1);
+                }
+                None => assert!(
+                    widget.button_label().is_none_or(|label| label.is_empty()),
+                    "{slug} has a button label without an action"
+                ),
+            }
+            let style_manager = adw::StyleManager::default();
+            style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+            save_window_screenshot(
+                &controller.window(),
+                archive_dir("TASK-3.2.3").join(format!("headless-scr-01-banner-{slug}-light.png")),
+            )
+            .expect("banner light frame");
+            style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+            save_window_screenshot(
+                &controller.window(),
+                archive_dir("TASK-3.2.3").join(format!("headless-scr-01-banner-{slug}-dark.png")),
+            )
+            .expect("banner dark frame");
+        }
+        let after = controller.pins_box().allocation().y();
+        assert!(
+            after >= before + controller.banner().height(),
+            "the banner did not move the list down: {before} → {after}"
+        );
+        controller.apply_banner(None, actions);
+        drain_main_context(3);
+        assert!(!controller.banner().is_revealed());
+
+        let seen: Rc<RefCell<Option<crate::banner::BridgeView>>> = Rc::new(RefCell::new(None));
+        let settle = crate::bridge_settle::BridgeSettle::new(crate::banner::BridgeView::Ok);
+        let seen_for_callback = seen.clone();
+        settle.set_callback(Rc::new(move |view| {
+            *seen_for_callback.borrow_mut() = Some(view)
+        }));
+        settle.update(crate::banner::BridgeView::Disabled);
+        drain_main_context(100);
+        assert_eq!(*seen.borrow(), None, "a non-Ok view applied before 2 s");
+        drain_main_context(130);
+        assert_eq!(
+            *seen.borrow(),
+            Some(crate::banner::BridgeView::Disabled),
+            "a settled non-Ok view never applied"
+        );
+    });
+}
+
 fn popup_ui_criterion_4a_pins_and_history_selection(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let loaded_snapshot = create_test_snapshot(10_000, 20);
@@ -1950,6 +2098,7 @@ fn popup_ui_full_suite() {
     app.connect_activate(move |application| {
         activated_clone.set(true);
         popup_ui_scr05_welcome(application);
+        popup_ui_scr01_banners(application);
         popup_ui_criterion_4a_pins_and_history_selection(application);
         popup_ui_criterion_4b_search_order_and_highlight(application);
         popup_ui_criterion_4c_grapheme_600_found_no_highlight(application);

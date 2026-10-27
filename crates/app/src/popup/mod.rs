@@ -1,5 +1,6 @@
 //! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3, TASK-2.3.4).
 
+pub mod banner_view;
 pub mod clear;
 pub mod editor;
 pub mod footer;
@@ -38,6 +39,7 @@ use linuxxy_desktop::popup::{
 use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
 
+use self::banner_view::{BannerActions, BannerView};
 use self::footer::{FooterItemId, FooterWidget};
 use self::keys::{CycleOutcome, KeyAction, KeyConfig, ShortcutCycleMachine, classify_key};
 use self::list::{
@@ -139,6 +141,7 @@ struct PopupState {
     preview_side: Cell<PreviewSide>,
     preview_open: Cell<bool>,
     search_controller: SearchController,
+    banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
     current_settings: PopupSettings,
     selected_target: SelectionTarget,
@@ -549,6 +552,7 @@ impl PopupController {
             window: window.clone(),
             search_entry: search_entry.clone(),
             banner,
+            banner_view: None,
             pins_box,
             pins_list_view,
             pins_store,
@@ -802,6 +806,15 @@ impl PopupController {
     #[allow(dead_code)]
     pub fn banner(&self) -> adw::Banner {
         self.0.borrow().banner.clone()
+    }
+
+    pub fn apply_banner(&self, next: Option<crate::banner::Banner>, actions: BannerActions) {
+        let mut s = self.0.borrow_mut();
+        let widget = s.banner.clone();
+        let view = s
+            .banner_view
+            .get_or_insert_with(|| BannerView::new(widget, actions));
+        view.set(next);
     }
 
     #[allow(dead_code)]
