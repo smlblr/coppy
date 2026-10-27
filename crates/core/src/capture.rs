@@ -49,7 +49,12 @@ pub struct Stale;
 #[derive(Debug)]
 pub enum CaptureOutcome {
     Skipped(SkipReason),
-    Stored { id: i64, merged: bool },
+    Stored {
+        id: i64,
+        merged: bool,
+        /// True when the clipboard owner is Linuxxy itself (a write-back echo).
+        from_linuxxy: bool,
+    },
     Aborted(Stale),
     Paused(StoreError),
 }
@@ -171,6 +176,7 @@ pub fn on_selection_changed(
                 CaptureOutcome::Stored {
                     id: outcome.id,
                     merged: outcome.merged,
+                    from_linuxxy: event.from_linuxxy,
                 },
                 None,
             )

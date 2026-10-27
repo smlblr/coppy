@@ -838,6 +838,81 @@ fn test_e1_regression_redundant_settings_do_not_republish_snapshots() {
     worker.stop_and_join();
 }
 
+/// TASK-3.2.1: `show-special-symbols` rebuilds only non-alias, non-image titles and publishes
+/// the changed snapshot from the writer thread.
+#[test]
+fn regenerate_titles_skips_aliases_and_images_and_publishes_a_snapshot() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let mut history = History::open(temp_dir.path(), SystemClock, history_settings()).unwrap();
+    let normal = history
+        .add(NewItem {
+            contents: vec![Content {
+                mime_type: "text/plain;charset=utf-8".to_string(),
+                bytes: b"   foo   ".to_vec(),
+            }],
+            first_copied_at: 1,
+            last_copied_at: 1,
+            number_of_copies: 1,
+            title: "   foo   ".to_string(),
+            title_is_alias: false,
+            application: None,
+            pin: None,
+        })
+        .unwrap()
+        .id;
+    let alias = history
+        .add(NewItem {
+            contents: vec![Content {
+                mime_type: "text/plain;charset=utf-8".to_string(),
+                bytes: b"alias source".to_vec(),
+            }],
+            first_copied_at: 2,
+            last_copied_at: 2,
+            number_of_copies: 1,
+            title: "Kept alias".to_string(),
+            title_is_alias: true,
+            application: None,
+            pin: None,
+        })
+        .unwrap()
+        .id;
+    let image = history
+        .add(NewItem {
+            contents: vec![Content {
+                mime_type: "image/png".to_string(),
+                bytes: b"not decoded".to_vec(),
+            }],
+            first_copied_at: 3,
+            last_copied_at: 3,
+            number_of_copies: 1,
+            title: "Image · 1×1".to_string(),
+            title_is_alias: false,
+            application: None,
+            pin: None,
+        })
+        .unwrap()
+        .id;
+    drop(history);
+
+    let (worker, rx) = create_worker(temp_dir.path(), history_settings());
+    let before = rx.snapshot_rx.recv_blocking().unwrap();
+    assert_eq!(worker.regenerate_titles_blocking(true).unwrap(), 1);
+    let after = rx.snapshot_rx.recv_blocking().unwrap();
+    assert!(after.generation > before.generation);
+    let title = |id| {
+        worker
+            .reader()
+            .load_item_blocking(id, false)
+            .unwrap()
+            .unwrap()
+            .title
+    };
+    assert_eq!(title(normal), "···foo···");
+    assert_eq!(title(alias), "Kept alias");
+    assert_eq!(title(image), "Image · 1×1");
+    worker.stop_and_join();
+}
+
 /// TASK-2.3.1-R2 criterion 3: a reader that cannot open the database answers an error.
 #[test]
 fn a_reader_without_its_database_answers_an_error() {

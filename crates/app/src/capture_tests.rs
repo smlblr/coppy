@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use gtk4::gio;
-use gtk4::gio::prelude::SettingsExt;
+use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
 use gtk4::glib;
 use linuxxy_core::app1::App1Handler;
 use linuxxy_core::store::Store;
@@ -1282,6 +1282,154 @@ fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
             after < before + 4096,
             "the handler's peak RSS grew by {} kB",
             after - before
+        );
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.1: a running app reads capture settings afresh for every event and applies history
+/// settings at the next add; `show-special-symbols` regenerates titles through the worker.
+#[test]
+fn live_settings_apply_at_the_next_capture_add_and_symbol_change() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        let emit = |serial: u64, mime: &str, bytes: &[u8]| {
+            rig.fake_bridge
+                .data
+                .lock()
+                .unwrap()
+                .insert(mime.to_string(), bytes.to_vec());
+            zbus::block_on(emit_selection_changed(
+                &rig.fake_conn,
+                serial,
+                "clipboard",
+                &[mime],
+                "test-app",
+                "test-app",
+                false,
+            ));
+        };
+        let count = || rig.store.load_items(false).unwrap().len();
+
+        rig.gsettings.set_strv("enabled-types", ["text"]).unwrap();
+        emit(1, "image/png", b"not-a-png");
+        let _ = wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(count(), 0, "an image was stored after images were disabled");
+
+        rig.gsettings
+            .set_strv("enabled-types", ["text", "images"])
+            .unwrap();
+        emit(2, "image/png", b"still-not-a-png");
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || count() == 1),
+            "re-enabling images did not apply at the next capture"
+        );
+
+        rig.gsettings
+            .set_strv("ignore-regexp", ["^secret"])
+            .unwrap();
+        emit(3, "text/plain", b"secret value");
+        let _ = wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(count(), 1, "a new ignore regexp did not apply");
+
+        emit(4, "text/plain", b"   foo   ");
+        assert!(wait_for(&ctx, Duration::from_secs(2), || count() == 2));
+        let titles = || {
+            rig.store
+                .load_items(false)
+                .unwrap()
+                .into_iter()
+                .map(|item| item.title)
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            titles().iter().any(|title| title == "···foo···"),
+            "special symbols were not applied on capture: {:?}",
+            titles()
+        );
+
+        rig.gsettings
+            .set_boolean("show-special-symbols", false)
+            .unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                titles().iter().any(|title| title == "foo")
+            }),
+            "show-special-symbols did not regenerate titles: {:?}",
+            titles()
+        );
+
+        rig.gsettings.set_int("history-size", 1).unwrap();
+        emit(5, "text/plain", b"newest");
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || count() == 1),
+            "a lowered history-size did not trim at the next add: {:?}",
+            titles()
+        );
+        assert_eq!(titles(), vec!["newest".to_string()]);
+
+        // sort-by updates the worker immediately; first-copied-at reverses the last-copied order.
+        rig.gsettings.set_int("history-size", 200).unwrap();
+        emit(6, "text/plain", b"A");
+        assert!(wait_for(&ctx, Duration::from_secs(2), || count() == 2));
+        thread::sleep(Duration::from_millis(5));
+        emit(7, "text/plain", b"B");
+        assert!(wait_for(&ctx, Duration::from_secs(2), || count() == 3));
+        // Re-copy A: its first-copied time stays older than B's, its last-copied time becomes
+        // the newest — the two sort keys now disagree.
+        emit(8, "text/plain", b"A");
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                rig.app
+                    .latest_snapshot()
+                    .borrow()
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.rows.first())
+                    .is_some_and(|row| row.title == "A")
+            }),
+            "the re-copy did not move A to the top of last-copied-at"
+        );
+        rig.gsettings
+            .set_string("sort-by", "first-copied-at")
+            .unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                let ordering = |snapshot: &linuxxy_desktop::store_worker::Snapshot| {
+                    let position = |title: &str| {
+                        snapshot
+                            .rows
+                            .iter()
+                            .position(|row| row.title == title)
+                            .unwrap_or(usize::MAX)
+                    };
+                    position("B") < position("A")
+                };
+                rig.app
+                    .latest_snapshot()
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|snapshot| ordering(snapshot))
+            }),
+            "sort-by did not reorder the next snapshot: {:?}",
+            rig.app
+                .latest_snapshot()
+                .borrow()
+                .as_ref()
+                .map(|snapshot| snapshot
+                    .rows
+                    .iter()
+                    .map(|row| (row.title.clone(), row.first_copied_at, row.last_copied_at))
+                    .collect::<Vec<_>>())
+        );
+
+        // The pin alphabet follows a changed in-popup shortcut (TASK-3.2.1); the handler sends
+        // this same reader result to the worker.
+        rig.gsettings.set_string("pin-shortcut", "<Alt>a").unwrap();
+        assert!(
+            !rig.app.settings_reader().read_pin_alphabet().contains(&'a'),
+            "pin-shortcut did not remove its key from the pin alphabet"
         );
     })
     .unwrap();

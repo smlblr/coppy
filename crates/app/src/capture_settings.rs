@@ -173,10 +173,12 @@ impl CaptureSettingsReader {
                 }
             }
         }
-        if enabled_types.is_empty() {
+        // An empty list is the user's "keep nothing" (SCR-OVERVIEW's paused state), not a typo;
+        // only a non-empty list that parsed to nothing (hand-edited dconf) falls back.
+        if enabled_types.is_empty() && !raw_enabled.is_empty() {
             tracing::warn!(
                 key = "enabled-types",
-                "enabled-types empty or invalid; falling back to defaults [text, images, files]"
+                "enabled-types contains no known group; falling back to defaults [text, images, files]"
             );
             enabled_types = vec![Group::Text, Group::Images, Group::Files];
         }
@@ -389,7 +391,17 @@ mod tests {
             vec![Group::Images]
         );
 
-        // Fallback for empty / invalid enabled-types
+        // Empty means "keep nothing"; a non-empty list of unknown groups is a typo and falls back.
+        settings
+            .set_strv("enabled-types", Vec::<String>::new())
+            .unwrap();
+        assert!(
+            reader
+                .snapshot_and_consume_ignore_next()
+                .enabled_types
+                .is_empty(),
+            "empty enabled-types must pause capture"
+        );
         settings.set_strv("enabled-types", ["bogus-group"]).unwrap();
         assert_eq!(
             reader.snapshot_and_consume_ignore_next().enabled_types,

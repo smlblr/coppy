@@ -42,6 +42,11 @@ pub enum StoreCommand {
     },
     Clear,
     ClearAll,
+    /// §5.3 rule 6: every non-alias, non-image title rebuilt for a changed symbol setting
+    /// (TASK-3.2.1).
+    RegenerateTitles {
+        show_special_symbols: bool,
+    },
     /// §5.3-A: a recognised title (or `None` for "nothing recognised") (TASK-3.1.4).
     SetOcrTitle {
         id: i64,
@@ -58,6 +63,7 @@ pub enum CommandOutcome {
     Edit(EditOutcome),
     Clear(ClearOutcome),
     ClearAll(ClearOutcome),
+    RegenerateTitles(usize),
     SetOcrTitle(bool),
 }
 
@@ -123,6 +129,11 @@ pub fn execute_command(
             let outcome = history.clear_all()?;
             Ok(CommandOutcome::ClearAll(outcome))
         }
+        StoreCommand::RegenerateTitles {
+            show_special_symbols,
+        } => Ok(CommandOutcome::RegenerateTitles(
+            history.regenerate_titles(show_special_symbols)?,
+        )),
     }
 }
 
@@ -471,6 +482,27 @@ impl StoreWorkerHandle {
         settings: CaptureSettings,
     ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
         self.0.event_sender.send_blocking(event, settings)
+    }
+
+    /// §5.3 rule 6: rebuild titles on the writer thread; returns how many changed.
+    pub fn regenerate_titles_blocking(
+        &self,
+        show_special_symbols: bool,
+    ) -> Result<usize, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.0
+            .tx
+            .send_blocking(WorkerRequest::Command {
+                command: StoreCommand::RegenerateTitles {
+                    show_special_symbols,
+                },
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        match reply_rx.recv_blocking().map_err(|_| channel_closed())?? {
+            CommandOutcome::RegenerateTitles(count) => Ok(count),
+            _ => Err(channel_closed()),
+        }
     }
 
     /// §5.3-A: the OCR worker's write, answered by the store worker (ADR-010 — one writer).
@@ -1081,6 +1113,7 @@ pub fn start_store_worker(
                         let mutated = match &res {
                             Ok(CommandOutcome::Pin(PinOutcome::Pinned(_))) => true,
                             Ok(CommandOutcome::Unpin(true)) => true,
+                            Ok(CommandOutcome::RegenerateTitles(count)) => *count > 0,
                             Ok(CommandOutcome::SetOcrTitle(true)) => true,
                             // A deleted or edited item's old bytes leave the database and the WAL
                             // now, not at some later checkpoint (§16.4, C-004).

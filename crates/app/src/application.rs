@@ -1,7 +1,8 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_lite::stream::StreamExt;
 use gtk4::gio;
@@ -10,6 +11,7 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
+use linuxxy_core::content::TEXT_PLAIN_STORED;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
 use linuxxy_desktop::gnome::popup::GnomePopup;
@@ -95,14 +97,6 @@ impl LinuxxyApp {
             .build();
 
         app.connect_activate(build_ui);
-
-        // App actions (§5.10 footer Quit)
-        let quit_action = gio::SimpleAction::new("quit", None);
-        let app_for_quit = app.clone();
-        quit_action.connect_activate(move |_, _| {
-            app_for_quit.quit();
-        });
-        app.add_action(&quit_action);
 
         // Keep the application alive without an open window (TASK-2.3.2; §5.12)
         let hold_guard = app.hold();
@@ -216,6 +210,8 @@ impl LinuxxyApp {
                     let outcome_rx = receivers.capture_rx;
                     let paused_cell = capture_paused.clone();
                     let reader_for_outcomes = settings_reader.clone();
+                    let worker_for_notifications = worker.clone();
+                    let app_for_notifications = app.clone();
                     let ctx_out = glib::MainContext::ref_thread_default();
                     ctx_out.spawn_local(async move {
                         while let Ok((outcome, effect)) = outcome_rx.recv().await {
@@ -224,12 +220,33 @@ impl LinuxxyApp {
                             }
                             let monotonic_us = glib::monotonic_time();
                             match outcome {
-                                CaptureOutcome::Stored { id, merged } => {
+                                CaptureOutcome::Stored {
+                                    id,
+                                    merged,
+                                    from_linuxxy,
+                                } => {
                                     if paused_cell.borrow().is_some() {
                                         *paused_cell.borrow_mut() = None;
                                         info!("capture resumed");
                                     }
                                     info!(id, merged, monotonic_us, "clipboard item stored");
+                                    if crate::notify::should_notify(
+                                        reader_for_outcomes.settings().boolean("notifications"),
+                                        merged,
+                                        from_linuxxy,
+                                    ) {
+                                        let reader = worker_for_notifications.reader().clone();
+                                        let app = app_for_notifications.clone();
+                                        glib::spawn_future_local(async move {
+                                            let loaded = gio::spawn_blocking(move || {
+                                                reader.load_item_blocking(id, false)
+                                            })
+                                            .await;
+                                            if let Ok(Ok(Some(item))) = loaded {
+                                                crate::notify::send_copied(&app, &item.title);
+                                            }
+                                        });
+                                    }
                                 }
                                 CaptureOutcome::Skipped(reason) => {
                                     info!(?reason, monotonic_us, "clipboard event skipped");
@@ -289,6 +306,24 @@ impl LinuxxyApp {
                         },
                     );
 
+                    let w_symbols = worker.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("show-special-symbols"),
+                        move |settings, _| {
+                            let show = settings.boolean("show-special-symbols");
+                            let worker = w_symbols.clone();
+                            glib::MainContext::ref_thread_default().spawn_local(async move {
+                                if let Ok(Err(error)) = gio::spawn_blocking(move || {
+                                    worker.regenerate_titles_blocking(show)
+                                })
+                                .await
+                                {
+                                    warn!(kind = error.kind(), "title regeneration failed");
+                                }
+                            });
+                        },
+                    );
+
                     *active_worker.borrow_mut() = Some(worker);
                 }
                 Err(err) => {
@@ -299,9 +334,18 @@ impl LinuxxyApp {
             warn!("cannot resolve data directory; store worker not started");
         }
 
+        let bridge_state = Rc::new(RefCell::new(BridgeState::Missing));
+        install_quit_path(
+            &app,
+            active_worker.clone(),
+            settings_reader.clone(),
+            popup_backend.clone(),
+            bridge_state.clone(),
+        );
+
         Self {
             app,
-            bridge_state: Rc::new(RefCell::new(BridgeState::Missing)),
+            bridge_state,
             capture_paused,
             active_worker,
             latest_snapshot,
@@ -560,6 +604,101 @@ impl LinuxxyApp {
     }
 }
 
+/// The Quit action and the two logout signals share one path: when `clear-on-quit` is on, wait
+/// at most two seconds for the worker's `Clear` (pins survive), then quit (TASK-3.2.1; §5.4,
+/// §5.13 D11). A second signal quits at once.
+fn install_quit_path(
+    app: &adw::Application,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+) {
+    let pending = Rc::new(Cell::new(false));
+    let request: Rc<dyn Fn()> = {
+        let app = app.clone();
+        let pending = pending.clone();
+        Rc::new(move || {
+            request_quit(
+                app.clone(),
+                worker.clone(),
+                settings.clone(),
+                backend.clone(),
+                bridge.clone(),
+                pending.clone(),
+            );
+        })
+    };
+    let action = gio::SimpleAction::new("quit", None);
+    let for_action = request.clone();
+    action.connect_activate(move |_, _| for_action());
+    app.add_action(&action);
+    for signal in [
+        rustix::process::Signal::TERM.as_raw(),
+        rustix::process::Signal::INT.as_raw(),
+    ] {
+        let request = request.clone();
+        glib::unix_signal_add_local(signal, move || {
+            request();
+            glib::ControlFlow::Continue
+        });
+    }
+}
+
+fn request_quit(
+    app: adw::Application,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+    pending: Rc<Cell<bool>>,
+) {
+    if pending.replace(true) {
+        app.quit();
+        return;
+    }
+    if !settings.settings().boolean("clear-on-quit") {
+        app.quit();
+        return;
+    }
+    let Some(worker) = worker.borrow().clone() else {
+        warn!("quit: store worker is not running; history not cleared");
+        app.quit();
+        return;
+    };
+    glib::MainContext::ref_thread_default().spawn_local(async move {
+        let cleared = match glib::future_with_timeout(Duration::from_secs(2), async move {
+            gio::spawn_blocking(move || worker.clear_blocking()).await
+        })
+        .await
+        {
+            Ok(Ok(Ok(_))) => true,
+            Ok(Ok(Err(error))) => {
+                warn!(kind = error.kind(), "quit: clear failed");
+                false
+            }
+            Ok(Err(_)) => {
+                warn!("quit: clear task failed");
+                false
+            }
+            Err(_) => {
+                warn!("quit: clear did not finish within 2 s");
+                false
+            }
+        };
+        if cleared && settings.settings().boolean("clear-system-clipboard") {
+            let backend = backend.borrow().clone();
+            let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
+            if let Some(backend) = backend {
+                if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
+                    warn!("quit: emptying the system clipboard was refused");
+                }
+            }
+        }
+        app.quit();
+    });
+}
+
 fn build_ui(_app: &adw::Application) {
     // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
 }
@@ -580,6 +719,173 @@ async fn forward_snapshots(
             rebuild(&snap);
         }
         *latest.borrow_mut() = Some(snap);
+    }
+}
+
+#[cfg(test)]
+mod quit_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use gtk4::gio::prelude::SettingsExt;
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::content::{Content, NewItem};
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::store::{History, HistorySettings};
+
+    fn settings(clear_on_quit: bool) -> gio::Settings {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        settings
+            .set_boolean("clear-on-quit", clear_on_quit)
+            .unwrap();
+        settings
+    }
+
+    fn seed(dir: &std::path::Path) -> (i64, i64) {
+        let mut history = History::open(
+            dir,
+            SystemClock,
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        let add = |history: &mut History, title: &str, pin: Option<&str>| {
+            history
+                .add(NewItem {
+                    application: None,
+                    first_copied_at: 1,
+                    last_copied_at: 1,
+                    number_of_copies: 1,
+                    pin: pin.map(str::to_string),
+                    title: title.to_string(),
+                    title_is_alias: false,
+                    contents: vec![Content {
+                        mime_type: "text/plain;charset=utf-8".to_string(),
+                        bytes: title.as_bytes().to_vec(),
+                    }],
+                })
+                .unwrap()
+                .id
+        };
+        let unpinned = add(&mut history, "unpinned", None);
+        let pinned = add(&mut history, "pinned", Some("a"));
+        (unpinned, pinned)
+    }
+
+    fn app() -> adw::Application {
+        adw::Application::builder()
+            .application_id("io.github.smlblr.Linuxxy.QuitTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build()
+    }
+
+    fn wait_until(ctx: &glib::MainContext, timeout: Duration, mut done: impl FnMut() -> bool) {
+        let deadline = std::time::Instant::now() + timeout;
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            if done() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("condition did not hold within {timeout:?}");
+    }
+
+    #[test]
+    fn clear_on_quit_clears_once_and_keeps_pins() {
+        let temp = tempfile::tempdir().unwrap();
+        let (unpinned, pinned) = seed(temp.path());
+        let (worker, rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        rx.snapshot_rx.recv_blocking().unwrap();
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            request_quit(
+                app(),
+                Rc::new(RefCell::new(Some(worker.clone()))),
+                Rc::new(CaptureSettingsReader::new(settings(true))),
+                Rc::new(RefCell::new(None)),
+                Rc::new(RefCell::new(BridgeState::Missing)),
+                Rc::new(Cell::new(false)),
+            );
+            wait_until(&ctx, Duration::from_secs(3), || {
+                let items = store.load_items(false).unwrap();
+                items.len() == 1 && items[0].id == pinned
+            });
+            assert_eq!(store.load_items(false).unwrap()[0].id, pinned);
+            assert_ne!(pinned, unpinned);
+            let mut published = None;
+            wait_until(&ctx, Duration::from_secs(1), || {
+                if let Ok(snapshot) = rx.snapshot_rx.try_recv() {
+                    published = Some(snapshot);
+                    true
+                } else {
+                    false
+                }
+            });
+            assert_eq!(published.unwrap().rows.len(), 1);
+            assert!(
+                rx.snapshot_rx.try_recv().is_err(),
+                "the quit path published more than one Clear"
+            );
+        })
+        .unwrap();
+        worker.stop_and_join();
+    }
+
+    #[test]
+    fn clear_on_quit_off_leaves_the_history_alone() {
+        let temp = tempfile::tempdir().unwrap();
+        seed(temp.path());
+        let (worker, _rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            request_quit(
+                app(),
+                Rc::new(RefCell::new(Some(worker.clone()))),
+                Rc::new(CaptureSettingsReader::new(settings(false))),
+                Rc::new(RefCell::new(None)),
+                Rc::new(RefCell::new(BridgeState::Missing)),
+                Rc::new(Cell::new(false)),
+            );
+            wait_for_duration(&ctx, Duration::from_millis(200));
+            assert_eq!(store.load_items(false).unwrap().len(), 2);
+        })
+        .unwrap();
+        worker.stop_and_join();
+    }
+
+    fn wait_for_duration(ctx: &glib::MainContext, duration: Duration) {
+        let deadline = std::time::Instant::now() + duration;
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 

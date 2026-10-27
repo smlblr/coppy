@@ -4,6 +4,7 @@ mod banner;
 mod capture_settings;
 #[cfg(test)]
 mod capture_tests;
+mod notify;
 mod ocr_worker;
 mod popup;
 mod settings;

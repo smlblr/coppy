@@ -3,6 +3,255 @@ use gtk4::gio::prelude::SettingsExt;
 
 pub const SCHEMA_ID: &str = "io.github.smlblr.Linuxxy";
 
+/// When a changed key takes effect (TASK-3.2.1). One effect per key: the earliest point at which
+/// the change is guaranteed to be visible, so a Preferences row only has to write the key.
+#[allow(dead_code)] // the test-only record until Phase-3.3's settings rows read it
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    /// The next `SelectionChanged` snapshot.
+    NextCapture,
+    /// The next `History::add` (or start-up trim).
+    NextAdd,
+    /// The next popup opening through `PopupSettings::from_settings`.
+    NextOpening,
+    /// While the app runs, without reopening anything.
+    Immediate,
+    /// Not this phase; the named task or milestone reads it.
+    Deferred(&'static str),
+}
+
+#[allow(dead_code)] // see Effect
+pub struct KeyEffect {
+    pub key: &'static str,
+    pub effect: Effect,
+    pub owner: &'static str,
+}
+
+/// §4.4's complete schema. The completeness test fails when the schema and this table drift.
+#[allow(dead_code)] // see Effect
+pub const KEY_EFFECTS: &[KeyEffect] = &[
+    KeyEffect {
+        key: "history-size",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "history-max-megabytes",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "sort-by",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "enabled-types",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "search-mode",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "paste-by-default",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "remove-formatting-by-default",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "popup-position",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "popup-screen",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "window-size",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "window-position",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "pin-to",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "image-max-height",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "open-preview-automatically",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "preview-delay",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "preview-width",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "highlight-match",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-special-symbols",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-in-panel",
+        effect: Effect::Deferred("TASK-3.2.4"),
+        owner: "TASK-3.2.4",
+    },
+    KeyEffect {
+        key: "menu-icon",
+        effect: Effect::Deferred("TASK-3.2.4"),
+        owner: "TASK-3.2.4",
+    },
+    KeyEffect {
+        key: "show-recent-copy-in-panel",
+        effect: Effect::Deferred("TASK-3.2.4"),
+        owner: "TASK-3.2.4",
+    },
+    KeyEffect {
+        key: "show-search",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "search-visibility",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-title",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-footer",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-application-icons",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "show-hex-color-swatch",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignore-events",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignore-only-next-event",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignored-apps",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignore-all-apps-except-listed",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignored-types",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "ignore-regexp",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "clear-on-quit",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "clear-system-clipboard",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "suppress-clear-alert",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "launch-at-login",
+        effect: Effect::Deferred("M4 — DR-19"),
+        owner: "M4",
+    },
+    KeyEffect {
+        key: "notifications",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "cli-paste",
+        effect: Effect::Immediate,
+        owner: "TASK-3.3.5 control",
+    },
+    KeyEffect {
+        key: "pin-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "delete-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "toggle-preview-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+    },
+    KeyEffect {
+        key: "paste-key-overrides",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+    },
+];
+
+#[allow(dead_code)] // see Effect
+pub fn effect_for(key: &str) -> Option<&'static KeyEffect> {
+    KEY_EFFECTS.iter().find(|row| row.key == key)
+}
+
 #[cfg(any(debug_assertions, test))]
 pub fn schema() -> gio::SettingsSchema {
     let dir = env!("LINUXXY_SCHEMA_DIR");
@@ -75,7 +324,7 @@ mod tests {
     use gtk4::glib::Variant;
     use gtk4::glib::prelude::ToVariant;
 
-    use super::schema;
+    use super::{Effect, KEY_EFFECTS, effect_for, schema};
 
     const EXPECTED_KEYS: &[&str] = &[
         "clear-on-quit",
@@ -177,6 +426,35 @@ mod tests {
         let backend = gio::memory_settings_backend_new();
         let settings = gio::Settings::new_full(&schema, Some(&backend), None);
         (schema, settings)
+    }
+
+    #[test]
+    fn the_key_effect_table_covers_the_schema_exactly() {
+        let (schema, _) = memory_settings();
+        let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
+        keys.sort();
+        let mut table: Vec<&str> = KEY_EFFECTS.iter().map(|row| row.key).collect();
+        table.sort_unstable();
+        assert_eq!(
+            table, keys,
+            "the key → effect table drifted from the schema"
+        );
+        assert_eq!(
+            table.len(),
+            table.iter().collect::<std::collections::HashSet<_>>().len(),
+            "a key appears twice in the effect table"
+        );
+        for row in KEY_EFFECTS {
+            assert_eq!(
+                effect_for(row.key).map(|found| found.effect),
+                Some(row.effect)
+            );
+            assert!(
+                !matches!(row.effect, Effect::Deferred(_)) || row.owner != "TASK-3.2.1",
+                "{} is deferred without an owner",
+                row.key
+            );
+        }
     }
 
     #[test]

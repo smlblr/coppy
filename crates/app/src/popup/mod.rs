@@ -696,6 +696,13 @@ impl PopupController {
         let settings = PopupSettings::from_settings(gsettings);
         let mut s = self.0.borrow_mut();
         s.current_settings = settings.clone();
+        // TASK-3.2.1: the shortcut keys and paste-by-default apply without reopening the popup.
+        s.key_config = KeyConfig::new(
+            &gsettings.string("pin-shortcut"),
+            &gsettings.string("delete-shortcut"),
+            &gsettings.string("toggle-preview-shortcut"),
+            gsettings.boolean("paste-by-default"),
+        );
 
         s.title_label.set_visible(settings.show_title);
         s.footer.container.set_visible(settings.show_footer);
