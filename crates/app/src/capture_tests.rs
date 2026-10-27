@@ -22,7 +22,40 @@ use crate::settings;
 
 static BUS_LOCK: Mutex<()> = Mutex::new(());
 
+/// TASK-3.1.3-R2: the guard of the workspace's bus tests. Claiming `org.gnome.Shell` or the
+/// app's name on the user's login bus would disturb their own Linuxxy.
+fn assert_private_bus() {
+    let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
+        .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
+    let parent = zbus::block_on(async {
+        let connection = zbus::Connection::session()
+            .await
+            .expect("connect to the session bus to check who runs it");
+        let dbus = zbus::fdo::DBusProxy::new(&connection)
+            .await
+            .expect("the session bus must answer org.freedesktop.DBus");
+        let daemon = dbus
+            .get_connection_unix_process_id("org.freedesktop.DBus".try_into().expect("static name"))
+            .await
+            .expect("the bus must name the process serving org.freedesktop.DBus");
+        let stat = std::fs::read_to_string(format!("/proc/{daemon}/stat")).unwrap();
+        let ppid: u32 = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().nth(1)?.parse().ok())
+            .expect("read the bus daemon's parent from /proc/<pid>/stat");
+        std::fs::read_to_string(format!("/proc/{ppid}/comm"))
+            .map(|comm| comm.trim_end().to_string())
+            .expect("read /proc/<ppid>/comm of the bus daemon's parent")
+    });
+    assert_eq!(
+        parent, "dbus-run-sessio",
+        "DBUS_SESSION_BUS_ADDRESS={address} is not the private bus `dbus-run-session` starts \
+         (its daemon's parent is {parent:?}) — run the tests under dbus-run-session"
+    );
+}
+
 fn bus_lock() -> MutexGuard<'static, ()> {
+    assert_private_bus();
     let guard = BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner());
     zbus::block_on(async {
         let connection = zbus::Connection::session().await.unwrap();

@@ -130,6 +130,7 @@ fn serve_test_app() -> zbus::Connection {
 fn run(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_linuxxy"))
         .args(args)
+        .env("GSETTINGS_BACKEND", "memory")
         .output()
         .unwrap()
 }
@@ -211,6 +212,7 @@ fn the_cli_answers_every_documented_form() {
         .args(["-qec"])
         .arg(format!("{} select 3", env!("CARGO_BIN_EXE_linuxxy")))
         .arg("/dev/null")
+        .env("GSETTINGS_BACKEND", "memory")
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(0));

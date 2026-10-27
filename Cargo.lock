@@ -911,6 +911,7 @@ dependencies = [
  "futures-lite",
  "gettext-rs",
  "linuxxy-core",
+ "rustix",
  "serde",
  "serde_json",
  "zbus",
