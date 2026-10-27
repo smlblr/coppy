@@ -14,6 +14,7 @@ mod shortcuts;
 #[cfg(test)]
 mod stylesheet_rules;
 mod timing;
+mod tray;
 mod welcome;
 
 use std::io::IsTerminal;

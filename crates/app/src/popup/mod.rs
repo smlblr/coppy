@@ -2060,6 +2060,7 @@ impl PopupController {
         }
     }
 
+    #[allow(dead_code)] // display tests open without a target; production uses the token path
     pub async fn open(&self, backend: Option<&GnomePopup>, gsettings: &gio::Settings) {
         let default_target = Target {
             token: FocusToken(0),
@@ -2083,12 +2084,28 @@ impl PopupController {
         alt_held: bool,
         gsettings: &gio::Settings,
     ) {
+        self.open_with_target_at(backend, target, alt_held, gsettings, None)
+            .await;
+    }
+
+    /// `request` overrides the configured placement for a panel-icon click (TASK-3.2.4).
+    pub async fn open_with_target_at(
+        &self,
+        backend: Option<BackendInvoker>,
+        target: Target,
+        alt_held: bool,
+        gsettings: &gio::Settings,
+        request: Option<PresentRequest>,
+    ) {
         self.apply_settings(gsettings);
         {
             let mut s = self.0.borrow_mut();
             s.backend = backend.clone();
             s.target = target;
             s.cycle_machine = ShortcutCycleMachine::new(alt_held);
+            if let Some(request) = request {
+                s.current_settings.present_request = request;
+            }
         }
         // Outside the borrow: clearing a non-empty field emits `search-changed` synchronously.
         self.search_entry().set_text("");

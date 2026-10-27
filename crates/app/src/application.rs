@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use futures_lite::stream::StreamExt;
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExtManual;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -15,7 +16,7 @@ use linuxxy_core::content::TEXT_PLAIN_STORED;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
 use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::PopupBackend;
+use linuxxy_desktop::popup::{FocusToken, PopupBackend, PopupPosition, PresentRequest, Target};
 use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
@@ -28,6 +29,7 @@ use crate::popup::banner_view::BannerActions;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
 use crate::shortcuts;
+use crate::tray::{MenuAction, Tray, TrayEvent};
 use crate::welcome::{Welcome, WelcomeActions};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +76,7 @@ pub struct LinuxxyApp {
     banner_settle: BridgeSettle,
     welcome: Rc<RefCell<Option<Welcome>>>,
     set_aside: Rc<RefCell<Option<PathBuf>>>,
+    tray: Rc<RefCell<Option<Tray>>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
@@ -130,6 +133,8 @@ impl LinuxxyApp {
         let banner_settle = BridgeSettle::new(BridgeView::Transient);
         let welcome = Rc::new(RefCell::new(None));
         let set_aside = Rc::new(RefCell::new(None));
+        let (tray_tx, tray_rx) = async_channel::unbounded::<TrayEvent>();
+        let tray = Rc::new(RefCell::new(Some(Tray::new(bus.clone(), tray_tx))));
 
         // Wire D-Bus App1.TogglePopup channel
         if let Some(toggle_rx) = toggle_rx {
@@ -150,13 +155,63 @@ impl LinuxxyApp {
                                 p.set_snapshot(snap.clone());
                             }
                             let backend_opt = backend_cell_for_toggle.borrow().clone();
-                            let gnome_ref: Option<&GnomePopup> = backend_opt.as_deref();
-                            p.open(gnome_ref, &gsettings_for_toggle).await;
+                            open_without_shortcut(
+                                &p,
+                                backend_opt.as_deref(),
+                                &gsettings_for_toggle,
+                                None,
+                            )
+                            .await;
                         }
                     }
                 }
             });
         }
+
+        let popup_for_tray = popup_controller.clone();
+        let backend_for_tray = popup_backend.clone();
+        let settings_for_tray = settings_reader.settings().clone();
+        let app_for_tray = app.clone();
+        let snapshot_for_tray = latest_snapshot.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            while let Ok(event) = tray_rx.recv().await {
+                match event {
+                    TrayEvent::Activate(x, y) => {
+                        let popup = popup_for_tray.borrow().clone();
+                        if let Some(popup) = popup {
+                            if popup.window().is_visible() {
+                                popup.hide();
+                            } else {
+                                if let Some(snapshot) = snapshot_for_tray.borrow().as_ref() {
+                                    popup.set_snapshot(snapshot.clone());
+                                }
+                                let backend = backend_for_tray.borrow().clone();
+                                open_without_shortcut(
+                                    &popup,
+                                    backend.as_deref(),
+                                    &settings_for_tray,
+                                    Some((x, y)),
+                                )
+                                .await;
+                            }
+                        }
+                    }
+                    TrayEvent::SecondaryActivate | TrayEvent::Menu(MenuAction::PauseCapture) => {
+                        let next = !settings_for_tray.boolean("ignore-events");
+                        let _ = settings_for_tray.set_boolean("ignore-events", next);
+                    }
+                    TrayEvent::Menu(MenuAction::IgnoreNext) => {
+                        let _ = settings_for_tray.set_boolean("ignore-only-next-event", true);
+                    }
+                    TrayEvent::Menu(MenuAction::Preferences) => {
+                        app_for_tray.activate_action("show-preferences", None);
+                    }
+                    TrayEvent::Menu(MenuAction::Quit) => {
+                        app_for_tray.activate_action("quit", None);
+                    }
+                }
+            }
+        });
 
         let app_for_startup = app.clone();
         let popup_ctrl_for_startup = popup_controller.clone();
@@ -204,6 +259,9 @@ impl LinuxxyApp {
                     let snap_rx = receivers.snapshot_rx;
                     let snap_cell = latest_snapshot.clone();
                     let popup_ctrl_for_snap = popup_controller.clone();
+                    let tray_for_snap = tray.clone();
+                    let bridge_for_snap = settled_bridge.clone();
+                    let settings_for_snap = settings_reader.settings().clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
                     let popup_ctrl_for_visible = popup_ctrl_for_snap.clone();
                     ctx_snap.spawn_local(forward_snapshots(
@@ -218,6 +276,15 @@ impl LinuxxyApp {
                         move |snap| {
                             if let Some(ref p) = *popup_ctrl_for_snap.borrow() {
                                 p.set_snapshot(snap.clone());
+                            }
+                        },
+                        move |snap| {
+                            if let Some(tray) = tray_for_snap.borrow().clone() {
+                                tray.update(
+                                    &settings_for_snap,
+                                    Some(snap),
+                                    tray_paused(&bridge_for_snap.borrow(), &settings_for_snap),
+                                );
                             }
                         },
                     ));
@@ -380,6 +447,8 @@ impl LinuxxyApp {
                     let bridge_for_ignore = settled_bridge.clone();
                     let paused_for_ignore = capture_paused.clone();
                     let set_aside_for_ignore = set_aside.clone();
+                    let tray_for_ignore = tray.clone();
+                    let snapshot_for_ignore = latest_snapshot.clone();
                     let actions_for_ignore =
                         make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
                     settings_reader.settings().connect_changed(
@@ -393,8 +462,43 @@ impl LinuxxyApp {
                                 settings,
                                 &actions_for_ignore,
                             );
+                            refresh_tray_ui(
+                                &tray_for_ignore,
+                                &bridge_for_ignore,
+                                &snapshot_for_ignore,
+                                settings,
+                            );
                         },
                     );
+
+                    let tray_for_panel = tray.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("show-in-panel"),
+                        move |settings, _| {
+                            let Some(tray) = tray_for_panel.borrow().clone() else {
+                                return;
+                            };
+                            let show = settings.boolean("show-in-panel");
+                            glib::MainContext::ref_thread_default().spawn_local(async move {
+                                if show {
+                                    tray.serve().await;
+                                } else {
+                                    tray.stop().await;
+                                }
+                            });
+                        },
+                    );
+                    for key in ["menu-icon", "show-recent-copy-in-panel", "enabled-types"] {
+                        let tray = tray.clone();
+                        let bridge = settled_bridge.clone();
+                        let snapshot = latest_snapshot.clone();
+                        settings_reader.settings().connect_changed(
+                            Some(key),
+                            move |settings, _| {
+                                refresh_tray_ui(&tray, &bridge, &snapshot, settings);
+                            },
+                        );
+                    }
 
                     *active_worker.borrow_mut() = Some(worker);
                 }
@@ -436,6 +540,7 @@ impl LinuxxyApp {
             banner_settle,
             welcome,
             set_aside,
+            tray,
             capture_paused,
             active_worker,
             latest_snapshot,
@@ -448,7 +553,41 @@ impl LinuxxyApp {
             data_dir,
         };
         linuxxy_app.refresh_banner();
+        linuxxy_app.refresh_tray();
+        linuxxy_app.start_tray_if_enabled();
         linuxxy_app
+    }
+
+    #[allow(dead_code)] // Preferences → Appearance reads it in TASK-3.3.3
+    pub fn tray_host_available(&self) -> bool {
+        self.tray
+            .borrow()
+            .as_ref()
+            .is_some_and(|tray| tray.host_available())
+    }
+
+    fn refresh_tray(&self) {
+        let Some(tray) = self.tray.borrow().clone() else {
+            return;
+        };
+        let snapshot = self.latest_snapshot.borrow().clone();
+        let paused = tray_paused(
+            &self.settled_bridge.borrow(),
+            self.settings_reader.settings(),
+        );
+        tray.update(self.settings_reader.settings(), snapshot.as_deref(), paused);
+    }
+
+    fn start_tray_if_enabled(&self) {
+        if cfg!(test) || !self.settings_reader.settings().boolean("show-in-panel") {
+            return;
+        }
+        let Some(tray) = self.tray.borrow().clone() else {
+            return;
+        };
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            tray.serve().await;
+        });
     }
 
     fn refresh_banner(&self) {
@@ -540,6 +679,9 @@ impl LinuxxyApp {
         let state = self.bridge_state.clone();
         let view_state = self.bridge_view.clone();
         let banner_settle = self.banner_settle.clone();
+        let tray_for_tracking = self.tray.clone();
+        let settled_for_tracking = self.settled_bridge.clone();
+        let snapshot_for_tracking = self.latest_snapshot.clone();
         let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
@@ -574,6 +716,12 @@ impl LinuxxyApp {
                     welcome.set_bridge_view(view.clone());
                 }
                 banner_settle.update(view);
+                refresh_tray_ui(
+                    &tray_for_tracking,
+                    &settled_for_tracking,
+                    &snapshot_for_tracking,
+                    &gsettings_for_popup,
+                );
                 info!("bridge state: {probe}");
 
                 if !is_gnome {
@@ -746,6 +894,81 @@ impl LinuxxyApp {
     }
 }
 
+/// A panel click, `App1.TogglePopup` or a second launch has no shortcut token: mint one before
+/// the popup takes focus (ADR-015, TASK-3.2.4).
+async fn open_without_shortcut(
+    popup: &PopupController,
+    backend: Option<&GnomePopup>,
+    settings: &gio::Settings,
+    anchor: Option<(i32, i32)>,
+) {
+    let mut target = Target {
+        token: FocusToken(0),
+        app_id: String::new(),
+        wm_class: String::new(),
+        is_terminal: false,
+    };
+    if let Some(backend) = backend {
+        if let Some((token, app_id, wm_class)) = backend.focus_target().await {
+            if token != FocusToken(0) {
+                target = Target {
+                    token,
+                    app_id,
+                    wm_class,
+                    is_terminal: backend.target_is_terminal(token).await,
+                };
+            }
+        }
+    }
+    let request = anchor.map(|(x, y)| {
+        let mut request: PresentRequest =
+            crate::popup::settings::PopupSettings::from_settings(settings).present_request;
+        if (x, y) == (0, 0) {
+            request.position = PopupPosition::Cursor;
+        } else {
+            request.position = PopupPosition::PanelIcon;
+            request.anchor = (x, y);
+        }
+        request
+    });
+    popup
+        .open_with_target_at(
+            backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),
+            target,
+            false,
+            settings,
+            request,
+        )
+        .await;
+}
+
+fn refresh_tray_ui(
+    tray: &Rc<RefCell<Option<Tray>>>,
+    bridge: &Rc<RefCell<BridgeView>>,
+    snapshot: &Rc<RefCell<Option<Arc<Snapshot>>>>,
+    settings: &gio::Settings,
+) {
+    if let Some(tray) = tray.borrow().clone() {
+        let snapshot = snapshot.borrow().clone();
+        tray.update(
+            settings,
+            snapshot.as_deref(),
+            tray_paused(&bridge.borrow(), settings),
+        );
+    }
+}
+
+fn tray_paused(bridge: &BridgeView, settings: &gio::Settings) -> bool {
+    let empty_types = settings.strv("enabled-types").is_empty();
+    empty_types
+        || banner::capture_off(&BannerInputs {
+            bridge: bridge.clone(),
+            capture_pause: None,
+            set_aside: None,
+            ignore_events: settings.boolean("ignore-events"),
+        })
+}
+
 fn apply_banner(
     popup: &Rc<RefCell<Option<PopupController>>>,
     bridge: &Rc<RefCell<BridgeView>>,
@@ -915,6 +1138,7 @@ async fn forward_snapshots(
     latest: Rc<RefCell<Option<Arc<Snapshot>>>>,
     visible: impl Fn() -> bool,
     rebuild: impl Fn(&Arc<Snapshot>),
+    observe: impl Fn(&Arc<Snapshot>),
 ) {
     while let Ok(mut snap) = rx.recv().await {
         while let Ok(newer) = rx.try_recv() {
@@ -923,7 +1147,8 @@ async fn forward_snapshots(
         if visible() {
             rebuild(&snap);
         }
-        *latest.borrow_mut() = Some(snap);
+        *latest.borrow_mut() = Some(snap.clone());
+        observe(&snap);
     }
 }
 
@@ -1119,6 +1344,7 @@ mod forward_tests {
             latest.clone(),
             || visible,
             |_| rebuilds.set(rebuilds.get() + 1),
+            |_| {},
         ));
         let newest = latest.borrow().as_ref().map(|s| s.generation);
         (rebuilds.get(), newest)

@@ -1435,6 +1435,112 @@ fn live_settings_apply_at_the_next_capture_add_and_symbol_change() {
     .unwrap();
 }
 
+// ---------- Panel icon: TASK-3.2.4 ----------
+
+#[derive(Default)]
+struct FakeStatusNotifierWatcher {
+    items: Arc<Mutex<Vec<String>>>,
+}
+
+#[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
+impl FakeStatusNotifierWatcher {
+    fn register_status_notifier_item(&self, service: String) {
+        self.items.lock().unwrap().push(service);
+    }
+
+    #[zbus(property)]
+    fn is_status_notifier_host_registered(&self) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn protocol_version(&self) -> i32 {
+        0
+    }
+}
+
+#[test]
+fn the_panel_item_registers_serves_its_properties_and_menu() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let connection = zbus::Connection::session().await.unwrap();
+            let watcher = FakeStatusNotifierWatcher::default();
+            connection
+                .object_server()
+                .at("/StatusNotifierWatcher", watcher)
+                .await
+                .unwrap();
+            connection
+                .request_name(
+                    zbus::names::WellKnownName::try_from("org.kde.StatusNotifierWatcher").unwrap(),
+                )
+                .await
+                .unwrap();
+            let (tx, _rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::new(connection.clone(), tx);
+            tray.serve().await;
+
+            let icon = connection
+                .call_method(
+                    Some(crate::tray::ITEM_NAME),
+                    crate::tray::ITEM_PATH,
+                    Some("org.freedesktop.DBus.Properties"),
+                    "Get",
+                    &("org.kde.StatusNotifierItem", "IconName"),
+                )
+                .await;
+            assert!(icon.is_ok(), "SNI property failed: {icon:?}");
+            let layout = connection
+                .call_method(
+                    Some(crate::tray::ITEM_NAME),
+                    crate::tray::MENU_PATH,
+                    Some("com.canonical.dbusmenu"),
+                    "GetLayout",
+                    &(0i32, -1i32, Vec::<String>::new()),
+                )
+                .await;
+            assert!(layout.is_ok(), "menu layout failed: {layout:?}");
+            tray.stop().await;
+        });
+    })
+    .unwrap();
+}
+
+#[test]
+fn no_tray_watcher_means_no_panel_item() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let connection = zbus::Connection::session().await.unwrap();
+            let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
+            for _ in 0..200 {
+                if !dbus
+                    .name_has_owner("org.kde.StatusNotifierWatcher".try_into().unwrap())
+                    .await
+                    .unwrap()
+                {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            let (tx, _rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::new(connection.clone(), tx);
+            tray.serve().await;
+            assert!(
+                !dbus
+                    .name_has_owner(crate::tray::ITEM_NAME.try_into().unwrap())
+                    .await
+                    .unwrap(),
+                "an item was served without a tray host"
+            );
+        });
+    })
+    .unwrap();
+}
+
 // ---------- App1 handler: TASK-3.1.2-R1 ----------
 
 /// One app with the fake bridge up, `App1` drained and the store open (the TASK-3.1.2 tests'

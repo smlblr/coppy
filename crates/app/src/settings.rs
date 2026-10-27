@@ -122,17 +122,17 @@ pub const KEY_EFFECTS: &[KeyEffect] = &[
     },
     KeyEffect {
         key: "show-in-panel",
-        effect: Effect::Deferred("TASK-3.2.4"),
+        effect: Effect::Immediate,
         owner: "TASK-3.2.4",
     },
     KeyEffect {
         key: "menu-icon",
-        effect: Effect::Deferred("TASK-3.2.4"),
+        effect: Effect::Immediate,
         owner: "TASK-3.2.4",
     },
     KeyEffect {
         key: "show-recent-copy-in-panel",
-        effect: Effect::Deferred("TASK-3.2.4"),
+        effect: Effect::Immediate,
         owner: "TASK-3.2.4",
     },
     KeyEffect {
