@@ -2,6 +2,7 @@
 //! is the production `prlimit`/`nice`/`ionice` wrapper, only the binary it ends in is a script.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -112,13 +113,17 @@ impl Fixture {
 /// The engine the app uses, with the `PATH` it searches held by the test.
 fn engine(path: Arc<Mutex<OsString>>) -> Engine {
     Engine {
-        lookup: Box::new(move || find_on_path(&path.lock().unwrap(), "tesseract")),
+        lookup: Box::new(move || Tools::resolve(&path.lock().unwrap())),
         command: resolved_command,
     }
 }
 
+/// The fake's directory supplies `tesseract`; the wrappers come from `/usr/bin` unchanged.
 fn path_of(dir: &Path) -> Arc<Mutex<OsString>> {
-    Arc::new(Mutex::new(dir.as_os_str().to_owned()))
+    Arc::new(Mutex::new(OsString::from(format!(
+        "{}:/usr/bin",
+        dir.display()
+    ))))
 }
 
 fn worker(fixture: &Fixture) -> StoreWorkerHandle {
@@ -129,7 +134,15 @@ fn worker(fixture: &Fixture) -> StoreWorkerHandle {
 
 fn drain_once(fixture: &Fixture, engine: &Engine) {
     let worker = worker(fixture);
-    drain(&worker, engine, &mut None, "en_US.UTF-8");
+    let mut refused = HashSet::new();
+    drain(
+        &worker,
+        &worker,
+        engine,
+        &mut None,
+        "en_US.UTF-8",
+        &mut refused,
+    );
 }
 
 #[test]
@@ -199,7 +212,15 @@ fn tesseract_installed_later_is_found_without_a_restart() {
     let engine = engine(path.clone());
     let worker = worker(&fixture);
     let mut installed = None;
-    drain(&worker, &engine, &mut installed, "en_US.UTF-8");
+    let mut refused = HashSet::new();
+    drain(
+        &worker,
+        &worker,
+        &engine,
+        &mut installed,
+        "en_US.UTF-8",
+        &mut refused,
+    );
     assert_eq!(
         fixture.state(ids[0]).0,
         0,
@@ -207,10 +228,102 @@ fn tesseract_installed_later_is_found_without_a_restart() {
     );
     assert_eq!(fixture.state(ids[1]).0, 0);
 
-    *path.lock().unwrap() = fixture.bin_dir.as_os_str().to_owned();
-    drain(&worker, &engine, &mut installed, "en_US.UTF-8");
+    *path.lock().unwrap() = OsString::from(format!("{}:/usr/bin", fixture.bin_dir.display()));
+    drain(
+        &worker,
+        &worker,
+        &engine,
+        &mut installed,
+        "en_US.UTF-8",
+        &mut refused,
+    );
     assert_eq!(fixture.state(ids[0]).0, 1);
     assert_eq!(fixture.state(ids[1]).0, 1);
+}
+
+/// TASK-3.1.4-R2: a store that refuses the title write must not make the next wake run
+/// Tesseract on the same row again.
+#[test]
+fn a_refusing_store_skips_the_row_on_later_wakes() {
+    struct RefusingStore;
+    impl OcrTitleStore for RefusingStore {
+        fn set_ocr_title(&self, _id: i64, _text: Option<String>) -> Result<bool, StoreError> {
+            Err(StoreError::NoDataDir)
+        }
+    }
+
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    let runs_path = fixture._temp.path().join("runs");
+    fixture.fake(&format!(
+        "cat > /dev/null; echo run >> '{}'",
+        runs_path.display()
+    ));
+    let worker = worker(&fixture);
+    let mut installed = None;
+    let mut refused = HashSet::new();
+    for _ in 0..2 {
+        drain(
+            &worker,
+            &RefusingStore,
+            &engine(path_of(&fixture.bin_dir)),
+            &mut installed,
+            "en_US.UTF-8",
+            &mut refused,
+        );
+    }
+    let runs = std::fs::read_to_string(&runs_path)
+        .unwrap()
+        .lines()
+        .filter(|line| *line == "run")
+        .count();
+    assert_eq!(runs, 1, "the refused row ran Tesseract again");
+    assert!(refused.contains(&ids[0]), "the refused id was not skipped");
+    assert_eq!(fixture.state(ids[0]).0, 0, "the row did not stay waiting");
+}
+
+/// TASK-3.1.4-R2: every wrapper is resolved from absolute `PATH` entries only, so fakes in the
+/// working directory (the empty entry) can never receive a clipboard image.
+#[test]
+fn the_command_uses_every_resolved_tool_path() {
+    let tools = Tools {
+        tesseract: PathBuf::from("/fake/tesseract"),
+        prlimit: PathBuf::from("/fake/prlimit"),
+        nice: PathBuf::from("/fake/nice"),
+        ionice: PathBuf::from("/fake/ionice"),
+    };
+    let words = resolved_command(&tools, "eng");
+    assert_eq!(words[0], "/fake/prlimit");
+    assert_eq!(words[3], "/fake/nice");
+    assert_eq!(words[6], "/fake/ionice");
+    assert_eq!(words[8], "/fake/tesseract");
+}
+
+#[test]
+fn wrapper_tools_resolve_only_absolute_path_entries() {
+    let fixture = Fixture::new();
+    let marker = fixture.marker.clone();
+    for name in ["prlimit", "nice", "ionice", "tesseract"] {
+        let path = fixture.bin_dir.join(name);
+        std::fs::write(
+            &path,
+            format!("#!/bin/sh\necho {name} >> '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let tools = Tools::resolve(OsStr::new(":/usr/bin")).unwrap();
+    for path in [&tools.prlimit, &tools.nice, &tools.ionice, &tools.tesseract] {
+        assert!(
+            path.is_absolute(),
+            "{path:?} came from a relative PATH entry"
+        );
+        assert!(
+            !path.starts_with(&fixture.bin_dir),
+            "{path:?} came from the working-directory entry"
+        );
+    }
+    assert!(!marker.exists(), "a fake wrapper ran");
 }
 
 #[test]

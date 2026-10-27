@@ -245,7 +245,21 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
         .unwrap();
     let installed = vec!["eng".to_string()];
     let langs = linuxxy_core::ocr::languages(&installed, "en_US.UTF-8");
-    let words = linuxxy_core::ocr::command(&langs);
+    let find = |name: &str| {
+        std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|dir| dir.join(name))
+            .find(|path| path.is_file())
+            .unwrap_or_else(|| panic!("{name} is not on PATH"))
+    };
+    let words = linuxxy_core::ocr::command(
+        &linuxxy_core::ocr::ToolPaths {
+            prlimit: &find("prlimit"),
+            nice: &find("nice"),
+            ionice: &find("ionice"),
+            tesseract: &find("tesseract"),
+        },
+        &langs,
+    );
     let output = std::process::Command::new(&words[0])
         .args(&words[1..])
         .stdin(std::process::Stdio::piped())

@@ -103,28 +103,35 @@ pub fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     crate::title::png_dimensions(bytes)
 }
 
+/// The wrapper tools, already resolved to absolute paths by the caller (TASK-3.1.4-R2): an
+/// inherited `PATH` with an empty entry must never run `$HOME/prlimit` on clipboard bytes.
+pub struct ToolPaths<'a> {
+    pub prlimit: &'a std::path::Path,
+    pub nice: &'a std::path::Path,
+    pub ionice: &'a std::path::Path,
+    pub tesseract: &'a std::path::Path,
+}
+
 /// The exact command line: `prlimit`/`nice`/`ionice` exec Tesseract, so the child's PID is
 /// Tesseract's and a kill reaches it. The image goes in on stdin, never as a path (§16.4 item 5).
-pub fn command(langs: &str) -> Vec<String> {
+pub fn command(tools: &ToolPaths<'_>, langs: &str) -> Vec<String> {
     let cap = format!("--as={MEMORY_CAP_BYTES}");
     [
-        "prlimit",
-        cap.as_str(),
-        "--",
-        "nice",
-        "-n",
-        "19",
-        "ionice",
-        "-c3",
-        "tesseract",
-        "-",
-        "-",
-        "-l",
-        langs,
+        tools.prlimit.to_string_lossy().into_owned(),
+        cap,
+        "--".to_string(),
+        tools.nice.to_string_lossy().into_owned(),
+        "-n".to_string(),
+        "19".to_string(),
+        tools.ionice.to_string_lossy().into_owned(),
+        "-c3".to_string(),
+        tools.tesseract.to_string_lossy().into_owned(),
+        "-".to_string(),
+        "-".to_string(),
+        "-l".to_string(),
+        langs.to_string(),
     ]
-    .iter()
-    .map(|word| (*word).to_string())
-    .collect()
+    .to_vec()
 }
 
 /// Tesseract's stdout as the title source (§5.3-A): UTF-8 lossy, lines trimmed and non-empty
@@ -182,18 +189,24 @@ mod tests {
 
     #[test]
     fn command_is_the_exact_wrapper_vector() {
+        let tools = ToolPaths {
+            prlimit: std::path::Path::new("/usr/bin/prlimit"),
+            nice: std::path::Path::new("/usr/bin/nice"),
+            ionice: std::path::Path::new("/usr/bin/ionice"),
+            tesseract: std::path::Path::new("/usr/bin/tesseract"),
+        };
         assert_eq!(
-            command("eng+tur"),
+            command(&tools, "eng+tur"),
             vec![
-                "prlimit",
+                "/usr/bin/prlimit",
                 "--as=1073741824",
                 "--",
-                "nice",
+                "/usr/bin/nice",
                 "-n",
                 "19",
-                "ionice",
+                "/usr/bin/ionice",
                 "-c3",
-                "tesseract",
+                "/usr/bin/tesseract",
                 "-",
                 "-",
                 "-l",
