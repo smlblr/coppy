@@ -1,6 +1,6 @@
 //! A GNOME logout stops the compositor, and GDK ends the process before any `SIGTERM` arrives,
-//! so `clear-on-quit` runs from the session manager's `EndSession` (TASK-3.2.1-R2). GTK 4.22
-//! no longer registers a session client itself.
+//! so `clear-on-quit` runs from the session manager's `QueryEndSession` (TASK-3.2.1-R2,
+//! ADR-019). GTK 4.22 no longer registers a session client itself.
 
 use futures_lite::StreamExt;
 use tracing::{info, warn};

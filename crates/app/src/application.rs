@@ -1209,8 +1209,8 @@ fn install_quit_path(
     }
 }
 
-/// `EndSession` clears before it answers: the session manager waits for the answer, the
-/// compositor does not (TASK-3.2.1-R2).
+/// `QueryEndSession` clears before it answers: the session manager waits for that answer, the
+/// compositor does not (TASK-3.2.1-R2, ADR-019).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn serve_session_end(
     app: adw::Application,
@@ -1233,8 +1233,10 @@ pub(crate) async fn serve_session_end(
         let state = state.clone();
         async move {
             match signal {
-                SessionSignal::QueryEnd => crate::session_end::respond(&bus, &client).await,
-                SessionSignal::End => {
+                // The clear runs here, where GNOME waits for every client's answer: after
+                // `EndSession` it sends `Stop` and ends the compositor without waiting, which
+                // cut the clear short once in two live logouts (MC-42, ADR-019).
+                SessionSignal::QueryEnd => {
                     if !state.pending.replace(true) {
                         if let (true, Some(worker)) =
                             (settings.settings().boolean("clear-on-quit"), worker)
@@ -1244,21 +1246,33 @@ pub(crate) async fn serve_session_end(
                             state.clearing.set(false);
                         }
                     } else {
-                        // A quit already clearing finishes first; the answer waits for it.
-                        let deadline = std::time::Instant::now() + QUIT_CLEAR_TIMEOUT;
-                        while state.clearing.get() && std::time::Instant::now() < deadline {
-                            glib::timeout_future(Duration::from_millis(20)).await;
-                        }
+                        wait_for_clear(&state).await;
                     }
+                    crate::session_end::respond(&bus, &client).await;
+                }
+                SessionSignal::End => {
+                    wait_for_clear(&state).await;
                     crate::session_end::respond(&bus, &client).await;
                     quit(&app);
                 }
-                SessionSignal::Stop => quit(&app),
-                SessionSignal::Cancel => {}
+                SessionSignal::Stop => {
+                    wait_for_clear(&state).await;
+                    quit(&app);
+                }
+                // A cancelled logout leaves the app running; a later Quit is a first request.
+                SessionSignal::Cancel => state.pending.set(false),
             }
         }
     })
     .await;
+}
+
+/// Waits, at most `QUIT_CLEAR_TIMEOUT`, for a clear in flight to finish.
+async fn wait_for_clear(state: &QuitState) {
+    let deadline = std::time::Instant::now() + QUIT_CLEAR_TIMEOUT;
+    while state.clearing.get() && std::time::Instant::now() < deadline {
+        glib::timeout_future(Duration::from_millis(20)).await;
+    }
 }
 
 pub(crate) fn request_quit(
@@ -1792,6 +1806,9 @@ mod quit_tests {
             emitter: &zbus::object_server::SignalEmitter<'_>,
             flags: u32,
         ) -> zbus::Result<()>;
+
+        #[zbus(signal)]
+        async fn stop(emitter: &zbus::object_server::SignalEmitter<'_>) -> zbus::Result<()>;
     }
 
     /// TASK-3.2.1-R2 criterion 3: a logout clears from the session manager's `EndSession`,
@@ -1874,18 +1891,31 @@ mod quit_tests {
                 wait_until(&ctx, Duration::from_secs(5), || {
                     responses.lock().unwrap().len() == 1
                 });
+                // GNOME 50 sends `Stop` right behind `EndSession` (MC-42, 2026-10-29): the first
+                // quit must come only after the clear has finished.
+                let store = Store::open_in_shared(temp.path()).unwrap();
                 zbus::block_on(FakeClient::end_session(&emitter, 0)).unwrap();
+                zbus::block_on(FakeClient::stop(&emitter)).unwrap();
+                let mut held_at_quit = None;
                 wait_until(&ctx, Duration::from_secs(5), || {
-                    responses.lock().unwrap().len() == 2
-                        && QUIT_REQUESTS.with(std::cell::Cell::get) > before
+                    if held_at_quit.is_none() && QUIT_REQUESTS.with(std::cell::Cell::get) > before {
+                        held_at_quit = Some(store.load_items(false).unwrap().len());
+                    }
+                    held_at_quit.is_some() && responses.lock().unwrap().len() == 2
                 });
+                let expected = if clear_on_quit { 1 } else { 2 };
+                assert_eq!(
+                    held_at_quit,
+                    Some(expected),
+                    "clear-on-quit={clear_on_quit}: items left when the app first quit"
+                );
             })
             .unwrap();
             let held = responses.lock().unwrap().clone();
             let expected_after_end = if clear_on_quit { 1 } else { 2 };
             assert_eq!(
                 held,
-                vec![2, expected_after_end],
+                vec![expected_after_end, expected_after_end],
                 "clear-on-quit={clear_on_quit}: items held at each answer"
             );
             worker.stop_and_join();
