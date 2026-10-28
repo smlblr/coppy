@@ -584,6 +584,126 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     drain_main_context(5);
 }
 
+/// TASK-3.2.3-R1: the banner is driven by the app's own paths, not by `apply_banner` directly.
+/// A running `LinuxxyApp` on a memory-backed settings store, its popup open.
+fn running_app_with_popup(
+    settings: &gtk4::gio::Settings,
+    data_dir: std::path::PathBuf,
+) -> crate::application::LinuxxyApp {
+    settings
+        .set_boolean("welcome-shown", true)
+        .expect("welcome-shown");
+    let reader = Rc::new(crate::capture_settings::CaptureSettingsReader::new(
+        settings.clone(),
+    ));
+    let bus = glib::MainContext::default()
+        .block_on(zbus::Connection::session())
+        .expect("session bus");
+    let app = crate::application::LinuxxyApp::new_with_config(bus, Some(data_dir), reader, None);
+    app.start_bridge_tracking();
+    // No `register`/`activate`: the app name is already exported by the start-up test's instance
+    // and the banner paths do not need an activation.
+    drain_main_context(10);
+    let controller = app
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    controller.window().present();
+    drain_main_context(5);
+    app
+}
+
+/// TASK-3.2.3-R1 test 1: the `ignore-events` `connect_changed` handler reaches the banner.
+fn popup_ui_banner_from_the_settings_path(app: &adw::Application) {
+    println!("popup_ui_banner_from_the_settings_path: ignore-events to the banner");
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let settings = welcome_test_settings();
+    let under_test = running_app_with_popup(&settings, data.path().join("linuxxy"));
+    let controller = under_test
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    let banner = controller.banner();
+    assert!(
+        !banner.is_revealed(),
+        "a banner showed before anything was off"
+    );
+
+    settings.set_boolean("ignore-events", true).expect("pause");
+    wait_until("the paused banner", || banner.is_revealed());
+    assert_eq!(banner.title().as_str(), "Capture is paused");
+
+    settings
+        .set_boolean("ignore-events", false)
+        .expect("resume");
+    wait_until("the banner to leave", || !banner.is_revealed());
+    controller.window().close();
+    drain_main_context(5);
+}
+
+/// TASK-3.2.3-R1 tests 2 and 3: a corrupt store reaches the banner through the worker's
+/// set-aside channel, and *Delete* goes back through the store worker.
+fn popup_ui_banner_from_the_recovery_path(app: &adw::Application) {
+    println!("popup_ui_banner_from_the_recovery_path: the set-aside banner and Delete");
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let data_dir = data.path().join("linuxxy");
+    std::fs::create_dir_all(&data_dir).expect("data dir");
+    std::fs::write(
+        data_dir.join("history.sqlite3"),
+        b"this is not a SQLite database at all",
+    )
+    .expect("corrupt store");
+
+    let settings = welcome_test_settings();
+    let under_test = running_app_with_popup(&settings, data_dir.clone());
+    let controller = under_test
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    let banner = controller.banner();
+    wait_until("the set-aside banner", || banner.is_revealed());
+    let title = banner.title().to_string();
+    assert!(
+        title.contains("History was damaged") && title.contains("history.sqlite3.corrupt-"),
+        "the banner does not name the set-aside history: {title}"
+    );
+
+    let set_aside = std::fs::read_dir(&data_dir)
+        .expect("the data dir")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("history.sqlite3.corrupt-"))
+        })
+        .expect("the set-aside database on disk");
+    assert!(title.contains(&set_aside.display().to_string()));
+
+    println!("popup_ui_banner_delete_clears_the_set_aside: Delete goes through the worker");
+    banner.emit_by_name::<()>("button-clicked", &[]);
+    wait_until("the banner to leave after Delete", || !banner.is_revealed());
+    assert!(
+        !set_aside.exists(),
+        "Delete left {} on disk",
+        set_aside.display()
+    );
+    assert!(
+        !std::fs::read_dir(&data_dir)
+            .expect("the data dir")
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt-")),
+        "a set-aside entry survived Delete"
+    );
+    controller.window().close();
+    drain_main_context(5);
+}
+
 #[allow(deprecated)] // Gtk4.12 deprecates allocation; the list shift is a layout assertion
 fn popup_ui_scr01_banners(app: &adw::Application) {
     use crate::application::PauseKind;
@@ -2380,6 +2500,8 @@ fn popup_ui_full_suite() {
         popup_ui_welcome_on_a_real_start(application);
         popup_ui_welcome_names_every_holder(application);
         popup_ui_scr01_banners(application);
+        popup_ui_banner_from_the_settings_path(application);
+        popup_ui_banner_from_the_recovery_path(application);
         popup_ui_criterion_4a_pins_and_history_selection(application);
         popup_ui_criterion_4b_search_order_and_highlight(application);
         popup_ui_criterion_4c_grapheme_600_found_no_highlight(application);
