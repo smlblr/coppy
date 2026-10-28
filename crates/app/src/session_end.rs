@@ -28,26 +28,72 @@ fn parse(member: &str) -> Option<SessionSignal> {
     }
 }
 
-/// Registers as a session client; `None` when no session manager runs (KDE, a headless test).
-pub(crate) async fn register(conn: &zbus::Connection, app_id: &str) -> Option<OwnedObjectPath> {
+/// Registers as a session client and calls `on_signal` for each signal the session manager sends
+/// it. Only the name's owner counts: any bus peer can emit a `ClientPrivate` signal on a guessable
+/// path (security review MEDIUM-1). The match is in place before `RegisterClient`, so a
+/// `QueryEndSession` that follows at once is not lost. Returns when no session manager runs.
+pub(crate) async fn register_and_watch<F, Fut>(conn: zbus::Connection, app_id: &str, on_signal: F)
+where
+    F: Fn(OwnedObjectPath, SessionSignal) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    let owner = conn
+        .call_method(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            Some("org.freedesktop.DBus"),
+            "GetNameOwner",
+            &(SM_NAME),
+        )
+        .await
+        .ok()
+        .and_then(|reply| reply.body().deserialize::<String>().ok());
+    let Some(owner) = owner else {
+        info!("no session manager to register with");
+        return;
+    };
+    let Ok(rule) = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .sender(owner.as_str())
+        .and_then(|rule| rule.interface(CLIENT_INTERFACE))
+    else {
+        return;
+    };
+    let Ok(mut stream) = zbus::MessageStream::for_match_rule(rule.build(), &conn, None).await
+    else {
+        warn!("watching the session manager failed");
+        return;
+    };
     let startup_id = std::env::var("DESKTOP_AUTOSTART_ID").unwrap_or_default();
     let reply = conn
         .call_method(
-            Some(SM_NAME),
+            Some(owner.as_str()),
             SM_PATH,
             Some(SM_NAME),
             "RegisterClient",
             &(app_id, startup_id.as_str()),
         )
         .await;
-    match reply.and_then(|reply| reply.body().deserialize::<OwnedObjectPath>()) {
-        Ok(path) => {
-            info!(path = %path.as_str(), "registered with the session manager");
-            Some(path)
-        }
+    let client = match reply.and_then(|reply| reply.body().deserialize::<OwnedObjectPath>()) {
+        Ok(path) => path,
         Err(error) => {
-            info!(?error, "no session manager to register with");
-            None
+            info!(?error, "the session manager refused the registration");
+            return;
+        }
+    };
+    info!(path = %client.as_str(), "registered with the session manager");
+    while let Some(message) = stream.next().await {
+        let Ok(message) = message else {
+            continue;
+        };
+        let header = message.header();
+        if header.sender().map(|sender| sender.as_str()) != Some(owner.as_str())
+            || header.path().map(|path| path.as_str()) != Some(client.as_str())
+        {
+            continue;
+        }
+        if let Some(signal) = header.member().and_then(|member| parse(member.as_str())) {
+            on_signal(client.clone(), signal).await;
         }
     }
 }
@@ -65,32 +111,6 @@ pub(crate) async fn respond(conn: &zbus::Connection, client: &OwnedObjectPath) {
         .await
     {
         warn!(?error, "answering the session manager failed");
-    }
-}
-
-/// Calls `on_signal` for each signal the session manager sends this client, until the stream ends.
-pub(crate) async fn watch<F, Fut>(conn: zbus::Connection, client: OwnedObjectPath, on_signal: F)
-where
-    F: Fn(SessionSignal) -> Fut,
-    Fut: std::future::Future<Output = ()>,
-{
-    let Ok(rule) = zbus::MatchRule::builder()
-        .msg_type(zbus::message::Type::Signal)
-        .interface(CLIENT_INTERFACE)
-        .and_then(|rule| rule.path(client.as_str()))
-    else {
-        return;
-    };
-    let Ok(mut stream) = zbus::MessageStream::for_match_rule(rule.build(), &conn, None).await
-    else {
-        warn!("watching the session manager failed");
-        return;
-    };
-    while let Some(Ok(message)) = stream.next().await {
-        let header = message.header();
-        if let Some(signal) = header.member().and_then(|member| parse(member.as_str())) {
-            on_signal(signal).await;
-        }
     }
 }
 

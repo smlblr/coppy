@@ -60,6 +60,19 @@ pub(crate) fn tray_opening(event: &TrayEvent) -> Option<(Anchor, bool)> {
     }
 }
 
+/// A Copied notification is still about a stored item unless a snapshot newer than the one at
+/// capture time lacks it: a Clear published while the item loaded (test review M1, TASK-3.2.1-R2).
+/// An older snapshot may simply predate the item, so it does not count.
+pub(crate) fn copied_still_current(
+    latest: Option<&Snapshot>,
+    generation_then: u64,
+    id: i64,
+) -> bool {
+    latest.is_none_or(|snapshot| {
+        snapshot.generation <= generation_then || snapshot.rows.iter().any(|row| row.id == id)
+    })
+}
+
 /// A visible popup hides; a hidden one opens with the newest snapshot.
 pub(crate) async fn toggle_without_shortcut(
     popup: &PopupController,
@@ -397,6 +410,7 @@ impl LinuxxyApp {
                     let worker_for_notifications = worker.clone();
                     let app_for_notifications = app.clone();
                     let notified_for_outcomes = notified_item.clone();
+                    let snapshot_for_notify = latest_snapshot.clone();
                     let popup_for_outcomes = popup_controller.clone();
                     let bridge_for_outcomes = settled_bridge.clone();
                     let set_aside_for_outcomes = set_aside.clone();
@@ -430,12 +444,20 @@ impl LinuxxyApp {
                                         let app = app_for_notifications.clone();
                                         let notified = notified_for_outcomes.clone();
                                         let epoch = crate::notify::withdraw_epoch();
+                                        let latest = snapshot_for_notify.clone();
+                                        let generation_then =
+                                            latest.borrow().as_ref().map_or(0, |s| s.generation);
                                         glib::spawn_future_local(async move {
                                             let loaded = gio::spawn_blocking(move || {
                                                 reader.load_item_blocking(id, false)
                                             })
                                             .await;
-                                            if let Ok(Ok(Some(item))) = loaded {
+                                            let current = copied_still_current(
+                                                latest.borrow().as_deref(),
+                                                generation_then,
+                                                id,
+                                            );
+                                            if let (true, Ok(Ok(Some(item)))) = (current, loaded) {
                                                 if crate::notify::send_copied_since(
                                                     &app,
                                                     epoch,
@@ -621,7 +643,7 @@ impl LinuxxyApp {
         }
         install_quit_path(
             &app,
-            Some(bus.clone()),
+            is_gnome_session().then(|| bus.clone()),
             active_worker.clone(),
             settings_reader.clone(),
             popup_backend.clone(),
@@ -1145,7 +1167,7 @@ fn install_quit_path(
     backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
     bridge: Rc<RefCell<BridgeState>>,
 ) {
-    let pending = Rc::new(Cell::new(false));
+    let pending = Rc::new(QuitState::default());
     let request: Rc<dyn Fn()> = {
         let app = app.clone();
         let pending = pending.clone();
@@ -1181,12 +1203,9 @@ fn install_quit_path(
     }
     if let Some(bus) = bus {
         let app = app.clone();
-        glib::MainContext::ref_thread_default().spawn_local(async move {
-            let Some(client) = crate::session_end::register(&bus, BUS_NAME).await else {
-                return;
-            };
-            serve_session_end(app, bus, client, worker, settings, backend, bridge, pending).await;
-        });
+        glib::MainContext::ref_thread_default().spawn_local(serve_session_end(
+            app, bus, worker, settings, backend, bridge, pending,
+        ));
     }
 }
 
@@ -1196,32 +1215,39 @@ fn install_quit_path(
 pub(crate) async fn serve_session_end(
     app: adw::Application,
     bus: zbus::Connection,
-    client: zbus::zvariant::OwnedObjectPath,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
     backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
     bridge: Rc<RefCell<BridgeState>>,
-    pending: Rc<Cell<bool>>,
+    state: Rc<QuitState>,
 ) {
     use crate::session_end::SessionSignal;
     let respond_bus = bus.clone();
-    let respond_client = client.clone();
-    crate::session_end::watch(bus, client, move |signal| {
+    crate::session_end::register_and_watch(bus, BUS_NAME, move |client, signal| {
         let app = app.clone();
         let bus = respond_bus.clone();
-        let client = respond_client.clone();
         let worker = worker.borrow().clone();
         let settings = settings.clone();
         let backend = backend.clone();
         let bridge = bridge.clone();
-        let pending = pending.clone();
+        let state = state.clone();
         async move {
             match signal {
                 SessionSignal::QueryEnd => crate::session_end::respond(&bus, &client).await,
                 SessionSignal::End => {
-                    if !pending.replace(true) && settings.settings().boolean("clear-on-quit") {
-                        if let Some(worker) = worker {
+                    if !state.pending.replace(true) {
+                        if let (true, Some(worker)) =
+                            (settings.settings().boolean("clear-on-quit"), worker)
+                        {
+                            state.clearing.set(true);
                             clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
+                            state.clearing.set(false);
+                        }
+                    } else {
+                        // A quit already clearing finishes first; the answer waits for it.
+                        let deadline = std::time::Instant::now() + QUIT_CLEAR_TIMEOUT;
+                        while state.clearing.get() && std::time::Instant::now() < deadline {
+                            glib::timeout_future(Duration::from_millis(20)).await;
                         }
                     }
                     crate::session_end::respond(&bus, &client).await;
@@ -1241,10 +1267,13 @@ pub(crate) fn request_quit(
     settings: Rc<CaptureSettingsReader>,
     backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
     bridge: Rc<RefCell<BridgeState>>,
-    pending: Rc<Cell<bool>>,
+    state: Rc<QuitState>,
 ) {
-    if pending.replace(true) {
-        quit(&app);
+    if state.pending.replace(true) {
+        // A second request quits at once, unless the first one's clear is still running.
+        if !state.clearing.get() {
+            quit(&app);
+        }
         return;
     }
     if !settings.settings().boolean("clear-on-quit") {
@@ -1256,8 +1285,10 @@ pub(crate) fn request_quit(
         quit(&app);
         return;
     };
+    state.clearing.set(true);
     glib::MainContext::ref_thread_default().spawn_local(async move {
         clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
+        state.clearing.set(false);
         quit(&app);
     });
 }
@@ -1296,6 +1327,14 @@ async fn clear_for_quit(
             }
         }
     }
+}
+
+/// `pending`: a quit was asked for; `clearing`: its clear is running and must not be cut short by
+/// a second request or by `EndSession` (test review L2, TASK-3.2.1-R2).
+#[derive(Default)]
+pub(crate) struct QuitState {
+    pending: Cell<bool>,
+    clearing: Cell<bool>,
 }
 
 /// One quit request, recorded so a test can prove the path reached `quit` (TASK-3.2.1-R1).
@@ -1467,7 +1506,7 @@ mod quit_tests {
                 Rc::new(CaptureSettingsReader::new(settings(true))),
                 Rc::new(RefCell::new(None)),
                 Rc::new(RefCell::new(BridgeState::Missing)),
-                Rc::new(Cell::new(false)),
+                Rc::new(QuitState::default()),
             );
             wait_until(&ctx, Duration::from_secs(3), || {
                 let items = store.load_items(false).unwrap();
@@ -1517,7 +1556,7 @@ mod quit_tests {
                 Rc::new(CaptureSettingsReader::new(settings(false))),
                 Rc::new(RefCell::new(None)),
                 Rc::new(RefCell::new(BridgeState::Missing)),
-                Rc::new(Cell::new(false)),
+                Rc::new(QuitState::default()),
             );
             wait_for_duration(&ctx, Duration::from_millis(200));
             assert_eq!(store.load_items(false).unwrap().len(), 2);
@@ -1648,7 +1687,7 @@ mod quit_tests {
                     Rc::new(CaptureSettingsReader::new(gsettings.clone())),
                     Rc::new(RefCell::new(Some(backend.clone()))),
                     Rc::new(RefCell::new(bridge_ok())),
-                    Rc::new(Cell::new(false)),
+                    Rc::new(QuitState::default()),
                 );
                 wait_until(&ctx, Duration::from_secs(5), || {
                     QUIT_REQUESTS.with(std::cell::Cell::get) > before
@@ -1801,24 +1840,35 @@ mod quit_tests {
                 let worker = Rc::new(RefCell::new(Some(worker.clone())));
                 let settings = Rc::new(CaptureSettingsReader::new(settings(clear_on_quit)));
                 let conn = app_conn.clone();
-                ctx.spawn_local(async move {
-                    let client = crate::session_end::register(&conn, BUS_NAME)
-                        .await
-                        .expect("the fake session manager registers the app");
-                    serve_session_end(
-                        app,
-                        conn,
-                        client,
-                        worker,
-                        settings,
-                        Rc::new(RefCell::new(None)),
-                        Rc::new(RefCell::new(BridgeState::Missing)),
-                        Rc::new(Cell::new(false)),
-                    )
-                    .await;
-                });
+                ctx.spawn_local(serve_session_end(
+                    app,
+                    conn,
+                    worker,
+                    settings,
+                    Rc::new(RefCell::new(None)),
+                    Rc::new(RefCell::new(BridgeState::Missing)),
+                    Rc::new(QuitState::default()),
+                ));
                 // Let the registration and the signal subscription land first.
                 wait_for_duration(&ctx, Duration::from_millis(300));
+
+                // Security review MEDIUM-1: a peer that is not the session manager sends the same
+                // signal on the same path; nothing clears, nothing quits.
+                let stranger = zbus::block_on(zbus::Connection::session()).unwrap();
+                let forged =
+                    zbus::object_server::SignalEmitter::new(&stranger, FAKE_CLIENT).unwrap();
+                zbus::block_on(FakeClient::end_session(&forged, 0)).unwrap();
+                wait_for_duration(&ctx, Duration::from_millis(300));
+                assert!(
+                    responses.lock().unwrap().is_empty(),
+                    "a forged EndSession was answered"
+                );
+                assert_eq!(
+                    QUIT_REQUESTS.with(std::cell::Cell::get),
+                    before,
+                    "a forged EndSession quit the app"
+                );
+
                 let emitter = zbus::object_server::SignalEmitter::new(&sm, FAKE_CLIENT).unwrap();
                 zbus::block_on(FakeClient::query_end_session(&emitter, 0)).unwrap();
                 wait_until(&ctx, Duration::from_secs(5), || {
@@ -1869,6 +1919,33 @@ mod forward_tests {
         assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, false));
         settings.set_boolean("cli-paste", true).unwrap();
         assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, true));
+    }
+
+    /// TASK-3.2.1-R2 criterion 5: a Clear's snapshot, newer than capture time and without the
+    /// item, stops the Copied notification; an older snapshot that predates the item does not.
+    #[test]
+    fn a_copied_notification_waits_for_no_newer_snapshot_without_its_item() {
+        let snapshot = |generation, ids: &[i64]| Snapshot {
+            generation,
+            rows: ids
+                .iter()
+                .map(|&id| linuxxy_core::store::Summary {
+                    id,
+                    title: String::new(),
+                    pin: None,
+                    application: None,
+                    first_copied_at: 1,
+                    last_copied_at: 1,
+                    number_of_copies: 1,
+                    kinds: linuxxy_core::store::ContentKinds::default(),
+                    ocr_text: false,
+                })
+                .collect(),
+        };
+        assert!(copied_still_current(None, 0, 7));
+        assert!(copied_still_current(Some(&snapshot(3, &[])), 3, 7));
+        assert!(copied_still_current(Some(&snapshot(4, &[7])), 3, 7));
+        assert!(!copied_still_current(Some(&snapshot(4, &[1])), 3, 7));
     }
 
     /// TASK-3.2.4-R2 criterion 5: the values the tray call site opens with.
