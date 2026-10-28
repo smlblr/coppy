@@ -90,6 +90,7 @@ pub struct Welcome {
     shortcut: ShortcutRow,
     offer: gtk4::FlowBox,
     shortcut_actions: ShortcutActions,
+    rescan_generation: Rc<Cell<u64>>,
 }
 
 #[allow(dead_code)]
@@ -201,6 +202,7 @@ impl Welcome {
             shortcut,
             offer,
             shortcut_actions,
+            rescan_generation: Rc::new(Cell::new(0)),
         };
         if let Some(scan) = scan {
             welcome.set_scan(scan);
@@ -263,11 +265,16 @@ impl Welcome {
         self.offer.set_visible(true);
     }
 
+    /// Two quick presses start two scans that may finish in either order; only the newest draws.
     fn rescan(&self) {
+        let generation = self.rescan_generation.get() + 1;
+        self.rescan_generation.set(generation);
         let this = self.clone();
         gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
             let scan = (this.shortcut_actions.rescan)().await;
-            this.set_scan(scan);
+            if this.rescan_generation.get() == generation {
+                this.set_scan(scan);
+            }
         });
     }
 

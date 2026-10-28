@@ -708,6 +708,56 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     wait_until("the redraw after Use", || !welcome.offer().is_visible());
     assert_eq!(row.subtitle().as_deref().unwrap_or(""), "");
     assert!(offer_buttons().is_empty());
+
+    // Two quick presses whose scans finish in reverse order: the newer one draws (test review L3).
+    let stale = scan(vec![first.clone(), second.clone()]);
+    let fresh = scan(vec![second.clone()]);
+    let calls = Rc::new(Cell::new(0));
+    let ordered = crate::welcome::ShortcutActions {
+        use_offered: Rc::new(|_| true),
+        take: Rc::new(|_| true),
+        rescan: {
+            let (calls, stale, fresh) = (calls.clone(), stale.clone(), fresh.clone());
+            Rc::new(move || {
+                calls.set(calls.get() + 1);
+                let (first_call, stale, fresh) = (calls.get() == 1, stale.clone(), fresh.clone());
+                Box::pin(async move {
+                    if first_call {
+                        glib::timeout_future(std::time::Duration::from_millis(300)).await;
+                        stale
+                    } else {
+                        fresh
+                    }
+                })
+            })
+        },
+    };
+    let racing = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        crate::welcome::WelcomeActions {
+            enable: Rc::new(|| {}),
+            logout: Rc::new(|| {}),
+        },
+        ordered,
+        Some(scan(vec![first.clone(), second.clone()])),
+    );
+    let racing_buttons = || descendants::<gtk4::Button>(racing.offer());
+    for prefix in ["Take it from “Terminal", "Take it from “Switch"] {
+        racing_buttons()
+            .into_iter()
+            .find(|button| offer_text(button).starts_with(prefix))
+            .expect("a Take button")
+            .emit_clicked();
+    }
+    wait_until("the stale scan to land", || calls.get() == 2);
+    drain_main_context(50);
+    assert_eq!(
+        racing.shortcut_row().widget().subtitle().as_deref(),
+        Some("Used by “Switch windows”"),
+        "an older scan drew over a newer one"
+    );
+    racing.window().close();
     welcome.window().close();
     drain_main_context(5);
 }

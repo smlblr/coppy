@@ -345,6 +345,7 @@ const METADATA_CAP: u64 = 64 * 1024;
 /// and at most `METADATA_CAP` bytes of each (TASK-3.2.2-R2).
 pub fn located_extensions(uuids: &[String], data_dirs: &[PathBuf]) -> Vec<(String, PathBuf)> {
     use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
     let is_file = |path: &std::path::Path| std::fs::metadata(path).is_ok_and(|meta| meta.is_file());
     let mut out = Vec::new();
     for uuid in uuids {
@@ -358,9 +359,20 @@ pub fn located_extensions(uuids: &[String], data_dirs: &[PathBuf]) -> Vec<(Strin
             if !is_file(&metadata) || !is_file(&schema_dir.join("gschemas.compiled")) {
                 continue;
             }
+            // Opened non-blocking and checked on the open file: a FIFO swapped in after the check
+            // above must not block the read (second security review, LOW-3).
             let mut text = String::new();
-            let read = std::fs::File::open(&metadata)
-                .and_then(|file| file.take(METADATA_CAP).read_to_string(&mut text));
+            let read = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+                .open(&metadata)
+                .and_then(|file| {
+                    if file.metadata()?.is_file() {
+                        file.take(METADATA_CAP).read_to_string(&mut text)
+                    } else {
+                        Err(std::io::ErrorKind::InvalidInput.into())
+                    }
+                });
             if read.is_err() {
                 continue;
             }
