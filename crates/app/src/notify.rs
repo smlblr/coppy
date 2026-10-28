@@ -36,7 +36,27 @@ pub fn send_copied(app: &adw::Application, title: &str) {
 pub fn withdraw(app: &adw::Application) {
     #[cfg(test)]
     WITHDRAWN.with(|count| count.set(count.get() + 1));
+    WITHDRAW_EPOCH.with(|epoch| epoch.set(epoch.get() + 1));
     app.withdraw_notification("copied");
+}
+
+/// Counts withdrawals, so a send whose item loaded across a clear can tell it is stale.
+pub fn withdraw_epoch() -> u64 {
+    WITHDRAW_EPOCH.with(std::cell::Cell::get)
+}
+
+/// Sends only when nothing was withdrawn since `epoch`: a clear that landed while the item
+/// loaded has already taken the history the title names (TASK-3.2.1-R2).
+pub fn send_copied_since(app: &adw::Application, epoch: u64, title: &str) -> bool {
+    if withdraw_epoch() != epoch {
+        return false;
+    }
+    send_copied(app, title);
+    true
+}
+
+thread_local! {
+    static WITHDRAW_EPOCH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -63,5 +83,21 @@ mod tests {
         assert_eq!(copied_title("a\nb\tc\r\nd"), "a b c  d");
         assert_eq!(copied_title(&"é".repeat(120)).graphemes(true).count(), 100);
         assert_eq!(copied_title("short"), "short");
+    }
+
+    /// TASK-3.2.1-R2 criterion 5: a clear while the item loads means no Copied notification.
+    #[test]
+    fn a_clear_during_the_load_sends_no_copied_notification() {
+        let app = adw::Application::builder()
+            .application_id("io.github.smlblr.Linuxxy.NotifyTest")
+            .build();
+        let sent = || COPIED_SENT.with(|sent| sent.borrow().len());
+        let epoch = withdraw_epoch();
+        withdraw(&app);
+        let before = sent();
+        assert!(!send_copied_since(&app, epoch, "gone"));
+        assert_eq!(sent(), before);
+        assert!(send_copied_since(&app, withdraw_epoch(), "kept"));
+        assert_eq!(sent(), before + 1);
     }
 }

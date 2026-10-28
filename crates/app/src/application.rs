@@ -425,14 +425,20 @@ impl LinuxxyApp {
                                         let reader = worker_for_notifications.reader().clone();
                                         let app = app_for_notifications.clone();
                                         let notified = notified_for_outcomes.clone();
+                                        let epoch = crate::notify::withdraw_epoch();
                                         glib::spawn_future_local(async move {
                                             let loaded = gio::spawn_blocking(move || {
                                                 reader.load_item_blocking(id, false)
                                             })
                                             .await;
                                             if let Ok(Ok(Some(item))) = loaded {
-                                                crate::notify::send_copied(&app, &item.title);
-                                                notified.set(Some(id));
+                                                if crate::notify::send_copied_since(
+                                                    &app,
+                                                    epoch,
+                                                    &item.title,
+                                                ) {
+                                                    notified.set(Some(id));
+                                                }
                                             }
                                         });
                                     }
@@ -611,6 +617,7 @@ impl LinuxxyApp {
         }
         install_quit_path(
             &app,
+            Some(bus.clone()),
             active_worker.clone(),
             settings_reader.clone(),
             popup_backend.clone(),
@@ -1116,11 +1123,12 @@ where
     glib::future_with_timeout(timeout, work).await.ok()
 }
 
-/// The Quit action and the two logout signals share one path: when `clear-on-quit` is on, wait
-/// at most two seconds for the worker's `Clear` (pins survive), then quit (TASK-3.2.1; §5.4,
-/// §5.13 D11). A second signal quits at once.
+/// The Quit action, the logout signals and the session manager's end of session share one path:
+/// when `clear-on-quit` is on, wait at most two seconds for the worker's `Clear` (pins survive),
+/// then quit (TASK-3.2.1, TASK-3.2.1-R2; §5.4, §5.13 D11). A second request quits at once.
 fn install_quit_path(
     app: &adw::Application,
+    bus: Option<zbus::Connection>,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
     backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
@@ -1130,6 +1138,10 @@ fn install_quit_path(
     let request: Rc<dyn Fn()> = {
         let app = app.clone();
         let pending = pending.clone();
+        let worker = worker.clone();
+        let settings = settings.clone();
+        let backend = backend.clone();
+        let bridge = bridge.clone();
         Rc::new(move || {
             request_quit(
                 app.clone(),
@@ -1148,6 +1160,7 @@ fn install_quit_path(
     for signal in [
         rustix::process::Signal::TERM.as_raw(),
         rustix::process::Signal::INT.as_raw(),
+        rustix::process::Signal::HUP.as_raw(),
     ] {
         let request = request.clone();
         glib::unix_signal_add_local(signal, move || {
@@ -1155,6 +1168,60 @@ fn install_quit_path(
             glib::ControlFlow::Continue
         });
     }
+    if let Some(bus) = bus {
+        let app = app.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            let Some(client) = crate::session_end::register(&bus, BUS_NAME).await else {
+                return;
+            };
+            serve_session_end(app, bus, client, worker, settings, backend, bridge, pending).await;
+        });
+    }
+}
+
+/// `EndSession` clears before it answers: the session manager waits for the answer, the
+/// compositor does not (TASK-3.2.1-R2).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn serve_session_end(
+    app: adw::Application,
+    bus: zbus::Connection,
+    client: zbus::zvariant::OwnedObjectPath,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+    pending: Rc<Cell<bool>>,
+) {
+    use crate::session_end::SessionSignal;
+    let respond_bus = bus.clone();
+    let respond_client = client.clone();
+    crate::session_end::watch(bus, client, move |signal| {
+        let app = app.clone();
+        let bus = respond_bus.clone();
+        let client = respond_client.clone();
+        let worker = worker.borrow().clone();
+        let settings = settings.clone();
+        let backend = backend.clone();
+        let bridge = bridge.clone();
+        let pending = pending.clone();
+        async move {
+            match signal {
+                SessionSignal::QueryEnd => crate::session_end::respond(&bus, &client).await,
+                SessionSignal::End => {
+                    if !pending.replace(true) && settings.settings().boolean("clear-on-quit") {
+                        if let Some(worker) = worker {
+                            clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
+                        }
+                    }
+                    crate::session_end::respond(&bus, &client).await;
+                    quit(&app);
+                }
+                SessionSignal::Stop => quit(&app),
+                SessionSignal::Cancel => {}
+            }
+        }
+    })
+    .await;
 }
 
 pub(crate) fn request_quit(
@@ -1179,36 +1246,45 @@ pub(crate) fn request_quit(
         return;
     };
     glib::MainContext::ref_thread_default().spawn_local(async move {
-        let work = async move { gio::spawn_blocking(move || worker.clear_blocking()).await };
-        let cleared = match clear_with_deadline(QUIT_CLEAR_TIMEOUT, work).await {
-            Some(Ok(Ok(_))) => true,
-            Some(Ok(Err(error))) => {
-                warn!(kind = error.kind(), "quit: clear failed");
-                false
-            }
-            Some(Err(_)) => {
-                warn!("quit: clear task failed");
-                false
-            }
-            None => {
-                warn!("quit: clear did not finish within 2 s");
-                false
-            }
-        };
-        if cleared {
-            crate::notify::withdraw(&app);
-        }
-        if cleared && settings.settings().boolean("clear-system-clipboard") {
-            let backend = backend.borrow().clone();
-            let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
-            if let Some(backend) = backend {
-                if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
-                    warn!("quit: emptying the system clipboard was refused");
-                }
-            }
-        }
+        clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
         quit(&app);
     });
+}
+
+/// The Copied notification goes whether or not the clear finished in time (TASK-3.2.1-R2).
+async fn clear_for_quit(
+    app: &adw::Application,
+    worker: StoreWorkerHandle,
+    settings: &CaptureSettingsReader,
+    backend: &RefCell<Option<Rc<GnomePopup>>>,
+    bridge: &RefCell<BridgeState>,
+) {
+    let work = async move { gio::spawn_blocking(move || worker.clear_blocking()).await };
+    let cleared = match clear_with_deadline(QUIT_CLEAR_TIMEOUT, work).await {
+        Some(Ok(Ok(_))) => true,
+        Some(Ok(Err(error))) => {
+            warn!(kind = error.kind(), "quit: clear failed");
+            false
+        }
+        Some(Err(_)) => {
+            warn!("quit: clear task failed");
+            false
+        }
+        None => {
+            warn!("quit: clear did not finish within 2 s");
+            false
+        }
+    };
+    crate::notify::withdraw(app);
+    if cleared && settings.settings().boolean("clear-system-clipboard") {
+        let backend = backend.borrow().clone();
+        let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
+        if let Some(backend) = backend {
+            if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
+                warn!("quit: emptying the system clipboard was refused");
+            }
+        }
+    }
 }
 
 /// One quit request, recorded so a test can prove the path reached `quit` (TASK-3.2.1-R1).
@@ -1444,7 +1520,11 @@ mod quit_tests {
     #[test]
     fn clear_on_quit_runs_on_each_logout_signal() {
         let _lock = crate::capture_tests::bus_lock();
-        for signal in [rustix::process::Signal::TERM, rustix::process::Signal::INT] {
+        for signal in [
+            rustix::process::Signal::TERM,
+            rustix::process::Signal::INT,
+            rustix::process::Signal::HUP,
+        ] {
             let temp = tempfile::tempdir().unwrap();
             let (_unpinned, pinned) = seed(temp.path());
             let (worker, _rx) = start_store_worker(
@@ -1463,6 +1543,7 @@ mod quit_tests {
             ctx.with_thread_default(|| {
                 install_quit_path(
                     &app(),
+                    None,
                     Rc::new(RefCell::new(Some(worker.clone()))),
                     Rc::new(CaptureSettingsReader::new(settings(true))),
                     Rc::new(RefCell::new(None)),
@@ -1471,14 +1552,11 @@ mod quit_tests {
                 let before = QUIT_REQUESTS.with(std::cell::Cell::get);
                 rustix::process::kill_process(rustix::process::getpid(), signal).unwrap();
                 // A source from the previous signal is still attached to the default context,
-                // so the quit counter alone can answer for the earlier one: wait on the store.
+                // so the quit counter alone can answer for the earlier one: wait on both.
                 wait_until(&ctx, Duration::from_secs(5), || {
                     store.load_items(false).unwrap().len() == 1
+                        && QUIT_REQUESTS.with(std::cell::Cell::get) > before
                 });
-                assert!(
-                    QUIT_REQUESTS.with(std::cell::Cell::get) > before,
-                    "{signal:?}: the quit was not requested"
-                );
                 let ids: Vec<i64> = store
                     .load_items(false)
                     .unwrap()
@@ -1575,6 +1653,177 @@ mod quit_tests {
             }
             worker.stop_and_join();
             zbus::block_on(fake_conn.close()).ok();
+        }
+    }
+
+    /// TASK-3.2.1-R2 criterion 5: the Copied notification goes even when the clear failed.
+    #[test]
+    fn a_quit_whose_clear_fails_still_withdraws_the_notification() {
+        let temp = tempfile::tempdir().unwrap();
+        seed(temp.path());
+        let (worker, _rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        worker.stop_and_join();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            let before = crate::notify::WITHDRAWN.with(std::cell::Cell::get);
+            crate::capture_tests::run_on(
+                &ctx,
+                clear_for_quit(
+                    &app(),
+                    worker.clone(),
+                    &CaptureSettingsReader::new(settings(true)),
+                    &RefCell::new(None),
+                    &RefCell::new(BridgeState::Missing),
+                ),
+            );
+            assert!(
+                crate::notify::WITHDRAWN.with(std::cell::Cell::get) > before,
+                "a failed quit clear left the Copied notification behind"
+            );
+        })
+        .unwrap();
+    }
+
+    struct FakeSessionManager;
+
+    #[zbus::interface(name = "org.gnome.SessionManager")]
+    impl FakeSessionManager {
+        fn register_client(
+            &self,
+            _app_id: String,
+            _startup_id: String,
+        ) -> zbus::zvariant::OwnedObjectPath {
+            zbus::zvariant::OwnedObjectPath::try_from(FAKE_CLIENT).unwrap()
+        }
+    }
+
+    const FAKE_CLIENT: &str = "/org/gnome/SessionManager/Client1";
+
+    /// Records, for each `EndSessionResponse`, how many items the store held at that moment.
+    struct FakeClient {
+        data_dir: std::path::PathBuf,
+        responses: Arc<std::sync::Mutex<Vec<usize>>>,
+    }
+
+    #[zbus::interface(name = "org.gnome.SessionManager.ClientPrivate")]
+    impl FakeClient {
+        fn end_session_response(&self, _is_ok: bool, _reason: String) {
+            let held = Store::open_in_shared(&self.data_dir)
+                .unwrap()
+                .load_items(false)
+                .unwrap()
+                .len();
+            self.responses.lock().unwrap().push(held);
+        }
+
+        #[zbus(signal)]
+        async fn query_end_session(
+            emitter: &zbus::object_server::SignalEmitter<'_>,
+            flags: u32,
+        ) -> zbus::Result<()>;
+
+        #[zbus(signal)]
+        async fn end_session(
+            emitter: &zbus::object_server::SignalEmitter<'_>,
+            flags: u32,
+        ) -> zbus::Result<()>;
+    }
+
+    /// TASK-3.2.1-R2 criterion 3: a logout clears from the session manager's `EndSession`,
+    /// before the answer the session manager waits for, and only with `clear-on-quit` on.
+    #[test]
+    fn end_session_clears_before_it_answers() {
+        let _lock = crate::capture_tests::bus_lock();
+        for clear_on_quit in [true, false] {
+            let temp = tempfile::tempdir().unwrap();
+            seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let responses = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let sm = zbus::block_on(async {
+                zbus::connection::Builder::session()
+                    .unwrap()
+                    .serve_at(crate::session_end::SM_PATH, FakeSessionManager)
+                    .unwrap()
+                    .serve_at(
+                        FAKE_CLIENT,
+                        FakeClient {
+                            data_dir: temp.path().to_path_buf(),
+                            responses: responses.clone(),
+                        },
+                    )
+                    .unwrap()
+                    .name(crate::session_end::SM_NAME)
+                    .unwrap()
+                    .build()
+                    .await
+                    .unwrap()
+            });
+            let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+            let ctx = glib::MainContext::new();
+            ctx.with_thread_default(|| {
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                let app = app();
+                let worker = Rc::new(RefCell::new(Some(worker.clone())));
+                let settings = Rc::new(CaptureSettingsReader::new(settings(clear_on_quit)));
+                let conn = app_conn.clone();
+                ctx.spawn_local(async move {
+                    let client = crate::session_end::register(&conn, BUS_NAME)
+                        .await
+                        .expect("the fake session manager registers the app");
+                    serve_session_end(
+                        app,
+                        conn,
+                        client,
+                        worker,
+                        settings,
+                        Rc::new(RefCell::new(None)),
+                        Rc::new(RefCell::new(BridgeState::Missing)),
+                        Rc::new(Cell::new(false)),
+                    )
+                    .await;
+                });
+                // Let the registration and the signal subscription land first.
+                wait_for_duration(&ctx, Duration::from_millis(300));
+                let emitter = zbus::object_server::SignalEmitter::new(&sm, FAKE_CLIENT).unwrap();
+                zbus::block_on(FakeClient::query_end_session(&emitter, 0)).unwrap();
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    responses.lock().unwrap().len() == 1
+                });
+                zbus::block_on(FakeClient::end_session(&emitter, 0)).unwrap();
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    responses.lock().unwrap().len() == 2
+                        && QUIT_REQUESTS.with(std::cell::Cell::get) > before
+                });
+            })
+            .unwrap();
+            let held = responses.lock().unwrap().clone();
+            let expected_after_end = if clear_on_quit { 1 } else { 2 };
+            assert_eq!(
+                held,
+                vec![2, expected_after_end],
+                "clear-on-quit={clear_on_quit}: items held at each answer"
+            );
+            worker.stop_and_join();
+            zbus::block_on(sm.close()).ok();
+            zbus::block_on(app_conn.close()).ok();
         }
     }
 
