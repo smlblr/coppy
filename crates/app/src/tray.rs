@@ -1,6 +1,10 @@
 //! StatusNotifierItem + DBusMenu on the app's existing zbus connection (TASK-3.2.4, §5.9).
 //! Serving the two interfaces directly avoids a tray crate's own connection or helper thread,
 //! which would undo ADR-013's idle-wake budget.
+//!
+//! TASK-3.2.4-R1: Ubuntu's host reads the menu with `GetLayout` + `GetGroupProperties(ids, [])`,
+//! the recent-copy label from `XAyatanaLabel`, and drives the item only from the
+//! `org.kde.StatusNotifierWatcher` owner (ADR-018).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -8,20 +12,34 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_channel::Sender;
+use futures_lite::StreamExt;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
 use linuxxy_desktop::store_worker::Snapshot;
-use zbus::names::WellKnownName;
+use zbus::message::Header;
+use zbus::names::{UniqueName, WellKnownName};
 use zbus::zvariant::{OwnedValue, Str, Value};
 
 pub const ITEM_NAME: &str = "io.github.smlblr.Linuxxy.StatusNotifierItem";
 pub const ITEM_PATH: &str = "/StatusNotifierItem";
 pub const MENU_PATH: &str = "/MenuBar";
-const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
+pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
+
+/// Item ids stay fixed for the life of the item: a host keeps them across `LayoutUpdated`, so
+/// renumbering them would make a stale host act on the wrong row. *Open Linuxxy* (C-046) arrived
+/// after the other four and so takes the next free ids (TASK-3.2.4-R1).
+pub const ID_PAUSE: i32 = 1;
+pub const ID_IGNORE_NEXT: i32 = 2;
+pub const ID_SEPARATOR: i32 = 3;
+pub const ID_PREFERENCES: i32 = 4;
+pub const ID_QUIT: i32 = 5;
+pub const ID_OPEN: i32 = 6;
+pub const ID_OPEN_SEPARATOR: i32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuAction {
+    Open,
     PauseCapture,
     IgnoreNext,
     Preferences,
@@ -51,11 +69,15 @@ pub struct Tray {
     connection: zbus::Connection,
     events: Sender<TrayEvent>,
     host_available: Arc<AtomicBool>,
+    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    /// `show-in-panel` is on: a watcher that appears later is registered with.
+    enabled: Arc<AtomicBool>,
+    objects_served: Arc<AtomicBool>,
 }
 
 impl Tray {
     pub fn new(connection: zbus::Connection, events: Sender<TrayEvent>) -> Self {
-        Self {
+        let tray = Self {
             state: Arc::new(Mutex::new(TrayState {
                 icon_name: "io.github.smlblr.Linuxxy-panel-symbolic".to_string(),
                 title: "Linuxxy — clipboard history".to_string(),
@@ -67,66 +89,140 @@ impl Tray {
             connection,
             events,
             host_available: Arc::new(AtomicBool::new(false)),
-        }
+            host_owner: Arc::new(Mutex::new(None)),
+            enabled: Arc::new(AtomicBool::new(false)),
+            objects_served: Arc::new(AtomicBool::new(false)),
+        };
+        tray.watch_watcher();
+        tray
     }
 
     pub fn host_available(&self) -> bool {
         self.host_available.load(Ordering::Relaxed)
     }
 
+    /// A watcher that appears after the app started registers the item (H1: a fast restart lost
+    /// the icon because `serve` checked the watcher once and never again). A raw match rule, not a
+    /// `zbus::Proxy` subscription: the proxy's own owner tracking wakes the connection thread and
+    /// the idle measurement saw it (4 ticks a minute, `TASK-3.2.4-R1`).
+    fn watch_watcher(&self) {
+        let tray = self.clone();
+        gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
+            let Ok(rule) = zbus::MatchRule::builder()
+                .msg_type(zbus::message::Type::Signal)
+                .sender("org.freedesktop.DBus")
+                .and_then(|rule| rule.member("NameOwnerChanged"))
+                .and_then(|rule| rule.arg(0, WATCHER_NAME))
+            else {
+                return;
+            };
+            let Ok(mut stream) =
+                zbus::MessageStream::for_match_rule(rule.build(), &tray.connection, None).await
+            else {
+                return;
+            };
+            // Whatever the bus already shows counts before the first signal arrives.
+            tray.refresh_watcher().await;
+            while let Some(message) = stream.next().await {
+                if message.is_ok() {
+                    tray.refresh_watcher().await;
+                }
+            }
+        });
+    }
+
+    async fn refresh_watcher(&self) {
+        let owner = self
+            .connection
+            .call_method(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                Some("org.freedesktop.DBus"),
+                "GetNameOwner",
+                &(WATCHER_NAME),
+            )
+            .await
+            .ok()
+            .and_then(|reply| {
+                let (name,): (String,) = reply.body().deserialize().ok()?;
+                zbus::names::OwnedUniqueName::try_from(name)
+                    .ok()
+                    .map(|owner| owner.into_inner())
+            });
+        *self
+            .host_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = owner.clone();
+        if owner.is_none() {
+            self.host_available.store(false, Ordering::Relaxed);
+            return;
+        }
+        if self.enabled.load(Ordering::Relaxed) {
+            self.register().await;
+        }
+    }
+
     /// Serves the object before registering it with the watcher (the zbus object-server trap).
     /// No watcher owner or no registered host means no item at all (§15 item 13).
     pub async fn serve(&self) {
-        let Ok(proxy) =
-            zbus::Proxy::new(&self.connection, WATCHER_NAME, WATCHER_PATH, WATCHER_NAME).await
-        else {
-            return;
-        };
-        let Ok(host) = proxy
-            .get_property::<bool>("IsStatusNotifierHostRegistered")
-            .await
-        else {
-            return;
-        };
-        if !host {
+        self.enabled.store(true, Ordering::Relaxed);
+        self.serve_objects().await;
+        self.refresh_watcher().await;
+    }
+
+    async fn serve_objects(&self) {
+        if self.objects_served.load(Ordering::Relaxed) {
             return;
         }
-        self.host_available.store(true, Ordering::Relaxed);
         let item = TrayItem {
             state: self.state.clone(),
             events: self.events.clone(),
+            host_owner: self.host_owner.clone(),
         };
         let menu = TrayMenu {
             state: self.state.clone(),
             events: self.events.clone(),
+            host_owner: self.host_owner.clone(),
         };
-        if self
-            .connection
-            .object_server()
-            .at(ITEM_PATH, item)
-            .await
-            .is_err()
-        {
+        let server = self.connection.object_server();
+        if server.at(ITEM_PATH, item).await.is_err() {
             return;
         }
-        if self
-            .connection
-            .object_server()
-            .at(MENU_PATH, menu)
-            .await
-            .is_err()
-        {
+        if server.at(MENU_PATH, menu).await.is_err() {
             return;
         }
-        if self
+        self.objects_served.store(true, Ordering::Relaxed);
+    }
+
+    async fn register(&self) {
+        // A plain `Properties.Get`, not a `zbus::Proxy`: the proxy's property cache registers a
+        // `PropertiesChanged` match first, and a tray registration must not depend on that path.
+        let answer = self
             .connection
-            .request_name(WellKnownName::try_from(ITEM_NAME).unwrap_or_else(|_| unreachable!()))
-            .await
-            .is_err()
-        {
+            .call_method(
+                Some(WATCHER_NAME),
+                WATCHER_PATH,
+                Some("org.freedesktop.DBus.Properties"),
+                "Get",
+                &(WATCHER_NAME, "IsStatusNotifierHostRegistered"),
+            )
+            .await;
+        let host = answer.ok().and_then(|reply| {
+            let (value,): (zbus::zvariant::OwnedValue,) = reply.body().deserialize().ok()?;
+            bool::try_from(value).ok()
+        });
+        if host != Some(true) {
+            self.host_available.store(false, Ordering::Relaxed);
             return;
         }
-        let _ = self
+        let Ok(name) = WellKnownName::try_from(ITEM_NAME) else {
+            return;
+        };
+        // AlreadyOwner on a re-registration is not an error.
+        if self.connection.request_name(name).await.is_err() {
+            return;
+        }
+        let registered = self
             .connection
             .call_method(
                 Some(WATCHER_NAME),
@@ -135,25 +231,25 @@ impl Tray {
                 "RegisterStatusNotifierItem",
                 &(ITEM_NAME),
             )
-            .await;
+            .await
+            .is_ok();
+        self.host_available.store(registered, Ordering::Relaxed);
     }
 
     pub async fn stop(&self) {
+        self.enabled.store(false, Ordering::Relaxed);
         self.host_available.store(false, Ordering::Relaxed);
-        let _ = self
-            .connection
-            .object_server()
-            .remove::<TrayItem, _>(ITEM_PATH)
-            .await;
-        let _ = self
-            .connection
-            .object_server()
-            .remove::<TrayMenu, _>(MENU_PATH)
-            .await;
-        let _ = self
-            .connection
-            .release_name(WellKnownName::try_from(ITEM_NAME).unwrap_or_else(|_| unreachable!()))
-            .await;
+        *self
+            .host_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        let server = self.connection.object_server();
+        let _ = server.remove::<TrayItem, _>(ITEM_PATH).await;
+        let _ = server.remove::<TrayMenu, _>(MENU_PATH).await;
+        self.objects_served.store(false, Ordering::Relaxed);
+        if let Ok(name) = WellKnownName::try_from(ITEM_NAME) {
+            let _ = self.connection.release_name(name).await;
+        }
     }
 
     pub fn update(&self, settings: &gio::Settings, snapshot: Option<&Snapshot>, paused: bool) {
@@ -171,34 +267,104 @@ impl Tray {
         } else {
             String::new()
         };
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let changed_icon = state.icon_name != icon || state.paused != paused;
-        let changed_title = state.title != title || state.label != label;
-        state.icon_name = icon.to_string();
-        state.title = title.clone();
-        state.tooltip = title;
-        state.label = label;
-        state.paused = paused;
-        if changed_icon {
-            state.revision += 1;
+        let (changed_icon, changed_title, changed_label, changed_pause, revision) = {
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let changed_icon = state.icon_name != icon;
+            let changed_title = state.title != title;
+            let changed_label = state.label != label;
+            let changed_pause = state.paused != paused;
+            state.icon_name = icon.to_string();
+            state.title = title.clone();
+            state.tooltip = title;
+            state.label = label;
+            state.paused = paused;
+            if changed_pause {
+                state.revision += 1;
+            }
+            (
+                changed_icon,
+                changed_title,
+                changed_label,
+                changed_pause,
+                state.revision,
+            )
+        };
+        if !self.host_available.load(Ordering::Relaxed) {
+            return;
         }
-        if changed_title {
-            state.revision += 1;
-        }
-        drop(state);
         let connection = self.connection.clone();
+        // Emitted from the main context: the state is read on the GTK thread and one task per
+        // update keeps the order of the signals (a paused icon never outruns its NewIcon).
         gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
-            for signal in ["NewIcon", "NewTitle", "NewToolTip"] {
+            if changed_icon {
                 let _ = connection
                     .emit_signal(
                         None::<&str>,
                         ITEM_PATH,
                         "org.kde.StatusNotifierItem",
-                        signal,
+                        "NewIcon",
                         &(),
+                    )
+                    .await;
+            }
+            if changed_title {
+                // No `NewToolTip` without the `ToolTip` property, and no `NewTitle` the host
+                // did not ask for: only a changed value is announced.
+                let _ = connection
+                    .emit_signal(
+                        None::<&str>,
+                        ITEM_PATH,
+                        "org.kde.StatusNotifierItem",
+                        "NewTitle",
+                        &(),
+                    )
+                    .await;
+                let _ = connection
+                    .emit_signal(
+                        None::<&str>,
+                        ITEM_PATH,
+                        "org.kde.StatusNotifierItem",
+                        "NewToolTip",
+                        &(),
+                    )
+                    .await;
+            }
+            if changed_label {
+                for member in ["NewLabel", "XAyatanaNewLabel"] {
+                    let _ = connection
+                        .emit_signal(
+                            None::<&str>,
+                            ITEM_PATH,
+                            "org.kde.StatusNotifierItem",
+                            member,
+                            &(),
+                        )
+                        .await;
+                }
+            }
+            if changed_pause {
+                let _ = connection
+                    .emit_signal(
+                        None::<&str>,
+                        MENU_PATH,
+                        "com.canonical.dbusmenu",
+                        "LayoutUpdated",
+                        &(revision, 0i32),
+                    )
+                    .await;
+                let updated: Vec<(i32, HashMap<String, OwnedValue>)> =
+                    vec![(ID_PAUSE, pause_properties(paused))];
+                let removed: Vec<(i32, Vec<String>)> = Vec::new();
+                let _ = connection
+                    .emit_signal(
+                        None::<&str>,
+                        MENU_PATH,
+                        "com.canonical.dbusmenu",
+                        "ItemsPropertiesUpdated",
+                        &(updated, removed),
                     )
                     .await;
             }
@@ -243,19 +409,19 @@ pub fn panel_label(title: &str) -> String {
         .collect()
 }
 
-fn state_properties(state: &TrayState) -> HashMap<String, OwnedValue> {
+/// `XAyatanaLabelGuide`'s value: the host may cut the label to this many characters.
+pub const LABEL_GUIDE: &str = "20";
+
+/// The SNI `ToolTip` shape: `(icon name, icon pixmaps, title, subtitle)`.
+type ToolTip = (String, Vec<(i32, i32, Vec<u8>)>, String, String);
+
+type MenuNode = (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>);
+
+fn pause_properties(paused: bool) -> HashMap<String, OwnedValue> {
     let mut props = HashMap::new();
     props.insert(
-        "label".to_string(),
-        OwnedValue::from(Str::from(state.label.clone())),
-    );
-    props.insert(
-        "title".to_string(),
-        OwnedValue::from(Str::from(state.title.clone())),
-    );
-    props.insert(
-        "icon-name".to_string(),
-        OwnedValue::from(Str::from(state.icon_name.clone())),
+        "toggle-state".to_string(),
+        OwnedValue::from(if paused { 1i32 } else { 0i32 }),
     );
     props
 }
@@ -276,6 +442,7 @@ fn menu_item(
     }
     props.insert("visible".to_string(), OwnedValue::from(true));
     props.insert("enabled".to_string(), OwnedValue::from(enabled));
+    // dbusmenu knows only `standard` and `separator`; a checkmark lives in `toggle-type`.
     props.insert(
         "type".to_string(),
         OwnedValue::from(Str::from(item_type.to_string())),
@@ -290,16 +457,26 @@ fn menu_item(
     (id, props, Vec::new())
 }
 
-type MenuNode = (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>);
+fn separator(id: i32) -> MenuNode {
+    menu_item(id, "", "separator", false, None)
+}
 
 fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
-    let pause = if state.paused { 1 } else { 0 };
+    let pause = i32::from(state.paused);
     let children = vec![
-        menu_item(1, "Pause capture", "checkmark", true, Some(pause)),
-        menu_item(2, "Ignore next copy", "normal", true, None),
-        menu_item(3, "", "separator", false, None),
-        menu_item(4, "Preferences…", "normal", true, None),
-        menu_item(5, "Quit", "normal", true, None),
+        menu_item(
+            ID_OPEN,
+            &gettextrs::gettext("Open Linuxxy"),
+            "standard",
+            true,
+            None,
+        ),
+        separator(ID_OPEN_SEPARATOR),
+        menu_item(ID_PAUSE, "Pause capture", "standard", true, Some(pause)),
+        menu_item(ID_IGNORE_NEXT, "Ignore next copy", "standard", true, None),
+        separator(ID_SEPARATOR),
+        menu_item(ID_PREFERENCES, "Preferences…", "standard", true, None),
+        menu_item(ID_QUIT, "Quit", "standard", true, None),
     ];
     if parent == 0 {
         let mut props = HashMap::new();
@@ -320,9 +497,27 @@ fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     }
 }
 
+/// The message's sender must be the current unique owner of `org.kde.StatusNotifierWatcher`
+/// (ADR-018): the SNI's activation methods and the menu's events drive a paste-ready popup.
+fn from_watcher(host_owner: &Mutex<Option<UniqueName<'static>>>, header: &Header<'_>) -> bool {
+    let owner = host_owner
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let sender = header.sender().map(UniqueName::as_str);
+    let allowed = owner.as_ref().map(UniqueName::as_str) == sender && sender.is_some();
+    if !allowed {
+        tracing::info!(
+            member = header.member().map(|member| member.as_str()).unwrap_or(""),
+            "tray event ignored: the sender is not the StatusNotifierWatcher owner"
+        );
+    }
+    allowed
+}
+
 struct TrayItem {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
+    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
 }
 
 #[zbus::interface(name = "org.kde.StatusNotifierItem")]
@@ -365,6 +560,35 @@ impl TrayItem {
         icon_theme_path()
     }
 
+    /// Ubuntu's AppIndicator reads the recent copy from here, not from the menu's root label.
+    #[zbus(property, name = "XAyatanaLabel")]
+    fn x_ayatana_label(&self) -> String {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .label
+            .clone()
+    }
+
+    #[zbus(property, name = "XAyatanaLabelGuide")]
+    fn x_ayatana_label_guide(&self) -> String {
+        LABEL_GUIDE.to_string()
+    }
+
+    #[zbus(property)]
+    fn tool_tip(&self) -> ToolTip {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        (
+            state.icon_name.clone(),
+            Vec::new(),
+            state.tooltip.clone(),
+            String::new(),
+        )
+    }
+
     #[zbus(property)]
     fn menu(&self) -> zbus::zvariant::OwnedObjectPath {
         zbus::zvariant::OwnedObjectPath::from(
@@ -377,20 +601,28 @@ impl TrayItem {
         false
     }
 
-    fn activate(&self, x: i32, y: i32) {
-        let _ = self.events.try_send(TrayEvent::Activate(x, y));
+    fn activate(&self, #[zbus(header)] header: Header<'_>, x: i32, y: i32) {
+        if from_watcher(&self.host_owner, &header) {
+            let _ = self.events.try_send(TrayEvent::Activate(x, y));
+        }
     }
 
-    fn secondary_activate(&self, _x: i32, _y: i32) {
-        let _ = self.events.try_send(TrayEvent::SecondaryActivate);
+    fn secondary_activate(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
+        if from_watcher(&self.host_owner, &header) {
+            let _ = self.events.try_send(TrayEvent::SecondaryActivate);
+        }
     }
 
-    fn context_menu(&self, _x: i32, _y: i32) {}
+    fn context_menu(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
+        // Ubuntu's host opens the menu itself; nothing here may run on a stranger's call.
+        let _ = from_watcher(&self.host_owner, &header);
+    }
 }
 
 struct TrayMenu {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
+    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
 }
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
@@ -426,40 +658,42 @@ impl TrayMenu {
     fn get_group_properties(
         &self,
         ids: Vec<i32>,
-        _property_names: Vec<String>,
+        property_names: Vec<String>,
     ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
         let state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if ids.is_empty() {
-            let mut props = state_properties(&state);
-            props.insert("toggle-state".to_string(), OwnedValue::from(0i32));
-            return vec![(0, props)];
-        }
-        let mut rows = Vec::new();
-        for id in ids {
-            let mut props = HashMap::new();
-            if id == 1 {
-                props.insert(
-                    "toggle-state".to_string(),
-                    OwnedValue::from(if state.paused { 1i32 } else { 0i32 }),
-                );
-            }
-            rows.push((id, props));
-        }
-        rows
+        let requested = if ids.is_empty() { vec![0] } else { ids };
+        requested
+            .into_iter()
+            .map(|id| {
+                let (_, mut props, _) = menu_layout(&state, id);
+                if !property_names.is_empty() {
+                    props.retain(|name, _| property_names.contains(name));
+                }
+                (id, props)
+            })
+            .collect()
     }
 
-    fn event(&self, id: i32, event_id: String, _data: OwnedValue, _timestamp: u32) {
-        if event_id != "clicked" {
+    fn event(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        id: i32,
+        event_id: String,
+        _data: OwnedValue,
+        _timestamp: u32,
+    ) {
+        if event_id != "clicked" || !from_watcher(&self.host_owner, &header) {
             return;
         }
         let action = match id {
-            1 => Some(MenuAction::PauseCapture),
-            2 => Some(MenuAction::IgnoreNext),
-            4 => Some(MenuAction::Preferences),
-            5 => Some(MenuAction::Quit),
+            ID_OPEN => Some(MenuAction::Open),
+            ID_PAUSE => Some(MenuAction::PauseCapture),
+            ID_IGNORE_NEXT => Some(MenuAction::IgnoreNext),
+            ID_PREFERENCES => Some(MenuAction::Preferences),
+            ID_QUIT => Some(MenuAction::Quit),
             _ => None,
         };
         if let Some(action) = action {
@@ -491,5 +725,46 @@ mod tests {
             assert!(icon_name(icon, true).contains("paused"));
             assert!(!icon_name(icon, false).contains("paused"));
         }
+    }
+
+    #[test]
+    fn the_menu_layout_offers_open_first_and_keeps_ids_stable() {
+        let state = TrayState {
+            icon_name: String::new(),
+            title: String::new(),
+            tooltip: String::new(),
+            label: String::new(),
+            paused: false,
+            revision: 1,
+        };
+        let (root, props, children) = menu_layout(&state, 0);
+        assert_eq!(root, 0);
+        assert_eq!(
+            props
+                .get("children-display")
+                .and_then(|v| v.downcast_ref::<Str>().ok()),
+            Some(Str::from("submenu"))
+        );
+        let ids: Vec<i32> = children
+            .iter()
+            .filter_map(|child| {
+                child
+                    .downcast_ref::<(i32, HashMap<String, OwnedValue>, Vec<OwnedValue>)>()
+                    .ok()
+                    .map(|node| node.0)
+            })
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                ID_OPEN,
+                ID_OPEN_SEPARATOR,
+                ID_PAUSE,
+                ID_IGNORE_NEXT,
+                ID_SEPARATOR,
+                ID_PREFERENCES,
+                ID_QUIT
+            ]
+        );
     }
 }

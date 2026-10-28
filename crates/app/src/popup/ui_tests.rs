@@ -1889,6 +1889,155 @@ fn popup_ui_paste_failed_notifies(app: &adw::Application) {
     });
 }
 
+/// TASK-3.2.4-R1 criterion 6: a panel activation and *Open Linuxxy* mint a focus token before
+/// the window maps (ADR-015), while `TogglePopup`/a re-launch paste only with `cli-paste` on
+/// (ADR-018); the popup takes the panel-icon placement, or cursor when the anchor is (0, 0).
+fn popup_ui_token_less_openings(app: &adw::Application) {
+    use linuxxy_desktop::popup::{FocusToken, Target};
+
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings
+            .set_boolean("paste-by-default", true)
+            .expect("paste-by-default");
+        let fixture = StoreFixture::new(vec![new_item(
+            "panel token",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"panel token".to_vec())],
+        )]);
+        fixture.attach(controller);
+        let (fake_conn, fake) = glib::MainContext::default()
+            .block_on(crate::capture_tests::setup_fake_bridge_standalone());
+        let unique = zbus::names::OwnedUniqueName::try_from(
+            fake_conn.unique_name().expect("a unique name").to_string(),
+        )
+        .expect("unique name")
+        .into_inner();
+        let app_conn = glib::MainContext::default()
+            .block_on(zbus::Connection::session())
+            .expect("session bus");
+        let backend = Rc::new(linuxxy_desktop::gnome::popup::GnomePopup::new(
+            app_conn, unique,
+        ));
+        fake.script.lock().unwrap().focus = (
+            7,
+            "org.gnome.TextEditor".to_string(),
+            "TextEditor".to_string(),
+        );
+        fake.script.lock().unwrap().paste_result = "pasted".to_string();
+
+        let open = |anchor: crate::application::Anchor, mint: bool| {
+            let done = Rc::new(std::cell::Cell::new(false));
+            let (c, b, g, d) = (
+                controller.clone(),
+                backend.clone(),
+                gsettings.clone(),
+                done.clone(),
+            );
+            glib::MainContext::default().spawn_local(async move {
+                crate::application::open_without_shortcut(&c, Some(&b), &g, anchor, mint).await;
+                d.set(true);
+            });
+            wait_until("the token-less opening", || done.get());
+            drain_main_context(5);
+        };
+        let select = || {
+            let done = Rc::new(std::cell::Cell::new(false));
+            let (c, d) = (controller.clone(), done.clone());
+            glib::MainContext::default().spawn_local(async move {
+                c.execute_selection(linuxxy_core::select::Modifiers::default())
+                    .await;
+                d.set(true);
+            });
+            wait_until("the selection", || done.get());
+            drain_main_context(5);
+        };
+        let snapshot = || {
+            let script = fake.script.lock().unwrap();
+            (
+                script.events.clone(),
+                script.presents.clone(),
+                script.pastes.clone(),
+            )
+        };
+
+        // A panel click: FocusTarget, then the terminal answer, then the panel-icon placement.
+        open(crate::application::Anchor::PanelIcon(100, 20), true);
+        let (events, presents, pastes) = snapshot();
+        assert_eq!(
+            events,
+            vec!["focus", "terminal", "present"],
+            "the token is minted before the window maps"
+        );
+        assert!(pastes.is_empty());
+        let request = presents.last().expect("one PresentPopup");
+        assert_eq!(
+            String::try_from(request["mode"].clone()).unwrap(),
+            "panel-icon"
+        );
+        assert_eq!(i32::try_from(request["anchor_x"].clone()).unwrap(), 100);
+        assert_eq!(i32::try_from(request["anchor_y"].clone()).unwrap(), 20);
+        assert_eq!(
+            *fake.script.lock().unwrap().terminal_calls,
+            vec![7],
+            "TargetIsTerminal is asked for the minted token"
+        );
+
+        // The selection pastes with the minted token through ReturnFocusAndPaste.
+        select();
+        let target = Target {
+            token: FocusToken(7),
+            app_id: "org.gnome.TextEditor".to_string(),
+            wm_class: "TextEditor".to_string(),
+            is_terminal: false,
+        };
+        let expected = linuxxy_desktop::popup::choose_combo(&target, &Default::default());
+        assert_eq!(
+            fake.script.lock().unwrap().pastes,
+            vec![(7, expected.as_wire().to_string())],
+            "the panel opening's token did not paste"
+        );
+
+        // A re-launch / TogglePopup with `cli-paste` off: no token, copy-only.
+        fake.script.lock().unwrap().events.clear();
+        fake.script.lock().unwrap().presents.clear();
+        fake.script.lock().unwrap().pastes.clear();
+        open(crate::application::Anchor::Default, false);
+        let (events, presents, _) = snapshot();
+        assert_eq!(events, vec!["present"], "no FocusTarget without cli-paste");
+        assert_eq!(
+            String::try_from(presents.last().unwrap()["mode"].clone()).unwrap(),
+            "cursor"
+        );
+        select();
+        assert!(
+            fake.script.lock().unwrap().pastes.is_empty(),
+            "token 0 must copy, not paste"
+        );
+
+        // With `cli-paste` on it mints a token like the panel click does.
+        fake.script.lock().unwrap().events.clear();
+        open(crate::application::Anchor::Default, true);
+        assert_eq!(snapshot().0, vec!["focus", "terminal", "present"]);
+        select();
+        assert_eq!(
+            fake.script.lock().unwrap().pastes,
+            vec![(7, expected.as_wire().to_string())]
+        );
+
+        // §5.9: a panel-icon request with both anchors 0 is cursor.
+        fake.script.lock().unwrap().presents.clear();
+        open(crate::application::Anchor::PanelIcon(0, 0), true);
+        assert_eq!(
+            String::try_from(snapshot().1.last().unwrap()["mode"].clone()).unwrap(),
+            "cursor"
+        );
+
+        gsettings.reset("paste-by-default");
+    });
+}
+
 fn emit_modifiers(controller: &PopupController, state: gtk4::gdk::ModifierType) {
     let controllers = controller.window().observe_controllers();
     for i in 0..controllers.n_items() {
@@ -2121,6 +2270,7 @@ fn popup_ui_full_suite() {
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);
+        popup_ui_token_less_openings(application);
         application.quit();
     });
 

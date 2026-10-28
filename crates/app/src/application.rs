@@ -38,6 +38,21 @@ pub enum PauseKind {
     WriteFailed,
 }
 
+/// ADR-018: `App1.TogglePopup` and a re-launch take a paste target only with `cli-paste` on;
+/// the tray's own events always do. The gate lives here so its test names the decision.
+pub(crate) fn toggle_opening_mints_token(settings: &gio::Settings) -> bool {
+    settings.boolean("cli-paste")
+}
+
+/// Where a token-less opening puts the popup (TASK-3.2.4-R1, §5.9): a panel click carries the
+/// icon's coordinates, the menu's *Open* item and `App1.TogglePopup` carry none — both anchors 0
+/// mean the pointer, exactly as `panel-icon` with a (0, 0) anchor is cursor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Default,
+    PanelIcon(i32, i32),
+}
+
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -155,11 +170,13 @@ impl LinuxxyApp {
                                 p.set_snapshot(snap.clone());
                             }
                             let backend_opt = backend_cell_for_toggle.borrow().clone();
+                            let mint = toggle_opening_mints_token(&gsettings_for_toggle);
                             open_without_shortcut(
                                 &p,
                                 backend_opt.as_deref(),
                                 &gsettings_for_toggle,
-                                None,
+                                Anchor::Default,
+                                mint,
                             )
                             .await;
                         }
@@ -190,7 +207,29 @@ impl LinuxxyApp {
                                     &popup,
                                     backend.as_deref(),
                                     &settings_for_tray,
-                                    Some((x, y)),
+                                    Anchor::PanelIcon(x, y),
+                                    true,
+                                )
+                                .await;
+                            }
+                        }
+                    }
+                    TrayEvent::Menu(MenuAction::Open) => {
+                        let popup = popup_for_tray.borrow().clone();
+                        if let Some(popup) = popup {
+                            if popup.window().is_visible() {
+                                popup.hide();
+                            } else {
+                                if let Some(snapshot) = snapshot_for_tray.borrow().as_ref() {
+                                    popup.set_snapshot(snapshot.clone());
+                                }
+                                let backend = backend_for_tray.borrow().clone();
+                                open_without_shortcut(
+                                    &popup,
+                                    backend.as_deref(),
+                                    &settings_for_tray,
+                                    Anchor::PanelIcon(0, 0),
+                                    true,
                                 )
                                 .await;
                             }
@@ -201,7 +240,10 @@ impl LinuxxyApp {
                         let _ = settings_for_tray.set_boolean("ignore-events", next);
                     }
                     TrayEvent::Menu(MenuAction::IgnoreNext) => {
+                        // The capture path clears this pair after one skip (capture_settings.rs):
+                        // the first key alone would skip nothing and leave a stale flag behind.
                         let _ = settings_for_tray.set_boolean("ignore-only-next-event", true);
+                        let _ = settings_for_tray.set_boolean("ignore-events", true);
                     }
                     TrayEvent::Menu(MenuAction::Preferences) => {
                         app_for_tray.activate_action("show-preferences", None);
@@ -514,14 +556,21 @@ impl LinuxxyApp {
         {
             let popup = popup_controller.clone();
             let settled = settled_bridge.clone();
+            let settled_for_tray = settled_bridge.clone();
             let paused = capture_paused.clone();
             let aside = set_aside.clone();
             let settings = settings_reader.settings().clone();
+            let settings_for_tray = settings_reader.settings().clone();
+            let tray = tray.clone();
+            let snapshot = latest_snapshot.clone();
             let actions =
                 make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
             banner_settle.set_callback(Rc::new(move |view| {
                 *settled.borrow_mut() = view;
                 apply_banner(&popup, &settled, &paused, &aside, &settings, &actions);
+                // The paused glyph follows the same settled view the banner does (M1): reading the
+                // raw probe here made the icon lag the banner by the 2 s settle rule.
+                refresh_tray_ui(&tray, &settled_for_tray, &snapshot, &settings_for_tray);
             }));
         }
         install_quit_path(
@@ -624,6 +673,12 @@ impl LinuxxyApp {
         self.active_worker.clone()
     }
 
+    /// The revision's tests drive the panel item through its real bus interface.
+    #[cfg(test)]
+    pub fn tray_handle(&self) -> Option<crate::tray::Tray> {
+        self.tray.borrow().clone()
+    }
+
     #[allow(dead_code)]
     pub fn latest_snapshot(&self) -> Rc<RefCell<Option<Arc<Snapshot>>>> {
         self.latest_snapshot.clone()
@@ -679,9 +734,6 @@ impl LinuxxyApp {
         let state = self.bridge_state.clone();
         let view_state = self.bridge_view.clone();
         let banner_settle = self.banner_settle.clone();
-        let tray_for_tracking = self.tray.clone();
-        let settled_for_tracking = self.settled_bridge.clone();
-        let snapshot_for_tracking = self.latest_snapshot.clone();
         let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
@@ -716,12 +768,6 @@ impl LinuxxyApp {
                     welcome.set_bridge_view(view.clone());
                 }
                 banner_settle.update(view);
-                refresh_tray_ui(
-                    &tray_for_tracking,
-                    &settled_for_tracking,
-                    &snapshot_for_tracking,
-                    &gsettings_for_popup,
-                );
                 info!("bridge state: {probe}");
 
                 if !is_gnome {
@@ -894,13 +940,15 @@ impl LinuxxyApp {
     }
 }
 
-/// A panel click, `App1.TogglePopup` or a second launch has no shortcut token: mint one before
-/// the popup takes focus (ADR-015, TASK-3.2.4).
-async fn open_without_shortcut(
+/// A panel click, the menu's *Open Linuxxy*, `App1.TogglePopup` or a second launch has no shortcut
+/// token: mint one before the popup takes focus (ADR-015, TASK-3.2.4). ADR-018 limits minting to
+/// the tray host's own events; `TogglePopup` and a re-launch paste only with `cli-paste` on.
+pub(crate) async fn open_without_shortcut(
     popup: &PopupController,
     backend: Option<&GnomePopup>,
     settings: &gio::Settings,
-    anchor: Option<(i32, i32)>,
+    anchor: Anchor,
+    mint_token: bool,
 ) {
     let mut target = Target {
         token: FocusToken(0),
@@ -908,29 +956,34 @@ async fn open_without_shortcut(
         wm_class: String::new(),
         is_terminal: false,
     };
-    if let Some(backend) = backend {
-        if let Some((token, app_id, wm_class)) = backend.focus_target().await {
-            if token != FocusToken(0) {
-                target = Target {
-                    token,
-                    app_id,
-                    wm_class,
-                    is_terminal: backend.target_is_terminal(token).await,
-                };
+    if mint_token {
+        if let Some(backend) = backend {
+            if let Some((token, app_id, wm_class)) = backend.focus_target().await {
+                if token != FocusToken(0) {
+                    target = Target {
+                        token,
+                        app_id,
+                        wm_class,
+                        is_terminal: backend.target_is_terminal(token).await,
+                    };
+                }
             }
         }
     }
-    let request = anchor.map(|(x, y)| {
-        let mut request: PresentRequest =
-            crate::popup::settings::PopupSettings::from_settings(settings).present_request;
-        if (x, y) == (0, 0) {
-            request.position = PopupPosition::Cursor;
-        } else {
-            request.position = PopupPosition::PanelIcon;
-            request.anchor = (x, y);
+    let request = match anchor {
+        Anchor::Default => None,
+        Anchor::PanelIcon(x, y) => {
+            let mut request: PresentRequest =
+                crate::popup::settings::PopupSettings::from_settings(settings).present_request;
+            if (x, y) == (0, 0) {
+                request.position = PopupPosition::Cursor;
+            } else {
+                request.position = PopupPosition::PanelIcon;
+                request.anchor = (x, y);
+            }
+            Some(request)
         }
-        request
-    });
+    };
     popup
         .open_with_target_at(
             backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),
@@ -958,7 +1011,7 @@ fn refresh_tray_ui(
     }
 }
 
-fn tray_paused(bridge: &BridgeView, settings: &gio::Settings) -> bool {
+pub(crate) fn tray_paused(bridge: &BridgeView, settings: &gio::Settings) -> bool {
     let empty_types = settings.strv("enabled-types").is_empty();
     empty_types
         || banner::capture_off(&BannerInputs {
@@ -1321,8 +1374,20 @@ mod quit_tests {
 
 #[cfg(test)]
 mod forward_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn a_toggle_popup_opening_pastes_only_with_cli_paste_on() {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        assert!(!toggle_opening_mints_token(&settings));
+        settings.set_boolean("cli-paste", true).unwrap();
+        assert!(toggle_opening_mints_token(&settings));
+    }
 
     fn burst(n: u64) -> async_channel::Receiver<Arc<Snapshot>> {
         let (tx, rx) = async_channel::unbounded();

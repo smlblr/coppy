@@ -17,8 +17,10 @@ use linuxxy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME
 use zbus::interface;
 
 use crate::application::{LinuxxyApp, PauseKind, is_gnome, pause_kind, should_forward};
+use crate::banner::BridgeView;
 use crate::capture_settings::CaptureSettingsReader;
 use crate::settings;
+use linuxxy_desktop::store_worker::Snapshot;
 
 static BUS_LOCK: Mutex<()> = Mutex::new(());
 
@@ -119,14 +121,14 @@ fn init_test_logging() -> Buffer {
 }
 
 #[derive(Clone)]
-struct FakeBridge {
-    data: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+pub(crate) struct FakeBridge {
+    pub(crate) data: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     fail_mime: Arc<Mutex<Option<String>>>,
-    script: Arc<Mutex<BridgeScript>>,
+    pub(crate) script: Arc<Mutex<BridgeScript>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum FocusFailure {
+pub(crate) enum FocusFailure {
     Error,
     Hang,
 }
@@ -134,12 +136,18 @@ enum FocusFailure {
 /// What TASK-3.1.2's `App1` tests record on and answer from the bridge's `WriteSelection`,
 /// `FocusTarget`, `ReturnFocusAndPaste` and `TargetIsTerminal` members.
 #[derive(Clone, Default)]
-struct BridgeScript {
-    writes: Vec<(String, usize)>,
-    pastes: Vec<(u32, String)>,
-    focus: (u32, String, String),
-    focus_failure: Option<FocusFailure>,
-    paste_result: String,
+pub(crate) struct BridgeScript {
+    pub(crate) writes: Vec<(String, usize)>,
+    pub(crate) pastes: Vec<(u32, String)>,
+    pub(crate) presents: Vec<HashMap<String, zbus::zvariant::OwnedValue>>,
+    pub(crate) focus: (u32, String, String),
+    pub(crate) focus_calls: usize,
+    /// The order the token-less opening touched the bridge, so "FocusTarget before PresentPopup"
+    /// is a failure the test can see.
+    pub(crate) events: Vec<&'static str>,
+    pub(crate) terminal_calls: Vec<u32>,
+    pub(crate) focus_failure: Option<FocusFailure>,
+    pub(crate) paste_result: String,
 }
 
 #[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
@@ -191,7 +199,9 @@ impl FakeBridge {
 
     async fn focus_target(&self) -> Result<(u32, String, String), zbus::fdo::Error> {
         let (failure, focus) = {
-            let script = self.script.lock().unwrap();
+            let mut script = self.script.lock().unwrap();
+            script.focus_calls += 1;
+            script.events.push("focus");
             (script.focus_failure, script.focus.clone())
         };
         match failure {
@@ -206,15 +216,29 @@ impl FakeBridge {
     fn return_focus_and_paste(&self, focus_token: u32, key_combo: String) -> String {
         let mut script = self.script.lock().unwrap();
         script.pastes.push((focus_token, key_combo));
+        script.events.push("paste");
         script.paste_result.clone()
     }
 
-    fn target_is_terminal(&self, _focus_token: u32) -> bool {
+    fn target_is_terminal(&self, focus_token: u32) -> bool {
+        let mut script = self.script.lock().unwrap();
+        script.terminal_calls.push(focus_token);
+        script.events.push("terminal");
         false
+    }
+
+    /// Records the `PresentPopup` request the token-less openings place the popup with.
+    fn present_popup(&self, request: HashMap<String, zbus::zvariant::OwnedValue>) -> String {
+        let mut script = self.script.lock().unwrap();
+        script.presents.push(request);
+        script.events.push("present");
+        "ok".to_string()
     }
 }
 
-async fn setup_fake_bridge() -> (zbus::Connection, FakeBridge) {
+/// A bridge double that claims no name: the display suite reaches it by the connection's unique
+/// name (the headless shell already owns `io.github.smlblr.Linuxxy.GnomeBridge`).
+pub(crate) async fn setup_fake_bridge_standalone() -> (zbus::Connection, FakeBridge) {
     let bridge = FakeBridge {
         data: Arc::new(Mutex::new(HashMap::new())),
         fail_mime: Arc::new(Mutex::new(None)),
@@ -227,7 +251,11 @@ async fn setup_fake_bridge() -> (zbus::Connection, FakeBridge) {
         .build()
         .await
         .unwrap();
+    (conn, bridge)
+}
 
+pub(crate) async fn setup_fake_bridge() -> (zbus::Connection, FakeBridge) {
+    let (conn, bridge) = setup_fake_bridge_standalone().await;
     conn.request_name_with_flags(
         SHELL_BUS_NAME,
         zbus::fdo::RequestNameFlags::DoNotQueue.into(),
@@ -1435,7 +1463,7 @@ fn live_settings_apply_at_the_next_capture_add_and_symbol_change() {
     .unwrap();
 }
 
-// ---------- Panel icon: TASK-3.2.4 ----------
+// ---------- Panel icon: TASK-3.2.4, TASK-3.2.4-R1 ----------
 
 #[derive(Default)]
 struct FakeStatusNotifierWatcher {
@@ -1459,49 +1487,272 @@ impl FakeStatusNotifierWatcher {
     }
 }
 
+struct FakeWatcher {
+    connection: zbus::Connection,
+    items: Arc<Mutex<Vec<String>>>,
+}
+
+/// Claims `org.kde.StatusNotifierWatcher`: Ubuntu's AppIndicator extension hosts the real one.
+/// A previous test's connection can take a moment to release it, so the claim retries.
+async fn claim_watcher() -> FakeWatcher {
+    let items = Arc::new(Mutex::new(Vec::new()));
+    let watcher = FakeStatusNotifierWatcher {
+        items: items.clone(),
+    };
+    let connection = zbus::connection::Builder::session()
+        .unwrap()
+        .serve_at("/StatusNotifierWatcher", watcher)
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    for _ in 0..200 {
+        let reply = connection
+            .request_name_with_flags(
+                zbus::names::WellKnownName::try_from(crate::tray::WATCHER_NAME).unwrap(),
+                zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+            )
+            .await
+            .unwrap();
+        if matches!(reply, zbus::fdo::RequestNameReply::PrimaryOwner) {
+            return FakeWatcher { connection, items };
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the fake StatusNotifierWatcher name stayed taken");
+}
+
+type MenuNode = (
+    i32,
+    HashMap<String, zbus::zvariant::OwnedValue>,
+    Vec<zbus::zvariant::OwnedValue>,
+);
+
+async fn menu_layout(connection: &zbus::Connection) -> (u32, Vec<MenuNode>) {
+    let reply = connection
+        .call_method(
+            Some(crate::tray::ITEM_NAME),
+            crate::tray::MENU_PATH,
+            Some("com.canonical.dbusmenu"),
+            "GetLayout",
+            &(0i32, -1i32, Vec::<String>::new()),
+        )
+        .await
+        .unwrap();
+    let (revision, root): (u32, MenuNode) = reply.body().deserialize().unwrap();
+    let children = root
+        .2
+        .iter()
+        .filter_map(|child| child.downcast_ref::<MenuNode>().ok())
+        .collect();
+    (revision, children)
+}
+
+async fn group_properties(
+    connection: &zbus::Connection,
+    ids: Vec<i32>,
+) -> Vec<(i32, HashMap<String, zbus::zvariant::OwnedValue>)> {
+    let reply = connection
+        .call_method(
+            Some(crate::tray::ITEM_NAME),
+            crate::tray::MENU_PATH,
+            Some("com.canonical.dbusmenu"),
+            "GetGroupProperties",
+            &(ids, Vec::<String>::new()),
+        )
+        .await
+        .unwrap();
+    reply.body().deserialize().unwrap()
+}
+
+fn text_property(props: &HashMap<String, zbus::zvariant::OwnedValue>, key: &str) -> Option<String> {
+    props
+        .get(key)
+        .and_then(|value| String::try_from(value.clone()).ok())
+}
+
+async fn tray_string_property(connection: &zbus::Connection, name: &str) -> String {
+    let reply = connection
+        .call_method(
+            Some(crate::tray::ITEM_NAME),
+            crate::tray::ITEM_PATH,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &("org.kde.StatusNotifierItem", name),
+        )
+        .await
+        .unwrap();
+    let (value,): (zbus::zvariant::OwnedValue,) = reply.body().deserialize().unwrap();
+    String::try_from(value).unwrap()
+}
+
+async fn activate_item(connection: &zbus::Connection, x: i32, y: i32) {
+    connection
+        .call_method(
+            Some(crate::tray::ITEM_NAME),
+            crate::tray::ITEM_PATH,
+            Some("org.kde.StatusNotifierItem"),
+            "Activate",
+            &(x, y),
+        )
+        .await
+        .unwrap();
+}
+
+async fn dbusmenu_event(connection: &zbus::Connection, id: i32) {
+    let data = zbus::zvariant::Value::from(0i32);
+    connection
+        .call_method(
+            Some(crate::tray::ITEM_NAME),
+            crate::tray::MENU_PATH,
+            Some("com.canonical.dbusmenu"),
+            "Event",
+            &(id, "clicked", data, 0u32),
+        )
+        .await
+        .unwrap();
+}
+
+fn unpinned_snapshot(title: &str) -> Snapshot {
+    use linuxxy_core::store::ContentKinds;
+    Snapshot {
+        generation: 1,
+        rows: vec![linuxxy_core::store::Summary {
+            id: 1,
+            title: title.to_string(),
+            pin: None,
+            application: None,
+            first_copied_at: 1,
+            last_copied_at: 1,
+            number_of_copies: 1,
+            kinds: ContentKinds {
+                text: true,
+                ..ContentKinds::default()
+            },
+            ocr_text: false,
+        }],
+    }
+}
+
+fn icon_theme_has(name: &str) -> bool {
+    let dir = std::path::PathBuf::from(crate::tray::icon_theme_path());
+    dir.join(format!("{name}.svg")).is_file() || dir.join(format!("{name}.png")).is_file()
+}
+
 #[test]
-fn the_panel_item_registers_serves_its_properties_and_menu() {
+fn the_panel_menu_publishes_labels_types_and_the_ayatana_label() {
     let _lock = bus_lock();
     let ctx = glib::MainContext::new();
     ctx.with_thread_default(|| {
         zbus::block_on(async {
+            let _watcher = claim_watcher().await;
             let connection = zbus::Connection::session().await.unwrap();
-            let watcher = FakeStatusNotifierWatcher::default();
-            connection
-                .object_server()
-                .at("/StatusNotifierWatcher", watcher)
-                .await
-                .unwrap();
-            connection
-                .request_name(
-                    zbus::names::WellKnownName::try_from("org.kde.StatusNotifierWatcher").unwrap(),
-                )
-                .await
-                .unwrap();
             let (tx, _rx) = async_channel::unbounded();
             let tray = crate::tray::Tray::new(connection.clone(), tx);
             tray.serve().await;
+            assert!(
+                tray.host_available(),
+                "the item did not register with the fake watcher"
+            );
 
-            let icon = connection
-                .call_method(
-                    Some(crate::tray::ITEM_NAME),
-                    crate::tray::ITEM_PATH,
-                    Some("org.freedesktop.DBus.Properties"),
-                    "Get",
-                    &("org.kde.StatusNotifierItem", "IconName"),
-                )
-                .await;
-            assert!(icon.is_ok(), "SNI property failed: {icon:?}");
-            let layout = connection
+            // The order Ubuntu's host draws, and the labels it reads through GetGroupProperties.
+            let (revision, children) = menu_layout(&connection).await;
+            assert_eq!(revision, 1, "the first layout revision");
+            let labels: Vec<String> = children
+                .iter()
+                .map(|(_, props, _)| text_property(props, "label").unwrap_or_default())
+                .collect();
+            assert_eq!(
+                labels,
+                vec![
+                    gettextrs::gettext("Open Linuxxy"),
+                    String::new(),
+                    "Pause capture".to_string(),
+                    "Ignore next copy".to_string(),
+                    String::new(),
+                    "Preferences…".to_string(),
+                    "Quit".to_string(),
+                ]
+            );
+            assert_eq!(children[1].0, crate::tray::ID_OPEN_SEPARATOR);
+            assert_eq!(children[4].0, crate::tray::ID_SEPARATOR);
+
+            let ids: Vec<i32> = children.iter().map(|(id, _, _)| *id).collect();
+            let rows = group_properties(&connection, ids).await;
+            assert_eq!(rows.len(), children.len());
+            for ((id, _props, _), (row_id, row)) in children.iter().zip(&rows) {
+                assert_eq!(id, row_id);
+                let item_type = text_property(row, "type").expect("every item names its type");
+                assert!(
+                    item_type == "standard" || item_type == "separator",
+                    "{row_id}: dbusmenu type must be standard or separator, got {item_type}"
+                );
+                if item_type == "standard" {
+                    assert!(
+                        text_property(row, "label").is_some_and(|label| !label.is_empty()),
+                        "{row_id}: a standard item shows its label"
+                    );
+                }
+                assert!(row.contains_key("enabled"), "{row_id}: enabled");
+                assert!(row.contains_key("visible"), "{row_id}: visible");
+            }
+            // The checkmark lives in toggle-type, not in `type`.
+            let pause = rows
+                .iter()
+                .find(|(id, _)| *id == crate::tray::ID_PAUSE)
+                .map(|(_, props)| props)
+                .expect("Pause capture");
+            assert_eq!(
+                text_property(pause, "toggle-type").as_deref(),
+                Some("checkmark")
+            );
+            assert!(pause.contains_key("toggle-state"));
+
+            // A non-empty name list filters to those names.
+            let filtered = group_properties(&connection, vec![crate::tray::ID_PAUSE]).await;
+            let pause_reply = connection
                 .call_method(
                     Some(crate::tray::ITEM_NAME),
                     crate::tray::MENU_PATH,
                     Some("com.canonical.dbusmenu"),
-                    "GetLayout",
-                    &(0i32, -1i32, Vec::<String>::new()),
+                    "GetGroupProperties",
+                    &(
+                        vec![crate::tray::ID_PAUSE],
+                        vec!["toggle-state".to_string()],
+                    ),
                 )
-                .await;
-            assert!(layout.is_ok(), "menu layout failed: {layout:?}");
+                .await
+                .unwrap();
+            let filtered_names: Vec<(i32, HashMap<String, zbus::zvariant::OwnedValue>)> =
+                pause_reply.body().deserialize().unwrap();
+            assert_eq!(filtered_names.len(), 1);
+            assert_eq!(filtered_names[0].1.len(), 1);
+            assert!(filtered_names[0].1.contains_key("toggle-state"));
+            assert_eq!(filtered.len(), 1);
+
+            // The recent-copy label is the SNI's XAyatanaLabel, not the menu's root label.
+            let settings = memory_settings();
+            assert!(!settings.boolean("show-recent-copy-in-panel"));
+            let snapshot = unpinned_snapshot("  a recent\ncopy that is much longer than twenty  ");
+            settings
+                .set_boolean("show-recent-copy-in-panel", true)
+                .unwrap();
+            tray.update(&settings, Some(&snapshot), false);
+            assert_eq!(
+                tray_string_property(&connection, "XAyatanaLabel").await,
+                crate::tray::panel_label(&snapshot.rows[0].title)
+            );
+            assert_eq!(
+                tray_string_property(&connection, "XAyatanaLabelGuide").await,
+                crate::tray::LABEL_GUIDE
+            );
+            let (_, children) = menu_layout(&connection).await;
+            assert!(
+                text_property(&children[0].1, "label").is_some(),
+                "the *Open* item keeps its label"
+            );
+            tray.update(&settings, None, false);
+            assert_eq!(tray_string_property(&connection, "XAyatanaLabel").await, "");
             tray.stop().await;
         });
     })
@@ -1509,7 +1760,7 @@ fn the_panel_item_registers_serves_its_properties_and_menu() {
 }
 
 #[test]
-fn no_tray_watcher_means_no_panel_item() {
+fn a_watcher_that_appears_later_registers_the_item() {
     let _lock = bus_lock();
     let ctx = glib::MainContext::new();
     ctx.with_thread_default(|| {
@@ -1518,7 +1769,7 @@ fn no_tray_watcher_means_no_panel_item() {
             let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
             for _ in 0..200 {
                 if !dbus
-                    .name_has_owner("org.kde.StatusNotifierWatcher".try_into().unwrap())
+                    .name_has_owner(crate::tray::WATCHER_NAME.try_into().unwrap())
                     .await
                     .unwrap()
                 {
@@ -1529,6 +1780,7 @@ fn no_tray_watcher_means_no_panel_item() {
             let (tx, _rx) = async_channel::unbounded();
             let tray = crate::tray::Tray::new(connection.clone(), tx);
             tray.serve().await;
+            assert!(!tray.host_available(), "a host without a watcher");
             assert!(
                 !dbus
                     .name_has_owner(crate::tray::ITEM_NAME.try_into().unwrap())
@@ -1536,7 +1788,338 @@ fn no_tray_watcher_means_no_panel_item() {
                     .unwrap(),
                 "an item was served without a tray host"
             );
+
+            // Claim the watcher: the watch re-registers without a restart (H1).
+            let watcher = claim_watcher().await;
+            assert!(
+                wait_for(&ctx, Duration::from_secs(5), || {
+                    watcher
+                        .items
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|item| item == crate::tray::ITEM_NAME)
+                }),
+                "the item did not register when the watcher appeared"
+            );
+            assert!(tray.host_available(), "host_available after the claim");
+            assert_eq!(
+                *watcher.items.lock().unwrap(),
+                vec![crate::tray::ITEM_NAME.to_string()]
+            );
+
+            // Release and re-claim: a new watcher instance gets the item again.
+            watcher
+                .connection
+                .release_name(
+                    zbus::names::WellKnownName::try_from(crate::tray::WATCHER_NAME).unwrap(),
+                )
+                .await
+                .unwrap();
+            assert!(
+                wait_for(&ctx, Duration::from_secs(5), || !tray.host_available()),
+                "a lost watcher must clear host_available"
+            );
+            let again = claim_watcher().await;
+            assert!(
+                wait_for(&ctx, Duration::from_secs(5), || {
+                    again
+                        .items
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|item| item == crate::tray::ITEM_NAME)
+                }),
+                "the item did not register with the re-claimed watcher"
+            );
+            assert!(tray.host_available());
+            tray.stop().await;
         });
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_changed_pause_state_announces_its_menu_item() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let _watcher = zbus::block_on(claim_watcher());
+        let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection.clone(), tx);
+        zbus::block_on(tray.serve());
+        assert!(tray.host_available(), "the item did not register");
+
+        // The host's view of a change: the menu item's own properties, announced by a signal.
+        let client = zbus::block_on(zbus::Connection::session()).unwrap();
+        let rule = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface("com.canonical.dbusmenu")
+            .unwrap()
+            .member("ItemsPropertiesUpdated")
+            .unwrap()
+            .build();
+        type Updated = Vec<(i32, HashMap<String, zbus::zvariant::OwnedValue>)>;
+        type Removed = Vec<(i32, Vec<String>)>;
+        let states: std::rc::Rc<std::cell::RefCell<Vec<i32>>> = Default::default();
+        let ready = std::rc::Rc::new(std::cell::Cell::new(false));
+        {
+            let states = states.clone();
+            let ready = ready.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                let Ok(mut stream) =
+                    zbus::MessageStream::for_match_rule(rule, &client, Some(8)).await
+                else {
+                    return;
+                };
+                ready.set(true);
+                while let Some(Ok(message)) = futures_lite::StreamExt::next(&mut stream).await {
+                    let Ok((updated, removed)): Result<(Updated, Removed), _> =
+                        message.body().deserialize()
+                    else {
+                        continue;
+                    };
+                    assert!(removed.is_empty(), "a property was removed, not changed");
+                    let (id, props) = updated.first().expect("one changed item");
+                    assert_eq!(*id, crate::tray::ID_PAUSE);
+                    states
+                        .borrow_mut()
+                        .push(i32::try_from(props["toggle-state"].clone()).unwrap());
+                }
+            });
+        }
+        assert!(wait_for(&ctx, Duration::from_secs(5), || ready.get()));
+
+        let settings = memory_settings();
+        tray.update(&settings, None, true);
+        tray.update(&settings, None, false);
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || states.borrow().len() >= 2),
+            "no ItemsPropertiesUpdated for the changed pause state"
+        );
+        assert_eq!(
+            *states.borrow(),
+            vec![1, 0],
+            "toggle-state 1 then 0 for Pause capture"
+        );
+        zbus::block_on(tray.stop());
+    })
+    .unwrap();
+}
+
+#[test]
+fn the_paused_glyph_follows_every_capture_off_state() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let _watcher = claim_watcher().await;
+            let connection = zbus::Connection::session().await.unwrap();
+            let (tx, _rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::new(connection.clone(), tx);
+            tray.serve().await;
+            let settings = memory_settings();
+
+            let icon = || async { tray_string_property(&connection, "IconName").await };
+            let paused = |settings: &gio::Settings, view: BridgeView| {
+                crate::application::tray_paused(&view, settings)
+            };
+
+            settings.set_boolean("ignore-events", true).unwrap();
+            tray.update(&settings, None, paused(&settings, BridgeView::Ok));
+            assert_eq!(
+                icon().await,
+                "io.github.smlblr.Linuxxy-panel-linuxxy-paused-symbolic"
+            );
+            settings.set_boolean("ignore-events", false).unwrap();
+
+            settings
+                .set_strv("enabled-types", Vec::<String>::new())
+                .unwrap();
+            tray.update(&settings, None, paused(&settings, BridgeView::Ok));
+            assert!(icon().await.contains("paused"), "no storage group is off");
+            settings.reset("enabled-types");
+
+            // The glyph reads the settled bridge view, like the banner (M1).
+            tray.update(&settings, None, paused(&settings, BridgeView::Disabled));
+            assert!(icon().await.contains("paused"), "the bridge is disabled");
+
+            for (menu_icon, normal) in [
+                ("linuxxy", "io.github.smlblr.Linuxxy-panel-symbolic"),
+                ("clipboard", "edit-paste-symbolic"),
+                ("scissors", "edit-cut-symbolic"),
+                ("paperclip", "mail-attachment-symbolic"),
+            ] {
+                settings.set_string("menu-icon", menu_icon).unwrap();
+                tray.update(&settings, None, false);
+                assert_eq!(icon().await, normal, "{menu_icon}");
+                if normal.starts_with("io.github.smlblr.Linuxxy") {
+                    assert!(
+                        icon_theme_has(normal),
+                        "{normal} resolves under IconThemePath"
+                    );
+                } else {
+                    // A stock Adwaita glyph: the theme ships it, IconThemePath does not.
+                    assert!(
+                        [
+                            "edit-paste-symbolic",
+                            "edit-cut-symbolic",
+                            "mail-attachment-symbolic"
+                        ]
+                        .contains(&normal)
+                    );
+                }
+            }
+            for paused_name in [
+                "io.github.smlblr.Linuxxy-panel-linuxxy-paused-symbolic",
+                "io.github.smlblr.Linuxxy-panel-edit-paste-paused-symbolic",
+                "io.github.smlblr.Linuxxy-panel-edit-cut-paused-symbolic",
+                "io.github.smlblr.Linuxxy-panel-mail-attachment-paused-symbolic",
+            ] {
+                assert!(
+                    icon_theme_has(paused_name),
+                    "{paused_name} resolves under IconThemePath"
+                );
+            }
+            tray.stop().await;
+        });
+    })
+    .unwrap();
+}
+
+#[test]
+fn tray_events_come_only_from_the_watcher_owner() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let watcher = claim_watcher().await;
+            let connection = zbus::Connection::session().await.unwrap();
+            let (tx, rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::new(connection.clone(), tx);
+            tray.serve().await;
+
+            // Any other session process: nothing reaches the app.
+            let stranger = zbus::Connection::session().await.unwrap();
+            activate_item(&stranger, 100, 20).await;
+            stranger
+                .call_method(
+                    Some(crate::tray::ITEM_NAME),
+                    crate::tray::ITEM_PATH,
+                    Some("org.kde.StatusNotifierItem"),
+                    "SecondaryActivate",
+                    &(0i32, 0i32),
+                )
+                .await
+                .unwrap();
+            dbusmenu_event(&stranger, crate::tray::ID_IGNORE_NEXT).await;
+            assert!(
+                rx.try_recv().is_err(),
+                "a stranger's call drove the panel item"
+            );
+
+            // The watcher's owner: every event arrives.
+            activate_item(&watcher.connection, 100, 20).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Activate(100, 20)
+            );
+            watcher
+                .connection
+                .call_method(
+                    Some(crate::tray::ITEM_NAME),
+                    crate::tray::ITEM_PATH,
+                    Some("org.kde.StatusNotifierItem"),
+                    "SecondaryActivate",
+                    &(0i32, 0i32),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::SecondaryActivate
+            );
+            dbusmenu_event(&watcher.connection, crate::tray::ID_OPEN).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open)
+            );
+            dbusmenu_event(&watcher.connection, crate::tray::ID_IGNORE_NEXT).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::IgnoreNext)
+            );
+            tray.stop().await;
+        });
+    })
+    .unwrap();
+}
+
+#[test]
+fn ignore_next_copy_from_the_menu_skips_one_copy() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let watcher = zbus::block_on(claim_watcher());
+        let rig = app1_rig(&ctx, |_| {});
+        let tray = rig.app.tray_handle().expect("the app keeps its tray");
+        run_on(&ctx, tray.serve());
+        assert!(tray.host_available());
+
+        // ADR-018: a stranger's Event changes nothing.
+        let stranger = zbus::block_on(zbus::Connection::session()).unwrap();
+        run_on(&ctx, dbusmenu_event(&stranger, crate::tray::ID_IGNORE_NEXT));
+        // Give the app's event loop a turn: a stranger's event must leave the keys alone.
+        wait_for(&ctx, Duration::from_millis(200), || false);
+        assert!(!rig.gsettings.boolean("ignore-events"));
+        assert!(!rig.gsettings.boolean("ignore-only-next-event"));
+
+        // The watcher's owner: *Ignore next copy* sets the pair the capture path clears.
+        run_on(
+            &ctx,
+            dbusmenu_event(&watcher.connection, crate::tray::ID_IGNORE_NEXT),
+        );
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                rig.gsettings.boolean("ignore-events")
+                    && rig.gsettings.boolean("ignore-only-next-event")
+            }),
+            "the menu's *Ignore next copy* did not set both keys"
+        );
+
+        rig.fake_bridge
+            .data
+            .lock()
+            .unwrap()
+            .insert("text/plain".to_string(), b"kept".to_vec());
+        // The first copy is skipped and the pair cleared; the second is stored.
+        assert!(
+            emit_until(&ctx, &rig.fake_conn, 1, &["text/plain"], || {
+                !rig.gsettings.boolean("ignore-events")
+                    && !rig.gsettings.boolean("ignore-only-next-event")
+            }),
+            "the first copy did not use up the ignore pair"
+        );
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                rig.store.load_items(false).unwrap().is_empty()
+            }),
+            "the first copy was stored although it was meant to be skipped"
+        );
+        assert!(
+            emit_until(&ctx, &rig.fake_conn, 2, &["text/plain"], || {
+                rig.store.load_items(false).unwrap().len() == 1
+            }),
+            "the second copy was not stored"
+        );
+        assert!(!rig.gsettings.boolean("ignore-events"));
+        assert!(!rig.gsettings.boolean("ignore-only-next-event"));
+        run_on(&ctx, tray.stop());
+        zbus::block_on(watcher.connection.release_name(
+            zbus::names::WellKnownName::try_from(crate::tray::WATCHER_NAME).unwrap(),
+        ))
+        .unwrap();
     })
     .unwrap();
 }
