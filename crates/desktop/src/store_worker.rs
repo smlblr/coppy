@@ -42,6 +42,13 @@ pub enum StoreCommand {
     },
     Clear,
     ClearAll,
+    /// §5.3 rule 6: every non-alias, non-image title rebuilt for a changed symbol setting
+    /// (TASK-3.2.1).
+    RegenerateTitles {
+        show_special_symbols: bool,
+    },
+    /// The banner's *Delete* for a set-aside corrupt store (TASK-3.2.3, C-010).
+    DeleteSetAside,
     /// §5.3-A: a recognised title (or `None` for "nothing recognised") (TASK-3.1.4).
     SetOcrTitle {
         id: i64,
@@ -58,6 +65,8 @@ pub enum CommandOutcome {
     Edit(EditOutcome),
     Clear(ClearOutcome),
     ClearAll(ClearOutcome),
+    RegenerateTitles(usize),
+    DeleteSetAside(usize),
     SetOcrTitle(bool),
 }
 
@@ -122,6 +131,14 @@ pub fn execute_command(
         StoreCommand::ClearAll => {
             let outcome = history.clear_all()?;
             Ok(CommandOutcome::ClearAll(outcome))
+        }
+        StoreCommand::RegenerateTitles {
+            show_special_symbols,
+        } => Ok(CommandOutcome::RegenerateTitles(
+            history.regenerate_titles(show_special_symbols)?,
+        )),
+        StoreCommand::DeleteSetAside => {
+            Ok(CommandOutcome::DeleteSetAside(history.delete_set_aside()?))
         }
     }
 }
@@ -434,6 +451,8 @@ pub struct StoreWorkerReceivers {
     pub capture_rx: Receiver<(CaptureOutcome, Option<SettingsEffect>)>,
     /// Fires after an image item is stored: the OCR worker blocks on it (idle = no timer).
     pub ocr_rx: Receiver<()>,
+    /// The set-aside corrupt store after open, *Delete* or Clear all (TASK-3.2.3).
+    pub set_aside_rx: Receiver<Option<PathBuf>>,
 }
 
 struct StoreWorkerInner {
@@ -471,6 +490,43 @@ impl StoreWorkerHandle {
         settings: CaptureSettings,
     ) -> Result<(), async_channel::SendError<(SelectionEvent, CaptureSettings)>> {
         self.0.event_sender.send_blocking(event, settings)
+    }
+
+    /// §5.3 rule 6: rebuild titles on the writer thread; returns how many changed.
+    pub fn regenerate_titles_blocking(
+        &self,
+        show_special_symbols: bool,
+    ) -> Result<usize, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.0
+            .tx
+            .send_blocking(WorkerRequest::Command {
+                command: StoreCommand::RegenerateTitles {
+                    show_special_symbols,
+                },
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        match reply_rx.recv_blocking().map_err(|_| channel_closed())?? {
+            CommandOutcome::RegenerateTitles(count) => Ok(count),
+            _ => Err(channel_closed()),
+        }
+    }
+
+    /// The banner's *Delete*: remove the set-aside corrupt store (TASK-3.2.3, C-010).
+    pub fn delete_set_aside_blocking(&self) -> Result<usize, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.0
+            .tx
+            .send_blocking(WorkerRequest::Command {
+                command: StoreCommand::DeleteSetAside,
+                reply: reply_tx,
+            })
+            .map_err(|_| channel_closed())?;
+        match reply_rx.recv_blocking().map_err(|_| channel_closed())?? {
+            CommandOutcome::DeleteSetAside(removed) => Ok(removed),
+            _ => Err(channel_closed()),
+        }
     }
 
     /// §5.3-A: the OCR worker's write, answered by the store worker (ADR-010 — one writer).
@@ -817,6 +873,7 @@ pub fn start_store_worker(
     let (snapshot_tx, snapshot_rx) = async_channel::unbounded::<Arc<Snapshot>>();
     let (capture_tx, capture_rx) = async_channel::unbounded();
     let (ocr_tx, ocr_rx) = async_channel::unbounded();
+    let (set_aside_tx, set_aside_rx) = async_channel::unbounded();
 
     let (reader_tx, reader_rx) = async_channel::unbounded::<ReaderRequest>();
 
@@ -833,6 +890,7 @@ pub fn start_store_worker(
     let worker_snapshot_tx = snapshot_tx.clone();
     let worker_capture_tx = capture_tx.clone();
     let worker_ocr_tx = ocr_tx.clone();
+    let worker_set_aside_tx = set_aside_tx.clone();
     let worker_rx_loop = worker_rx.clone();
 
     let reader_notify_tx = worker_tx.clone();
@@ -986,6 +1044,8 @@ pub fn start_store_worker(
                 Ok(h) => {
                     alphabet = h.pin_alphabet().to_vec();
                     publish_snapshot(&h, &mut generation, &worker_snapshot_tx);
+                    let _ = worker_set_aside_tx
+                        .send_blocking(h.set_aside().map(std::path::Path::to_path_buf));
                     Some(h)
                 }
                 Err(e) => {
@@ -1021,6 +1081,9 @@ pub fn start_store_worker(
                                 Ok(h) => {
                                     alphabet = h.pin_alphabet().to_vec();
                                     publish_snapshot(&h, &mut generation, &worker_snapshot_tx);
+                                    let _ = worker_set_aside_tx.send_blocking(
+                                        h.set_aside().map(std::path::Path::to_path_buf),
+                                    );
                                     history = Some(h);
                                 }
                                 Err(e) => {
@@ -1064,6 +1127,9 @@ pub fn start_store_worker(
                                 Ok(h) => {
                                     alphabet = h.pin_alphabet().to_vec();
                                     publish_snapshot(&h, &mut generation, &worker_snapshot_tx);
+                                    let _ = worker_set_aside_tx.send_blocking(
+                                        h.set_aside().map(std::path::Path::to_path_buf),
+                                    );
                                     history = Some(h);
                                 }
                                 Err(e) => {
@@ -1081,6 +1147,7 @@ pub fn start_store_worker(
                         let mutated = match &res {
                             Ok(CommandOutcome::Pin(PinOutcome::Pinned(_))) => true,
                             Ok(CommandOutcome::Unpin(true)) => true,
+                            Ok(CommandOutcome::RegenerateTitles(count)) => *count > 0,
                             Ok(CommandOutcome::SetOcrTitle(true)) => true,
                             // A deleted or edited item's old bytes leave the database and the WAL
                             // now, not at some later checkpoint (§16.4, C-004).
@@ -1102,6 +1169,13 @@ pub fn start_store_worker(
 
                         if mutated {
                             publish_snapshot(h, &mut generation, &worker_snapshot_tx);
+                        }
+                        if matches!(
+                            &res,
+                            Ok(CommandOutcome::DeleteSetAside(_)) | Ok(CommandOutcome::ClearAll(_))
+                        ) {
+                            let _ = worker_set_aside_tx
+                                .send_blocking(h.set_aside().map(std::path::Path::to_path_buf));
                         }
                         let _ = reply.send_blocking(res);
                     }
@@ -1200,6 +1274,7 @@ pub fn start_store_worker(
             snapshot_rx,
             capture_rx,
             ocr_rx,
+            set_aside_rx,
         },
     ))
 }

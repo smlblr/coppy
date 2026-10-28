@@ -279,9 +279,10 @@ pub(super) fn drain_main_context(iterations: usize) {
 }
 
 fn save_window_screenshot(
-    window: &adw::ApplicationWindow,
+    window: &impl IsA<gtk4::Window>,
     dest_path: PathBuf,
 ) -> Result<(), String> {
+    let window = window.upcast_ref::<gtk4::Window>();
     // A window remapped after a hide (focus loss in the shell) paints nothing until its next frame.
     let mut node = None;
     for _ in 0..200 {
@@ -336,6 +337,697 @@ where
 
 fn save_scr(window: &adw::ApplicationWindow, filename: &str) {
     save_frame(window, "TASK-2.3.2", filename);
+}
+
+fn welcome_test_settings() -> gtk4::gio::Settings {
+    let schema = crate::settings::schema();
+    let backend = gtk4::gio::memory_settings_backend_new();
+    gtk4::gio::Settings::new_full(&schema, Some(&backend), None)
+}
+
+fn welcome_scan() -> crate::shortcuts::Scan {
+    crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>v".to_string()),
+        holders: Vec::new(),
+    }
+}
+
+fn offer_text(button: &gtk4::Button) -> String {
+    button
+        .child()
+        .and_downcast::<gtk4::Label>()
+        .map(|label| label.text().to_string())
+        .unwrap_or_default()
+}
+
+/// Shortcut actions that refuse and record nothing: the Welcome under test writes no binding.
+fn no_shortcut_writes() -> crate::welcome::ShortcutActions {
+    crate::welcome::ShortcutActions {
+        use_offered: Rc::new(|_| false),
+        take: Rc::new(|_| false),
+        rescan: Rc::new(|| Box::pin(async { welcome_scan() })),
+    }
+}
+
+fn save_welcome(window: &adw::Window, state: &str, mode: &str) {
+    let path = archive_dir("TASK-3.2.2").join(format!("headless-scr-05-{state}-{mode}.png"));
+    save_window_screenshot(window, path).expect("welcome frame");
+}
+
+fn welcome_buttons(welcome: &crate::welcome::Welcome) -> Vec<gtk4::Button> {
+    descendants::<gtk4::Button>(&welcome.status_row())
+}
+
+fn button_named(welcome: &crate::welcome::Welcome, label: &str) -> Option<gtk4::Button> {
+    welcome_buttons(welcome)
+        .into_iter()
+        .find(|button| button.label().is_some_and(|text| text == label))
+}
+
+fn popup_ui_scr05_welcome(app: &adw::Application) {
+    let settings = welcome_test_settings();
+    let enabled = Rc::new(std::cell::Cell::new(0));
+    let logged_out = Rc::new(std::cell::Cell::new(0));
+    let actions = crate::welcome::WelcomeActions {
+        enable: {
+            let enabled = enabled.clone();
+            Rc::new(move || enabled.set(enabled.get() + 1))
+        },
+        logout: {
+            let logged_out = logged_out.clone();
+            Rc::new(move || logged_out.set(logged_out.get() + 1))
+        },
+    };
+    let welcome = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        actions,
+        no_shortcut_writes(),
+        Some(welcome_scan()),
+    );
+    welcome.present();
+    drain_main_context(5);
+    assert!(welcome.window().is_visible(), "Welcome was not presented");
+    assert!(
+        settings.boolean("welcome-shown"),
+        "welcome-shown was not set at presentation"
+    );
+    assert_eq!(welcome.status_row().title().as_str(), "Capture is on");
+
+    let style_manager = adw::StyleManager::default();
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "capture-on", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "capture-on", "dark");
+
+    welcome.set_bridge_view(crate::banner::BridgeView::Disabled);
+    drain_main_context(20);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Capture is on",
+        "a non-Ok view applied before the 2 s settle"
+    );
+    drain_main_context(200);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Enable the GNOME extension"
+    );
+    let enable = button_named(&welcome, "Enable").expect("Enable button");
+    enable.emit_clicked();
+    assert_eq!(enabled.get(), 1, "Enable action ran more than once");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "extension-disabled", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "extension-disabled", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+
+    welcome.set_bridge_view(crate::banner::BridgeView::Ok);
+    welcome.set_bridge_view(crate::banner::BridgeView::NeedsLogout);
+    drain_main_context(210);
+    assert_eq!(
+        welcome.status_row().title().as_str(),
+        "Log out and back in once to finish setup"
+    );
+    let logout = button_named(&welcome, "Log out now").expect("Log out now button");
+    let later = button_named(&welcome, "Later").expect("Later button");
+    save_welcome(welcome.window(), "logout-needed", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "logout-needed", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    logout.emit_clicked();
+    assert_eq!(logged_out.get(), 1);
+    later.emit_clicked();
+    assert!(!logout.is_visible());
+    assert!(!later.is_visible());
+
+    welcome.set_bridge_view(crate::banner::BridgeView::NotInstalled);
+    drain_main_context(210);
+    assert!(
+        welcome
+            .status_row()
+            .title()
+            .contains("extension is not installed"),
+        "other bridge condition copy: {}",
+        welcome.status_row().title()
+    );
+    save_welcome(welcome.window(), "not-installed", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "not-installed", "dark");
+    welcome.window().close();
+    drain_main_context(5);
+}
+
+/// TASK-3.2.2-R1 criterion 2: the real start path presents Welcome once, from `activate`.
+fn popup_ui_welcome_on_a_real_start(app: &adw::Application) {
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let settings = welcome_test_settings();
+    assert!(!settings.boolean("welcome-shown"));
+    let reader = Rc::new(crate::capture_settings::CaptureSettingsReader::new(
+        settings.clone(),
+    ));
+    let bus = glib::MainContext::default()
+        .block_on(zbus::Connection::session())
+        .expect("session bus");
+    let under_test = crate::application::LinuxxyApp::new_with_config(
+        bus,
+        Some(data.path().join("linuxxy")),
+        reader,
+        None,
+    );
+    under_test.start_bridge_tracking();
+    // `activate` needs a registered application; a real run registers in `run()`.
+    under_test
+        .application()
+        .register(None::<&gtk4::gio::Cancellable>)
+        .expect("register the test application");
+
+    under_test.application().activate();
+    drain_main_context(10);
+    let windows = under_test.application().windows();
+    let welcome = windows.iter().find(|window| {
+        window
+            .title()
+            .is_some_and(|title| title == "Welcome to Linuxxy")
+    });
+    assert!(
+        welcome.is_some(),
+        "activate presented no Welcome window: {:?}",
+        windows
+            .iter()
+            .map(|window| window.title().map(|title| title.to_string()))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        settings.boolean("welcome-shown"),
+        "welcome-shown was not set when Welcome was presented"
+    );
+
+    let after_first = under_test.application().windows().len();
+    under_test.application().activate();
+    drain_main_context(10);
+    assert_eq!(
+        under_test.application().windows().len(),
+        after_first,
+        "a second activation presented a second Welcome"
+    );
+    if let Some(welcome) = welcome {
+        welcome.close();
+    }
+    drain_main_context(5);
+}
+
+/// TASK-3.2.2-R1 criteria 5 and 6 and TASK-3.2.2-R2 criteria 2–5: one *Take* button per holder
+/// on the offer line under the row (C-047), plain-text names, nothing written before a press,
+/// the row and its buttons at their natural width, and a redraw after *Take* and *Use*.
+fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
+    use std::cell::{Cell, RefCell};
+    let settings = welcome_test_settings();
+    let holder = |name: &str| crate::shortcuts::Holder {
+        schema_id: "org.gnome.desktop.wm.keybindings".to_string(),
+        key: "switch-windows".to_string(),
+        name: name.to_string(),
+        accelerators: vec!["<Alt>v".to_string()],
+        path: None,
+        schema_dir: None,
+    };
+    let first = holder("Terminal & <b>Files</b>");
+    let second = holder("Switch windows");
+    let scan = |holders: Vec<crate::shortcuts::Holder>| crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>v".to_string()),
+        holders,
+    };
+    let writes = Rc::new(Cell::new(0));
+    let taken = Rc::new(RefCell::new(Vec::<String>::new()));
+    let next_scan = Rc::new(RefCell::new(scan(Vec::new())));
+    let shortcut_actions = crate::welcome::ShortcutActions {
+        use_offered: {
+            let writes = writes.clone();
+            Rc::new(move |_| {
+                writes.set(writes.get() + 1);
+                true
+            })
+        },
+        take: {
+            let (writes, taken) = (writes.clone(), taken.clone());
+            Rc::new(move |holder| {
+                writes.set(writes.get() + 1);
+                taken.borrow_mut().push(holder.name.clone());
+                true
+            })
+        },
+        rescan: {
+            let next_scan = next_scan.clone();
+            Rc::new(move || {
+                let scan = next_scan.borrow().clone();
+                Box::pin(async move { scan })
+            })
+        },
+    };
+    let actions = crate::welcome::WelcomeActions {
+        enable: Rc::new(|| {}),
+        logout: Rc::new(|| {}),
+    };
+    let welcome = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        actions,
+        shortcut_actions,
+        Some(scan(vec![first.clone(), second.clone()])),
+    );
+    welcome.present();
+    drain_main_context(5);
+    assert_eq!(writes.get(), 0, "Welcome wrote a binding before any press");
+
+    let offer_buttons = || descendants::<gtk4::Button>(welcome.offer());
+    // Sorted: `descendants` walks children in its own order, not the line's.
+    let labels = || -> Vec<String> {
+        let mut labels: Vec<String> = offer_buttons().iter().map(offer_text).collect();
+        labels.sort();
+        labels
+    };
+    assert_eq!(
+        labels(),
+        vec![
+            "Take it from “Switch windows”".to_string(),
+            "Take it from “Terminal & <b>Files</b>”".to_string(),
+            "Use Alt+Shift+V".to_string(),
+        ]
+    );
+    let row = welcome.shortcut_row().widget();
+    assert!(
+        !row.uses_markup(),
+        "a holder's name must render as plain text"
+    );
+    assert_eq!(
+        row.subtitle().as_deref(),
+        Some("Used by “Terminal & <b>Files</b>”, “Switch windows”")
+    );
+    assert!(
+        descendants::<gtk4::Button>(row)
+            .iter()
+            .all(|button| !offer_text(button).starts_with("Take")),
+        "C-047: the offer is not in the row"
+    );
+
+    // MC-39: the row's title wrapped one character per line when the buttons were its suffixes.
+    for label in descendants::<gtk4::Label>(row) {
+        let text = label.text();
+        if text == "Open" {
+            let (_, natural, _, _) = label.measure(gtk4::Orientation::Horizontal, -1);
+            assert!(
+                label.width() >= natural,
+                "the row title got {} px of its {natural} px",
+                label.width()
+            );
+        } else if text.starts_with("Used by") {
+            assert!(
+                label.width() >= 120,
+                "the subtitle was squeezed to {} px",
+                label.width()
+            );
+        }
+    }
+    // A button narrower than its one-line text must wrap it, never cut it (text scale 1.5).
+    for button in offer_buttons() {
+        assert!(
+            button.width() <= welcome.offer().width(),
+            "an offer button overflows"
+        );
+        let label = button
+            .child()
+            .and_downcast::<gtk4::Label>()
+            .expect("the offer label");
+        let (_, natural, _, _) = label.measure(gtk4::Orientation::Horizontal, -1);
+        assert!(
+            label.width() >= natural || label.wraps(),
+            "an offer button cuts its text"
+        );
+    }
+    // The offer line sits below the fold at the default size; the frame shows it scrolled in.
+    for scrolled in descendants::<gtk4::ScrolledWindow>(welcome.window()) {
+        let adjustment = scrolled.vadjustment();
+        adjustment.set_value(adjustment.upper());
+    }
+    drain_main_context(3);
+    let style_manager = adw::StyleManager::default();
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "shortcut-taken", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "shortcut-taken", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::Default);
+
+    // *Take* on the first: the scan afterwards finds only the second.
+    *next_scan.borrow_mut() = scan(vec![second.clone()]);
+    offer_buttons()
+        .into_iter()
+        .find(|button| offer_text(button).contains("Terminal"))
+        .expect("the first Take")
+        .emit_clicked();
+    wait_until("the redraw after Take", || labels().len() == 2);
+    assert_eq!(*taken.borrow(), vec!["Terminal & <b>Files</b>".to_string()]);
+    assert_eq!(
+        labels(),
+        vec![
+            "Take it from “Switch windows”".to_string(),
+            "Use Alt+Shift+V".to_string()
+        ]
+    );
+    assert_eq!(row.subtitle().as_deref(), Some("Used by “Switch windows”"));
+
+    // *Use Alt+Shift+V*: nothing holds the new accelerator, so the offer goes.
+    *next_scan.borrow_mut() = crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt><Shift>v".to_string()),
+        holders: Vec::new(),
+    };
+    offer_buttons()
+        .into_iter()
+        .find(|button| offer_text(button).starts_with("Use"))
+        .expect("Use Alt+Shift+V")
+        .emit_clicked();
+    wait_until("the redraw after Use", || !welcome.offer().is_visible());
+    assert_eq!(row.subtitle().as_deref().unwrap_or(""), "");
+    assert!(offer_buttons().is_empty());
+
+    // Two quick presses whose scans finish in reverse order: the newer one draws (test review L3).
+    let stale = scan(vec![first.clone(), second.clone()]);
+    let fresh = scan(vec![second.clone()]);
+    let calls = Rc::new(Cell::new(0));
+    let ordered = crate::welcome::ShortcutActions {
+        use_offered: Rc::new(|_| true),
+        take: Rc::new(|_| true),
+        rescan: {
+            let (calls, stale, fresh) = (calls.clone(), stale.clone(), fresh.clone());
+            Rc::new(move || {
+                calls.set(calls.get() + 1);
+                let (first_call, stale, fresh) = (calls.get() == 1, stale.clone(), fresh.clone());
+                Box::pin(async move {
+                    if first_call {
+                        glib::timeout_future(std::time::Duration::from_millis(300)).await;
+                        stale
+                    } else {
+                        fresh
+                    }
+                })
+            })
+        },
+    };
+    let racing = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        crate::welcome::WelcomeActions {
+            enable: Rc::new(|| {}),
+            logout: Rc::new(|| {}),
+        },
+        ordered,
+        Some(scan(vec![first.clone(), second.clone()])),
+    );
+    let racing_buttons = || descendants::<gtk4::Button>(racing.offer());
+    for prefix in ["Take it from “Terminal", "Take it from “Switch"] {
+        racing_buttons()
+            .into_iter()
+            .find(|button| offer_text(button).starts_with(prefix))
+            .expect("a Take button")
+            .emit_clicked();
+    }
+    wait_until("the stale scan to land", || calls.get() == 2);
+    drain_main_context(50);
+    assert_eq!(
+        racing.shortcut_row().widget().subtitle().as_deref(),
+        Some("Used by “Switch windows”"),
+        "an older scan drew over a newer one"
+    );
+    racing.window().close();
+    welcome.window().close();
+    drain_main_context(5);
+}
+
+/// TASK-3.2.3-R1: the banner is driven by the app's own paths, not by `apply_banner` directly.
+/// A running `LinuxxyApp` on a memory-backed settings store, its popup open.
+fn running_app_with_popup(
+    settings: &gtk4::gio::Settings,
+    data_dir: std::path::PathBuf,
+) -> crate::application::LinuxxyApp {
+    settings
+        .set_boolean("welcome-shown", true)
+        .expect("welcome-shown");
+    let reader = Rc::new(crate::capture_settings::CaptureSettingsReader::new(
+        settings.clone(),
+    ));
+    let bus = glib::MainContext::default()
+        .block_on(zbus::Connection::session())
+        .expect("session bus");
+    let app = crate::application::LinuxxyApp::new_with_config(bus, Some(data_dir), reader, None);
+    app.start_bridge_tracking();
+    // No `register`/`activate`: the app name is already exported by the start-up test's instance
+    // and the banner paths do not need an activation.
+    drain_main_context(10);
+    let controller = app
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    controller.window().present();
+    drain_main_context(5);
+    app
+}
+
+/// TASK-3.2.3-R1 test 1: the `ignore-events` `connect_changed` handler reaches the banner.
+fn popup_ui_banner_from_the_settings_path(app: &adw::Application) {
+    println!("popup_ui_banner_from_the_settings_path: ignore-events to the banner");
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let settings = welcome_test_settings();
+    let under_test = running_app_with_popup(&settings, data.path().join("linuxxy"));
+    let controller = under_test
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    let banner = controller.banner();
+    assert!(
+        !banner.is_revealed(),
+        "a banner showed before anything was off"
+    );
+
+    settings.set_boolean("ignore-events", true).expect("pause");
+    wait_until("the paused banner", || banner.is_revealed());
+    assert_eq!(banner.title().as_str(), "Capture is paused");
+
+    settings
+        .set_boolean("ignore-events", false)
+        .expect("resume");
+    wait_until("the banner to leave", || !banner.is_revealed());
+    controller.window().close();
+    drain_main_context(5);
+}
+
+/// TASK-3.2.3-R1 tests 2 and 3: a corrupt store reaches the banner through the worker's
+/// set-aside channel, and *Delete* goes back through the store worker.
+fn popup_ui_banner_from_the_recovery_path(app: &adw::Application) {
+    println!("popup_ui_banner_from_the_recovery_path: the set-aside banner and Delete");
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let data_dir = data.path().join("linuxxy");
+    std::fs::create_dir_all(&data_dir).expect("data dir");
+    std::fs::write(
+        data_dir.join("history.sqlite3"),
+        b"this is not a SQLite database at all",
+    )
+    .expect("corrupt store");
+
+    let settings = welcome_test_settings();
+    let under_test = running_app_with_popup(&settings, data_dir.clone());
+    let controller = under_test
+        .popup_controller()
+        .borrow()
+        .clone()
+        .expect("the popup controller");
+    let banner = controller.banner();
+    wait_until("the set-aside banner", || banner.is_revealed());
+    let title = banner.title().to_string();
+    assert!(
+        title.contains("History was damaged") && title.contains("history.sqlite3.corrupt-"),
+        "the banner does not name the set-aside history: {title}"
+    );
+
+    let set_aside = std::fs::read_dir(&data_dir)
+        .expect("the data dir")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("history.sqlite3.corrupt-"))
+        })
+        .expect("the set-aside database on disk");
+    assert!(title.contains(&set_aside.display().to_string()));
+
+    println!("popup_ui_banner_delete_clears_the_set_aside: Delete goes through the worker");
+    banner.emit_by_name::<()>("button-clicked", &[]);
+    wait_until("the banner to leave after Delete", || !banner.is_revealed());
+    assert!(
+        !set_aside.exists(),
+        "Delete left {} on disk",
+        set_aside.display()
+    );
+    assert!(
+        !std::fs::read_dir(&data_dir)
+            .expect("the data dir")
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().contains(".corrupt-")),
+        "a set-aside entry survived Delete"
+    );
+    controller.window().close();
+    drain_main_context(5);
+}
+
+#[allow(deprecated)] // Gtk4.12 deprecates allocation; the list shift is a layout assertion
+fn popup_ui_scr01_banners(app: &adw::Application) {
+    use crate::application::PauseKind;
+    use crate::banner::{Banner, BannerButton, Condition};
+    use crate::popup::banner_view::BannerActions;
+
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(3, 1));
+        drain_main_context(5);
+        let enabled = Rc::new(std::cell::Cell::new(0));
+        let logged_out = Rc::new(std::cell::Cell::new(0));
+        let deleted = Rc::new(std::cell::Cell::new(0));
+        let actions = BannerActions {
+            enable: {
+                let enabled = enabled.clone();
+                Rc::new(move || enabled.set(enabled.get() + 1))
+            },
+            logout: {
+                let logged_out = logged_out.clone();
+                Rc::new(move || logged_out.set(logged_out.get() + 1))
+            },
+            delete: {
+                let deleted = deleted.clone();
+                Rc::new(move || deleted.set(deleted.get() + 1))
+            },
+        };
+        assert_eq!(
+            (enabled.get(), logged_out.get(), deleted.get()),
+            (0, 0, 0),
+            "a banner action ran before its button was pressed"
+        );
+        let before = controller.pins_box().allocation().y();
+        let conditions = [
+            (Condition::NotInstalled, None, "not-installed"),
+            (
+                Condition::NeedsLogout,
+                Some(BannerButton::LogOut),
+                "needs-logout",
+            ),
+            (Condition::Disabled, Some(BannerButton::Enable), "disabled"),
+            (
+                Condition::CannotRun { out_of_date: true },
+                None,
+                "out-of-date",
+            ),
+            (Condition::CannotRun { out_of_date: false }, None, "error"),
+            (Condition::ProtocolSkew, Some(BannerButton::LogOut), "skew"),
+            (
+                Condition::CannotSave(PauseKind::DiskFull),
+                None,
+                "disk-full",
+            ),
+            (
+                Condition::CannotSave(PauseKind::WriteFailed),
+                None,
+                "write-failed",
+            ),
+            (
+                Condition::SetAside(PathBuf::from("/tmp/history.sqlite3.corrupt-1")),
+                Some(BannerButton::DeleteSetAside),
+                "set-aside",
+            ),
+            (Condition::CapturePaused, None, "paused"),
+        ];
+        let mut first = true;
+        for (condition, button, slug) in conditions {
+            let banner = Banner {
+                condition: condition.clone(),
+                button,
+            };
+            controller.apply_banner(Some(banner), actions.clone());
+            if first {
+                first = false;
+                assert_eq!(
+                    (enabled.get(), logged_out.get(), deleted.get()),
+                    (0, 0, 0),
+                    "constructing the banner ran an action"
+                );
+            }
+            drain_main_context(3);
+            let widget = controller.banner();
+            assert!(widget.is_revealed(), "{slug} was not revealed");
+            assert_eq!(widget.title().as_str(), crate::banner::copy(&condition));
+            match button {
+                Some(BannerButton::Enable) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Enable"));
+                    let before = enabled.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(enabled.get(), before + 1);
+                }
+                Some(BannerButton::LogOut) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Log out now"));
+                    let before = logged_out.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(logged_out.get(), before + 1);
+                }
+                Some(BannerButton::DeleteSetAside) => {
+                    assert_eq!(widget.button_label().as_deref(), Some("Delete"));
+                    let before = deleted.get();
+                    widget.emit_by_name::<()>("button-clicked", &[]);
+                    assert_eq!(deleted.get(), before + 1);
+                }
+                None => assert!(
+                    widget.button_label().is_none_or(|label| label.is_empty()),
+                    "{slug} has a button label without an action"
+                ),
+            }
+            let style_manager = adw::StyleManager::default();
+            style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+            save_window_screenshot(
+                &controller.window(),
+                archive_dir("TASK-3.2.3").join(format!("headless-scr-01-banner-{slug}-light.png")),
+            )
+            .expect("banner light frame");
+            style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+            save_window_screenshot(
+                &controller.window(),
+                archive_dir("TASK-3.2.3").join(format!("headless-scr-01-banner-{slug}-dark.png")),
+            )
+            .expect("banner dark frame");
+        }
+        let after = controller.pins_box().allocation().y();
+        assert!(
+            after >= before + controller.banner().height(),
+            "the banner did not move the list down: {before} → {after}"
+        );
+        controller.apply_banner(None, actions);
+        drain_main_context(3);
+        assert!(!controller.banner().is_revealed());
+
+        let seen: Rc<RefCell<Option<crate::banner::BridgeView>>> = Rc::new(RefCell::new(None));
+        let settle = crate::bridge_settle::BridgeSettle::new(crate::banner::BridgeView::Ok);
+        let seen_for_callback = seen.clone();
+        settle.set_callback(Rc::new(move |view| {
+            *seen_for_callback.borrow_mut() = Some(view)
+        }));
+        settle.update(crate::banner::BridgeView::Disabled);
+        drain_main_context(100);
+        assert_eq!(*seen.borrow(), None, "a non-Ok view applied before 2 s");
+        drain_main_context(130);
+        assert_eq!(
+            *seen.borrow(),
+            Some(crate::banner::BridgeView::Disabled),
+            "a settled non-Ok view never applied"
+        );
+    });
 }
 
 fn popup_ui_criterion_4a_pins_and_history_selection(app: &adw::Application) {
@@ -964,6 +1656,16 @@ fn popup_ui_scr02_preview_frames(app: &adw::Application) {
             preview().body_label().text() == "Standup notes for Monday"
         });
         assert!(!preview().body_picture().is_visible());
+        // TASK-2.3.4-R5: *Dimensions* is an image row; a text preview shows neither its label
+        // nor an empty value (MC-21, 2026-10-28).
+        assert!(
+            !preview().dim_label().is_visible(),
+            "a text preview shows the Dimensions label"
+        );
+        assert!(
+            !preview().dim_value_label().is_visible(),
+            "a text preview shows the Dimensions value"
+        );
         for (mode, name) in [
             (adw::ColorScheme::ForceLight, "light"),
             (adw::ColorScheme::ForceDark, "dark"),
@@ -981,6 +1683,8 @@ fn popup_ui_scr02_preview_frames(app: &adw::Application) {
         wait_until("the image body", || {
             preview().body_picture().is_visible() && preview().body_picture().paintable().is_some()
         });
+        assert!(preview().dim_label().is_visible(), "an image shows the row");
+        assert!(preview().dim_value_label().is_visible());
         assert_eq!(preview().dim_value_label().text(), "64×32");
         for (mode, name) in [
             (adw::ColorScheme::ForceLight, "light"),
@@ -1625,6 +2329,177 @@ fn popup_ui_paste_failed_notifies(app: &adw::Application) {
     });
 }
 
+/// TASK-3.2.4-R1 criterion 6: a panel activation and *Open Linuxxy* mint a focus token before
+/// the window maps (ADR-015), while `TogglePopup`/a re-launch paste only with `cli-paste` on
+/// (ADR-018); the popup takes the panel-icon placement, or cursor when the anchor is (0, 0).
+fn popup_ui_token_less_openings(app: &adw::Application) {
+    use linuxxy_desktop::popup::{FocusToken, Target};
+
+    test_with_controller(app, |_, controller| {
+        let gsettings = crate::settings::settings();
+        gsettings
+            .set_boolean("paste-by-default", true)
+            .expect("paste-by-default");
+        let fixture = StoreFixture::new(vec![new_item(
+            "panel token",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"panel token".to_vec())],
+        )]);
+        fixture.attach(controller);
+        let (fake_conn, fake) = glib::MainContext::default()
+            .block_on(crate::capture_tests::setup_fake_bridge_standalone());
+        let unique = zbus::names::OwnedUniqueName::try_from(
+            fake_conn.unique_name().expect("a unique name").to_string(),
+        )
+        .expect("unique name")
+        .into_inner();
+        let app_conn = glib::MainContext::default()
+            .block_on(zbus::Connection::session())
+            .expect("session bus");
+        let backend = Rc::new(linuxxy_desktop::gnome::popup::GnomePopup::new(
+            app_conn, unique,
+        ));
+        fake.script.lock().unwrap().focus = (
+            7,
+            "org.gnome.TextEditor".to_string(),
+            "TextEditor".to_string(),
+        );
+        fake.script.lock().unwrap().paste_result = "pasted".to_string();
+
+        // The call sites' own mapping (TASK-3.2.4-R2): `tray_opening` and `toggle_popup_opening`.
+        let open = |(anchor, mint): (crate::application::Anchor, bool)| {
+            controller.hide();
+            let done = Rc::new(std::cell::Cell::new(false));
+            let (c, b, g, d) = (
+                controller.clone(),
+                backend.clone(),
+                gsettings.clone(),
+                done.clone(),
+            );
+            glib::MainContext::default().spawn_local(async move {
+                crate::application::toggle_without_shortcut(&c, Some(&b), &g, None, anchor, mint)
+                    .await;
+                d.set(true);
+            });
+            wait_until("the token-less opening", || done.get());
+            drain_main_context(5);
+        };
+        let select = || {
+            let done = Rc::new(std::cell::Cell::new(false));
+            let (c, d) = (controller.clone(), done.clone());
+            glib::MainContext::default().spawn_local(async move {
+                c.execute_selection(linuxxy_core::select::Modifiers::default())
+                    .await;
+                d.set(true);
+            });
+            wait_until("the selection", || done.get());
+            drain_main_context(5);
+        };
+        let snapshot = || {
+            let script = fake.script.lock().unwrap();
+            (
+                script.events.clone(),
+                script.presents.clone(),
+                script.pastes.clone(),
+            )
+        };
+
+        use crate::application::{toggle_popup_opening, tray_opening};
+        use crate::tray::{MenuAction, TrayEvent};
+
+        // A panel click from a host that is not gnome-shell: copy-only (ADR-018 as amended).
+        open(tray_opening(&TrayEvent::Activate(100, 20, false)).unwrap());
+        assert_eq!(
+            snapshot().0,
+            vec!["present"],
+            "a stranger host minted a token"
+        );
+        open(tray_opening(&TrayEvent::Menu(MenuAction::Open(false))).unwrap());
+        assert_eq!(snapshot().0, vec!["present", "present"]);
+        controller.hide();
+        fake.script.lock().unwrap().events.clear();
+        fake.script.lock().unwrap().presents.clear();
+
+        // A panel click: FocusTarget, then the terminal answer, then the panel-icon placement.
+        open(tray_opening(&TrayEvent::Activate(100, 20, true)).unwrap());
+        let (events, presents, pastes) = snapshot();
+        assert_eq!(
+            events,
+            vec!["focus", "terminal", "present"],
+            "the token is minted before the window maps"
+        );
+        assert!(pastes.is_empty());
+        let request = presents.last().expect("one PresentPopup");
+        assert_eq!(
+            String::try_from(request["mode"].clone()).unwrap(),
+            "panel-icon"
+        );
+        assert_eq!(i32::try_from(request["anchor_x"].clone()).unwrap(), 100);
+        assert_eq!(i32::try_from(request["anchor_y"].clone()).unwrap(), 20);
+        assert_eq!(
+            *fake.script.lock().unwrap().terminal_calls,
+            vec![7],
+            "TargetIsTerminal is asked for the minted token"
+        );
+
+        // The selection pastes with the minted token through ReturnFocusAndPaste.
+        select();
+        let target = Target {
+            token: FocusToken(7),
+            app_id: "org.gnome.TextEditor".to_string(),
+            wm_class: "TextEditor".to_string(),
+            is_terminal: false,
+        };
+        let expected = linuxxy_desktop::popup::choose_combo(&target, &Default::default());
+        assert_eq!(
+            fake.script.lock().unwrap().pastes,
+            vec![(7, expected.as_wire().to_string())],
+            "the panel opening's token did not paste"
+        );
+
+        // A re-launch / TogglePopup with `cli-paste` off: no token, copy-only.
+        fake.script.lock().unwrap().events.clear();
+        fake.script.lock().unwrap().presents.clear();
+        fake.script.lock().unwrap().pastes.clear();
+        gsettings.set_boolean("cli-paste", false).unwrap();
+        open(toggle_popup_opening(&gsettings));
+        let (events, presents, _) = snapshot();
+        assert_eq!(events, vec!["present"], "no FocusTarget without cli-paste");
+        assert_eq!(
+            String::try_from(presents.last().unwrap()["mode"].clone()).unwrap(),
+            "cursor"
+        );
+        select();
+        assert!(
+            fake.script.lock().unwrap().pastes.is_empty(),
+            "token 0 must copy, not paste"
+        );
+
+        // With `cli-paste` on it mints a token like the panel click does.
+        fake.script.lock().unwrap().events.clear();
+        gsettings.set_boolean("cli-paste", true).unwrap();
+        open(toggle_popup_opening(&gsettings));
+        gsettings.reset("cli-paste");
+        assert_eq!(snapshot().0, vec!["focus", "terminal", "present"]);
+        select();
+        assert_eq!(
+            fake.script.lock().unwrap().pastes,
+            vec![(7, expected.as_wire().to_string())]
+        );
+
+        // §5.9: a panel-icon request with both anchors 0 is cursor.
+        fake.script.lock().unwrap().presents.clear();
+        open(tray_opening(&TrayEvent::Menu(MenuAction::Open(true))).unwrap());
+        assert_eq!(
+            String::try_from(snapshot().1.last().unwrap()["mode"].clone()).unwrap(),
+            "cursor"
+        );
+
+        gsettings.reset("paste-by-default");
+    });
+}
+
 fn emit_modifiers(controller: &PopupController, state: gtk4::gdk::ModifierType) {
     let controllers = controller.window().observe_controllers();
     for i in 0..controllers.n_items() {
@@ -1833,6 +2708,12 @@ fn popup_ui_full_suite() {
 
     app.connect_activate(move |application| {
         activated_clone.set(true);
+        popup_ui_scr05_welcome(application);
+        popup_ui_welcome_on_a_real_start(application);
+        popup_ui_welcome_names_every_holder(application);
+        popup_ui_scr01_banners(application);
+        popup_ui_banner_from_the_settings_path(application);
+        popup_ui_banner_from_the_recovery_path(application);
         popup_ui_criterion_4a_pins_and_history_selection(application);
         popup_ui_criterion_4b_search_order_and_highlight(application);
         popup_ui_criterion_4c_grapheme_600_found_no_highlight(application);
@@ -1855,6 +2736,7 @@ fn popup_ui_full_suite() {
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);
+        popup_ui_token_less_openings(application);
         application.quit();
     });
 

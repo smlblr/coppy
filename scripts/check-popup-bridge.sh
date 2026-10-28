@@ -964,6 +964,84 @@ echo '  Criterion 8: OK'
 
 kill -TERM "$MONITOR_PID" 2>/dev/null || true
 wait "$MONITOR_PID" 2>/dev/null || true
+echo '  Criterion R3 (TASK-2.2.1-R3): the popup stays on screen when the pointer is at the bottom edge'
+# The 5e case leaves its client running: a stale linuxxy-popup would answer for ours.
+kill_client
+wait_for_no_window linuxxy-popup
+read_layout
+bottom_work="$(field 'work=0:')"
+IFS=, read -r wx wy ww wh <<<"$bottom_work"
+bottom_pointer=$((wy + wh - 10))
+ts WarpPointer 900 "$bottom_pointer" >/dev/null
+sleep 0.3
+ts ArmPopupObserver >/dev/null
+# The real popup maps small and grows as its list allocates: --grow=800 reproduces that growth.
+gjs -m "$CLIENT_JS" present cursor --grow-steps=650,750,800 --grow-after=700 --stay-ms=9000 > "$TEST_DIR/present-bottom.out" 2>&1 &
+LAST_CLIENT_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=' "$TEST_DIR/present-bottom.out" 2>/dev/null && break
+    sleep 0.1
+done
+grep -q '^result=ok' "$TEST_DIR/present-bottom.out" || fail "bottom-edge: $(cat "$TEST_DIR/present-bottom.out")"
+# Past the last growth step and the 50 ms settle that re-clamps at the new size.
+sleep 3.0
+read_layout
+bottom_rect="$(window_rect linuxxy-popup)"
+IFS=, read -r bx by bw bh <<<"$bottom_rect"
+echo "    bottom-edge: work=$bottom_work pointer=900,$bottom_pointer frame=$bottom_rect"
+[[ -n "$bottom_rect" ]] || fail "bottom-edge: the popup never appeared"
+(( bh >= 700 )) || fail "bottom-edge: the window never grew to the requested height (h=$bh)"
+(( by >= wy )) || fail "bottom-edge: top $by is above the work area $wy"
+(( by + bh <= wy + wh )) || fail "bottom-edge: bottom $((by + bh)) is below the work area $((wy + wh))"
+kill_client
+wait_for_no_window linuxxy-popup
+echo '  Criterion R3: OK'
+
+echo '  Criterion R4 (TASK-2.2.1-R4): a widening after the opening is not re-clamped'
+# Near the right edge, so a re-clamp at the widened size would have to move the popup left.
+ts WarpPointer $((wx + ww - 600)) 300 >/dev/null
+sleep 0.3
+reclamps_before="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+gjs -m "$CLIENT_JS" present cursor --widen=861@1200 --stay-ms=4000 > "$TEST_DIR/present-widen.out" 2>&1 &
+LAST_CLIENT_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=' "$TEST_DIR/present-widen.out" 2>/dev/null && break
+    sleep 0.1
+done
+grep -q '^result=ok' "$TEST_DIR/present-widen.out" || fail "widen: $(cat "$TEST_DIR/present-widen.out")"
+sleep 0.4
+read_layout
+IFS=, read -r ox _ ow _ <<<"$(window_rect linuxxy-popup)"
+sleep 1.6
+read_layout
+IFS=, read -r nx _ nw _ <<<"$(window_rect linuxxy-popup)"
+echo "    widen: before x=$ox w=$ow, after x=$nx w=$nw"
+(( nw > ow )) || fail "widen: the window never widened ($ow -> $nw)"
+(( nx == ox )) || fail "widen: x moved from $ox to $nx"
+reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+(( reclamps_after == reclamps_before )) || fail "widen: a re-clamp ran after the opening"
+kill_client
+wait_for_no_window linuxxy-popup
+# The real preview slides before it widens, as early as 200 ms after the opening: the slide
+# itself must end the watch (second test review, L5).
+reclamps_before="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+echo x >> "$TEST_DIR/slide.calls"
+gjs -m "$CLIENT_JS" present cursor --slide-steps=411 --slide-delay=300 --stay-ms=3000 > "$TEST_DIR/present-slide.out" 2>&1 &
+LAST_CLIENT_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=' "$TEST_DIR/present-slide.out" 2>/dev/null && break
+    sleep 0.1
+done
+grep -q '^result=ok' "$TEST_DIR/present-slide.out" || fail "slide: $(cat "$TEST_DIR/present-slide.out")"
+sleep 1.5
+read_layout
+echo "    slide: $(window_rect linuxxy-popup)"
+reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+(( reclamps_after == reclamps_before )) || fail "slide: a re-clamp undid the slide"
+kill_client
+wait_for_no_window linuxxy-popup
+echo '  Criterion R4: OK'
+
 echo "All popup bridge criteria verified successfully."
 INNER
 

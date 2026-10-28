@@ -218,5 +218,9 @@
       <summary>Let the command line paste</summary>
       <description>Lets linuxxy select N --paste and App1.Select(n, true) send the paste keys into the focused window; off, they copy only (ADR-017).</description>
     </key>
+    <key name="welcome-shown" type="b">
+      <default>false</default>
+      <summary>Whether the first-run Welcome window has been presented</summary>
+    </key>
   </schema>
 </schemalist>

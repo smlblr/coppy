@@ -95,5 +95,6 @@ signal:grab-op-end
 signal:notify::focus-window
 signal:owner-changed
 signal:shown
+signal:size-changed
 signal:unmanaged
 signal:window-created

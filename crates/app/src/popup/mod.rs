@@ -1,5 +1,6 @@
 //! The SCR-01 Popup Controller: window, layout, search, list, footer, keyboard navigation and selection (TASK-2.3.2, TASK-2.3.3, TASK-2.3.4).
 
+pub mod banner_view;
 pub mod clear;
 pub mod editor;
 pub mod footer;
@@ -38,6 +39,7 @@ use linuxxy_desktop::popup::{
 use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
 
+use self::banner_view::{BannerActions, BannerView};
 use self::footer::{FooterItemId, FooterWidget};
 use self::keys::{CycleOutcome, KeyAction, KeyConfig, ShortcutCycleMachine, classify_key};
 use self::list::{
@@ -139,6 +141,7 @@ struct PopupState {
     preview_side: Cell<PreviewSide>,
     preview_open: Cell<bool>,
     search_controller: SearchController,
+    banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
     current_settings: PopupSettings,
     selected_target: SelectionTarget,
@@ -549,6 +552,7 @@ impl PopupController {
             window: window.clone(),
             search_entry: search_entry.clone(),
             banner,
+            banner_view: None,
             pins_box,
             pins_list_view,
             pins_store,
@@ -696,6 +700,13 @@ impl PopupController {
         let settings = PopupSettings::from_settings(gsettings);
         let mut s = self.0.borrow_mut();
         s.current_settings = settings.clone();
+        // TASK-3.2.1: the shortcut keys and paste-by-default apply without reopening the popup.
+        s.key_config = KeyConfig::new(
+            &gsettings.string("pin-shortcut"),
+            &gsettings.string("delete-shortcut"),
+            &gsettings.string("toggle-preview-shortcut"),
+            gsettings.boolean("paste-by-default"),
+        );
 
         s.title_label.set_visible(settings.show_title);
         s.footer.container.set_visible(settings.show_footer);
@@ -795,6 +806,15 @@ impl PopupController {
     #[allow(dead_code)]
     pub fn banner(&self) -> adw::Banner {
         self.0.borrow().banner.clone()
+    }
+
+    pub fn apply_banner(&self, next: Option<crate::banner::Banner>, actions: BannerActions) {
+        let mut s = self.0.borrow_mut();
+        let widget = s.banner.clone();
+        let view = s
+            .banner_view
+            .get_or_insert_with(|| BannerView::new(widget, actions));
+        view.set(next);
     }
 
     #[allow(dead_code)]
@@ -2040,6 +2060,7 @@ impl PopupController {
         }
     }
 
+    #[allow(dead_code)] // display tests open without a target; production uses the token path
     pub async fn open(&self, backend: Option<&GnomePopup>, gsettings: &gio::Settings) {
         let default_target = Target {
             token: FocusToken(0),
@@ -2063,12 +2084,28 @@ impl PopupController {
         alt_held: bool,
         gsettings: &gio::Settings,
     ) {
+        self.open_with_target_at(backend, target, alt_held, gsettings, None)
+            .await;
+    }
+
+    /// `request` overrides the configured placement for a panel-icon click (TASK-3.2.4).
+    pub async fn open_with_target_at(
+        &self,
+        backend: Option<BackendInvoker>,
+        target: Target,
+        alt_held: bool,
+        gsettings: &gio::Settings,
+        request: Option<PresentRequest>,
+    ) {
         self.apply_settings(gsettings);
         {
             let mut s = self.0.borrow_mut();
             s.backend = backend.clone();
             s.target = target;
             s.cycle_machine = ShortcutCycleMachine::new(alt_held);
+            if let Some(request) = request {
+                s.current_settings.present_request = request;
+            }
         }
         // Outside the borrow: clearing a non-empty field emits `search-changed` synchronously.
         self.search_entry().set_text("");

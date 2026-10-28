@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
 use linuxxy_core::ocr::{self, MAX_PIXELS, TIMEOUT};
+use linuxxy_core::store::StoreError;
 use linuxxy_desktop::store_worker::StoreWorkerHandle;
 use tracing::{info, warn};
 
@@ -19,20 +20,52 @@ const BATCH: usize = 64;
 /// How often a running Tesseract is checked against its deadline; no timer runs between runs.
 const POLL: Duration = Duration::from_millis(20);
 
+/// Every tool the OCR run needs, resolved once per wake to absolute paths (TASK-3.1.4-R2).
+pub struct Tools {
+    pub tesseract: PathBuf,
+    pub prlimit: PathBuf,
+    pub nice: PathBuf,
+    pub ionice: PathBuf,
+}
+
+impl Tools {
+    /// All four through [`find_on_path`]: a missing wrapper means no run and no state change.
+    pub fn resolve(path: &OsStr) -> Option<Self> {
+        Some(Self {
+            tesseract: find_on_path(path, "tesseract")?,
+            prlimit: find_on_path(path, "prlimit")?,
+            nice: find_on_path(path, "nice")?,
+            ionice: find_on_path(path, "ionice")?,
+        })
+    }
+}
+
 /// How the worker finds and runs Tesseract — parameters so tests drive it with fakes
-/// (TASK-3.1.4-R1).
+/// (TASK-3.1.4-R1/R2).
 pub struct Engine {
-    pub lookup: Box<dyn Fn() -> Option<PathBuf> + Send>,
-    pub command: fn(&Path, &str) -> Vec<String>,
+    pub lookup: Box<dyn Fn() -> Option<Tools> + Send>,
+    pub command: fn(&Tools, &str) -> Vec<String>,
 }
 
 impl Engine {
-    /// `tesseract` on `PATH`, looked up again on every wake (§5.3-A), run through `ocr::command`.
+    /// Every tool on `PATH`, looked up again on every wake (§5.3-A), run through `ocr::command`.
     pub fn system() -> Self {
         Self {
-            lookup: Box::new(|| find_on_path(&std::env::var_os("PATH")?, "tesseract")),
+            lookup: Box::new(|| Tools::resolve(&std::env::var_os("PATH")?)),
             command: resolved_command,
         }
+    }
+}
+
+/// The one store operation the OCR worker performs, behind a trait so a test can make it fail
+/// (TASK-3.1.4-R2). The reader side still comes from [`StoreWorkerHandle`].
+pub(crate) trait OcrTitleStore {
+    fn set_ocr_title(&self, id: i64, text: Option<String>) -> Result<bool, StoreError>;
+}
+
+impl OcrTitleStore for StoreWorkerHandle {
+    fn set_ocr_title(&self, id: i64, text: Option<String>) -> Result<bool, StoreError> {
+        self.set_ocr_title_blocking(id, text)
     }
 }
 
@@ -46,32 +79,51 @@ pub fn spawn(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String) -> s
 
 fn run(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String, engine: Engine) {
     let mut installed: Option<Vec<String>> = None;
+    // Rows the store refused to close stay skipped until the app restarts (TASK-3.1.4-R2).
+    let mut refused = HashSet::new();
     // Start-up: pre-existing waiting images get their turn without a stored copy to wake them.
-    drain(&worker, &engine, &mut installed, &locale);
+    drain(
+        &worker,
+        &worker,
+        &engine,
+        &mut installed,
+        &locale,
+        &mut refused,
+    );
     while wake.recv_blocking().is_ok() {
-        drain(&worker, &engine, &mut installed, &locale);
+        drain(
+            &worker,
+            &worker,
+            &engine,
+            &mut installed,
+            &locale,
+            &mut refused,
+        );
     }
 }
 
 /// Every row taken ends in state 1 or 2; a batch holding only rows already taken in this drain
 /// (their writes failed) ends it, so a broken store cannot loop Tesseract (TASK-3.1.4-R1).
+/// `refused` carries the ids whose write failed into later wakes (TASK-3.1.4-R2).
 pub(crate) fn drain(
     worker: &StoreWorkerHandle,
+    store: &dyn OcrTitleStore,
     engine: &Engine,
     installed: &mut Option<Vec<String>>,
     locale: &str,
+    refused: &mut HashSet<i64>,
 ) {
     let reader = worker.reader().clone();
-    let Some(tesseract) = (engine.lookup)() else {
+    let Some(tools) = (engine.lookup)() else {
         return;
     };
     // `--list-langs` runs once per process: installing a language needs a restart, Tesseract
     // itself does not.
     let langs = ocr::languages(
-        installed.get_or_insert_with(|| list_langs(&tesseract)),
+        installed.get_or_insert_with(|| list_langs(&tools.tesseract)),
         locale,
     );
-    let words = (engine.command)(&tesseract, &langs);
+    let words = (engine.command)(&tools, &langs);
     let mut taken = HashSet::new();
     loop {
         let Ok(queue) = reader.ocr_queue_blocking(BATCH) else {
@@ -79,7 +131,7 @@ pub(crate) fn drain(
         };
         let fresh: Vec<(i64, [u8; 32])> = queue
             .iter()
-            .filter(|(id, _)| taken.insert(*id))
+            .filter(|(id, _)| !refused.contains(id) && taken.insert(*id))
             .copied()
             .collect();
         if fresh.is_empty() {
@@ -93,7 +145,7 @@ pub(crate) fn drain(
                 }
                 Ok(png) => recognise(id, &words, &png),
             };
-            close(worker, id, text);
+            close(refused, store, id, text);
         }
         if queue.len() < BATCH {
             return;
@@ -119,15 +171,14 @@ fn recognise(id: i64, words: &[String], png: &[u8]) -> Option<String> {
     text
 }
 
-/// One retry, then the state-2 write: a row left at 0 would be queued again on every wake.
-fn close(worker: &StoreWorkerHandle, id: i64, text: Option<String>) {
-    if worker.set_ocr_title_blocking(id, text.clone()).is_ok()
-        || worker.set_ocr_title_blocking(id, text).is_ok()
-    {
+/// One retry, then the row joins the skip set: a store that refuses writes (disk full) is
+/// exactly when another Tesseract run is wasted (TASK-3.1.4-R2).
+fn close(refused: &mut HashSet<i64>, store: &dyn OcrTitleStore, id: i64, text: Option<String>) {
+    if store.set_ocr_title(id, text.clone()).is_ok() || store.set_ocr_title(id, text).is_ok() {
         return;
     }
-    warn!(id, "ocr title not stored; closing the row");
-    let _ = worker.set_ocr_title_blocking(id, None);
+    warn!(id, "ocr title not stored; skipping the row until restart");
+    refused.insert(id);
 }
 
 /// Security LOW 5: an empty or relative `PATH` entry would resolve against the working directory.
@@ -138,13 +189,17 @@ pub(crate) fn find_on_path(path: &OsStr, binary: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// `ocr::command` with `tesseract` replaced by the path the lookup found.
-fn resolved_command(tesseract: &Path, langs: &str) -> Vec<String> {
-    let mut words = ocr::command(langs);
-    if let Some(index) = words.iter().position(|word| word == "tesseract") {
-        words[index] = tesseract.to_string_lossy().into_owned();
-    }
-    words
+/// `ocr::command` with every bare tool name replaced by the absolute paths the lookup found.
+fn resolved_command(tools: &Tools, langs: &str) -> Vec<String> {
+    ocr::command(
+        &ocr::ToolPaths {
+            prlimit: &tools.prlimit,
+            nice: &tools.nice,
+            ionice: &tools.ionice,
+            tesseract: &tools.tesseract,
+        },
+        langs,
+    )
 }
 
 fn list_langs(tesseract: &Path) -> Vec<String> {

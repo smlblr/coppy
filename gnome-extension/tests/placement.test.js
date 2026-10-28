@@ -1,4 +1,4 @@
-import {computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
+import {clampToWorkArea, computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -182,6 +182,24 @@ export default [
                 pointer: [10, 10], frameHeight: 800,
             });
             assertPosition(result, 735, 280, 'default anchor clamped to the work-area bottom edge');
+        },
+    },
+    {
+        name: 'a pointer 10 px above the bottom edge fits once the window maps at its real height',
+        fn() {
+            const workArea = {x: 0, y: 25, width: 1920, height: 1055};
+            const pointer = [900, workArea.y + workArea.height - 10];
+            // The window maps at 380 px; the clamp it earns lets the top sit low (MC-22, 2026-07).
+            const placement = computePopupPosition({
+                ...single, mode: 'cursor', pointer, frameHeight: 380,
+            });
+            assert(placement.y + 800 > workArea.y + workArea.height,
+                `the small frame did not overflow: y=${placement.y}`);
+            const mapped = clampToWorkArea(
+                placement.baseX, placement.baseY, 450, 800, workArea);
+            assert(mapped.y + 800 <= workArea.y + workArea.height,
+                `the mapped frame overflows: y=${mapped.y}`);
+            assertEq(mapped.y, workArea.y + workArea.height - 800, 'mapped y');
         },
     },
     {

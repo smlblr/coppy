@@ -412,6 +412,7 @@ pub struct PreviewWidget {
     meta_grid: gtk4::Grid,
     app_icon: gtk4::Image,
     app_name_label: gtk4::Label,
+    dim_label: gtk4::Label,
     dim_row: gtk4::Box,
     dim_value_label: gtk4::Label,
     first_copy_label: gtk4::Label,
@@ -604,7 +605,7 @@ impl PreviewWidget {
         row_idx += 1;
 
         // Row: Dimensions (images only)
-        let dim_lbl = gtk4::Label::builder()
+        let dim_label = gtk4::Label::builder()
             .label(gettext("Dimensions:"))
             .halign(gtk4::Align::End)
             .css_classes(vec!["preview-metadata-label".to_string()])
@@ -618,7 +619,7 @@ impl PreviewWidget {
             .visible(false)
             .build();
         dim_row.append(&dim_value_label);
-        meta_grid.attach(&dim_lbl, 0, row_idx, 1, 1);
+        meta_grid.attach(&dim_label, 0, row_idx, 1, 1);
         meta_grid.attach(&dim_row, 1, row_idx, 1, 1);
         row_idx += 1;
 
@@ -715,6 +716,7 @@ impl PreviewWidget {
             meta_grid,
             app_icon,
             app_name_label,
+            dim_label,
             dim_row,
             dim_value_label,
             first_copy_label,
@@ -822,6 +824,7 @@ impl PreviewWidget {
 
         match body_kind {
             BodyKind::Image => {
+                self.dim_label.set_visible(true);
                 self.dim_row.set_visible(true);
                 self.body_label.set_visible(false);
                 self.body_scroll.set_visible(false);
@@ -910,6 +913,7 @@ impl PreviewWidget {
                 }
             }
             BodyKind::FileList => {
+                self.dim_label.set_visible(false);
                 self.dim_row.set_visible(false);
                 self.body_picture.set_visible(false);
                 self.body_scroll.set_visible(false);
@@ -946,6 +950,7 @@ impl PreviewWidget {
                 }
             }
             BodyKind::Text => {
+                self.dim_label.set_visible(false);
                 self.dim_row.set_visible(false);
                 self.body_picture.set_visible(false);
 
@@ -1085,6 +1090,14 @@ impl PreviewWidget {
     }
 
     #[doc(hidden)]
+    #[allow(dead_code)]
+    /// The grid's *Dimensions* label: hidden with the value for anything but an image
+    /// (TASK-2.3.4-R5).
+    #[allow(dead_code)]
+    pub fn dim_label(&self) -> &gtk4::Label {
+        &self.dim_label
+    }
+
     #[allow(dead_code)]
     pub fn dim_value_label(&self) -> &gtk4::Label {
         &self.dim_value_label

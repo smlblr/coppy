@@ -290,6 +290,14 @@ impl History {
         }
     }
 
+    /// The banner's *Delete* (TASK-3.2.3, C-010): remove the set-aside database, its sidecars
+    /// and `blobs.corrupt-*`, never following symlinks, then clear the remembered path.
+    pub fn delete_set_aside(&mut self) -> Result<usize, StoreError> {
+        let removed = Self::remove_set_aside_entries(self.store.dir())?;
+        self.set_aside = None;
+        Ok(removed)
+    }
+
     /// Removes set-aside corrupt histories without following symlinks (C-010, TASK-2.3.6).
     fn remove_set_aside_entries(dir: &Path) -> Result<usize, StoreError> {
         let read_dir = match fs::read_dir(dir) {

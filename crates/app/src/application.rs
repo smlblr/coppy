@@ -1,32 +1,104 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_lite::stream::StreamExt;
 use gtk4::gio;
+use gtk4::gio::prelude::SettingsExtManual;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use linuxxy_core::app1::BUS_NAME;
 use linuxxy_core::capture::CaptureOutcome;
+use linuxxy_core::content::TEXT_PLAIN_STORED;
 use linuxxy_core::store::{Store, StoreError};
 use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
 use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::PopupBackend;
+use linuxxy_desktop::popup::{FocusToken, PopupBackend, PopupPosition, PresentRequest, Target};
 use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
 
+use crate::banner::{self, BannerInputs, BridgeView};
+use crate::bridge_settle::BridgeSettle;
 use crate::capture_settings::CaptureSettingsReader;
+use crate::popup::banner_view::BannerActions;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
+use crate::shortcuts;
+use crate::tray::{MenuAction, Tray, TrayEvent};
+use crate::welcome::{Welcome, WelcomeActions};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseKind {
     DiskFull,
     WriteFailed,
+}
+
+/// ADR-018: `App1.TogglePopup` and a re-launch take a paste target only with `cli-paste` on;
+/// the tray's own events always do. The gate lives here so its test names the decision.
+pub(crate) fn toggle_opening_mints_token(settings: &gio::Settings) -> bool {
+    settings.boolean("cli-paste")
+}
+
+/// `App1.TogglePopup` and a second launch: the pointer, and a paste target only with
+/// `cli-paste` on (ADR-018).
+pub(crate) fn toggle_popup_opening(settings: &gio::Settings) -> (Anchor, bool) {
+    (Anchor::Default, toggle_opening_mints_token(settings))
+}
+
+/// The tray's openings: a panel click at the icon, *Open Linuxxy* at the pointer, each with a
+/// paste target only when gnome-shell is the host (ADR-018 as amended, TASK-3.2.4-R2).
+pub(crate) fn tray_opening(event: &TrayEvent) -> Option<(Anchor, bool)> {
+    match *event {
+        TrayEvent::Activate(x, y, shell) => Some((Anchor::PanelIcon(x, y), shell)),
+        TrayEvent::Menu(MenuAction::Open(shell)) => Some((Anchor::PanelIcon(0, 0), shell)),
+        _ => None,
+    }
+}
+
+/// A Copied notification is still about a stored item unless a snapshot newer than the one at
+/// capture time lacks it: a Clear published while the item loaded (test review M1, TASK-3.2.1-R2).
+/// An older snapshot may simply predate the item, so it does not count.
+pub(crate) fn copied_still_current(
+    latest: Option<&Snapshot>,
+    generation_then: u64,
+    id: i64,
+) -> bool {
+    latest.is_none_or(|snapshot| {
+        snapshot.generation <= generation_then || snapshot.rows.iter().any(|row| row.id == id)
+    })
+}
+
+/// A visible popup hides; a hidden one opens with the newest snapshot.
+pub(crate) async fn toggle_without_shortcut(
+    popup: &PopupController,
+    backend: Option<&GnomePopup>,
+    settings: &gio::Settings,
+    snapshot: Option<Arc<Snapshot>>,
+    anchor: Anchor,
+    mint_token: bool,
+) {
+    if popup.window().is_visible() {
+        popup.hide();
+        return;
+    }
+    if let Some(snapshot) = snapshot {
+        popup.set_snapshot(snapshot);
+    }
+    open_without_shortcut(popup, backend, settings, anchor, mint_token).await;
+}
+
+/// Where a token-less opening puts the popup (TASK-3.2.4-R1, §5.9): a panel click carries the
+/// icon's coordinates, the menu's *Open* item and `App1.TogglePopup` carry none — both anchors 0
+/// mean the pointer, exactly as `panel-icon` with a (0, 0) anchor is cursor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Default,
+    PanelIcon(i32, i32),
 }
 
 pub fn is_gnome_session() -> bool {
@@ -62,6 +134,12 @@ pub fn pause_kind(error: &StoreError) -> PauseKind {
 pub struct LinuxxyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
+    bridge_view: Rc<RefCell<BridgeView>>,
+    settled_bridge: Rc<RefCell<BridgeView>>,
+    banner_settle: BridgeSettle,
+    welcome: Rc<RefCell<Option<Welcome>>>,
+    set_aside: Rc<RefCell<Option<PathBuf>>>,
+    tray: Rc<RefCell<Option<Tray>>>,
     capture_paused: Rc<RefCell<Option<PauseKind>>>,
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
@@ -94,16 +172,6 @@ impl LinuxxyApp {
             .flags(gio::ApplicationFlags::NON_UNIQUE)
             .build();
 
-        app.connect_activate(build_ui);
-
-        // App actions (§5.10 footer Quit)
-        let quit_action = gio::SimpleAction::new("quit", None);
-        let app_for_quit = app.clone();
-        quit_action.connect_activate(move |_, _| {
-            app_for_quit.quit();
-        });
-        app.add_action(&quit_action);
-
         // Keep the application alive without an open window (TASK-2.3.2; §5.12)
         let hold_guard = app.hold();
 
@@ -121,6 +189,15 @@ impl LinuxxyApp {
         let active_worker: Rc<RefCell<Option<StoreWorkerHandle>>> = Rc::new(RefCell::new(None));
         let latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>> = Rc::new(RefCell::new(None));
         let capture_paused = Rc::new(RefCell::new(None));
+        let bridge_view = Rc::new(RefCell::new(BridgeView::Transient));
+        let settled_bridge = Rc::new(RefCell::new(BridgeView::Transient));
+        let banner_settle = BridgeSettle::new(BridgeView::Transient);
+        let welcome = Rc::new(RefCell::new(None));
+        let notified_item: Rc<Cell<Option<i64>>> = Rc::new(Cell::new(None));
+        let set_aside = Rc::new(RefCell::new(None));
+        // Bounded: a flooding host cannot grow it; `try_send` drops when full (TASK-3.2.4-R2).
+        let (tray_tx, tray_rx) = async_channel::bounded::<TrayEvent>(8);
+        let tray = Rc::new(RefCell::new(Some(Tray::new(bus.clone(), tray_tx))));
 
         // Wire D-Bus App1.TogglePopup channel
         if let Some(toggle_rx) = toggle_rx {
@@ -133,19 +210,88 @@ impl LinuxxyApp {
                 while let Ok(()) = toggle_rx.recv().await {
                     let popup = popup_ctrl_for_toggle.borrow().clone();
                     if let Some(p) = popup {
-                        let is_visible = p.window().is_visible();
-                        if is_visible {
-                            p.hide();
-                        } else {
-                            if let Some(ref snap) = *snap_cell_for_toggle.borrow() {
-                                p.set_snapshot(snap.clone());
-                            }
-                            let backend_opt = backend_cell_for_toggle.borrow().clone();
-                            let gnome_ref: Option<&GnomePopup> = backend_opt.as_deref();
-                            p.open(gnome_ref, &gsettings_for_toggle).await;
-                        }
+                        let snapshot = snap_cell_for_toggle.borrow().clone();
+                        let backend_opt = backend_cell_for_toggle.borrow().clone();
+                        let (anchor, mint) = toggle_popup_opening(&gsettings_for_toggle);
+                        toggle_without_shortcut(
+                            &p,
+                            backend_opt.as_deref(),
+                            &gsettings_for_toggle,
+                            snapshot,
+                            anchor,
+                            mint,
+                        )
+                        .await;
                     }
                 }
+            });
+        }
+
+        let popup_for_tray = popup_controller.clone();
+        let backend_for_tray = popup_backend.clone();
+        let settings_for_tray = settings_reader.settings().clone();
+        let app_for_tray = app.clone();
+        let snapshot_for_tray = latest_snapshot.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            while let Ok(event) = tray_rx.recv().await {
+                match event {
+                    TrayEvent::Activate(..) | TrayEvent::Menu(MenuAction::Open(_)) => {
+                        let popup = popup_for_tray.borrow().clone();
+                        if let (Some(popup), Some((anchor, mint))) = (popup, tray_opening(&event)) {
+                            let snapshot = snapshot_for_tray.borrow().clone();
+                            let backend = backend_for_tray.borrow().clone();
+                            toggle_without_shortcut(
+                                &popup,
+                                backend.as_deref(),
+                                &settings_for_tray,
+                                snapshot,
+                                anchor,
+                                mint,
+                            )
+                            .await;
+                        }
+                    }
+                    TrayEvent::SecondaryActivate | TrayEvent::Menu(MenuAction::PauseCapture) => {
+                        let next = !settings_for_tray.boolean("ignore-events");
+                        let _ = settings_for_tray.set_boolean("ignore-events", next);
+                    }
+                    TrayEvent::Menu(MenuAction::IgnoreNext) => {
+                        // The capture path clears this pair after one skip (capture_settings.rs):
+                        // the first key alone would skip nothing and leave a stale flag behind.
+                        let _ = settings_for_tray.set_boolean("ignore-only-next-event", true);
+                        let _ = settings_for_tray.set_boolean("ignore-events", true);
+                    }
+                    TrayEvent::Menu(MenuAction::Preferences) => {
+                        app_for_tray.activate_action("show-preferences", None);
+                    }
+                    TrayEvent::Menu(MenuAction::Quit) => {
+                        app_for_tray.activate_action("quit", None);
+                    }
+                }
+            }
+        });
+
+        // SCR-05 is presented from the first activation, once GTK is up and the popup controller
+        // exists (TASK-3.2.2-R1): calling it before `run()` returned at `is_initialized()`.
+        {
+            let app_for_activate = app.clone();
+            let welcome_for_activate = welcome.clone();
+            let settings_for_activate = settings_reader.clone();
+            let bus_for_activate = bus.clone();
+            let view_for_activate = bridge_view.clone();
+            let presented = Rc::new(Cell::new(false));
+            app.connect_activate(move |_| {
+                build_ui(&app_for_activate);
+                if presented.replace(true) {
+                    return;
+                }
+                present_welcome(
+                    &app_for_activate,
+                    &welcome_for_activate,
+                    &settings_for_activate,
+                    &bus_for_activate,
+                    &view_for_activate,
+                );
             });
         }
 
@@ -195,6 +341,11 @@ impl LinuxxyApp {
                     let snap_rx = receivers.snapshot_rx;
                     let snap_cell = latest_snapshot.clone();
                     let popup_ctrl_for_snap = popup_controller.clone();
+                    let tray_for_snap = tray.clone();
+                    let bridge_for_snap = settled_bridge.clone();
+                    let settings_for_snap = settings_reader.settings().clone();
+                    let notified_for_snap = notified_item.clone();
+                    let app_for_withdraw = app.clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
                     let popup_ctrl_for_visible = popup_ctrl_for_snap.clone();
                     ctx_snap.spawn_local(forward_snapshots(
@@ -211,11 +362,61 @@ impl LinuxxyApp {
                                 p.set_snapshot(snap.clone());
                             }
                         },
+                        move |snap| {
+                            if let Some(tray) = tray_for_snap.borrow().clone() {
+                                tray.update(
+                                    &settings_for_snap,
+                                    Some(snap),
+                                    tray_paused(&bridge_for_snap.borrow(), &settings_for_snap),
+                                );
+                            }
+                            // Clear, Clear all and Delete all publish a snapshot without the
+                            // item the notification named; it must leave the desktop's list too.
+                            if let Some(id) = notified_for_snap.get() {
+                                if !snap.rows.iter().any(|row| row.id == id) {
+                                    crate::notify::withdraw(&app_for_withdraw);
+                                    notified_for_snap.set(None);
+                                }
+                            }
+                        },
                     ));
+
+                    let set_aside_rx = receivers.set_aside_rx;
+                    let set_aside_for_rx = set_aside.clone();
+                    let popup_for_aside = popup_controller.clone();
+                    let bridge_for_aside = settled_bridge.clone();
+                    let paused_for_aside = capture_paused.clone();
+                    let actions_for_aside =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+                    let settings_for_aside = settings_reader.settings().clone();
+                    let ctx_aside = glib::MainContext::ref_thread_default();
+                    ctx_aside.spawn_local(async move {
+                        while let Ok(path) = set_aside_rx.recv().await {
+                            *set_aside_for_rx.borrow_mut() = path;
+                            apply_banner(
+                                &popup_for_aside,
+                                &bridge_for_aside,
+                                &paused_for_aside,
+                                &set_aside_for_rx,
+                                &settings_for_aside,
+                                &actions_for_aside,
+                            );
+                        }
+                    });
 
                     let outcome_rx = receivers.capture_rx;
                     let paused_cell = capture_paused.clone();
                     let reader_for_outcomes = settings_reader.clone();
+                    let worker_for_notifications = worker.clone();
+                    let app_for_notifications = app.clone();
+                    let notified_for_outcomes = notified_item.clone();
+                    let snapshot_for_notify = latest_snapshot.clone();
+                    let popup_for_outcomes = popup_controller.clone();
+                    let bridge_for_outcomes = settled_bridge.clone();
+                    let set_aside_for_outcomes = set_aside.clone();
+                    let settings_for_outcomes = settings_reader.settings().clone();
+                    let actions_for_outcomes =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
                     let ctx_out = glib::MainContext::ref_thread_default();
                     ctx_out.spawn_local(async move {
                         while let Ok((outcome, effect)) = outcome_rx.recv().await {
@@ -224,12 +425,49 @@ impl LinuxxyApp {
                             }
                             let monotonic_us = glib::monotonic_time();
                             match outcome {
-                                CaptureOutcome::Stored { id, merged } => {
+                                CaptureOutcome::Stored {
+                                    id,
+                                    merged,
+                                    from_linuxxy,
+                                } => {
                                     if paused_cell.borrow().is_some() {
                                         *paused_cell.borrow_mut() = None;
                                         info!("capture resumed");
                                     }
                                     info!(id, merged, monotonic_us, "clipboard item stored");
+                                    if crate::notify::should_notify(
+                                        reader_for_outcomes.settings().boolean("notifications"),
+                                        merged,
+                                        from_linuxxy,
+                                    ) {
+                                        let reader = worker_for_notifications.reader().clone();
+                                        let app = app_for_notifications.clone();
+                                        let notified = notified_for_outcomes.clone();
+                                        let epoch = crate::notify::withdraw_epoch();
+                                        let latest = snapshot_for_notify.clone();
+                                        let generation_then =
+                                            latest.borrow().as_ref().map_or(0, |s| s.generation);
+                                        glib::spawn_future_local(async move {
+                                            let loaded = gio::spawn_blocking(move || {
+                                                reader.load_item_blocking(id, false)
+                                            })
+                                            .await;
+                                            let current = copied_still_current(
+                                                latest.borrow().as_deref(),
+                                                generation_then,
+                                                id,
+                                            );
+                                            if let (true, Ok(Ok(Some(item)))) = (current, loaded) {
+                                                if crate::notify::send_copied_since(
+                                                    &app,
+                                                    epoch,
+                                                    &item.title,
+                                                ) {
+                                                    notified.set(Some(id));
+                                                }
+                                            }
+                                        });
+                                    }
                                 }
                                 CaptureOutcome::Skipped(reason) => {
                                     info!(?reason, monotonic_us, "clipboard event skipped");
@@ -246,6 +484,14 @@ impl LinuxxyApp {
                                     }
                                 }
                             }
+                            apply_banner(
+                                &popup_for_outcomes,
+                                &bridge_for_outcomes,
+                                &paused_cell,
+                                &set_aside_for_outcomes,
+                                &settings_for_outcomes,
+                                &actions_for_outcomes,
+                            );
                         }
                     });
 
@@ -289,6 +535,81 @@ impl LinuxxyApp {
                         },
                     );
 
+                    let w_symbols = worker.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("show-special-symbols"),
+                        move |settings, _| {
+                            let show = settings.boolean("show-special-symbols");
+                            let worker = w_symbols.clone();
+                            glib::MainContext::ref_thread_default().spawn_local(async move {
+                                if let Ok(Err(error)) = gio::spawn_blocking(move || {
+                                    worker.regenerate_titles_blocking(show)
+                                })
+                                .await
+                                {
+                                    warn!(kind = error.kind(), "title regeneration failed");
+                                }
+                            });
+                        },
+                    );
+
+                    let popup_for_ignore = popup_controller.clone();
+                    let bridge_for_ignore = settled_bridge.clone();
+                    let paused_for_ignore = capture_paused.clone();
+                    let set_aside_for_ignore = set_aside.clone();
+                    let tray_for_ignore = tray.clone();
+                    let snapshot_for_ignore = latest_snapshot.clone();
+                    let actions_for_ignore =
+                        make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+                    settings_reader.settings().connect_changed(
+                        Some("ignore-events"),
+                        move |settings, _| {
+                            apply_banner(
+                                &popup_for_ignore,
+                                &bridge_for_ignore,
+                                &paused_for_ignore,
+                                &set_aside_for_ignore,
+                                settings,
+                                &actions_for_ignore,
+                            );
+                            refresh_tray_ui(
+                                &tray_for_ignore,
+                                &bridge_for_ignore,
+                                &snapshot_for_ignore,
+                                settings,
+                            );
+                        },
+                    );
+
+                    let tray_for_panel = tray.clone();
+                    settings_reader.settings().connect_changed(
+                        Some("show-in-panel"),
+                        move |settings, _| {
+                            let Some(tray) = tray_for_panel.borrow().clone() else {
+                                return;
+                            };
+                            let show = settings.boolean("show-in-panel");
+                            glib::MainContext::ref_thread_default().spawn_local(async move {
+                                if show {
+                                    tray.serve().await;
+                                } else {
+                                    tray.stop().await;
+                                }
+                            });
+                        },
+                    );
+                    for key in ["menu-icon", "show-recent-copy-in-panel", "enabled-types"] {
+                        let tray = tray.clone();
+                        let bridge = settled_bridge.clone();
+                        let snapshot = latest_snapshot.clone();
+                        settings_reader.settings().connect_changed(
+                            Some(key),
+                            move |settings, _| {
+                                refresh_tray_ui(&tray, &bridge, &snapshot, settings);
+                            },
+                        );
+                    }
+
                     *active_worker.borrow_mut() = Some(worker);
                 }
                 Err(err) => {
@@ -299,9 +620,45 @@ impl LinuxxyApp {
             warn!("cannot resolve data directory; store worker not started");
         }
 
-        Self {
+        let bridge_state = Rc::new(RefCell::new(BridgeState::Missing));
+        {
+            let popup = popup_controller.clone();
+            let settled = settled_bridge.clone();
+            let settled_for_tray = settled_bridge.clone();
+            let paused = capture_paused.clone();
+            let aside = set_aside.clone();
+            let settings = settings_reader.settings().clone();
+            let settings_for_tray = settings_reader.settings().clone();
+            let tray = tray.clone();
+            let snapshot = latest_snapshot.clone();
+            let actions =
+                make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
+            banner_settle.set_callback(Rc::new(move |view| {
+                *settled.borrow_mut() = view;
+                apply_banner(&popup, &settled, &paused, &aside, &settings, &actions);
+                // The paused glyph follows the same settled view the banner does (M1): reading the
+                // raw probe here made the icon lag the banner by the 2 s settle rule.
+                refresh_tray_ui(&tray, &settled_for_tray, &snapshot, &settings_for_tray);
+            }));
+        }
+        install_quit_path(
+            &app,
+            is_gnome_session().then(|| bus.clone()),
+            active_worker.clone(),
+            settings_reader.clone(),
+            popup_backend.clone(),
+            bridge_state.clone(),
+        );
+
+        let linuxxy_app = Self {
             app,
-            bridge_state: Rc::new(RefCell::new(BridgeState::Missing)),
+            bridge_state,
+            bridge_view,
+            settled_bridge,
+            banner_settle,
+            welcome,
+            set_aside,
+            tray,
             capture_paused,
             active_worker,
             latest_snapshot,
@@ -312,6 +669,61 @@ impl LinuxxyApp {
             settings_reader,
             _hold: hold_guard,
             data_dir,
+        };
+        linuxxy_app.refresh_banner();
+        linuxxy_app.refresh_tray();
+        linuxxy_app.start_tray_if_enabled();
+        linuxxy_app
+    }
+
+    #[allow(dead_code)] // Preferences → Appearance reads it in TASK-3.3.3
+    pub fn tray_host_available(&self) -> bool {
+        self.tray
+            .borrow()
+            .as_ref()
+            .is_some_and(|tray| tray.host_available())
+    }
+
+    fn refresh_tray(&self) {
+        let Some(tray) = self.tray.borrow().clone() else {
+            return;
+        };
+        let snapshot = self.latest_snapshot.borrow().clone();
+        let paused = tray_paused(
+            &self.settled_bridge.borrow(),
+            self.settings_reader.settings(),
+        );
+        tray.update(self.settings_reader.settings(), snapshot.as_deref(), paused);
+    }
+
+    fn start_tray_if_enabled(&self) {
+        if cfg!(test) || !self.settings_reader.settings().boolean("show-in-panel") {
+            return;
+        }
+        let Some(tray) = self.tray.borrow().clone() else {
+            return;
+        };
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            tray.serve().await;
+        });
+    }
+
+    fn refresh_banner(&self) {
+        let inputs = BannerInputs {
+            bridge: self.settled_bridge.borrow().clone(),
+            capture_pause: *self.capture_paused.borrow(),
+            set_aside: self.set_aside.borrow().clone(),
+            ignore_events: self.settings_reader.settings().boolean("ignore-events"),
+        };
+        if let Some(popup) = self.popup_controller.borrow().as_ref() {
+            popup.apply_banner(
+                crate::banner::banner_for(&inputs),
+                make_banner_actions(
+                    self.bus.clone(),
+                    self.active_worker.clone(),
+                    self.set_aside.clone(),
+                ),
+            );
         }
     }
 
@@ -328,6 +740,18 @@ impl LinuxxyApp {
     #[allow(dead_code)]
     pub fn active_worker(&self) -> Rc<RefCell<Option<StoreWorkerHandle>>> {
         self.active_worker.clone()
+    }
+
+    /// The display suite drives the real start path (`activate`).
+    #[cfg(test)]
+    pub fn application(&self) -> &adw::Application {
+        &self.app
+    }
+
+    /// The revision's tests drive the panel item through its real bus interface.
+    #[cfg(test)]
+    pub fn tray_handle(&self) -> Option<crate::tray::Tray> {
+        self.tray.borrow().clone()
     }
 
     #[allow(dead_code)]
@@ -383,8 +807,12 @@ impl LinuxxyApp {
 
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();
+        let view_state = self.bridge_view.clone();
+        let banner_settle = self.banner_settle.clone();
+        let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
+        let tray_for_bridge = self.tray.clone();
         let settings_reader = self.settings_reader.clone();
         let popup_ctrl = self.popup_controller.clone();
         let popup_backend = self.popup_backend.clone();
@@ -410,6 +838,12 @@ impl LinuxxyApp {
             let roots = gnome::XdgRoots::from_env();
             let tracked = gnome::track(&conn_for_track, &roots, move |probe| {
                 *state.borrow_mut() = probe.state.clone();
+                let view = banner::bridge_view(&probe, is_gnome);
+                *view_state.borrow_mut() = view.clone();
+                if let Some(welcome) = welcome.borrow().as_ref() {
+                    welcome.set_bridge_view(view.clone());
+                }
+                banner_settle.update(view);
                 info!("bridge state: {probe}");
 
                 if !is_gnome {
@@ -423,6 +857,9 @@ impl LinuxxyApp {
                             return;
                         }
                         *active_unique.borrow_mut() = Some(unique.clone());
+                        if let Some(tray) = tray_for_bridge.borrow().as_ref() {
+                            tray.set_bridge_owner(Some(unique.clone()));
+                        }
                         end_subscriptions();
 
                         if let Some(ref worker) = *active_worker.borrow() {
@@ -540,6 +977,9 @@ impl LinuxxyApp {
                     _ => {
                         end_subscriptions();
                         *active_unique.borrow_mut() = None;
+                        if let Some(tray) = tray_for_bridge.borrow().as_ref() {
+                            tray.set_bridge_owner(None);
+                        }
                         *popup_backend.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
                             worker.detach_reader();
@@ -560,8 +1000,404 @@ impl LinuxxyApp {
     }
 }
 
+/// A panel click, the menu's *Open Linuxxy*, `App1.TogglePopup` or a second launch has no shortcut
+/// token: mint one before the popup takes focus (ADR-015, TASK-3.2.4). ADR-018 limits minting to
+/// the tray host's own events; `TogglePopup` and a re-launch paste only with `cli-paste` on.
+pub(crate) async fn open_without_shortcut(
+    popup: &PopupController,
+    backend: Option<&GnomePopup>,
+    settings: &gio::Settings,
+    anchor: Anchor,
+    mint_token: bool,
+) {
+    let mut target = Target {
+        token: FocusToken(0),
+        app_id: String::new(),
+        wm_class: String::new(),
+        is_terminal: false,
+    };
+    if mint_token {
+        if let Some(backend) = backend {
+            if let Some((token, app_id, wm_class)) = backend.focus_target().await {
+                if token != FocusToken(0) {
+                    target = Target {
+                        token,
+                        app_id,
+                        wm_class,
+                        is_terminal: backend.target_is_terminal(token).await,
+                    };
+                }
+            }
+        }
+    }
+    let request = match anchor {
+        Anchor::Default => None,
+        Anchor::PanelIcon(x, y) => {
+            let mut request: PresentRequest =
+                crate::popup::settings::PopupSettings::from_settings(settings).present_request;
+            if (x, y) == (0, 0) {
+                request.position = PopupPosition::Cursor;
+            } else {
+                request.position = PopupPosition::PanelIcon;
+                request.anchor = (x, y);
+            }
+            Some(request)
+        }
+    };
+    popup
+        .open_with_target_at(
+            backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),
+            target,
+            false,
+            settings,
+            request,
+        )
+        .await;
+}
+
+fn refresh_tray_ui(
+    tray: &Rc<RefCell<Option<Tray>>>,
+    bridge: &Rc<RefCell<BridgeView>>,
+    snapshot: &Rc<RefCell<Option<Arc<Snapshot>>>>,
+    settings: &gio::Settings,
+) {
+    if let Some(tray) = tray.borrow().clone() {
+        let snapshot = snapshot.borrow().clone();
+        tray.update(
+            settings,
+            snapshot.as_deref(),
+            tray_paused(&bridge.borrow(), settings),
+        );
+    }
+}
+
+pub(crate) fn tray_paused(bridge: &BridgeView, settings: &gio::Settings) -> bool {
+    let empty_types = settings.strv("enabled-types").is_empty();
+    empty_types
+        || banner::capture_off(&BannerInputs {
+            bridge: bridge.clone(),
+            capture_pause: None,
+            set_aside: None,
+            ignore_events: settings.boolean("ignore-events"),
+        })
+}
+
+fn apply_banner(
+    popup: &Rc<RefCell<Option<PopupController>>>,
+    bridge: &Rc<RefCell<BridgeView>>,
+    paused: &Rc<RefCell<Option<PauseKind>>>,
+    set_aside: &Rc<RefCell<Option<PathBuf>>>,
+    settings: &gio::Settings,
+    actions: &BannerActions,
+) {
+    let inputs = BannerInputs {
+        bridge: bridge.borrow().clone(),
+        capture_pause: *paused.borrow(),
+        set_aside: set_aside.borrow().clone(),
+        ignore_events: settings.boolean("ignore-events"),
+    };
+    if let Some(popup) = popup.borrow().as_ref() {
+        popup.apply_banner(crate::banner::banner_for(&inputs), actions.clone());
+    }
+}
+
+fn make_banner_actions(
+    connection: zbus::Connection,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    set_aside: Rc<RefCell<Option<PathBuf>>>,
+) -> BannerActions {
+    let enable_connection = connection.clone();
+    let logout_connection = connection;
+    BannerActions {
+        enable: Rc::new(move || {
+            let connection = enable_connection.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                if let Err(error) = gnome::enable_extension(&connection).await {
+                    warn!(?error, "enabling the GNOME extension failed");
+                }
+            });
+        }),
+        logout: Rc::new(move || {
+            let connection = logout_connection.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                if let Err(error) = gnome::log_out(&connection).await {
+                    warn!(?error, "requesting logout failed");
+                }
+            });
+        }),
+        delete: Rc::new(move || {
+            let Some(worker) = worker.borrow().clone() else {
+                return;
+            };
+            let set_aside = set_aside.clone();
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                match gio::spawn_blocking(move || worker.delete_set_aside_blocking()).await {
+                    Ok(Ok(_)) => {
+                        *set_aside.borrow_mut() = None;
+                    }
+                    Ok(Err(error)) => {
+                        warn!(kind = error.kind(), "deleting the set-aside history failed");
+                    }
+                    Err(_) => warn!("deleting the set-aside history failed"),
+                }
+            });
+        }),
+    }
+}
+
+/// How long a quit waits for the worker's `Clear` before quitting anyway (§5.13 D11).
+pub(crate) const QUIT_CLEAR_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The quit is bounded: a worker that never answers must not keep the app alive.
+async fn clear_with_deadline<F, T>(timeout: Duration, work: F) -> Option<T>
+where
+    F: std::future::Future<Output = T>,
+{
+    glib::future_with_timeout(timeout, work).await.ok()
+}
+
+/// The Quit action, the logout signals and the session manager's end of session share one path:
+/// when `clear-on-quit` is on, wait at most two seconds for the worker's `Clear` (pins survive),
+/// then quit (TASK-3.2.1, TASK-3.2.1-R2; §5.4, §5.13 D11). A second request quits at once.
+fn install_quit_path(
+    app: &adw::Application,
+    bus: Option<zbus::Connection>,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+) {
+    let pending = Rc::new(QuitState::default());
+    let request: Rc<dyn Fn()> = {
+        let app = app.clone();
+        let pending = pending.clone();
+        let worker = worker.clone();
+        let settings = settings.clone();
+        let backend = backend.clone();
+        let bridge = bridge.clone();
+        Rc::new(move || {
+            request_quit(
+                app.clone(),
+                worker.clone(),
+                settings.clone(),
+                backend.clone(),
+                bridge.clone(),
+                pending.clone(),
+            );
+        })
+    };
+    let action = gio::SimpleAction::new("quit", None);
+    let for_action = request.clone();
+    action.connect_activate(move |_, _| for_action());
+    app.add_action(&action);
+    for signal in [
+        rustix::process::Signal::TERM.as_raw(),
+        rustix::process::Signal::INT.as_raw(),
+        rustix::process::Signal::HUP.as_raw(),
+    ] {
+        let request = request.clone();
+        glib::unix_signal_add_local(signal, move || {
+            request();
+            glib::ControlFlow::Continue
+        });
+    }
+    if let Some(bus) = bus {
+        let app = app.clone();
+        glib::MainContext::ref_thread_default().spawn_local(serve_session_end(
+            app, bus, worker, settings, backend, bridge, pending,
+        ));
+    }
+}
+
+/// `QueryEndSession` clears before it answers: the session manager waits for that answer, the
+/// compositor does not (TASK-3.2.1-R2, ADR-019).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn serve_session_end(
+    app: adw::Application,
+    bus: zbus::Connection,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+    state: Rc<QuitState>,
+) {
+    use crate::session_end::SessionSignal;
+    let respond_bus = bus.clone();
+    crate::session_end::register_and_watch(bus, BUS_NAME, move |client, signal| {
+        let app = app.clone();
+        let bus = respond_bus.clone();
+        let worker = worker.borrow().clone();
+        let settings = settings.clone();
+        let backend = backend.clone();
+        let bridge = bridge.clone();
+        let state = state.clone();
+        async move {
+            match signal {
+                // The clear runs here, where GNOME waits for every client's answer: after
+                // `EndSession` it sends `Stop` and ends the compositor without waiting, which
+                // cut the clear short once in two live logouts (MC-42, ADR-019).
+                SessionSignal::QueryEnd => {
+                    if !state.pending.replace(true) {
+                        if let (true, Some(worker)) =
+                            (settings.settings().boolean("clear-on-quit"), worker)
+                        {
+                            state.clearing.set(true);
+                            clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
+                            state.clearing.set(false);
+                        }
+                    } else {
+                        wait_for_clear(&state).await;
+                    }
+                    crate::session_end::respond(&bus, &client).await;
+                }
+                SessionSignal::End => {
+                    wait_for_clear(&state).await;
+                    crate::session_end::respond(&bus, &client).await;
+                    quit(&app);
+                }
+                SessionSignal::Stop => {
+                    wait_for_clear(&state).await;
+                    quit(&app);
+                }
+                // A cancelled logout leaves the app running; a later Quit is a first request.
+                SessionSignal::Cancel => state.pending.set(false),
+            }
+        }
+    })
+    .await;
+}
+
+/// Waits, at most `QUIT_CLEAR_TIMEOUT`, for a clear in flight to finish.
+async fn wait_for_clear(state: &QuitState) {
+    let deadline = std::time::Instant::now() + QUIT_CLEAR_TIMEOUT;
+    while state.clearing.get() && std::time::Instant::now() < deadline {
+        glib::timeout_future(Duration::from_millis(20)).await;
+    }
+}
+
+pub(crate) fn request_quit(
+    app: adw::Application,
+    worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings: Rc<CaptureSettingsReader>,
+    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    bridge: Rc<RefCell<BridgeState>>,
+    state: Rc<QuitState>,
+) {
+    if state.pending.replace(true) {
+        // A second request quits at once, unless the first one's clear is still running.
+        if !state.clearing.get() {
+            quit(&app);
+        }
+        return;
+    }
+    if !settings.settings().boolean("clear-on-quit") {
+        quit(&app);
+        return;
+    }
+    let Some(worker) = worker.borrow().clone() else {
+        warn!("quit: store worker is not running; history not cleared");
+        quit(&app);
+        return;
+    };
+    state.clearing.set(true);
+    glib::MainContext::ref_thread_default().spawn_local(async move {
+        clear_for_quit(&app, worker, &settings, &backend, &bridge).await;
+        state.clearing.set(false);
+        quit(&app);
+    });
+}
+
+/// The Copied notification goes whether or not the clear finished in time (TASK-3.2.1-R2).
+async fn clear_for_quit(
+    app: &adw::Application,
+    worker: StoreWorkerHandle,
+    settings: &CaptureSettingsReader,
+    backend: &RefCell<Option<Rc<GnomePopup>>>,
+    bridge: &RefCell<BridgeState>,
+) {
+    let work = async move { gio::spawn_blocking(move || worker.clear_blocking()).await };
+    let cleared = match clear_with_deadline(QUIT_CLEAR_TIMEOUT, work).await {
+        Some(Ok(Ok(_))) => true,
+        Some(Ok(Err(error))) => {
+            warn!(kind = error.kind(), "quit: clear failed");
+            false
+        }
+        Some(Err(_)) => {
+            warn!("quit: clear task failed");
+            false
+        }
+        None => {
+            warn!("quit: clear did not finish within 2 s");
+            false
+        }
+    };
+    crate::notify::withdraw(app);
+    if cleared && settings.settings().boolean("clear-system-clipboard") {
+        let backend = backend.borrow().clone();
+        let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
+        if let Some(backend) = backend {
+            if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
+                warn!("quit: emptying the system clipboard was refused");
+            }
+        }
+    }
+}
+
+/// `pending`: a quit was asked for; `clearing`: its clear is running and must not be cut short by
+/// a second request or by `EndSession` (test review L2, TASK-3.2.1-R2).
+#[derive(Default)]
+pub(crate) struct QuitState {
+    pending: Cell<bool>,
+    clearing: Cell<bool>,
+}
+
+/// One quit request, recorded so a test can prove the path reached `quit` (TASK-3.2.1-R1).
+fn quit(app: &adw::Application) {
+    #[cfg(test)]
+    QUIT_REQUESTS.with(|count| count.set(count.get() + 1));
+    app.quit();
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static QUIT_REQUESTS: Cell<u32> = const { Cell::new(0) };
+}
+
 fn build_ui(_app: &adw::Application) {
     // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
+}
+
+/// SCR-05: the Welcome window on the first GNOME launch. Runs from `activate`, after GTK is up.
+fn present_welcome(
+    app: &adw::Application,
+    welcome: &Rc<RefCell<Option<Welcome>>>,
+    settings_reader: &Rc<CaptureSettingsReader>,
+    bus: &zbus::Connection,
+    bridge_view: &Rc<RefCell<BridgeView>>,
+) {
+    if !gtk4::is_initialized()
+        || !crate::welcome::should_present(
+            is_gnome_session(),
+            settings_reader.settings().boolean("welcome-shown"),
+        )
+    {
+        return;
+    }
+    let window = Welcome::new(
+        app,
+        settings_reader.settings().clone(),
+        WelcomeActions::from_connection(bus),
+        crate::welcome::ShortcutActions::system(),
+        None,
+    );
+    window.set_bridge_view(bridge_view.borrow().clone());
+    *welcome.borrow_mut() = Some(window.clone());
+    window.present();
+    // The collision line follows once the scan's file reads finish off the main loop.
+    let window_for_scan = window.clone();
+    glib::MainContext::ref_thread_default().spawn_local(async move {
+        window_for_scan.set_scan(shortcuts::system_async().await);
+    });
 }
 
 /// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the
@@ -571,6 +1407,7 @@ async fn forward_snapshots(
     latest: Rc<RefCell<Option<Arc<Snapshot>>>>,
     visible: impl Fn() -> bool,
     rebuild: impl Fn(&Arc<Snapshot>),
+    observe: impl Fn(&Arc<Snapshot>),
 ) {
     while let Ok(mut snap) = rx.recv().await {
         while let Ok(newer) = rx.try_recv() {
@@ -579,14 +1416,583 @@ async fn forward_snapshots(
         if visible() {
             rebuild(&snap);
         }
-        *latest.borrow_mut() = Some(snap);
+        *latest.borrow_mut() = Some(snap.clone());
+        observe(&snap);
+    }
+}
+
+#[cfg(test)]
+mod quit_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use gtk4::gio::prelude::SettingsExt;
+    use linuxxy_core::clock::SystemClock;
+    use linuxxy_core::content::{Content, NewItem};
+    use linuxxy_core::order::{PinTo, SortBy};
+    use linuxxy_core::store::{History, HistorySettings};
+
+    fn settings(clear_on_quit: bool) -> gio::Settings {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        settings
+            .set_boolean("clear-on-quit", clear_on_quit)
+            .unwrap();
+        settings
+    }
+
+    fn seed(dir: &std::path::Path) -> (i64, i64) {
+        let mut history = History::open(
+            dir,
+            SystemClock,
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        let add = |history: &mut History, title: &str, pin: Option<&str>| {
+            history
+                .add(NewItem {
+                    application: None,
+                    first_copied_at: 1,
+                    last_copied_at: 1,
+                    number_of_copies: 1,
+                    pin: pin.map(str::to_string),
+                    title: title.to_string(),
+                    title_is_alias: false,
+                    contents: vec![Content {
+                        mime_type: "text/plain;charset=utf-8".to_string(),
+                        bytes: title.as_bytes().to_vec(),
+                    }],
+                })
+                .unwrap()
+                .id
+        };
+        let unpinned = add(&mut history, "unpinned", None);
+        let pinned = add(&mut history, "pinned", Some("a"));
+        (unpinned, pinned)
+    }
+
+    fn app() -> adw::Application {
+        adw::Application::builder()
+            .application_id("io.github.smlblr.Linuxxy.QuitTest")
+            .flags(gio::ApplicationFlags::NON_UNIQUE)
+            .build()
+    }
+
+    fn wait_until(ctx: &glib::MainContext, timeout: Duration, mut done: impl FnMut() -> bool) {
+        let deadline = std::time::Instant::now() + timeout;
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            if done() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("condition did not hold within {timeout:?}");
+    }
+
+    #[test]
+    fn clear_on_quit_clears_once_and_keeps_pins() {
+        let temp = tempfile::tempdir().unwrap();
+        let (unpinned, pinned) = seed(temp.path());
+        let (worker, rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        rx.snapshot_rx.recv_blocking().unwrap();
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            request_quit(
+                app(),
+                Rc::new(RefCell::new(Some(worker.clone()))),
+                Rc::new(CaptureSettingsReader::new(settings(true))),
+                Rc::new(RefCell::new(None)),
+                Rc::new(RefCell::new(BridgeState::Missing)),
+                Rc::new(QuitState::default()),
+            );
+            wait_until(&ctx, Duration::from_secs(3), || {
+                let items = store.load_items(false).unwrap();
+                items.len() == 1 && items[0].id == pinned
+            });
+            assert_eq!(store.load_items(false).unwrap()[0].id, pinned);
+            assert_ne!(pinned, unpinned);
+            let mut published = None;
+            wait_until(&ctx, Duration::from_secs(1), || {
+                if let Ok(snapshot) = rx.snapshot_rx.try_recv() {
+                    published = Some(snapshot);
+                    true
+                } else {
+                    false
+                }
+            });
+            assert_eq!(published.unwrap().rows.len(), 1);
+            assert!(
+                rx.snapshot_rx.try_recv().is_err(),
+                "the quit path published more than one Clear"
+            );
+        })
+        .unwrap();
+        worker.stop_and_join();
+    }
+
+    #[test]
+    fn clear_on_quit_off_leaves_the_history_alone() {
+        let temp = tempfile::tempdir().unwrap();
+        seed(temp.path());
+        let (worker, _rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        let store = Store::open_in_shared(temp.path()).unwrap();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            request_quit(
+                app(),
+                Rc::new(RefCell::new(Some(worker.clone()))),
+                Rc::new(CaptureSettingsReader::new(settings(false))),
+                Rc::new(RefCell::new(None)),
+                Rc::new(RefCell::new(BridgeState::Missing)),
+                Rc::new(QuitState::default()),
+            );
+            wait_for_duration(&ctx, Duration::from_millis(200));
+            assert_eq!(store.load_items(false).unwrap().len(), 2);
+        })
+        .unwrap();
+        worker.stop_and_join();
+    }
+
+    fn bridge_ok() -> BridgeState {
+        BridgeState::Ok {
+            protocol: 1,
+            shell_version: "50.1".to_string(),
+        }
+    }
+
+    /// TASK-3.2.1-R1 criterion 4/5: the logout signals reach the same clear-and-quit path.
+    #[test]
+    fn clear_on_quit_runs_on_each_logout_signal() {
+        let _lock = crate::capture_tests::bus_lock();
+        for signal in [
+            rustix::process::Signal::TERM,
+            rustix::process::Signal::INT,
+            rustix::process::Signal::HUP,
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let (_unpinned, pinned) = seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let store = Store::open_in_shared(temp.path()).unwrap();
+            // `g_unix_signal_add` attaches to the global default context, not the thread one.
+            let ctx = glib::MainContext::default();
+            ctx.with_thread_default(|| {
+                install_quit_path(
+                    &app(),
+                    None,
+                    Rc::new(RefCell::new(Some(worker.clone()))),
+                    Rc::new(CaptureSettingsReader::new(settings(true))),
+                    Rc::new(RefCell::new(None)),
+                    Rc::new(RefCell::new(BridgeState::Missing)),
+                );
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                rustix::process::kill_process(rustix::process::getpid(), signal).unwrap();
+                // A source from the previous signal is still attached to the default context,
+                // so the quit counter alone can answer for the earlier one: wait on both.
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    store.load_items(false).unwrap().len() == 1
+                        && QUIT_REQUESTS.with(std::cell::Cell::get) > before
+                });
+                let ids: Vec<i64> = store
+                    .load_items(false)
+                    .unwrap()
+                    .into_iter()
+                    .map(|item| item.id)
+                    .collect();
+                assert_eq!(ids, vec![pinned], "{signal:?}: only the pin survives");
+            })
+            .unwrap();
+            worker.stop_and_join();
+        }
+    }
+
+    /// Criterion 4: with a worker that never answers, the quit still happens in about 2 s.
+    #[test]
+    fn a_worker_that_never_answers_still_quits_within_the_deadline() {
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            let started = std::time::Instant::now();
+            let answered = crate::capture_tests::run_on(
+                &ctx,
+                clear_with_deadline(QUIT_CLEAR_TIMEOUT, std::future::pending::<()>()),
+            );
+            assert!(answered.is_none(), "a pending clear reported an answer");
+            assert!(
+                started.elapsed() < Duration::from_millis(2500),
+                "the quit waited {:?}",
+                started.elapsed()
+            );
+        })
+        .unwrap();
+    }
+
+    /// Criterion 3/5: `clear-system-clipboard` empties the clipboard after the clear, and the
+    /// Copied notification is withdrawn with the history it named.
+    #[test]
+    fn clear_on_quit_empties_the_clipboard_only_with_its_key() {
+        let _lock = crate::capture_tests::bus_lock();
+        for (clear_clipboard, expected_writes) in [(false, 0usize), (true, 1usize)] {
+            let (fake_conn, fake) =
+                zbus::block_on(crate::capture_tests::setup_fake_bridge_standalone());
+            let unique = zbus::names::OwnedUniqueName::try_from(
+                fake_conn.unique_name().expect("a unique name").to_string(),
+            )
+            .expect("unique name")
+            .into_inner();
+            let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+            let backend = Rc::new(GnomePopup::new(app_conn, unique));
+            let temp = tempfile::tempdir().unwrap();
+            seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let gsettings = settings(true);
+            gsettings
+                .set_boolean("clear-system-clipboard", clear_clipboard)
+                .unwrap();
+            let ctx = glib::MainContext::new();
+            ctx.with_thread_default(|| {
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                let withdrawn_before = crate::notify::WITHDRAWN.with(std::cell::Cell::get);
+                request_quit(
+                    app(),
+                    Rc::new(RefCell::new(Some(worker.clone()))),
+                    Rc::new(CaptureSettingsReader::new(gsettings.clone())),
+                    Rc::new(RefCell::new(Some(backend.clone()))),
+                    Rc::new(RefCell::new(bridge_ok())),
+                    Rc::new(QuitState::default()),
+                );
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    QUIT_REQUESTS.with(std::cell::Cell::get) > before
+                });
+                assert!(
+                    crate::notify::WITHDRAWN.with(std::cell::Cell::get) > withdrawn_before,
+                    "the quit clear left the Copied notification behind"
+                );
+            })
+            .unwrap();
+            let writes = fake.script.lock().unwrap().writes.clone();
+            assert_eq!(
+                writes.len(),
+                expected_writes,
+                "clear-system-clipboard={clear_clipboard}"
+            );
+            if clear_clipboard {
+                assert_eq!(writes[0].1, 0, "the clipboard was written with content");
+            }
+            worker.stop_and_join();
+            zbus::block_on(fake_conn.close()).ok();
+        }
+    }
+
+    /// TASK-3.2.1-R2 criterion 5: the Copied notification goes even when the clear failed.
+    #[test]
+    fn a_quit_whose_clear_fails_still_withdraws_the_notification() {
+        let temp = tempfile::tempdir().unwrap();
+        seed(temp.path());
+        let (worker, _rx) = start_store_worker(
+            temp.path().to_path_buf(),
+            HistorySettings {
+                history_size: 200,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: SortBy::LastCopiedAt,
+                pin_to: PinTo::Top,
+            },
+        )
+        .unwrap();
+        worker.stop_and_join();
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            let before = crate::notify::WITHDRAWN.with(std::cell::Cell::get);
+            crate::capture_tests::run_on(
+                &ctx,
+                clear_for_quit(
+                    &app(),
+                    worker.clone(),
+                    &CaptureSettingsReader::new(settings(true)),
+                    &RefCell::new(None),
+                    &RefCell::new(BridgeState::Missing),
+                ),
+            );
+            assert!(
+                crate::notify::WITHDRAWN.with(std::cell::Cell::get) > before,
+                "a failed quit clear left the Copied notification behind"
+            );
+        })
+        .unwrap();
+    }
+
+    struct FakeSessionManager;
+
+    #[zbus::interface(name = "org.gnome.SessionManager")]
+    impl FakeSessionManager {
+        fn register_client(
+            &self,
+            _app_id: String,
+            _startup_id: String,
+        ) -> zbus::zvariant::OwnedObjectPath {
+            zbus::zvariant::OwnedObjectPath::try_from(FAKE_CLIENT).unwrap()
+        }
+    }
+
+    const FAKE_CLIENT: &str = "/org/gnome/SessionManager/Client1";
+
+    /// Records, for each `EndSessionResponse`, how many items the store held at that moment.
+    struct FakeClient {
+        data_dir: std::path::PathBuf,
+        responses: Arc<std::sync::Mutex<Vec<usize>>>,
+    }
+
+    #[zbus::interface(name = "org.gnome.SessionManager.ClientPrivate")]
+    impl FakeClient {
+        fn end_session_response(&self, _is_ok: bool, _reason: String) {
+            let held = Store::open_in_shared(&self.data_dir)
+                .unwrap()
+                .load_items(false)
+                .unwrap()
+                .len();
+            self.responses.lock().unwrap().push(held);
+        }
+
+        #[zbus(signal)]
+        async fn query_end_session(
+            emitter: &zbus::object_server::SignalEmitter<'_>,
+            flags: u32,
+        ) -> zbus::Result<()>;
+
+        #[zbus(signal)]
+        async fn end_session(
+            emitter: &zbus::object_server::SignalEmitter<'_>,
+            flags: u32,
+        ) -> zbus::Result<()>;
+
+        #[zbus(signal)]
+        async fn stop(emitter: &zbus::object_server::SignalEmitter<'_>) -> zbus::Result<()>;
+    }
+
+    /// TASK-3.2.1-R2 criterion 3: a logout clears from the session manager's `EndSession`,
+    /// before the answer the session manager waits for, and only with `clear-on-quit` on.
+    #[test]
+    fn end_session_clears_before_it_answers() {
+        let _lock = crate::capture_tests::bus_lock();
+        for clear_on_quit in [true, false] {
+            let temp = tempfile::tempdir().unwrap();
+            seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let responses = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let sm = zbus::block_on(async {
+                zbus::connection::Builder::session()
+                    .unwrap()
+                    .serve_at(crate::session_end::SM_PATH, FakeSessionManager)
+                    .unwrap()
+                    .serve_at(
+                        FAKE_CLIENT,
+                        FakeClient {
+                            data_dir: temp.path().to_path_buf(),
+                            responses: responses.clone(),
+                        },
+                    )
+                    .unwrap()
+                    .name(crate::session_end::SM_NAME)
+                    .unwrap()
+                    .build()
+                    .await
+                    .unwrap()
+            });
+            let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+            let ctx = glib::MainContext::new();
+            ctx.with_thread_default(|| {
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                let app = app();
+                let worker = Rc::new(RefCell::new(Some(worker.clone())));
+                let settings = Rc::new(CaptureSettingsReader::new(settings(clear_on_quit)));
+                let conn = app_conn.clone();
+                ctx.spawn_local(serve_session_end(
+                    app,
+                    conn,
+                    worker,
+                    settings,
+                    Rc::new(RefCell::new(None)),
+                    Rc::new(RefCell::new(BridgeState::Missing)),
+                    Rc::new(QuitState::default()),
+                ));
+                // Let the registration and the signal subscription land first.
+                wait_for_duration(&ctx, Duration::from_millis(300));
+
+                // Security review MEDIUM-1: a peer that is not the session manager sends the same
+                // signal on the same path; nothing clears, nothing quits.
+                let stranger = zbus::block_on(zbus::Connection::session()).unwrap();
+                let forged =
+                    zbus::object_server::SignalEmitter::new(&stranger, FAKE_CLIENT).unwrap();
+                zbus::block_on(FakeClient::end_session(&forged, 0)).unwrap();
+                wait_for_duration(&ctx, Duration::from_millis(300));
+                assert!(
+                    responses.lock().unwrap().is_empty(),
+                    "a forged EndSession was answered"
+                );
+                assert_eq!(
+                    QUIT_REQUESTS.with(std::cell::Cell::get),
+                    before,
+                    "a forged EndSession quit the app"
+                );
+
+                let emitter = zbus::object_server::SignalEmitter::new(&sm, FAKE_CLIENT).unwrap();
+                zbus::block_on(FakeClient::query_end_session(&emitter, 0)).unwrap();
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    responses.lock().unwrap().len() == 1
+                });
+                // GNOME 50 sends `Stop` right behind `EndSession` (MC-42, 2026-10-29): the first
+                // quit must come only after the clear has finished.
+                let store = Store::open_in_shared(temp.path()).unwrap();
+                zbus::block_on(FakeClient::end_session(&emitter, 0)).unwrap();
+                zbus::block_on(FakeClient::stop(&emitter)).unwrap();
+                let mut held_at_quit = None;
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    if held_at_quit.is_none() && QUIT_REQUESTS.with(std::cell::Cell::get) > before {
+                        held_at_quit = Some(store.load_items(false).unwrap().len());
+                    }
+                    held_at_quit.is_some() && responses.lock().unwrap().len() == 2
+                });
+                let expected = if clear_on_quit { 1 } else { 2 };
+                assert_eq!(
+                    held_at_quit,
+                    Some(expected),
+                    "clear-on-quit={clear_on_quit}: items left when the app first quit"
+                );
+            })
+            .unwrap();
+            let held = responses.lock().unwrap().clone();
+            let expected_after_end = if clear_on_quit { 1 } else { 2 };
+            assert_eq!(
+                held,
+                vec![expected_after_end, expected_after_end],
+                "clear-on-quit={clear_on_quit}: items held at each answer"
+            );
+            worker.stop_and_join();
+            zbus::block_on(sm.close()).ok();
+            zbus::block_on(app_conn.close()).ok();
+        }
+    }
+
+    fn wait_for_duration(ctx: &glib::MainContext, duration: Duration) {
+        let deadline = std::time::Instant::now() + duration;
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
 #[cfg(test)]
 mod forward_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
     use super::*;
     use std::cell::Cell;
+
+    /// TASK-3.2.4-R2 criterion 5: the values the `TogglePopup` call site opens with.
+    #[test]
+    fn a_toggle_popup_opening_pastes_only_with_cli_paste_on() {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, false));
+        settings.set_boolean("cli-paste", true).unwrap();
+        assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, true));
+    }
+
+    /// TASK-3.2.1-R2 criterion 5: a Clear's snapshot, newer than capture time and without the
+    /// item, stops the Copied notification; an older snapshot that predates the item does not.
+    #[test]
+    fn a_copied_notification_waits_for_no_newer_snapshot_without_its_item() {
+        let snapshot = |generation, ids: &[i64]| Snapshot {
+            generation,
+            rows: ids
+                .iter()
+                .map(|&id| linuxxy_core::store::Summary {
+                    id,
+                    title: String::new(),
+                    pin: None,
+                    application: None,
+                    first_copied_at: 1,
+                    last_copied_at: 1,
+                    number_of_copies: 1,
+                    kinds: linuxxy_core::store::ContentKinds::default(),
+                    ocr_text: false,
+                })
+                .collect(),
+        };
+        assert!(copied_still_current(None, 0, 7));
+        assert!(copied_still_current(Some(&snapshot(3, &[])), 3, 7));
+        assert!(copied_still_current(Some(&snapshot(4, &[7])), 3, 7));
+        assert!(!copied_still_current(Some(&snapshot(4, &[1])), 3, 7));
+    }
+
+    /// TASK-3.2.4-R2 criterion 5: the values the tray call site opens with.
+    #[test]
+    fn a_tray_opening_pastes_only_when_the_shell_is_the_host() {
+        for shell in [false, true] {
+            assert_eq!(
+                tray_opening(&TrayEvent::Activate(100, 20, shell)),
+                Some((Anchor::PanelIcon(100, 20), shell))
+            );
+            assert_eq!(
+                tray_opening(&TrayEvent::Menu(MenuAction::Open(shell))),
+                Some((Anchor::PanelIcon(0, 0), shell))
+            );
+        }
+        assert_eq!(tray_opening(&TrayEvent::SecondaryActivate), None);
+    }
 
     fn burst(n: u64) -> async_channel::Receiver<Arc<Snapshot>> {
         let (tx, rx) = async_channel::unbounded();
@@ -608,6 +2014,7 @@ mod forward_tests {
             latest.clone(),
             || visible,
             |_| rebuilds.set(rebuilds.get() + 1),
+            |_| {},
         ));
         let newest = latest.borrow().as_ref().map(|s| s.generation);
         (rebuilds.get(), newest)

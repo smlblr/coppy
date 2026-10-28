@@ -9,7 +9,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
+import {clampToWorkArea, computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
 import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
@@ -42,6 +42,13 @@ import {
     validateWriteSelection,
     windowIdentity,
 } from './protocol.js';
+
+// How long the popup's size must hold after a change before it is re-clamped (TASK-2.2.1-R3):
+// short enough to land before the first painted frame, long enough to see the last allocation.
+const PLACEMENT_SETTLE_MS = 50;
+// The re-clamp is for the opening only: a later size change is the preview widening, and the
+// slide owns x then (TASK-2.2.1-R4).
+const PLACEMENT_WATCH_MS = 1000;
 
 const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK;
@@ -156,6 +163,7 @@ export default class LinuxxyExtension extends Extension {
         }
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
         this._finishPresent('no-window');
+        this._unwatchPlacementSize();
         // A waiting paste ends "timeout" before the keyboard goes (API-CONTRACT).
         this._finishPaste('timeout');
         this._clearTarget();
@@ -416,6 +424,10 @@ export default class LinuxxyExtension extends Extension {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;
         }
+        if (state.boundId) {
+            GLib.source_remove(state.boundId);
+            state.boundId = 0;
+        }
         if (this._present === state)
             this._present = null;
     }
@@ -436,7 +448,7 @@ export default class LinuxxyExtension extends Extension {
         const targetFrame = this._target
             ? this._target.window.get_frame_rect()
             : null;
-        const {x, y} = computePopupPosition({
+        const placement = computePopupPosition({
             ...request,
             pointer: global.get_pointer(),
             pointerMonitor: global.display.get_current_monitor(),
@@ -448,15 +460,78 @@ export default class LinuxxyExtension extends Extension {
             frameWidth: frame.width,
             frameHeight: frame.height,
         });
+        const {x, y} = placement;
 
         window.move_frame(true, x, y);
         this._lastSlideSide = null;
         this._preSlideX?.delete(window);
         Main.activateWindow(window);
+        this._watchPlacementSize(window, placement, workAreas[placement.monitorIndex], {x, y});
 
         const landed = window.get_frame_rect();
         // ±1 absorbs fractional-scale rounding (§15 item 21: "degraded" means Mutter places it).
         return Math.abs(landed.x - x) <= 1 && Math.abs(landed.y - y) <= 1 ? 'ok' : 'degraded';
+    }
+
+    /**
+     * A window that maps at 380 px and grows to 800 keeps the clamp the small frame earned, so
+     * its footer lands off-screen (MC-22, 2026-07). Re-clamp from the same anchor with the size
+     * the window finally has, once its size has held for `PLACEMENT_SETTLE_MS` (TASK-2.2.1-R3).
+     */
+    _watchPlacementSize(window, placement, workArea, placed) {
+        this._unwatchPlacementSize();
+        if (!workArea)
+            return;
+        const state = {window, sizeId: 0, timeoutId: 0, boundId: 0};
+        state.boundId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PLACEMENT_WATCH_MS, () => {
+            state.boundId = 0;
+            if (this._placedWatch === state)
+                this._unwatchPlacementSize();
+            return GLib.SOURCE_REMOVE;
+        });
+        state.sizeId = window.connect('size-changed', () => {
+            if (state.timeoutId)
+                GLib.source_remove(state.timeoutId);
+            state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PLACEMENT_SETTLE_MS, () => {
+                state.timeoutId = 0;
+                if (this._placedWatch !== state)
+                    return GLib.SOURCE_REMOVE;
+                const frame = window.get_frame_rect();
+                if (frame.width <= 0 || frame.height <= 0)
+                    return GLib.SOURCE_REMOVE;
+                // The user may have moved the window in the meantime; only a size-driven
+                // overflow is ours to correct.
+                if (frame.x !== placed.x || frame.y !== placed.y) {
+                    this._unwatchPlacementSize();
+                    return GLib.SOURCE_REMOVE;
+                }
+                const {x, y} = clampToWorkArea(
+                    placement.baseX, placement.baseY, frame.width, frame.height, workArea);
+                if (x !== frame.x || y !== frame.y) {
+                    window.move_frame(true, x, y);
+                    if (this._debugTiming)
+                        console.log(`linuxxy: placement re-clamp to ${x},${y}`);
+                }
+                this._unwatchPlacementSize();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        this._placedWatch = state;
+    }
+
+    _unwatchPlacementSize() {
+        const state = this._placedWatch;
+        if (!state)
+            return;
+        this._placedWatch = null;
+        if (state.timeoutId) {
+            GLib.source_remove(state.timeoutId);
+            state.timeoutId = 0;
+        }
+        if (state.sizeId) {
+            state.window.disconnect(state.sizeId);
+            state.sizeId = 0;
+        }
     }
 
     _onGrabOpEnd(window, op) {
@@ -716,6 +791,8 @@ export default class LinuxxyExtension extends Extension {
 
         if (!this._preSlideX)
             this._preSlideX = new WeakMap();
+        // The slide owns x from here; a pending re-clamp would undo it (TASK-2.2.1-R4).
+        this._unwatchPlacementSize();
 
         const frame = popup.get_frame_rect();
         const workArea = Main.layoutManager.getWorkAreaForMonitor(popup.get_monitor());

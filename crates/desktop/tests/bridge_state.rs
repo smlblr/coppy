@@ -636,6 +636,7 @@ fn an_extension_state_change_reprobes_and_reports_the_new_state() {
 
         let (tx, rx) = mpsc::channel();
         let tracker_connection = bus().await;
+        let stop_connection = tracker_connection.clone();
         let tracker = thread::spawn(move || {
             zbus::block_on(gnome::track(
                 &tracker_connection,
@@ -666,7 +667,10 @@ fn an_extension_state_change_reprobes_and_reports_the_new_state() {
             .recv_timeout(Duration::from_secs(2))
             .expect("after the change");
         assert_eq!(second.reason, Some(MissingReason::NoOwner));
-        drop(tracker);
+        // TASK-3.1.3-R2: closing the tracker's connection ends its streams, so it cannot keep
+        // re-probing the shared test bus after this test releases its names.
+        stop_connection.close().await.unwrap();
+        tracker.join().unwrap();
     });
 }
 
@@ -693,6 +697,7 @@ fn a_state_change_from_a_connection_that_is_not_the_shell_is_ignored() {
 
         let (tx, rx) = mpsc::channel();
         let tracker_connection = bus().await;
+        let stop_connection = tracker_connection.clone();
         let tracker = thread::spawn(move || {
             zbus::block_on(gnome::track(
                 &tracker_connection,
@@ -731,6 +736,7 @@ fn a_state_change_from_a_connection_that_is_not_the_shell_is_ignored() {
             .recv_timeout(Duration::from_secs(2))
             .expect("from the shell");
         assert_eq!(second.reason, Some(MissingReason::NoOwner));
-        drop(tracker);
+        stop_connection.close().await.unwrap();
+        tracker.join().unwrap();
     });
 }

@@ -328,16 +328,33 @@ fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
             .await
             .unwrap()
     });
+    let _helper_guard = HelperGuard::new(helper);
     let exe = std::fs::read_link(format!("/proc/{helper}/exe")).unwrap();
     assert_eq!(
         exe,
         std::path::PathBuf::from(env!("CARGO_BIN_EXE_cli-test-app")),
         "the app name is owned by something other than the spawned helper"
     );
-    let killed = std::process::Command::new("kill")
-        .arg(helper.to_string())
-        .status()
-        .unwrap();
-    assert!(killed.success());
     assert_eq!(code, 3);
+}
+
+/// TASK-3.1.3-R2: the spawned helper must end even when an assertion above panics, and `kill`
+/// must not be resolved through the inherited `PATH`.
+#[cfg(feature = "test-app")]
+struct HelperGuard(Option<rustix::process::Pid>);
+
+#[cfg(feature = "test-app")]
+impl HelperGuard {
+    fn new(pid: u32) -> Self {
+        Self(rustix::process::Pid::from_raw(pid as i32))
+    }
+}
+
+#[cfg(feature = "test-app")]
+impl Drop for HelperGuard {
+    fn drop(&mut self) {
+        if let Some(pid) = self.0 {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+    }
 }

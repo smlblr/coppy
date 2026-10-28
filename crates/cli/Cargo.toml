@@ -17,6 +17,9 @@ name = "cli-test-app"
 path = "tests/support/claim_app1.rs"
 required-features = ["test-app"]
 
+[dev-dependencies]
+rustix = { version = "1.1.5", features = ["process"] }
+
 [dependencies]
 futures-lite = "2.6.0"
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }

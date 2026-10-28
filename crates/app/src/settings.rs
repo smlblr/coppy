@@ -3,6 +3,393 @@ use gtk4::gio::prelude::SettingsExt;
 
 pub const SCHEMA_ID: &str = "io.github.smlblr.Linuxxy";
 
+/// When a changed key takes effect (TASK-3.2.1). One effect per key: the earliest point at which
+/// the change is guaranteed to be visible, so a Preferences row only has to write the key.
+#[allow(dead_code)] // the test-only record until Phase-3.3's settings rows read it
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    /// The next `SelectionChanged` snapshot.
+    NextCapture,
+    /// The next `History::add` (or start-up trim).
+    NextAdd,
+    /// The next popup opening through `PopupSettings::from_settings`.
+    NextOpening,
+    /// While the app runs, without reopening anything.
+    Immediate,
+    /// Not this phase; the named task or milestone reads it.
+    Deferred(&'static str),
+}
+
+/// How a key's live application is proved (TASK-3.2.1-R1): the test that changes it in a running
+/// app and sees the effect, or why it needs none. A key with neither fails the completeness test.
+#[allow(dead_code)] // read by the completeness tests and, later, the Preferences rows
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proof {
+    /// A test in this binary (`cargo test -- --list` names it), the point it proves named by the
+    /// test itself.
+    Test(&'static str),
+    /// No test is needed; the key is read at its point of use, and the reason says where.
+    Reason(&'static str),
+}
+
+#[allow(dead_code)] // see Effect
+pub struct KeyEffect {
+    pub key: &'static str,
+    pub effect: Effect,
+    pub owner: &'static str,
+    pub proof: Proof,
+}
+
+/// §4.4's complete schema. The completeness test fails when the schema and this table drift.
+#[allow(dead_code)] // see Effect
+pub const KEY_EFFECTS: &[KeyEffect] = &[
+    KeyEffect {
+        key: "history-size",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "history-max-megabytes",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+        proof: Proof::Reason(
+            "read at each add; the byte budget read is capture_settings::tests::history_settings_mappings_and_fallbacks",
+        ),
+    },
+    KeyEffect {
+        key: "sort-by",
+        effect: Effect::NextAdd,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "enabled-types",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "search-mode",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "paste-by-default",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "remove-formatting-by-default",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "popup-position",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "popup-screen",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "window-size",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "window-position",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "pin-to",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "image-max-height",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "open-preview-automatically",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "preview-delay",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "preview-width",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "highlight-match",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "show-special-symbols",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "show-in-panel",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.4",
+        proof: Proof::Test("capture_tests::show_in_panel_off_unregisters_the_item"),
+    },
+    KeyEffect {
+        key: "menu-icon",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.4",
+        proof: Proof::Test("capture_tests::the_paused_glyph_follows_every_capture_off_state"),
+    },
+    KeyEffect {
+        key: "show-recent-copy-in-panel",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.4",
+        proof: Proof::Test(
+            "capture_tests::the_panel_menu_publishes_labels_types_and_the_ayatana_label",
+        ),
+    },
+    KeyEffect {
+        key: "show-search",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "search-visibility",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "show-title",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "show-footer",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "show-application-icons",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "show-hex-color-swatch",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "ignore-events",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "ignore-only-next-event",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test("capture_tests::ignore_next_copy_from_the_menu_skips_one_copy"),
+    },
+    KeyEffect {
+        key: "ignored-apps",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "ignore-all-apps-except-listed",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "ignored-types",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "ignore-regexp",
+        effect: Effect::NextCapture,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "clear-on-quit",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test("application::quit_tests::clear_on_quit_clears_once_and_keeps_pins"),
+    },
+    KeyEffect {
+        key: "clear-system-clipboard",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "application::quit_tests::clear_on_quit_empties_the_clipboard_only_with_its_key",
+        ),
+    },
+    KeyEffect {
+        key: "suppress-clear-alert",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Reason(
+            "read when Clear is confirmed (settings::suppress_clear_alert), never cached in the running app",
+        ),
+    },
+    KeyEffect {
+        key: "launch-at-login",
+        effect: Effect::Deferred("M4 — DR-19"),
+        owner: "M4",
+        proof: Proof::Reason("M4 — DR-19: no code reads it yet"),
+    },
+    KeyEffect {
+        key: "notifications",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::the_copied_notification_follows_its_gate_and_is_withdrawn",
+        ),
+    },
+    KeyEffect {
+        key: "cli-paste",
+        effect: Effect::Immediate,
+        owner: "TASK-3.3.5 control",
+        proof: Proof::Test(
+            "application::forward_tests::a_toggle_popup_opening_pastes_only_with_cli_paste_on",
+        ),
+    },
+    KeyEffect {
+        key: "pin-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::live_settings_apply_at_the_next_capture_add_and_symbol_change",
+        ),
+    },
+    KeyEffect {
+        key: "delete-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "toggle-preview-shortcut",
+        effect: Effect::Immediate,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "capture_tests::every_ignore_and_shortcut_key_applies_at_the_next_capture",
+        ),
+    },
+    KeyEffect {
+        key: "paste-key-overrides",
+        effect: Effect::NextOpening,
+        owner: "TASK-3.2.1",
+        proof: Proof::Test(
+            "popup::settings::tests::every_presentation_key_applies_at_the_next_opening",
+        ),
+    },
+    KeyEffect {
+        key: "welcome-shown",
+        effect: Effect::Deferred("TASK-3.2.2"),
+        owner: "TASK-3.2.2",
+        proof: Proof::Test("popup::ui_tests::popup_ui_full_suite"),
+    },
+];
+
+#[allow(dead_code)] // see Effect
+pub fn effect_for(key: &str) -> Option<&'static KeyEffect> {
+    KEY_EFFECTS.iter().find(|row| row.key == key)
+}
+
 #[cfg(any(debug_assertions, test))]
 pub fn schema() -> gio::SettingsSchema {
     let dir = env!("LINUXXY_SCHEMA_DIR");
@@ -75,7 +462,7 @@ mod tests {
     use gtk4::glib::Variant;
     use gtk4::glib::prelude::ToVariant;
 
-    use super::schema;
+    use super::{Effect, KEY_EFFECTS, Proof, effect_for, schema};
 
     const EXPECTED_KEYS: &[&str] = &[
         "clear-on-quit",
@@ -119,6 +506,7 @@ mod tests {
         "sort-by",
         "suppress-clear-alert",
         "toggle-preview-shortcut",
+        "welcome-shown",
         "window-position",
         "window-size",
     ];
@@ -170,6 +558,7 @@ mod tests {
         ("toggle-preview-shortcut", "'<Control>space'"),
         ("paste-key-overrides", "@a{ss} {}"),
         ("cli-paste", "false"),
+        ("welcome-shown", "false"),
     ];
 
     fn memory_settings() -> (gio::SettingsSchema, gio::Settings) {
@@ -180,13 +569,78 @@ mod tests {
     }
 
     #[test]
-    fn schema_has_exact_43_keys_and_defaults() {
+    fn the_key_effect_table_covers_the_schema_exactly() {
+        let (schema, _) = memory_settings();
+        let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
+        keys.sort();
+        let mut table: Vec<&str> = KEY_EFFECTS.iter().map(|row| row.key).collect();
+        table.sort_unstable();
+        assert_eq!(
+            table, keys,
+            "the key → effect table drifted from the schema"
+        );
+        assert_eq!(
+            table.len(),
+            table.iter().collect::<std::collections::HashSet<_>>().len(),
+            "a key appears twice in the effect table"
+        );
+        for row in KEY_EFFECTS {
+            assert_eq!(
+                effect_for(row.key).map(|found| found.effect),
+                Some(row.effect)
+            );
+            assert!(
+                !matches!(row.effect, Effect::Deferred(_)) || row.owner != "TASK-3.2.1",
+                "{} is deferred without an owner",
+                row.key
+            );
+        }
+    }
+
+    /// TASK-3.2.1-R1: the gate asks that every schema key names the test that proves it applies
+    /// while running, or the reason it needs none.
+    #[test]
+    fn every_key_names_a_test_or_a_reason() {
+        for row in KEY_EFFECTS {
+            match row.proof {
+                Proof::Test(name) => assert!(!name.is_empty(), "{} names an empty test", row.key),
+                Proof::Reason(reason) => assert!(
+                    reason.len() > 20,
+                    "{} has a reason that names nothing: {reason:?}",
+                    row.key
+                ),
+            }
+        }
+    }
+
+    /// The named tests must exist: the binary lists itself, so a renamed or deleted test cannot
+    /// leave the table pointing at nothing.
+    #[test]
+    fn every_named_test_in_the_key_table_exists() {
+        let output = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+            .arg("--list")
+            .output()
+            .expect("list the test binary's tests");
+        let listing = String::from_utf8_lossy(&output.stdout).to_string();
+        for row in KEY_EFFECTS {
+            if let Proof::Test(name) = row.proof {
+                assert!(
+                    listing.contains(&format!("{name}: test")),
+                    "{} names a test that does not exist: {name}",
+                    row.key
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn schema_has_exact_44_keys_and_defaults() {
         let (schema, settings) = memory_settings();
         let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
         keys.sort();
-        assert_eq!(keys.len(), 43);
+        assert_eq!(keys.len(), 44);
         assert_eq!(keys, EXPECTED_KEYS);
-        assert_eq!(EXPECTED_DEFAULTS.len(), 43);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 44);
 
         for &(key, text) in EXPECTED_DEFAULTS {
             let value_type = schema.key(key).value_type();

@@ -48,6 +48,19 @@ function main() {
         .filter(s => s.length > 0)
         .map(s => Number.parseInt(s, 10));
     const slideDelayMs = Number.parseInt(argv.find(a => a.startsWith('--slide-delay='))?.split('=')[1] ?? '600', 10);
+    // TASK-2.2.1-R3: the real popup maps small and grows as its list allocates; `--grow=<height>`
+    // lets a headless case reproduce that growth after the window is shown.
+    // TASK-2.2.1-R3: the real popup maps small and grows as its list allocates; `--grow-steps`
+    // resizes it one step at a time, `--grow-after` milliseconds apart.
+    const growSteps = (argv.find(a => a.startsWith('--grow-steps='))?.split('=')[1] ?? '')
+        .split(',')
+        .filter(text => text.length > 0)
+        .map(text => Number.parseInt(text, 10));
+    const growAfterMs = Number.parseInt(
+        argv.find(a => a.startsWith('--grow-after='))?.split('=')[1] ?? '300', 10);
+    // TASK-2.2.1-R4: `--widen=<width>@<ms>` widens the shown window as the preview does.
+    const widen = argv.find(a => a.startsWith('--widen='))?.split('=')[1]?.split('@')
+        .map(text => Number.parseInt(text, 10));
     const refPath = argv.find(a => a.startsWith('--ref='))?.split('=')[1];
     const outPath = argv.find(a => a.startsWith('--out='))?.split('=')[1];
     // `app-window` calls FocusTarget once this file exists (the script creates it after focusing).
@@ -142,6 +155,22 @@ function main() {
                         }
                         if (window)
                             print(`window=${window.get_width()}x${window.get_height()}`);
+                        if (window && widen) {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, widen[1], () => {
+                                window.set_default_size(widen[0], window.get_height());
+                                return GLib.SOURCE_REMOVE;
+                            });
+                        }
+                        if (window && growSteps.length > 0) {
+                            let step = 0;
+                            const grow = () => {
+                                window.set_default_size(450, growSteps[step]);
+                                step += 1;
+                                return step < growSteps.length ? GLib.SOURCE_CONTINUE
+                                    : GLib.SOURCE_REMOVE;
+                            };
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, growAfterMs, grow);
+                        }
                         if (callFocusTarget) {
                             callBridge('FocusTarget', null, new GLib.VariantType('(uss)'),
                                 ([token, app, wm]) =>

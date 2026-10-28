@@ -164,7 +164,7 @@ rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Linuxxy.desktop"
 echo "=== Display tests (TASK-2.3.2..2.3.6) ==="
 # A pointer left over the new window selects the row under it (hover selection, §5.10).
 ts WarpPointer 1 1 >/dev/null
-"$TEST_BIN" --ignored popup_ui --test-threads=1
+"$TEST_BIN" --ignored popup_ui --test-threads=1 --nocapture
 
 echo "=== Criterion 8 (TASK-2.3.4): the preview opens right and left through the real extension ==="
 # Long enough that the opening width is read before the preview widens the popup.

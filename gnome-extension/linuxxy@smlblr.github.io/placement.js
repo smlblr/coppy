@@ -20,7 +20,8 @@ function clampAxis(value, min, max) {
     return Math.min(Math.max(value, min), max);
 }
 
-function clampToWorkArea(x, y, width, height, workArea) {
+// Exported for the re-clamp after the window maps at its real size (TASK-2.2.1-R3).
+export function clampToWorkArea(x, y, width, height, workArea) {
     return {
         x: clampAxis(x, workArea.x, workArea.x + workArea.width - width),
         y: clampAxis(y, workArea.y, workArea.y + workArea.height - height),
@@ -102,7 +103,13 @@ export function computePopupPosition({
         break;
     }
 
-    return clampToWorkArea(Math.round(x), Math.round(y), frameWidth, frameHeight, workArea);
+    // The window maps smaller than it finally is (the list and footer allocate after the first
+    // commit), so the caller gets the unclamped anchor too and can clamp again at its real size
+    // (TASK-2.2.1-R3).
+    const baseX = Math.round(x);
+    const baseY = Math.round(y);
+    const clamped = clampToWorkArea(baseX, baseY, frameWidth, frameHeight, workArea);
+    return {...clamped, baseX, baseY, monitorIndex};
 }
 
 /**

@@ -367,13 +367,23 @@ mod tests {
 
     #[test]
     fn a_body_of_ampersands_decodes_in_linear_time() {
-        let mut body = vec![b'&'; 1024 * 1024];
-        body.push(b';');
-        let started = std::time::Instant::now();
-        let text = html_to_text(&body);
-        let elapsed = started.elapsed();
-        assert_eq!(text.len(), body.len());
-        assert!(elapsed.as_millis() < 1_000, "took {elapsed:?}");
+        // Wall-clock bounds turn into flaky tests on a loaded machine (TASK-3.1.3-R2). The
+        // ratio of two sizes cancels the machine's speed and instrumentation overhead; a
+        // quadratic decoder turns four times the input into sixteen times the work.
+        let decode = |bytes: usize| {
+            let mut body = vec![b'&'; bytes];
+            body.push(b';');
+            let started = std::time::Instant::now();
+            let text = html_to_text(&body);
+            assert_eq!(text.len(), body.len());
+            started.elapsed().as_nanos().max(1_000)
+        };
+        let small = decode(256 * 1024);
+        let large = decode(1024 * 1024);
+        assert!(
+            large < small * 8,
+            "256 KiB took {small:?}, 1 MiB took {large:?}: not linear"
+        );
     }
 
     #[test]

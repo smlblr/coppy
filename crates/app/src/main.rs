@@ -1,15 +1,22 @@
 mod app1_handler;
 mod application;
 mod banner;
+mod bridge_settle;
 mod capture_settings;
 #[cfg(test)]
 mod capture_tests;
+mod notify;
 mod ocr_worker;
 mod popup;
+mod session_end;
 mod settings;
+mod shortcut_row;
+mod shortcuts;
 #[cfg(test)]
 mod stylesheet_rules;
 mod timing;
+mod tray;
+mod welcome;
 
 use std::io::IsTerminal;
 use std::os::unix::ffi::OsStringExt;
