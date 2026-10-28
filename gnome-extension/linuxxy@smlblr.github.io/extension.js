@@ -46,6 +46,9 @@ import {
 // How long the popup's size must hold after a change before it is re-clamped (TASK-2.2.1-R3):
 // short enough to land before the first painted frame, long enough to see the last allocation.
 const PLACEMENT_SETTLE_MS = 50;
+// The re-clamp is for the opening only: a later size change is the preview widening, and the
+// slide owns x then (TASK-2.2.1-R4).
+const PLACEMENT_WATCH_MS = 1000;
 
 const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK;
@@ -421,6 +424,10 @@ export default class LinuxxyExtension extends Extension {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;
         }
+        if (state.boundId) {
+            GLib.source_remove(state.boundId);
+            state.boundId = 0;
+        }
         if (this._present === state)
             this._present = null;
     }
@@ -475,7 +482,13 @@ export default class LinuxxyExtension extends Extension {
         this._unwatchPlacementSize();
         if (!workArea)
             return;
-        const state = {window, sizeId: 0, timeoutId: 0};
+        const state = {window, sizeId: 0, timeoutId: 0, boundId: 0};
+        state.boundId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PLACEMENT_WATCH_MS, () => {
+            state.boundId = 0;
+            if (this._placedWatch === state)
+                this._unwatchPlacementSize();
+            return GLib.SOURCE_REMOVE;
+        });
         state.sizeId = window.connect('size-changed', () => {
             if (state.timeoutId)
                 GLib.source_remove(state.timeoutId);
@@ -494,8 +507,11 @@ export default class LinuxxyExtension extends Extension {
                 }
                 const {x, y} = clampToWorkArea(
                     placement.baseX, placement.baseY, frame.width, frame.height, workArea);
-                if (x !== frame.x || y !== frame.y)
+                if (x !== frame.x || y !== frame.y) {
                     window.move_frame(true, x, y);
+                    if (this._debugTiming)
+                        console.log(`linuxxy: placement re-clamp to ${x},${y}`);
+                }
                 this._unwatchPlacementSize();
                 return GLib.SOURCE_REMOVE;
             });
@@ -775,6 +791,8 @@ export default class LinuxxyExtension extends Extension {
 
         if (!this._preSlideX)
             this._preSlideX = new WeakMap();
+        // The slide owns x from here; a pending re-clamp would undo it (TASK-2.2.1-R4).
+        this._unwatchPlacementSize();
 
         const frame = popup.get_frame_rect();
         const workArea = Main.layoutManager.getWorkAreaForMonitor(popup.get_monitor());

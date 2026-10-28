@@ -58,6 +58,9 @@ function main() {
         .map(text => Number.parseInt(text, 10));
     const growAfterMs = Number.parseInt(
         argv.find(a => a.startsWith('--grow-after='))?.split('=')[1] ?? '300', 10);
+    // TASK-2.2.1-R4: `--widen=<width>@<ms>` widens the shown window as the preview does.
+    const widen = argv.find(a => a.startsWith('--widen='))?.split('=')[1]?.split('@')
+        .map(text => Number.parseInt(text, 10));
     const refPath = argv.find(a => a.startsWith('--ref='))?.split('=')[1];
     const outPath = argv.find(a => a.startsWith('--out='))?.split('=')[1];
     // `app-window` calls FocusTarget once this file exists (the script creates it after focusing).
@@ -152,6 +155,12 @@ function main() {
                         }
                         if (window)
                             print(`window=${window.get_width()}x${window.get_height()}`);
+                        if (window && widen) {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, widen[1], () => {
+                                window.set_default_size(widen[0], window.get_height());
+                                return GLib.SOURCE_REMOVE;
+                            });
+                        }
                         if (window && growSteps.length > 0) {
                             let step = 0;
                             const grow = () => {
