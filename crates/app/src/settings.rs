@@ -1,7 +1,7 @@
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
 
-pub const SCHEMA_ID: &str = "io.github.smlblr.Linuxxy";
+pub const SCHEMA_ID: &str = "io.github.smlblr.Coppy";
 
 /// When a changed key takes effect (TASK-3.2.1). One effect per key: the earliest point at which
 /// the change is guaranteed to be visible, so a Preferences row only has to write the key.
@@ -392,7 +392,7 @@ pub fn effect_for(key: &str) -> Option<&'static KeyEffect> {
 
 #[cfg(any(debug_assertions, test))]
 pub fn schema() -> gio::SettingsSchema {
-    let dir = env!("LINUXXY_SCHEMA_DIR");
+    let dir = env!("COPPY_SCHEMA_DIR");
     let source = gio::SettingsSchemaSource::from_directory(
         dir,
         gio::SettingsSchemaSource::default().as_ref(),
@@ -429,7 +429,7 @@ fn settings_schema_source() -> Option<gio::SettingsSchemaSource> {
     #[cfg(debug_assertions)]
     {
         gio::SettingsSchemaSource::from_directory(
-            env!("LINUXXY_SCHEMA_DIR"),
+            env!("COPPY_SCHEMA_DIR"),
             gio::SettingsSchemaSource::default().as_ref(),
             false,
         )
@@ -534,7 +534,7 @@ mod tests {
         ("highlight-match", "'bold'"),
         ("show-special-symbols", "true"),
         ("show-in-panel", "true"),
-        ("menu-icon", "'linuxxy'"),
+        ("menu-icon", "'coppy'"),
         ("show-recent-copy-in-panel", "false"),
         ("show-search", "true"),
         ("search-visibility", "'always'"),

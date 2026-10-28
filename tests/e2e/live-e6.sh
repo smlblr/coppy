@@ -11,10 +11,10 @@ WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
 EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_Phase-2.4/live"
 mkdir -p "$EVIDENCE"
 TABLE="$EVIDENCE/e6-matrix.md"
-APP_BIN="${LINUXXY_APP_BIN:-$("$REPO_ROOT/scripts/target-dir.sh")/release/linuxxy}"
-SCHEMA_DIR="$(dirname "$(find -L "$("$REPO_ROOT/scripts/target-dir.sh")/release" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+APP_BIN="${COPPY_APP_BIN:-$("$REPO_ROOT/scripts/target-dir.sh")/release/coppy}"
+SCHEMA_DIR="$(dirname "$(find -L "$("$REPO_ROOT/scripts/target-dir.sh")/release" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 # With paste-by-default on, Return pastes and Alt+Return only copies (§5.7, C-023).
-if [[ "$(GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" gsettings get io.github.smlblr.Linuxxy paste-by-default)" == true ]]; then
+if [[ "$(GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" gsettings get io.github.smlblr.Coppy paste-by-default)" == true ]]; then
     PASTE_KEYS="Return"
 else
     PASTE_KEYS="Alt+Return"
@@ -22,12 +22,12 @@ fi
 ROWS=("$@")
 [[ ${#ROWS[@]} -gt 0 ]] || ROWS=(texteditor gedit firefox chrome code writer ptyxis terminal xterm files)
 
-pgrep -x linuxxy >/dev/null && { echo "live-e6: linuxxy is already running" >&2; exit 1; }
-diff -rq -x gschemas.compiled "$REPO_ROOT/gnome-extension/linuxxy@smlblr.github.io" \
-    "$HOME/.local/share/gnome-shell/extensions/linuxxy@smlblr.github.io" >/dev/null \
+pgrep -x coppy >/dev/null && { echo "live-e6: coppy is already running" >&2; exit 1; }
+diff -rq -x gschemas.compiled "$REPO_ROOT/gnome-extension/coppy@smlblr.github.io" \
+    "$HOME/.local/share/gnome-shell/extensions/coppy@smlblr.github.io" >/dev/null \
     || { echo "live-e6: the installed extension differs from the repo" >&2; exit 1; }
 
-WORK="$(mktemp -d "$HOME/linuxxy-e6.XXXXXX")"   # under $HOME: the Firefox snap cannot read the host's /tmp
+WORK="$(mktemp -d "$HOME/coppy-e6.XXXXXX")"   # under $HOME: the Firefox snap cannot read the host's /tmp
 APP_LOG="$EVIDENCE/e6-app.log"
 APP_PID="" TARGET_PID="" DRIVER_PID=""
 cleanup() {
@@ -38,7 +38,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" XDG_DATA_HOME="$WORK/data" RUST_LOG=info,linuxxy=debug \
+GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" XDG_DATA_HOME="$WORK/data" RUST_LOG=info,coppy=debug \
     "$APP_BIN" >"$APP_LOG" 2>&1 &
 APP_PID=$!
 for _ in $(seq 1 200); do grep -Fq 'bridge state: Ok' "$APP_LOG" && break; sleep 0.05; done
@@ -89,7 +89,7 @@ row() {
         echo "e6 files row" >"$WORK/src/$word.txt"
         printf 'file://%s/src/%s.txt\r\n' "$WORK" "$word" | wl-copy -t text/uri-list
     else
-        wl-copy "$word pasted by linuxxy"
+        wl-copy "$word pasted by coppy"
     fi
     sleep 1
     launch "$@"

@@ -1,4 +1,4 @@
-//! `linuxxy` CLI integration tests (TASK-3.1.3): every exit code against a test `App1` on the
+//! `coppy` CLI integration tests (TASK-3.1.3): every exit code against a test `App1` on the
 //! private session bus. Stdout content is asserted by `crates/app/tests/cli.rs`, which runs the
 //! real binary (an in-process test cannot capture `println!` without `unsafe`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -13,7 +13,7 @@ fn bus_lock() -> MutexGuard<'static, ()> {
     BUS_LOCK.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-/// TASK-3.1.3-R1: a bus test run from a desktop terminal would call the user's own Linuxxy (one
+/// TASK-3.1.3-R1: a bus test run from a desktop terminal would call the user's own Coppy (one
 /// `delete 1` loses their newest item), so every bus test proves the bus is the private one
 /// `dbus-run-session` starts before its first call — the guard of `crates/core/tests/common`.
 fn assert_private_bus() {
@@ -49,8 +49,8 @@ fn ppid_of(pid: u32) -> Option<u32> {
     after_comm.split_whitespace().nth(1)?.parse().ok()
 }
 
-use linuxxy_cli::{CliEnv, dispatch};
-use linuxxy_core::app1::{App1Error, App1Future, App1Handler, BUS_NAME, ItemView};
+use coppy_cli::{CliEnv, dispatch};
+use coppy_core::app1::{App1Error, App1Future, App1Handler, BUS_NAME, ItemView};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -226,7 +226,7 @@ fn every_exit_code_comes_from_the_documented_error_name() {
     // The connection must outlive the block: dropping it releases the name (exit 2 afterwards).
     let server = zbus::block_on(async {
         let server = zbus::Connection::session().await.unwrap();
-        linuxxy_core::app1::serve(
+        coppy_core::app1::serve(
             &server,
             || (),
             TestApp {

@@ -8,9 +8,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 "$SCRIPT_DIR/headless-shell.sh" -- bash -c '
 set -euo pipefail
 
-DEST="io.github.smlblr.Linuxxy.GnomeBridge"
-OBJ_PATH="/io/github/smlblr/Linuxxy/GnomeBridge"
-IFACE="io.github.smlblr.Linuxxy.GnomeBridge1"
+DEST="io.github.smlblr.Coppy.GnomeBridge"
+OBJ_PATH="/io/github/smlblr/Coppy/GnomeBridge"
+IFACE="io.github.smlblr.Coppy.GnomeBridge1"
 
 proto="$(gdbus call --session \
     --dest "$DEST" \
@@ -42,9 +42,9 @@ gjs -c '\''
 const Gio = imports.gi.Gio;
 const System = imports.system;
 const node = Gio.DBusNodeInfo.new_for_xml(ARGV[0]);
-const iface = node.lookup_interface("io.github.smlblr.Linuxxy.GnomeBridge1");
+const iface = node.lookup_interface("io.github.smlblr.Coppy.GnomeBridge1");
 if (!iface) {
-    printerr("Interface io.github.smlblr.Linuxxy.GnomeBridge1 missing from introspection");
+    printerr("Interface io.github.smlblr.Coppy.GnomeBridge1 missing from introspection");
     System.exit(1);
 }
 if (iface.properties.length !== 2 || iface.methods.length !== 7 || iface.signals.length !== 3) {
@@ -71,13 +71,13 @@ has_owner() {
     gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.NameHasOwner "$DEST"
 }
-gnome-extensions disable linuxxy@smlblr.github.io
+gnome-extensions disable coppy@smlblr.github.io
 for _ in $(seq 1 50); do [[ "$(has_owner)" == "(false,)" ]] && break; sleep 0.1; done
 if [[ "$(has_owner)" != "(false,)" ]]; then
     echo "GnomeBridge name still owned after disable" >&2
     exit 1
 fi
-gnome-extensions enable linuxxy@smlblr.github.io
+gnome-extensions enable coppy@smlblr.github.io
 for _ in $(seq 1 50); do [[ "$(has_owner)" == "(true,)" ]] && break; sleep 0.1; done
 proto="$(gdbus call --session --dest "$DEST" --object-path "$OBJ_PATH" \
     --method org.freedesktop.DBus.Properties.Get "$IFACE" ProtocolVersion)"

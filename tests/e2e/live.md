@@ -4,9 +4,9 @@ A headless GNOME Shell delivers no keyvals and no clipboard offers to a client, 
 
 ## P0 — the installed parts are the repo's
 
-1. `diff -rq ~/.local/share/gnome-shell/extensions/linuxxy@smlblr.github.io gnome-extension/linuxxy@smlblr.github.io` lists only `schemas/gschemas.compiled`.
+1. `diff -rq ~/.local/share/gnome-shell/extensions/coppy@smlblr.github.io gnome-extension/coppy@smlblr.github.io` lists only `schemas/gschemas.compiled`.
 2. The session was logged into after the last `scripts/install-extension.sh` (an extension reloads only at login).
-3. The app runs from this checkout on a throwaway store: `XDG_DATA_HOME=$(mktemp -d) RUST_LOG=linuxxy=debug,info target/debug/linuxxy`.
+3. The app runs from this checkout on a throwaway store: `XDG_DATA_HOME=$(mktemp -d) RUST_LOG=coppy=debug,info target/debug/coppy`.
 
 ## E6 — paste into every installed matrix app (PROJECT-PLAN §17.3, C-031)
 
@@ -46,4 +46,4 @@ With the preview open automatically, move the pointer down over *Clear*, *Prefer
 
 ## TASK-2.4.2 — Return → paste delivered, 100 runs
 
-`scripts/measure-popup.sh --live-paste` with `LINUXXY_DEBUG_TIMING=1`: 100 × (Alt+V → Alt+Return) into a gedit window the script starts and later stops by its PID; the app's `timing paste` lines give the spans.
+`scripts/measure-popup.sh --live-paste` with `COPPY_DEBUG_TIMING=1`: 100 × (Alt+V → Alt+Return) into a gedit window the script starts and later stops by its PID; the app's `timing paste` lines give the spans.

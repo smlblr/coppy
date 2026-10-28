@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Linuxxy
-Exec=linuxxy
-Icon=io.github.smlblr.Linuxxy
+Name=Coppy
+Exec=coppy
+Icon=io.github.smlblr.Coppy
 Categories=Utility;
 StartupNotify=false

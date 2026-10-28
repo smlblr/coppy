@@ -7,17 +7,17 @@ use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use linuxxy_core::capture::{
+use coppy_core::capture::{
     CaptureOutcome, MAX_CAPTURE_TYPES, MAX_TYPE_BYTES, ReadError, SelectionReader,
     on_selection_changed,
 };
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem, SECRET_HINT};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::rules::{
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem, SECRET_HINT};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::rules::{
     CaptureSettings, IgnoreRegexps, Selection, SelectionEvent, SettingsEffect, SkipReason,
 };
-use linuxxy_core::store::{History, HistorySettings, StoreError, StoredContent, StoredItem};
+use coppy_core::store::{History, HistorySettings, StoreError, StoredContent, StoredItem};
 
 #[derive(Clone)]
 struct TestClock(Arc<AtomicI64>);
@@ -58,9 +58,9 @@ fn settings() -> CaptureSettings {
         ignore_only_next_event: false,
         ignored_types: Vec::new(),
         enabled_types: vec![
-            linuxxy_core::content::Group::Text,
-            linuxxy_core::content::Group::Images,
-            linuxxy_core::content::Group::Files,
+            coppy_core::content::Group::Text,
+            coppy_core::content::Group::Images,
+            coppy_core::content::Group::Files,
         ],
         ignored_apps: Vec::new(),
         ignore_all_apps_except_listed: false,
@@ -77,7 +77,7 @@ fn event(mime_types: &[&str]) -> SelectionEvent {
         mime_types: mime_types.iter().map(|name| name.to_string()).collect(),
         app_id: "org.example.App".to_string(),
         wm_class: String::new(),
-        from_linuxxy: false,
+        from_coppy: false,
     }
 }
 
@@ -162,7 +162,7 @@ fn capture(
 fn primary_is_never_captured_and_never_consumes_ignore_next() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
 
     let mut settings = settings();
     settings.ignore_events = true;
@@ -188,7 +188,7 @@ fn primary_is_never_captured_and_never_consumes_ignore_next() {
 fn ignore_next_consumes_once_and_returns_the_clear_effect() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
 
     let mut ignore_next = settings();
     ignore_next.ignore_events = true;
@@ -229,7 +229,7 @@ fn ignore_next_consumes_once_and_returns_the_clear_effect() {
 fn the_secret_marker_drops_the_capture_before_any_read() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new().with("UTF8_STRING", b"secret");
@@ -268,7 +268,7 @@ fn the_secret_marker_drops_the_capture_before_any_read() {
 fn ignored_type_app_and_all_except_listed_never_read() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
 
     let mut ignored_type = settings();
     ignored_type.ignored_types = vec!["UTF8_STRING".to_string()];
@@ -324,7 +324,7 @@ fn ignored_type_app_and_all_except_listed_never_read() {
 fn an_unknown_app_is_recorded_without_one_and_the_filter_is_skipped() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
 
     let mut settings = settings();
     settings.ignored_apps = vec!["org.example.App".to_string()];
@@ -344,7 +344,7 @@ fn an_unknown_app_is_recorded_without_one_and_the_filter_is_skipped() {
 fn the_read_order_follows_choose_types() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -393,7 +393,7 @@ fn the_read_order_follows_choose_types() {
 fn stale_on_a_later_type_aborts_and_stores_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -421,7 +421,7 @@ fn stale_on_a_later_type_aborts_and_stores_nothing() {
 fn a_failed_type_is_skipped_and_the_rest_is_stored() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -444,7 +444,7 @@ fn a_failed_type_is_skipped_and_the_rest_is_stored() {
 fn the_pipeline_enforces_the_per_type_cap() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -492,7 +492,7 @@ fn the_pipeline_enforces_the_per_type_cap() {
 fn no_group_type_read_records_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -516,7 +516,7 @@ fn no_group_type_read_records_nothing() {
 fn blank_text_is_dropped_unless_the_rich_text_has_text() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new()
@@ -549,7 +549,7 @@ fn blank_text_is_dropped_unless_the_rich_text_has_text() {
 fn ignore_regexps_drop_the_copy_and_an_invalid_pattern_does_not_stop_the_next() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
 
     let (regexps, report) = IgnoreRegexps::compile(&["secret".to_string()]);
     assert!(report.invalid.is_empty());
@@ -586,10 +586,10 @@ fn ignore_regexps_drop_the_copy_and_an_invalid_pattern_does_not_stop_the_next() 
 }
 
 #[test]
-fn a_linuxxy_write_back_merges_through_the_same_pipeline() {
+fn a_coppy_write_back_merges_through_the_same_pipeline() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut first = event(&["UTF8_STRING"]);
@@ -602,9 +602,9 @@ fn a_linuxxy_write_back_merges_through_the_same_pipeline() {
     ));
 
     clock.set(2_000);
-    let mut write_back = event(&["UTF8_STRING", "application/x-linuxxy"]);
+    let mut write_back = event(&["UTF8_STRING", "application/x-coppy"]);
     write_back.app_id = "b".to_string();
-    write_back.from_linuxxy = true;
+    write_back.from_coppy = true;
     let mut reader = MemoryReader::new().with("UTF8_STRING", b"hello");
     let (outcome, _) = capture(&mut history, &clock, &settings, &write_back, &mut reader);
     assert!(matches!(
@@ -624,7 +624,7 @@ fn a_linuxxy_write_back_merges_through_the_same_pipeline() {
 fn the_title_is_generated_from_the_captured_contents() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let base = settings();
 
     let mut reader = MemoryReader::new().with("UTF8_STRING", b"  hi\n");
@@ -659,7 +659,7 @@ fn the_title_is_generated_from_the_captured_contents() {
 fn a_write_error_pauses_the_capture_and_keeps_stored_rows() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut reader = MemoryReader::new().with("UTF8_STRING", b"kept");
@@ -760,7 +760,7 @@ fn debug_redacts_bytes_titles_and_hashes() {
 fn the_pipeline_reads_at_most_32_types_per_copy() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let mut offered = vec!["UTF8_STRING".to_string()];
@@ -790,7 +790,7 @@ fn the_pipeline_reads_at_most_32_types_per_copy() {
 fn the_pipeline_keeps_at_most_64_mib_per_copy() {
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
 
     let offered = [
@@ -880,7 +880,7 @@ fn the_log_output_never_carries_the_canary() {
     let canary = "SECRET-CANARY-1234";
     let temp = tempfile::tempdir().unwrap();
     let clock = TestClock::new(1_000);
-    let mut history = open(&temp.path().join("linuxxy"), &clock);
+    let mut history = open(&temp.path().join("coppy"), &clock);
     let settings = settings();
     // other tests log through the same global subscriber; this serial marks this test's events
     let own_event = |offer: &[&str]| SelectionEvent {

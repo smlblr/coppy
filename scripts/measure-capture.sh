@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture performance measurement and 10,000-item fixture benchmark (TASK-1.3.4; PROJECT-PLAN §14).
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/measure-capture.sh
+#   python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/measure-capture.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -13,25 +13,25 @@ mkdir -p "$ARCHIVE_DIR"
 
 cd "$REPO_ROOT"
 
-echo "=== 1. Building release binaries (linuxxy, linuxxy-fixture, read_history, x11-source) ==="
+echo "=== 1. Building release binaries (coppy, coppy-fixture, read_history, x11-source) ==="
 TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
-cargo build --release -p linuxxy
-cargo build --release -p linuxxy-core --example linuxxy-fixture --example read_history
+cargo build --release -p coppy
+cargo build --release -p coppy-core --example coppy-fixture --example read_history
 cargo build --release --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" --target-dir "$TARGET_DIR"
 
-APP_BIN="$TARGET_DIR/release/linuxxy"
-FIXTURE_BIN="$TARGET_DIR/release/examples/linuxxy-fixture"
+APP_BIN="$TARGET_DIR/release/coppy"
+FIXTURE_BIN="$TARGET_DIR/release/examples/coppy-fixture"
 X11_SOURCE_BIN="$TARGET_DIR/release/x11-source"
-SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR/release/build" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR/release/build" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 
-TMP_DIR="$(mktemp -d -t linuxxy-measure-capture.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-measure-capture.XXXXXX)"
 cleanup() {
     rm -rf "$TMP_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
 DATA_DIR="$TMP_DIR/data"
-STORE_DIR="$DATA_DIR/linuxxy"
+STORE_DIR="$DATA_DIR/coppy"
 mkdir -p "$DATA_DIR"
 
 echo "=== 2. Generating 10,000 unpinned + 20 pinned fixture store ==="
@@ -114,9 +114,9 @@ from gi.repository import Gio, GLib
 ) = sys.argv[1:12]
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-DEST = "io.github.smlblr.LinuxxyTestSource"
-OBJ = "/io/github/smlblr/LinuxxyTestSource"
-IFACE = "io.github.smlblr.LinuxxyTestSource1"
+DEST = "io.github.smlblr.CoppyTestSource"
+OBJ = "/io/github/smlblr/CoppyTestSource"
+IFACE = "io.github.smlblr.CoppyTestSource1"
 
 def call_test_source(method: str, variant_type: str | None = None, params=None):
     arg = GLib.Variant(variant_type, params) if variant_type else None
@@ -252,8 +252,8 @@ time.sleep(0.2)
 
 owner_us = {}
 read_us = {}
-OWNER_RE = re.compile(r"linuxxy: timing owner-changed serial=(\d+) us=(\d+)")
-READ_RE = re.compile(r"linuxxy: timing ReadSelection serial=(\d+) us=(\d+)")
+OWNER_RE = re.compile(r"coppy: timing owner-changed serial=(\d+) us=(\d+)")
+READ_RE = re.compile(r"coppy: timing ReadSelection serial=(\d+) us=(\d+)")
 with open(shell_log_path, "r", encoding="utf-8", errors="replace") as sf:
     for line in sf:
         m1 = OWNER_RE.search(line)
@@ -334,7 +334,7 @@ DRIVER_PY="$8"
 APP_LOG="$9"
 SCHEMA_DIR="${10}"
 
-GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" LINUXXY_HISTORY_SIZE=65535 XDG_DATA_HOME="$DATA_DIR" RUST_LOG=info "$APP_BIN" >"$APP_LOG" 2>&1 &
+GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" COPPY_HISTORY_SIZE=65535 XDG_DATA_HOME="$DATA_DIR" RUST_LOG=info "$APP_BIN" >"$APP_LOG" 2>&1 &
 APP_PID=$!
 
 cleanup_app() {
@@ -352,7 +352,7 @@ for _ in $(seq 1 100); do
     sleep 0.05
 done
 if ! grep -Fq 'bridge state: Ok' "$APP_LOG" 2>/dev/null; then
-    echo 'Failed: linuxxy did not enter bridge state: Ok' >&2
+    echo 'Failed: coppy did not enter bridge state: Ok' >&2
     cat "$APP_LOG" >&2
     exit 1
 fi
@@ -360,7 +360,7 @@ fi
 echo '  Waiting 5 s after start-up before 60 s idle CPU check...'
 for _ in $(seq 1 40); do
     comms="$(cat /proc/$APP_PID/task/*/comm 2>/dev/null || true)"
-    if grep -Fqx 'linuxxy-store' <<<"$comms"; then
+    if grep -Fqx 'coppy-store' <<<"$comms"; then
         break
     fi
     sleep 0.05
@@ -401,7 +401,7 @@ fi
 
 /usr/bin/python3 "$DRIVER_PY" \
     "$APP_LOG" \
-    "$LINUXXY_SHELL_LOG" \
+    "$COPPY_SHELL_LOG" \
     "$TEXT_1MB" \
     "$PNG_10MB" \
     "$PNG_50MB" \
@@ -437,9 +437,9 @@ MERGE
 INNER
 
 echo "=== 4. Running headless GNOME Shell measurement suite ==="
-LINUXXY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
+COPPY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$SHELL_LOG" \
-    --extension linuxxy-test-source@smlblr.github.io \
+    --extension coppy-test-source@smlblr.github.io \
     --x11 \
     --virtual-monitor 1920x1080@60 \
     -- bash "$INNER_SH" \
@@ -547,12 +547,12 @@ db_mb = int(db_bytes_str) / (1024 * 1024)
 md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
 - **Date:** {today}
-- **Command:** `python3 .agents/scripts/bounded.py -- project-code/linuxxy/scripts/measure-capture.sh`
+- **Command:** `python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/measure-capture.sh`
 - **Reference Machine:** `{uname_info}`, `{nproc_info}` threads, `{shell_ver}` (isolated headless Wayland + XWayland session `--virtual-monitor 1920x1080@60`)
 - **Machine State:**
   - Load average (start → end): `{load_start}` → `{load_end}`
   - CPU package temperature (start → end): `{temp_start}` → `{temp_end}` (threshold `< 90 °C`)
-- **Pre-loaded Fixture Store:** `10,000` unpinned text items + `20` pinned items (`[a-t]`), opened with `LINUXXY_HISTORY_SIZE=65535` (`{fixture_out}`, `history.sqlite3` size `{db_bytes_str}` bytes / `{db_mb:.2f} MiB`).
+- **Pre-loaded Fixture Store:** `10,000` unpinned text items + `20` pinned items (`[a-t]`), opened with `COPPY_HISTORY_SIZE=65535` (`{fixture_out}`, `history.sqlite3` size `{db_bytes_str}` bytes / `{db_mb:.2f} MiB`).
 
 ---
 
@@ -570,7 +570,7 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
 ---
 
-## 2. Extension Main-Thread Breakdown vs. Spike S4 (`LINUXXY_DEBUG_TIMING=1`)
+## 2. Extension Main-Thread Breakdown vs. Spike S4 (`COPPY_DEBUG_TIMING=1`)
 
 | Payload & Source | `owner-changed` P50 | `owner-changed` P95 | `owner-changed` Max | `ReadSelection` P50 | `ReadSelection` P95 | `ReadSelection` Max | Spike S4 `S4Read` Max (20 runs) |
 |---|---|---|---|---|---|---|---|
@@ -603,7 +603,7 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
 ## 5. Method Notes
 
-1. **Monotonic Clock (`CLOCK_MONOTONIC`):** Start timestamps are captured in the driver via `GLib.get_monotonic_time()` immediately before the `SetText` / `SetFile` D-Bus call or `x11-source` spawn. End timestamps are logged by `linuxxy` via `glib::monotonic_time()` (`monotonic_us` field) upon receiving `CaptureOutcome` on the main context after `History::add` commits. Both call `g_get_monotonic_time()` (`CLOCK_MONOTONIC` in microseconds).
+1. **Monotonic Clock (`CLOCK_MONOTONIC`):** Start timestamps are captured in the driver via `GLib.get_monotonic_time()` immediately before the `SetText` / `SetFile` D-Bus call or `x11-source` spawn. End timestamps are logged by `coppy` via `glib::monotonic_time()` (`monotonic_us` field) upon receiving `CaptureOutcome` on the main context after `History::add` commits. Both call `g_get_monotonic_time()` (`CLOCK_MONOTONIC` in microseconds).
 2. **Headless Frame Probe Substitute for Sysprof:** In a headless GNOME Shell (`--virtual-monitor 1920x1080@60`), the stage does not repaint unless an actor is moving. `StartFrameProbe()` attaches a 10×10 `St.Widget` with a continuous linear `ease()` animation to `global.stage` and records `after-paint` intervals (`StopFrameProbe() -> ad`). When active, `SetFile`/`SetText` resets the interval buffer right before `selection.set_owner()` so fixture file loading from disk prior to ownership change is excluded, and `StopFrameProbe()` is called 500 ms after the capture outcome log line.
 3. **Sources per Row:**
    - **Text ≤ 1 MB:** Measured both with `SetText` (`Meta.SelectionSourceMemory` inside `gnome-shell`) and with `x11-source` (external client-owned X11 `CLIPBOARD` selection bridged via XWayland / Mutter). Every run uses a distinct 8-byte header so `History::add` writes a new 1 MiB blob and inserts a fresh row into the 10,020-item store.
@@ -618,7 +618,7 @@ md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 - **Evidence:**
   1. At 10 MiB, `Copy → item stored` passes §14 with a wide margin (`P50 = {c_png10['p50']:.2f} ms` vs `≤ 800 ms`; `P95 = {c_png10['p95']:.2f} ms` vs `≤ 1,500 ms`), and `owner-changed` stays well within budget (`P50 = {o_png10['p50']:.3f} ms`, `P95 = {o_png10['p95']:.3f} ms` vs `≤ 0.5 ms / ≤ 2.0 ms`).
   2. Comparing 1 MiB `ReadSelection` between `SelectionSourceMemory` (`P95 = {rs_settext['p95']:.3f} ms`) and client-owned `x11-source` (`P95 = {rs_x11['p95']:.3f} ms`): with a client-owned X11 source, `ReadSelection` (`transfer_async` setup) is fast (`P50 = {rs_x11['p50']:.3f} ms`, `P95 = {rs_x11['p95']:.3f} ms`), confirming Spike S4's hypothesis that `SelectionSourceMemory` inside `gnome-shell` pays an inline memory-stream cost proportional to payload size (`ReadSelection` P95 `{rs_png10['p95']:.3f} ms` at 10 MiB and `{rs_50:.3f} ms` at 50 MiB).
-  3. On a 50 MiB image copy, `GnomeReader` enforces `MAX_TYPE_BYTES = 10 MiB` by closing the pipe read end as soon as `10 MiB + 1` bytes arrive (`Skipped(NoContent)`), preventing `linuxxy` from buffering or writing 50 MiB blobs and bounding the transfer duration in the software-rendered headless shell (`max frame = {f50['max']:.2f} ms` vs S4's uncapped 104.7 ms maximum, PROJECT-PLAN §2.5). Raising the cap above 10 MiB is not warranted because `SelectionSourceMemory` (also used by `WriteSelection` in C-006 and large in-shell transfers) still exceeds the 2 ms `ReadSelection` and 16.7 ms software-rendered frame budgets at ≥ 10 MiB, while 10 MiB comfortably covers real desktop screenshots (a 4K PNG screenshot is typically 2–6 MiB) within the 800 ms / 1.5 s storage budget.
+  3. On a 50 MiB image copy, `GnomeReader` enforces `MAX_TYPE_BYTES = 10 MiB` by closing the pipe read end as soon as `10 MiB + 1` bytes arrive (`Skipped(NoContent)`), preventing `coppy` from buffering or writing 50 MiB blobs and bounding the transfer duration in the software-rendered headless shell (`max frame = {f50['max']:.2f} ms` vs S4's uncapped 104.7 ms maximum, PROJECT-PLAN §2.5). Raising the cap above 10 MiB is not warranted because `SelectionSourceMemory` (also used by `WriteSelection` in C-006 and large in-shell transfers) still exceeds the 2 ms `ReadSelection` and 16.7 ms software-rendered frame budgets at ≥ 10 MiB, while 10 MiB comfortably covers real desktop screenshots (a 4K PNG screenshot is typically 2–6 MiB) within the 800 ms / 1.5 s storage budget.
 """
 
 with open(report_file, "w", encoding="utf-8") as f:

@@ -27,7 +27,7 @@ pub enum Command {
     Version,
 }
 
-pub const USAGE: &str = "usage: linuxxy [toggle | get [N] [--mime TYPE] [--json] | select N [--paste] | delete N | clear [--all] [--yes]]";
+pub const USAGE: &str = "usage: coppy [toggle | get [N] [--mime TYPE] [--json] | select N [--paste] | delete N | clear [--all] [--yes]]";
 
 /// Parses argv without the program name.
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String> {

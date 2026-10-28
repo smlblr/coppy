@@ -5,14 +5,14 @@ use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::rc::Rc;
 
+use coppy_core::order::PinTo;
+use coppy_core::search::SearchHit;
+use coppy_core::store::Summary;
+use coppy_desktop::store_worker::StoreReaderHandle;
 use glib::subclass::prelude::*;
 use gtk4::gdk::RGBA;
 use gtk4::glib;
 use gtk4::prelude::*;
-use linuxxy_core::order::PinTo;
-use linuxxy_core::search::SearchHit;
-use linuxxy_core::store::Summary;
-use linuxxy_desktop::store_worker::StoreReaderHandle;
 
 use super::row::{
     build_highlight_attributes, cut_display_title, format_key_hint, parse_hex_color,
@@ -95,7 +95,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for RowObject {
-        const NAME: &'static str = "LinuxxyRowObject";
+        const NAME: &'static str = "CoppyRowObject";
         type Type = super::RowObject;
     }
 
@@ -256,7 +256,7 @@ pub fn assign_key_hints(history_rows: &[RowObject]) {
     }
 }
 
-pub type RowClickCallback = std::rc::Rc<dyn Fn(&RowObject, linuxxy_core::select::Modifiers)>;
+pub type RowClickCallback = std::rc::Rc<dyn Fn(&RowObject, coppy_core::select::Modifiers)>;
 pub type RowHoverCallback = std::rc::Rc<dyn Fn(&RowObject)>;
 
 #[derive(Clone)]
@@ -285,7 +285,7 @@ pub fn app_display_name(app_id: &str) -> String {
 pub struct RowContext {
     pub reader: RefCell<Option<StoreReaderHandle>>,
     pub highlight_match: Cell<HighlightMatch>,
-    /// `linuxxy_match_highlight` / `linuxxy_on_match_highlight` read from the stylesheet.
+    /// `coppy_match_highlight` / `coppy_on_match_highlight` read from the stylesheet.
     pub match_colors: Cell<Option<(RGBA, RGBA)>>,
     pub show_app_icons: Cell<bool>,
     pub image_max_height: Cell<u32>,
@@ -440,7 +440,7 @@ pub fn create_row_factory(
                 let ctrl = clean_mods.contains(gtk4::gdk::ModifierType::CONTROL_MASK);
                 let alt = clean_mods.contains(gtk4::gdk::ModifierType::ALT_MASK);
                 let shift = clean_mods.contains(gtk4::gdk::ModifierType::SHIFT_MASK);
-                cb_click(&row, linuxxy_core::select::Modifiers { ctrl, alt, shift });
+                cb_click(&row, coppy_core::select::Modifiers { ctrl, alt, shift });
             });
             container.add_controller(click);
 
@@ -522,7 +522,7 @@ pub fn create_row_factory(
             lbl.set_text(&data.display_title);
             let colors = ctx.match_colors.get();
             let attrs = build_highlight_attributes(
-                &linuxxy_core::search::byte_ranges(&data.display_title, &data.ranges),
+                &coppy_core::search::byte_ranges(&data.display_title, &data.ranges),
                 ctx.highlight_match.get(),
                 colors.map(|(bg, _)| bg),
                 colors.map(|(_, fg)| fg),
@@ -747,7 +747,7 @@ mod tests {
             first_copied_at: 100,
             last_copied_at: 100,
             number_of_copies: 1,
-            kinds: linuxxy_core::store::ContentKinds {
+            kinds: coppy_core::store::ContentKinds {
                 text: true,
                 ..Default::default()
             },
@@ -807,7 +807,7 @@ mod tests {
                 first_copied_at: 100,
                 last_copied_at: 100,
                 number_of_copies: 1,
-                kinds: linuxxy_core::store::ContentKinds {
+                kinds: coppy_core::store::ContentKinds {
                     text: true,
                     ..Default::default()
                 },
@@ -845,7 +845,7 @@ mod tests {
             first_copied_at: 100,
             last_copied_at: 100,
             number_of_copies: 1,
-            kinds: linuxxy_core::store::ContentKinds {
+            kinds: coppy_core::store::ContentKinds {
                 text: true,
                 ..Default::default()
             },

@@ -1,5 +1,5 @@
 [package]
-name = "linuxxy-core"
+name = "coppy-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ rust-version.workspace = true
 workspace = true
 
 [[example]]
-name = "linuxxy-fixture"
-path = "examples/linuxxy_fixture.rs"
+name = "coppy-fixture"
+path = "examples/coppy_fixture.rs"
 
 [dependencies]
 blake3 = "1.8.7"

@@ -1,12 +1,12 @@
 [package]
-name = "linuxxy"
+name = "coppy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "linuxxy"
+name = "coppy"
 path = "src/main.rs"
 
 [lints]
@@ -18,9 +18,9 @@ futures-lite = "2.6.0"
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
 gtk4 = { version = "0.10.3", features = ["v4_14"] }
 libadwaita = { version = "0.8.1", features = ["v1_5"] }
-linuxxy-cli = { path = "../cli" }
-linuxxy-core = { path = "../core" }
-linuxxy-desktop = { path = "../desktop" }
+coppy-cli = { path = "../cli" }
+coppy-core = { path = "../core" }
+coppy-desktop = { path = "../desktop" }
 rustix = { version = "1.1.5", features = ["event", "fs"] }
 serde_json = "1.0.151"
 tracing = "0.1.44"
@@ -30,7 +30,7 @@ unicode-segmentation = "1.12"
 zbus = "5.13.2"
 
 [dev-dependencies]
-linuxxy-desktop = { path = "../desktop", features = ["test-support"] }
+coppy-desktop = { path = "../desktop", features = ["test-support"] }
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 tempfile = "3.27.0"
 

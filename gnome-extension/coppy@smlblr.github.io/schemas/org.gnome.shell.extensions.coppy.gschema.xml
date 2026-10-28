@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="coppy">
+  <schema id="org.gnome.shell.extensions.coppy" path="/org/gnome/shell/extensions/coppy/">
+    <key name="popup-shortcut" type="as">
+      <default>['&lt;Alt&gt;v']</default>
+      <summary>Keyboard shortcut to open the Coppy popup</summary>
+    </key>
+  </schema>
+</schemalist>

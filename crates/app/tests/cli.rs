@@ -1,8 +1,8 @@
-//! `linuxxy` CLI through the real binary (TASK-3.1.3): stdout rules that an in-process test
+//! `coppy` CLI through the real binary (TASK-3.1.3): stdout rules that an in-process test
 //! cannot capture. The bus is the private `dbus-run-session` one verify.sh provides.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use linuxxy_core::app1::{App1Error, App1Future, App1Handler, ItemView};
+use coppy_core::app1::{App1Error, App1Future, App1Handler, ItemView};
 use std::process::Command;
 
 struct TestApp;
@@ -11,7 +11,7 @@ struct TestApp;
 const HOSTILE_TITLE: &str = "a\x1b]0;x\x07b";
 
 /// TASK-3.1.3-R1: the guard of `crates/core/tests/common` — the spawned CLI would otherwise
-/// reach the user's own Linuxxy from a desktop terminal.
+/// reach the user's own Coppy from a desktop terminal.
 fn assert_private_bus() {
     let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
         .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
@@ -120,7 +120,7 @@ impl App1Handler for TestApp {
 fn serve_test_app() -> zbus::Connection {
     let connection = zbus::block_on(zbus::Connection::session()).unwrap();
     zbus::block_on(async {
-        linuxxy_core::app1::serve(&connection, || (), TestApp)
+        coppy_core::app1::serve(&connection, || (), TestApp)
             .await
             .unwrap();
     });
@@ -128,7 +128,7 @@ fn serve_test_app() -> zbus::Connection {
 }
 
 fn run(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_linuxxy"))
+    Command::new(env!("CARGO_BIN_EXE_coppy"))
         .args(args)
         .env("GSETTINGS_BACKEND", "memory")
         .output()
@@ -144,7 +144,7 @@ fn the_cli_answers_every_documented_form() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         output.stdout,
-        format!("linuxxy {}\n", env!("CARGO_PKG_VERSION")).as_bytes()
+        format!("coppy {}\n", env!("CARGO_PKG_VERSION")).as_bytes()
     );
     let output = run(&["--help"]);
     assert_eq!(output.status.code(), Some(0));
@@ -155,7 +155,7 @@ fn the_cli_answers_every_documented_form() {
     let connection = zbus::block_on(zbus::Connection::session()).unwrap();
     let has_owner = zbus::block_on(async {
         let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
-        dbus.name_has_owner(linuxxy_core::app1::BUS_NAME.try_into().unwrap())
+        dbus.name_has_owner(coppy_core::app1::BUS_NAME.try_into().unwrap())
             .await
             .unwrap()
     });
@@ -210,7 +210,7 @@ fn the_cli_answers_every_documented_form() {
     assert_eq!(output.stdout, format!("{HOSTILE_TITLE}\n").as_bytes());
     let output = Command::new("script")
         .args(["-qec"])
-        .arg(format!("{} select 3", env!("CARGO_BIN_EXE_linuxxy")))
+        .arg(format!("{} select 3", env!("CARGO_BIN_EXE_coppy")))
         .arg("/dev/null")
         .env("GSETTINGS_BACKEND", "memory")
         .output()

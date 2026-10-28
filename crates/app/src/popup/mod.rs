@@ -22,6 +22,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use coppy_core::order::PinTo;
+use coppy_core::select::{Modifiers, write_back_offer};
+use coppy_desktop::gnome::popup::GnomePopup;
+use coppy_desktop::popup::{
+    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome,
+    PresentRequest, SlideOutcome, Target, choose_combo,
+};
+use coppy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use gettextrs::{gettext, ngettext};
 use gtk4::gdk;
 use gtk4::gio;
@@ -29,14 +37,6 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use linuxxy_core::order::PinTo;
-use linuxxy_core::select::{Modifiers, write_back_offer};
-use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::{
-    Combo, FocusToken, PasteDelivery, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome,
-    PresentRequest, SlideOutcome, Target, choose_combo,
-};
-use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use tracing::{info, warn};
 
 use self::banner_view::{BannerActions, BannerView};
@@ -49,13 +49,13 @@ use self::list::{
 use self::preview::{PREVIEW_SLIDE_EXTRA_WIDTH, PreviewSide, PreviewWidget, decide_side};
 use self::search::SearchController;
 use self::select::{
-    LinuxxyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
+    CoppyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
     send_paste_failed_notification,
 };
 use self::settings::PopupSettings;
 
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
-pub const POPUP_TITLE: &str = "linuxxy-popup";
+pub const POPUP_TITLE: &str = "coppy-popup";
 pub const MIN_POPUP_WIDTH: i32 = 200;
 /// libadwaita's dialogs lay out at 360 px; a narrower popup widens while one is open (C-034).
 pub const DIALOG_MIN_WIDTH: i32 = 360;
@@ -198,7 +198,7 @@ impl PopupController {
             .width_request(current_settings.window_size.0.max(MIN_POPUP_WIDTH))
             .build();
 
-        // 1. Header row: Title (Linuxxy) -> Search field -> Preview toggle
+        // 1. Header row: Title (Coppy) -> Search field -> Preview toggle
         let header_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .spacing(5)
@@ -209,7 +209,7 @@ impl PopupController {
             .build();
 
         let title_label = gtk4::Label::builder()
-            .label("Linuxxy")
+            .label("Coppy")
             .css_classes(["header-title", "popup-title", "on-surface-dim"])
             .xalign(0.0)
             .build();
@@ -1188,7 +1188,7 @@ impl PopupController {
 
     async fn run_clear_sequence(
         window: &adw::ApplicationWindow,
-        worker: Option<&linuxxy_desktop::store_worker::StoreWorkerHandle>,
+        worker: Option<&coppy_desktop::store_worker::StoreWorkerHandle>,
         clear_system_clipboard: bool,
         clear_kind: clear::ClearKind,
         controller: &PopupController,
@@ -1915,7 +1915,7 @@ impl PopupController {
                     .iter()
                     .map(|c| (c.mime_type.clone(), c.hash))
                     .collect();
-                let provider = LinuxxyContentProvider::new(offer, Some(id), Some(reader.clone()))
+                let provider = CoppyContentProvider::new(offer, Some(id), Some(reader.clone()))
                     .with_hashes(hashes);
 
                 // Set clipboard while popup still has focus (§2.2 F)
@@ -1965,7 +1965,7 @@ impl PopupController {
             }
             SelectionDecision::CopyQuery { query } => {
                 info!(?target, "selection decided: copy query");
-                let provider = LinuxxyContentProvider::for_query(&query);
+                let provider = CoppyContentProvider::for_query(&query);
                 let display = gdk::Display::default();
                 if let Some(disp) = display {
                     let _ = disp.clipboard().set_content(Some(&provider));
@@ -2210,7 +2210,7 @@ impl PopupController {
 fn stylesheet_match_colors(widget: &impl IsA<gtk4::Widget>) -> Option<(gdk::RGBA, gdk::RGBA)> {
     let style = widget.as_ref().style_context();
     Some((
-        style.lookup_color("linuxxy_match_highlight")?,
-        style.lookup_color("linuxxy_on_match_highlight")?,
+        style.lookup_color("coppy_match_highlight")?,
+        style.lookup_color("coppy_on_match_highlight")?,
     ))
 }

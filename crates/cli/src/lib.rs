@@ -1,4 +1,4 @@
-//! The `linuxxy` command line (TASK-3.1.3; PROJECT-PLAN §5.12, C-036, ADR-003): a thin client of
+//! The `coppy` command line (TASK-3.1.3; PROJECT-PLAN §5.12, C-036, ADR-003): a thin client of
 //! `App1` that the app binary dispatches to before logging, the bus or GTK. No GTK and no GLib
 //! live in this crate.
 
@@ -11,7 +11,7 @@ use std::ffi::OsString;
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 
-use linuxxy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
+use coppy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
 use zbus::zvariant::OwnedValue;
 
 pub use args::USAGE;
@@ -51,7 +51,7 @@ async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
             Ok(())
         }
         args::Command::Version => {
-            println!("linuxxy {}", env!("CARGO_PKG_VERSION"));
+            println!("coppy {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         args::Command::Toggle => client::call_with_start(env, "TogglePopup", &())
@@ -111,7 +111,7 @@ async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Res
         .get("text")
         .and_then(|value| String::try_from(value.clone()).ok())
     {
-        // A script piping `linuxxy get` must get the clipboard text itself: no added newline.
+        // A script piping `coppy get` must get the clipboard text itself: no added newline.
         Some(text) => {
             let mut stdout = std::io::stdout().lock();
             stdout

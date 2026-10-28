@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use linuxxy_core::store::Store;
+use coppy_core::store::Store;
 
 pub fn generate_e1_text(index: usize) -> Vec<u8> {
     match index % 10 {

@@ -4,21 +4,21 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use coppy_core::app1::BUS_NAME;
+use coppy_core::capture::CaptureOutcome;
+use coppy_core::content::TEXT_PLAIN_STORED;
+use coppy_core::store::{Store, StoreError};
+use coppy_desktop::gnome::capture::subscribe_selection_changed;
+use coppy_desktop::gnome::popup::GnomePopup;
+use coppy_desktop::popup::{FocusToken, PopupBackend, PopupPosition, PresentRequest, Target};
+use coppy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
+use coppy_desktop::{BridgeState, gnome};
 use futures_lite::stream::StreamExt;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExtManual;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use linuxxy_core::app1::BUS_NAME;
-use linuxxy_core::capture::CaptureOutcome;
-use linuxxy_core::content::TEXT_PLAIN_STORED;
-use linuxxy_core::store::{Store, StoreError};
-use linuxxy_desktop::gnome::capture::subscribe_selection_changed;
-use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::{FocusToken, PopupBackend, PopupPosition, PresentRequest, Target};
-use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
-use linuxxy_desktop::{BridgeState, gnome};
 use tracing::{info, warn};
 use zbus::names::UniqueName;
 
@@ -50,7 +50,7 @@ pub(crate) fn toggle_popup_opening(settings: &gio::Settings) -> (Anchor, bool) {
     (Anchor::Default, toggle_opening_mints_token(settings))
 }
 
-/// The tray's openings: a panel click at the icon, *Open Linuxxy* at the pointer, each with a
+/// The tray's openings: a panel click at the icon, *Open Coppy* at the pointer, each with a
 /// paste target only when gnome-shell is the host (ADR-018 as amended, TASK-3.2.4-R2).
 pub(crate) fn tray_opening(event: &TrayEvent) -> Option<(Anchor, bool)> {
     match *event {
@@ -106,7 +106,7 @@ pub fn is_gnome_session() -> bool {
 }
 
 /// Only an offer that carries a type can be a copy; the bridge also announces a cleared clipboard.
-pub fn should_forward(event: &linuxxy_core::rules::SelectionEvent) -> bool {
+pub fn should_forward(event: &coppy_core::rules::SelectionEvent) -> bool {
     !event.mime_types.is_empty()
 }
 
@@ -131,7 +131,7 @@ pub fn pause_kind(error: &StoreError) -> PauseKind {
     }
 }
 
-pub struct LinuxxyApp {
+pub struct CoppyApp {
     app: adw::Application,
     bridge_state: Rc<RefCell<BridgeState>>,
     bridge_view: Rc<RefCell<BridgeView>>,
@@ -153,7 +153,7 @@ pub struct LinuxxyApp {
     data_dir: Option<PathBuf>,
 }
 
-impl LinuxxyApp {
+impl CoppyApp {
     pub fn new(bus: zbus::Connection, toggle_rx: Option<async_channel::Receiver<()>>) -> Self {
         let gsettings = settings::settings();
         let settings_reader = Rc::new(CaptureSettingsReader::new(gsettings));
@@ -166,7 +166,7 @@ impl LinuxxyApp {
         settings_reader: Rc<CaptureSettingsReader>,
         toggle_rx: Option<async_channel::Receiver<()>>,
     ) -> Self {
-        // NON_UNIQUE so GApplication does not claim io.github.smlblr.Linuxxy and collide with zbus (PHASE-0.2-PLAN §4).
+        // NON_UNIQUE so GApplication does not claim io.github.smlblr.Coppy and collide with zbus (PHASE-0.2-PLAN §4).
         let app = adw::Application::builder()
             .application_id(BUS_NAME)
             .flags(gio::ApplicationFlags::NON_UNIQUE)
@@ -428,7 +428,7 @@ impl LinuxxyApp {
                                 CaptureOutcome::Stored {
                                     id,
                                     merged,
-                                    from_linuxxy,
+                                    from_coppy,
                                 } => {
                                     if paused_cell.borrow().is_some() {
                                         *paused_cell.borrow_mut() = None;
@@ -438,7 +438,7 @@ impl LinuxxyApp {
                                     if crate::notify::should_notify(
                                         reader_for_outcomes.settings().boolean("notifications"),
                                         merged,
-                                        from_linuxxy,
+                                        from_coppy,
                                     ) {
                                         let reader = worker_for_notifications.reader().clone();
                                         let app = app_for_notifications.clone();
@@ -650,7 +650,7 @@ impl LinuxxyApp {
             bridge_state.clone(),
         );
 
-        let linuxxy_app = Self {
+        let coppy_app = Self {
             app,
             bridge_state,
             bridge_view,
@@ -670,10 +670,10 @@ impl LinuxxyApp {
             _hold: hold_guard,
             data_dir,
         };
-        linuxxy_app.refresh_banner();
-        linuxxy_app.refresh_tray();
-        linuxxy_app.start_tray_if_enabled();
-        linuxxy_app
+        coppy_app.refresh_banner();
+        coppy_app.refresh_tray();
+        coppy_app.start_tray_if_enabled();
+        coppy_app
     }
 
     #[allow(dead_code)] // Preferences → Appearance reads it in TASK-3.3.3
@@ -1000,7 +1000,7 @@ impl LinuxxyApp {
     }
 }
 
-/// A panel click, the menu's *Open Linuxxy*, `App1.TogglePopup` or a second launch has no shortcut
+/// A panel click, the menu's *Open Coppy*, `App1.TogglePopup` or a second launch has no shortcut
 /// token: mint one before the popup takes focus (ADR-015, TASK-3.2.4). ADR-018 limits minting to
 /// the tray host's own events; `TogglePopup` and a re-launch paste only with `cli-paste` on.
 pub(crate) async fn open_without_shortcut(
@@ -1426,11 +1426,11 @@ mod quit_tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+    use coppy_core::clock::SystemClock;
+    use coppy_core::content::{Content, NewItem};
+    use coppy_core::order::{PinTo, SortBy};
+    use coppy_core::store::{History, HistorySettings};
     use gtk4::gio::prelude::SettingsExt;
-    use linuxxy_core::clock::SystemClock;
-    use linuxxy_core::content::{Content, NewItem};
-    use linuxxy_core::order::{PinTo, SortBy};
-    use linuxxy_core::store::{History, HistorySettings};
 
     fn settings(clear_on_quit: bool) -> gio::Settings {
         let schema = crate::settings::schema();
@@ -1479,7 +1479,7 @@ mod quit_tests {
 
     fn app() -> adw::Application {
         adw::Application::builder()
-            .application_id("io.github.smlblr.Linuxxy.QuitTest")
+            .application_id("io.github.smlblr.Coppy.QuitTest")
             .flags(gio::ApplicationFlags::NON_UNIQUE)
             .build()
     }
@@ -1959,7 +1959,7 @@ mod forward_tests {
             generation,
             rows: ids
                 .iter()
-                .map(|&id| linuxxy_core::store::Summary {
+                .map(|&id| coppy_core::store::Summary {
                     id,
                     title: String::new(),
                     pin: None,
@@ -1967,7 +1967,7 @@ mod forward_tests {
                     first_copied_at: 1,
                     last_copied_at: 1,
                     number_of_copies: 1,
-                    kinds: linuxxy_core::store::ContentKinds::default(),
+                    kinds: coppy_core::store::ContentKinds::default(),
                     ocr_text: false,
                 })
                 .collect(),

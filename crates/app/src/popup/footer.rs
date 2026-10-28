@@ -37,7 +37,7 @@ mod row_layout {
 
     #[glib::object_subclass]
     impl ObjectSubclass for FooterRowLayout {
-        const NAME: &'static str = "LinuxxyFooterRowLayout";
+        const NAME: &'static str = "CoppyFooterRowLayout";
         type Type = super::FooterRowLayout;
         type ParentType = gtk4::LayoutManager;
     }
@@ -275,7 +275,7 @@ impl FooterWidget {
 
     pub fn setup_events(
         &self,
-        on_click: std::rc::Rc<dyn Fn(FooterItemId, linuxxy_core::select::Modifiers)>,
+        on_click: std::rc::Rc<dyn Fn(FooterItemId, coppy_core::select::Modifiers)>,
         on_hover: std::rc::Rc<dyn Fn(usize)>,
     ) {
         for (idx, item) in self.items.iter().enumerate() {
@@ -293,7 +293,7 @@ impl FooterWidget {
                 let ctrl = clean_mods.contains(gdk::ModifierType::CONTROL_MASK);
                 let alt = clean_mods.contains(gdk::ModifierType::ALT_MASK);
                 let shift = clean_mods.contains(gdk::ModifierType::SHIFT_MASK);
-                on_c(id, linuxxy_core::select::Modifiers { ctrl, alt, shift });
+                on_c(id, coppy_core::select::Modifiers { ctrl, alt, shift });
             });
             item.container.add_controller(click);
 

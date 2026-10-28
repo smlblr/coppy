@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
-use linuxxy_core::store::{Store, StoreError};
+use coppy_core::store::{Store, StoreError};
 
 fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o777
@@ -27,7 +27,7 @@ fn schema_objects(connection: &Connection) -> Vec<String> {
 #[test]
 fn directory_and_database_have_strict_permissions() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
 
     Store::open_in(&dir).unwrap();
 
@@ -38,7 +38,7 @@ fn directory_and_database_have_strict_permissions() {
 #[test]
 fn wal_file_inherits_the_database_file_mode() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let store = Store::open_in(&dir).unwrap();
 
     store
@@ -55,7 +55,7 @@ fn wal_file_inherits_the_database_file_mode() {
 #[test]
 fn journal_mode_is_wal_and_foreign_keys_are_on() {
     let temp = tempfile::tempdir().unwrap();
-    let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();
+    let store = Store::open_in(&temp.path().join("coppy")).unwrap();
 
     let journal: String = store
         .connection()
@@ -73,7 +73,7 @@ fn journal_mode_is_wal_and_foreign_keys_are_on() {
 #[test]
 fn secure_delete_is_on() {
     let temp = tempfile::tempdir().unwrap();
-    let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();
+    let store = Store::open_in(&temp.path().join("coppy")).unwrap();
 
     let secure_delete: i64 = store
         .connection()
@@ -85,7 +85,7 @@ fn secure_delete_is_on() {
 #[test]
 fn user_version_is_the_current_schema() {
     let temp = tempfile::tempdir().unwrap();
-    let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();
+    let store = Store::open_in(&temp.path().join("coppy")).unwrap();
 
     let version: i64 = store
         .connection()
@@ -97,7 +97,7 @@ fn user_version_is_the_current_schema() {
 #[test]
 fn schema_v1_creates_the_expected_objects() {
     let temp = tempfile::tempdir().unwrap();
-    let store = Store::open_in(&temp.path().join("linuxxy")).unwrap();
+    let store = Store::open_in(&temp.path().join("coppy")).unwrap();
 
     let objects = schema_objects(store.connection());
     for expected in [
@@ -160,7 +160,7 @@ fn schema_v1_creates_the_expected_objects() {
 #[test]
 fn reopening_is_a_no_op() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
 
     let first_objects = {
         let store = Store::open_in(&dir).unwrap();
@@ -191,7 +191,7 @@ fn reopening_is_a_no_op() {
 #[test]
 fn refuses_a_newer_schema_without_downgrading() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     let path = db_path(&dir);
     Connection::open(&path)
@@ -221,7 +221,7 @@ fn refuses_a_newer_schema_without_downgrading() {
 #[test]
 fn refuses_a_negative_schema_version() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     Connection::open(db_path(&dir))
         .unwrap()
@@ -237,7 +237,7 @@ fn refuses_a_negative_schema_version() {
 #[test]
 fn tightens_a_preexisting_database_and_its_sidecars() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     let path = db_path(&dir);
     for file in [
@@ -260,7 +260,7 @@ fn tightens_a_preexisting_database_and_its_sidecars() {
 #[test]
 fn tightens_a_preexisting_directory() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
 
@@ -272,14 +272,14 @@ fn tightens_a_preexisting_directory() {
 #[test]
 fn shared_open_does_not_sweep_uncommitted_blobs_while_open_in_does() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
 
     let _store = Store::open_in(&dir).unwrap();
 
-    let bytes = vec![0x42; linuxxy_core::store::blobs::INLINE_MAX + 1];
+    let bytes = vec![0x42; coppy_core::store::blobs::INLINE_MAX + 1];
     let hash = *blake3::hash(&bytes).as_bytes();
-    linuxxy_core::store::blobs::write_blob(&dir, &hash, &bytes).unwrap();
-    let blob = linuxxy_core::store::blobs::blob_path(&dir, &hash);
+    coppy_core::store::blobs::write_blob(&dir, &hash, &bytes).unwrap();
+    let blob = coppy_core::store::blobs::blob_path(&dir, &hash);
     assert!(blob.is_file(), "blob should be written to disk");
 
     let _shared = Store::open_in_shared(&dir).unwrap();
@@ -295,7 +295,7 @@ fn shared_open_does_not_sweep_uncommitted_blobs_while_open_in_does() {
     );
 }
 
-const XDG_CHILD_ENV: &str = "LINUXXY_XDG_DATA_HOME_CHILD";
+const XDG_CHILD_ENV: &str = "COPPY_XDG_DATA_HOME_CHILD";
 
 /// In-process environment mutation is unsafe in edition 2024 and forbidden workspace-wide, so the
 /// child re-exec sets `XDG_DATA_HOME` for itself and the parent checks where the file landed
@@ -329,12 +329,12 @@ fn xdg_data_home_is_honoured_and_relative_is_ignored() {
     let absolute = temp.path().join("data");
     std::fs::create_dir_all(&absolute).unwrap();
     assert!(run(absolute.as_os_str(), temp.path().as_os_str()).success());
-    assert!(absolute.join("linuxxy/history.sqlite3").is_file());
+    assert!(absolute.join("coppy/history.sqlite3").is_file());
 
     let home = temp.path().join("home");
     std::fs::create_dir_all(&home).unwrap();
     assert!(run(std::ffi::OsStr::new("relative/path"), home.as_os_str()).success());
-    assert!(home.join(".local/share/linuxxy/history.sqlite3").is_file());
+    assert!(home.join(".local/share/coppy/history.sqlite3").is_file());
 
     // A relative HOME must not fall back to the working directory.
     let status = run(

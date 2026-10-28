@@ -10,12 +10,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use coppy_core::store::{ContentKinds, Summary};
+use coppy_desktop::store_worker::Snapshot;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use linuxxy_core::store::{ContentKinds, Summary};
-use linuxxy_desktop::store_worker::Snapshot;
 
 use super::PopupController;
 use super::list::{RowObject, SelectionTarget};
@@ -34,10 +34,10 @@ fn today() -> String {
         .expect("local date")
 }
 
-/// `LINUXXY_UI_ARCHIVE` redirects every frame, so `check-envelope.sh` keeps one folder per
+/// `COPPY_UI_ARCHIVE` redirects every frame, so `check-envelope.sh` keeps one folder per
 /// envelope point (M2 exit gate item 11).
 fn archive_dir(folder: &str) -> PathBuf {
-    match std::env::var_os("LINUXXY_UI_ARCHIVE") {
+    match std::env::var_os("COPPY_UI_ARCHIVE") {
         Some(dir) => PathBuf::from(dir).join(folder),
         None => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../../verification-archive")
@@ -114,14 +114,14 @@ pub(super) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
 /// A real store, worker and reader on a temporary data directory, seeded with `items`.
 struct StoreFixture {
     _dir: tempfile::TempDir,
-    worker: linuxxy_desktop::store_worker::StoreWorkerHandle,
+    worker: coppy_desktop::store_worker::StoreWorkerHandle,
     snapshots: async_channel::Receiver<Arc<Snapshot>>,
 }
 
 impl StoreFixture {
-    fn new(items: Vec<linuxxy_core::content::NewItem>) -> Self {
-        use linuxxy_core::order::{PinTo, SortBy};
-        use linuxxy_core::store::{History, HistorySettings};
+    fn new(items: Vec<coppy_core::content::NewItem>) -> Self {
+        use coppy_core::order::{PinTo, SortBy};
+        use coppy_core::store::{History, HistorySettings};
         let settings = HistorySettings {
             history_size: 100,
             max_bytes: 1024 * 1_048_576,
@@ -130,18 +130,15 @@ impl StoreFixture {
         };
         let dir = tempfile::tempdir().expect("temp dir");
         {
-            let mut history = History::open(
-                dir.path(),
-                linuxxy_core::clock::SystemClock,
-                settings.clone(),
-            )
-            .expect("open history");
+            let mut history =
+                History::open(dir.path(), coppy_core::clock::SystemClock, settings.clone())
+                    .expect("open history");
             for item in items {
                 history.add(item).expect("seed item");
             }
         }
         let (worker, receivers) =
-            linuxxy_desktop::store_worker::start_store_worker(dir.path().to_path_buf(), settings)
+            coppy_desktop::store_worker::start_store_worker(dir.path().to_path_buf(), settings)
                 .expect("start worker");
         Self {
             _dir: dir,
@@ -177,8 +174,8 @@ fn new_item(
     pin: Option<&str>,
     at: i64,
     contents: Vec<(&str, Vec<u8>)>,
-) -> linuxxy_core::content::NewItem {
-    linuxxy_core::content::NewItem {
+) -> coppy_core::content::NewItem {
+    coppy_core::content::NewItem {
         application: Some("org.gnome.TextEditor".to_string()),
         first_copied_at: at,
         last_copied_at: at,
@@ -188,7 +185,7 @@ fn new_item(
         title_is_alias: false,
         contents: contents
             .into_iter()
-            .map(|(mime, bytes)| linuxxy_core::content::Content {
+            .map(|(mime, bytes)| coppy_core::content::Content {
                 mime_type: mime.to_string(),
                 bytes,
             })
@@ -489,9 +486,9 @@ fn popup_ui_welcome_on_a_real_start(app: &adw::Application) {
     let bus = glib::MainContext::default()
         .block_on(zbus::Connection::session())
         .expect("session bus");
-    let under_test = crate::application::LinuxxyApp::new_with_config(
+    let under_test = crate::application::CoppyApp::new_with_config(
         bus,
-        Some(data.path().join("linuxxy")),
+        Some(data.path().join("coppy")),
         reader,
         None,
     );
@@ -508,7 +505,7 @@ fn popup_ui_welcome_on_a_real_start(app: &adw::Application) {
     let welcome = windows.iter().find(|window| {
         window
             .title()
-            .is_some_and(|title| title == "Welcome to Linuxxy")
+            .is_some_and(|title| title == "Welcome to Coppy")
     });
     assert!(
         welcome.is_some(),
@@ -763,11 +760,11 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
 }
 
 /// TASK-3.2.3-R1: the banner is driven by the app's own paths, not by `apply_banner` directly.
-/// A running `LinuxxyApp` on a memory-backed settings store, its popup open.
+/// A running `CoppyApp` on a memory-backed settings store, its popup open.
 fn running_app_with_popup(
     settings: &gtk4::gio::Settings,
     data_dir: std::path::PathBuf,
-) -> crate::application::LinuxxyApp {
+) -> crate::application::CoppyApp {
     settings
         .set_boolean("welcome-shown", true)
         .expect("welcome-shown");
@@ -777,7 +774,7 @@ fn running_app_with_popup(
     let bus = glib::MainContext::default()
         .block_on(zbus::Connection::session())
         .expect("session bus");
-    let app = crate::application::LinuxxyApp::new_with_config(bus, Some(data_dir), reader, None);
+    let app = crate::application::CoppyApp::new_with_config(bus, Some(data_dir), reader, None);
     app.start_bridge_tracking();
     // No `register`/`activate`: the app name is already exported by the start-up test's instance
     // and the banner paths do not need an activation.
@@ -798,7 +795,7 @@ fn popup_ui_banner_from_the_settings_path(app: &adw::Application) {
     let _ = app;
     let data = tempfile::tempdir().expect("temp data dir");
     let settings = welcome_test_settings();
-    let under_test = running_app_with_popup(&settings, data.path().join("linuxxy"));
+    let under_test = running_app_with_popup(&settings, data.path().join("coppy"));
     let controller = under_test
         .popup_controller()
         .borrow()
@@ -828,7 +825,7 @@ fn popup_ui_banner_from_the_recovery_path(app: &adw::Application) {
     println!("popup_ui_banner_from_the_recovery_path: the set-aside banner and Delete");
     let _ = app;
     let data = tempfile::tempdir().expect("temp data dir");
-    let data_dir = data.path().join("linuxxy");
+    let data_dir = data.path().join("coppy");
     std::fs::create_dir_all(&data_dir).expect("data dir");
     std::fs::write(
         data_dir.join("history.sqlite3"),
@@ -1080,21 +1077,21 @@ fn popup_ui_criterion_4b_search_order_and_highlight(app: &adw::Application) {
         drain_main_context(5);
 
         // Exactly the hits search::search returns, in its order (parent criterion 4b).
-        let items: Vec<linuxxy_core::search::SearchItem<'_>> = loaded_snapshot
+        let items: Vec<coppy_core::search::SearchItem<'_>> = loaded_snapshot
             .rows
             .iter()
-            .map(|r| linuxxy_core::search::SearchItem {
+            .map(|r| coppy_core::search::SearchItem {
                 id: r.id,
                 title: &r.title,
                 section: if r.pin.is_some() {
-                    linuxxy_core::search::Section::Pinned
+                    coppy_core::search::Section::Pinned
                 } else {
-                    linuxxy_core::search::Section::Unpinned
+                    coppy_core::search::Section::Unpinned
                 },
             })
             .collect();
         let expected: Vec<i64> =
-            linuxxy_core::search::search("rust", linuxxy_core::search::SearchMode::Exact, &items)
+            coppy_core::search::search("rust", coppy_core::search::SearchMode::Exact, &items)
                 .into_iter()
                 .map(|hit| hit.id)
                 .filter(|id| {
@@ -1529,7 +1526,7 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
 
         let this = controller.clone();
         glib::MainContext::default().spawn_local(async move {
-            this.execute_selection(linuxxy_core::select::Modifiers::default())
+            this.execute_selection(coppy_core::select::Modifiers::default())
                 .await;
         });
         drain_main_context(20);
@@ -1545,11 +1542,7 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
                 .formats()
                 .contain_mime_type("text/plain;charset=utf-8")
         });
-        assert!(
-            clipboard
-                .formats()
-                .contain_mime_type("application/x-linuxxy")
-        );
+        assert!(clipboard.formats().contain_mime_type("application/x-coppy"));
     });
 }
 
@@ -1961,7 +1954,7 @@ fn popup_ui_scr03_item_editor_frames(app: &adw::Application) {
             .worker
             .edit_blocking(
                 id_of("Image · 64×32"),
-                linuxxy_core::store::Edit {
+                coppy_core::store::Edit {
                     letter: Some(letter),
                     ..Default::default()
                 },
@@ -2204,9 +2197,9 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
 }
 
 fn fake_backend(
-    presents: Rc<RefCell<Vec<linuxxy_desktop::popup::PopupPosition>>>,
+    presents: Rc<RefCell<Vec<coppy_desktop::popup::PopupPosition>>>,
 ) -> super::BackendInvoker {
-    use linuxxy_desktop::popup::{PasteOutcome, PopupPosition, PresentOutcome, SlideOutcome};
+    use coppy_desktop::popup::{PasteOutcome, PopupPosition, PresentOutcome, SlideOutcome};
     super::BackendInvoker {
         present: Rc::new(move |req| {
             presents.borrow_mut().push(req.position);
@@ -2231,8 +2224,8 @@ fn open_and_wait(
     let (c, d) = (controller.clone(), done.clone());
     glib::MainContext::default().spawn_local(async move {
         let gsettings = crate::settings::settings();
-        let target = linuxxy_desktop::popup::Target {
-            token: linuxxy_desktop::popup::FocusToken(0),
+        let target = coppy_desktop::popup::Target {
+            token: coppy_desktop::popup::FocusToken(0),
             app_id: String::new(),
             wm_class: String::new(),
             is_terminal: false,
@@ -2248,7 +2241,7 @@ fn open_and_wait(
 /// §15 item 7 (M2 exit gate item 8): a paste that does not arrive leaves the item on the
 /// clipboard and sends the paste-failed notification once; a delivered one sends none.
 fn popup_ui_paste_failed_notifies(app: &adw::Application) {
-    use linuxxy_desktop::popup::{FocusToken, PasteOutcome, Target};
+    use coppy_desktop::popup::{FocusToken, PasteOutcome, Target};
     test_with_controller(app, |_, controller| {
         let gsettings = crate::settings::settings();
         gsettings
@@ -2305,7 +2298,7 @@ fn popup_ui_paste_failed_notifies(app: &adw::Application) {
             let finished = Rc::new(std::cell::Cell::new(false));
             let f = finished.clone();
             glib::MainContext::default().spawn_local(async move {
-                this.execute_selection(linuxxy_core::select::Modifiers::default())
+                this.execute_selection(coppy_core::select::Modifiers::default())
                     .await;
                 f.set(true);
             });
@@ -2329,11 +2322,11 @@ fn popup_ui_paste_failed_notifies(app: &adw::Application) {
     });
 }
 
-/// TASK-3.2.4-R1 criterion 6: a panel activation and *Open Linuxxy* mint a focus token before
+/// TASK-3.2.4-R1 criterion 6: a panel activation and *Open Coppy* mint a focus token before
 /// the window maps (ADR-015), while `TogglePopup`/a re-launch paste only with `cli-paste` on
 /// (ADR-018); the popup takes the panel-icon placement, or cursor when the anchor is (0, 0).
 fn popup_ui_token_less_openings(app: &adw::Application) {
-    use linuxxy_desktop::popup::{FocusToken, Target};
+    use coppy_desktop::popup::{FocusToken, Target};
 
     test_with_controller(app, |_, controller| {
         let gsettings = crate::settings::settings();
@@ -2357,7 +2350,7 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
         let app_conn = glib::MainContext::default()
             .block_on(zbus::Connection::session())
             .expect("session bus");
-        let backend = Rc::new(linuxxy_desktop::gnome::popup::GnomePopup::new(
+        let backend = Rc::new(coppy_desktop::gnome::popup::GnomePopup::new(
             app_conn, unique,
         ));
         fake.script.lock().unwrap().focus = (
@@ -2389,7 +2382,7 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
             let done = Rc::new(std::cell::Cell::new(false));
             let (c, d) = (controller.clone(), done.clone());
             glib::MainContext::default().spawn_local(async move {
-                c.execute_selection(linuxxy_core::select::Modifiers::default())
+                c.execute_selection(coppy_core::select::Modifiers::default())
                     .await;
                 d.set(true);
             });
@@ -2451,7 +2444,7 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
             wm_class: "TextEditor".to_string(),
             is_terminal: false,
         };
-        let expected = linuxxy_desktop::popup::choose_combo(&target, &Default::default());
+        let expected = coppy_desktop::popup::choose_combo(&target, &Default::default());
         assert_eq!(
             fake.script.lock().unwrap().pastes,
             vec![(7, expected.as_wire().to_string())],
@@ -2515,7 +2508,7 @@ fn emit_modifiers(controller: &PopupController, state: gtk4::gdk::ModifierType) 
 /// §15 items 16 and 21, and R-01's settle (TASK-2.4.1).
 fn popup_ui_loop_edge_cases(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
-        use linuxxy_desktop::popup::PopupPosition;
+        use coppy_desktop::popup::PopupPosition;
         let gsettings = crate::settings::settings();
 
         // §15 item 16: an uninstalled application → generic icon, its id as its name.
@@ -2696,10 +2689,10 @@ fn popup_ui_full_suite() {
 
     // The app's own resource path, so libadwaita loads style.css and style-dark.css as it does
     // for the shipped app; frames without them show a popup nobody ships (M2 exit gate).
-    gtk4::gio::resources_register_include!("linuxxy.gresource").expect("register gresource");
+    gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
     let app = adw::Application::builder()
-        .application_id("io.github.smlblr.Linuxxy.PopupUiTestSuite")
-        .resource_base_path("/io/github/smlblr/Linuxxy")
+        .application_id("io.github.smlblr.Coppy.PopupUiTestSuite")
+        .resource_base_path("/io/github/smlblr/Coppy")
         .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
         .build();
 

@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use zbus::interface;
 use zbus::zvariant::OwnedFd;
 
-const BUS_NAME: &str = "io.github.smlblr.LinuxxySpike.S2";
-const OBJECT_PATH: &str = "/io/github/smlblr/LinuxxySpike/S2";
+const BUS_NAME: &str = "io.github.smlblr.CoppySpike.S2";
+const OBJECT_PATH: &str = "/io/github/smlblr/CoppySpike/S2";
 
 /// The offered MIME types and the fixture each serves — PROJECT-PLAN §4.3's stored types plus the
 /// aliases it re-offers on write-back.
@@ -26,7 +26,7 @@ const FIXTURES: &[(&str, &str)] = &[
     ("TEXT", "text.txt"),
     ("text/html", "html.html"),
     ("image/png", "image.png"),
-    ("image/x-linuxxy-5mb", "image-5mb.png"),
+    ("image/x-coppy-5mb", "image-5mb.png"),
     ("text/uri-list", "uri-list.txt"),
 ];
 
@@ -41,7 +41,7 @@ struct S2 {
     sink: Arc<Mutex<Sink>>,
 }
 
-#[interface(name = "io.github.smlblr.LinuxxySpike.S2")]
+#[interface(name = "io.github.smlblr.CoppySpike.S2")]
 impl S2 {
     /// Serve one fixture over a fresh pipe: a writer thread copies the file into the write end
     /// while the requestor drains the read end, so no payload ever sits in the shell's heap

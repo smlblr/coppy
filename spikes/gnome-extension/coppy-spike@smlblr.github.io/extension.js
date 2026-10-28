@@ -10,12 +10,12 @@ import S2Selection from './s2-selection.js';
 import S3Paste from './s3-paste.js';
 import S4Stream from './s4-stream.js';
 
-const BUS_NAME = 'io.github.smlblr.LinuxxySpike';
-const OBJECT_PATH = '/io/github/smlblr/LinuxxySpike';
+const BUS_NAME = 'io.github.smlblr.CoppySpike';
+const OBJECT_PATH = '/io/github/smlblr/CoppySpike';
 
 // Each module contributes its methods; the XML is the union of what is implemented.
 const INTERFACE_XML = `<node>
-  <interface name="io.github.smlblr.LinuxxySpike">
+  <interface name="io.github.smlblr.CoppySpike">
     <method name="S1Monitors">
       <arg name="monitors" type="s" direction="out"/>
     </method>
@@ -96,12 +96,12 @@ const INTERFACE_XML = `<node>
   </interface>
 </node>`;
 
-export default class LinuxxySpikeExtension extends Extension {
+export default class CoppySpikeExtension extends Extension {
     enable() {
         // Any session-bus peer may call this interface (clipboard read, keystrokes, screenshots), so
-        // it runs only inside the isolated headless harness, which sets LINUXXY_SHELL_LOG (M0 review).
-        if (!GLib.getenv('LINUXXY_SHELL_LOG')) {
-            console.warn('linuxxy-spike: refusing to run outside the headless harness');
+        // it runs only inside the isolated headless harness, which sets COPPY_SHELL_LOG (M0 review).
+        if (!GLib.getenv('COPPY_SHELL_LOG')) {
+            console.warn('coppy-spike: refusing to run outside the headless harness');
             return;
         }
         this._modules = [new S1Placement(), new S2Selection(), new S3Paste(), new S4Stream()];

@@ -30,7 +30,7 @@ import {
     TokenCounter,
     callerAllowed,
     focusTargetFor,
-    fromLinuxxy,
+    fromCoppy,
     isTerminal,
     modifierWait,
     sendGate,
@@ -57,10 +57,10 @@ const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CO
 // process, so an app-side answer cached for a pre-lock token cannot match a new window.
 const TOKENS = new TokenCounter();
 
-export default class LinuxxyExtension extends Extension {
+export default class CoppyExtension extends Extension {
     enable() {
         this._serial = new SerialCounter();
-        this._debugTiming = GLib.getenv('LINUXXY_DEBUG_TIMING') === '1';
+        this._debugTiming = GLib.getenv('COPPY_DEBUG_TIMING') === '1';
         this._appOwner = null;
         this._appAlive = false;
         this._transfers = new Set();
@@ -114,7 +114,7 @@ export default class LinuxxyExtension extends Extension {
             Gio.BusNameOwnerFlags.NONE,
             null,
             null,
-            () => console.log('linuxxy: bridge name lost')
+            () => console.log('coppy: bridge name lost')
         );
 
         // Track unique owner for caller checks (ADR-005, C-003).
@@ -208,7 +208,7 @@ export default class LinuxxyExtension extends Extension {
         if (this._appAlive === alive)
             return;
         this._appAlive = alive;
-        console.log(`linuxxy: app ${alive ? 'present' : 'gone'}`);
+        console.log(`coppy: app ${alive ? 'present' : 'gone'}`);
     }
 
     _onOwnerChanged(type, source) {
@@ -220,7 +220,7 @@ export default class LinuxxyExtension extends Extension {
         this._cancelTransfers();
         const serial = this._serial.next();
         const mimeTypes = source ? Array.from(this._selection.get_mimetypes(type) || []) : [];
-        const isFromLinuxxy = fromLinuxxy(mimeTypes);
+        const isFromCoppy = fromCoppy(mimeTypes);
 
         let appId = '';
         let wmClass = '';
@@ -237,13 +237,13 @@ export default class LinuxxyExtension extends Extension {
                 mimeTypes,
                 appId,
                 wmClass,
-                isFromLinuxxy,
+                isFromCoppy,
             ])
         );
 
         if (this._debugTiming) {
             const dt = GLib.get_monotonic_time() - t0;
-            console.log(`linuxxy: timing owner-changed serial=${serial} us=${dt}`);
+            console.log(`coppy: timing owner-changed serial=${serial} us=${dt}`);
         }
     }
 
@@ -277,7 +277,7 @@ export default class LinuxxyExtension extends Extension {
         );
         if (this._debugTiming) {
             const dt = GLib.get_monotonic_time() - t0;
-            console.log(`linuxxy: timing ShortcutActivated token=${token} us=${dt}`);
+            console.log(`coppy: timing ShortcutActivated token=${token} us=${dt}`);
         }
     }
 
@@ -326,10 +326,10 @@ export default class LinuxxyExtension extends Extension {
     _handlePresentPopupAsync(params, invocation) {
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: PresentPopup refused (not the app)');
+            console.log('coppy: PresentPopup refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -379,7 +379,7 @@ export default class LinuxxyExtension extends Extension {
                 const result = this._place(window, state.request);
                 if (this._debugTiming) {
                     const dt = GLib.get_monotonic_time() - t0;
-                    console.log(`linuxxy: timing PresentPopup result=${result} us=${dt}`);
+                    console.log(`coppy: timing PresentPopup result=${result} us=${dt}`);
                 }
                 this._finishPresentState(state, result);
             });
@@ -510,7 +510,7 @@ export default class LinuxxyExtension extends Extension {
                 if (x !== frame.x || y !== frame.y) {
                     window.move_frame(true, x, y);
                     if (this._debugTiming)
-                        console.log(`linuxxy: placement re-clamp to ${x},${y}`);
+                        console.log(`coppy: placement re-clamp to ${x},${y}`);
                 }
                 this._unwatchPlacementSize();
                 return GLib.SOURCE_REMOVE;
@@ -556,10 +556,10 @@ export default class LinuxxyExtension extends Extension {
         const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: ReturnFocusAndPaste refused (not the app)');
+            console.log('coppy: ReturnFocusAndPaste refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -581,7 +581,7 @@ export default class LinuxxyExtension extends Extension {
             );
             if (this._debugTiming) {
                 const dt = GLib.get_monotonic_time() - t0;
-                console.log(`linuxxy: timing ReturnFocusAndPaste result=no-target wait_us=${dt} send_us=0`);
+                console.log(`coppy: timing ReturnFocusAndPaste result=no-target wait_us=${dt} send_us=0`);
             }
             return;
         }
@@ -647,7 +647,7 @@ export default class LinuxxyExtension extends Extension {
             return;
         const result = pasteResult({resolved: true, focused: true, combo: state.combo});
         if (this._debugTiming)
-            console.log(`linuxxy: paste focus=${global.display.focus_window === state.window ? 'target' : 'other'}`);
+            console.log(`coppy: paste focus=${global.display.focus_window === state.window ? 'target' : 'other'}`);
         if (state.combo !== 'none') {
             // Keyvals, never keycodes: Insert is layout-independent (spike S3); release in
             // reverse order so a modifier is never lifted before the key it modifies.
@@ -705,7 +705,7 @@ export default class LinuxxyExtension extends Extension {
             : GLib.get_monotonic_time() - state.t0;
         this._disarmPaste(state);
         if (this._debugTiming)
-            console.log(`linuxxy: timing ReturnFocusAndPaste result=${result} wait_us=${waitUs} send_us=${sendUs}`);
+            console.log(`coppy: timing ReturnFocusAndPaste result=${result} wait_us=${waitUs} send_us=${sendUs}`);
         state.invocation.return_value(new GLib.Variant('(s)', [result]));
     }
 
@@ -739,10 +739,10 @@ export default class LinuxxyExtension extends Extension {
         const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: TargetIsTerminal refused (not the app)');
+            console.log('coppy: TargetIsTerminal refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -758,7 +758,7 @@ export default class LinuxxyExtension extends Extension {
         });
         if (this._debugTiming) {
             const dt = GLib.get_monotonic_time() - t0;
-            console.log(`linuxxy: timing TargetIsTerminal us=${dt}`);
+            console.log(`coppy: timing TargetIsTerminal us=${dt}`);
         }
         invocation.return_value(new GLib.Variant('(b)', [terminal]));
     }
@@ -767,10 +767,10 @@ export default class LinuxxyExtension extends Extension {
         const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: SlidePopup refused (not the app)');
+            console.log('coppy: SlidePopup refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -809,7 +809,7 @@ export default class LinuxxyExtension extends Extension {
         popup.move_resize_frame(true, x, y, width, height);
         if (this._debugTiming) {
             const dt = GLib.get_monotonic_time() - t0;
-            console.log(`linuxxy: timing SlidePopup extra=${extraWidth} side=${side} us=${dt}`);
+            console.log(`coppy: timing SlidePopup extra=${extraWidth} side=${side} us=${dt}`);
         }
         invocation.return_value(new GLib.Variant('(s)', [side]));
     }
@@ -822,10 +822,10 @@ export default class LinuxxyExtension extends Extension {
     _handleFocusTargetAsync(params, invocation) {
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: FocusTarget refused (not the app)');
+            console.log('coppy: FocusTarget refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -850,10 +850,10 @@ export default class LinuxxyExtension extends Extension {
     _handleWriteSelectionAsync(params, invocation) {
         const sender = invocation.get_sender();
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: WriteSelection refused (not the app)');
+            console.log('coppy: WriteSelection refused (not the app)');
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -862,7 +862,7 @@ export default class LinuxxyExtension extends Extension {
         const check = validateWriteSelection(mimeType, payload.length);
         if (!check.ok) {
             const tooLarge = check.error === TOO_LARGE_ERROR;
-            console.log(`linuxxy: WriteSelection refused (${tooLarge ? 'too large' : 'invalid argument'})`);
+            console.log(`coppy: WriteSelection refused (${tooLarge ? 'too large' : 'invalid argument'})`);
             invocation.return_dbus_error(
                 check.error,
                 tooLarge ? 'Payload exceeds 1 MiB' : 'Invalid argument: mime_type'
@@ -873,7 +873,7 @@ export default class LinuxxyExtension extends Extension {
         // One type only, so there is no marker and the echo merges by hash (TASK-3.1.1, §5.2).
         this._selectionSource = Meta.SelectionSourceMemory.new(mimeType, new GLib.Bytes(payload));
         this._selection.set_owner(Meta.SelectionType.SELECTION_CLIPBOARD, this._selectionSource);
-        console.log('linuxxy: WriteSelection ok');
+        console.log('coppy: WriteSelection ok');
         invocation.return_value(null);
     }
 
@@ -882,11 +882,11 @@ export default class LinuxxyExtension extends Extension {
         const sender = invocation.get_sender();
 
         if (!callerAllowed(sender, this._appOwner)) {
-            console.log('linuxxy: ReadSelection refused (not the app)');
+            console.log('coppy: ReadSelection refused (not the app)');
             this._closeFdSilently(fdList, params?.[2]);
             invocation.return_dbus_error(
                 ACCESS_DENIED_ERROR,
-                'Caller is not the unique owner of io.github.smlblr.Linuxxy'
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
             );
             return;
         }
@@ -969,7 +969,7 @@ export default class LinuxxyExtension extends Extension {
 
         if (this._debugTiming) {
             const dt = GLib.get_monotonic_time() - t0;
-            console.log(`linuxxy: timing ReadSelection serial=${serial} us=${dt}`);
+            console.log(`coppy: timing ReadSelection serial=${serial} us=${dt}`);
         }
     }
 

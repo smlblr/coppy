@@ -4,7 +4,7 @@ use std::fs;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
-use linuxxy_core::search::fuse::{create_pattern, search, truncate_to_fuzzy_limit};
+use coppy_core::search::fuse::{create_pattern, search, truncate_to_fuzzy_limit};
 use serde_json::Value;
 
 fn fixture_dir() -> PathBuf {
@@ -95,7 +95,7 @@ fn fuse_port_matches_fuse_swift_1_4_0_fixture_to_1e_9() {
 // same grapheme range. This pins that agreement.
 #[test]
 fn exact_cross_check_agrees_with_foundation_on_every_pair() {
-    use linuxxy_core::search::{SearchItem, SearchMode, Section, search};
+    use coppy_core::search::{SearchItem, SearchMode, Section, search};
     let expected: Value = serde_json::from_str(
         &std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),

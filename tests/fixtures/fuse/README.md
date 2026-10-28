@@ -1,6 +1,6 @@
 # Fuse-swift 1.4.0 reference fixture (`TASK-2.1.2`, `MS-01`)
 
-This directory holds the reference inputs and outputs for `linuxxy_core::search::fuse`, generated directly by [`fuse-swift`](https://github.com/krisk/fuse-swift) 1.4.0 at commit `26ba868691b2d8b7bf2b1322951eb591be70ccca` (MIT licence).
+This directory holds the reference inputs and outputs for `coppy_core::search::fuse`, generated directly by [`fuse-swift`](https://github.com/krisk/fuse-swift) 1.4.0 at commit `26ba868691b2d8b7bf2b1322951eb591be70ccca` (MIT licence).
 
 - **Route used:** Route A (`Package.swift` depending on `https://github.com/krisk/fuse-swift` at revision `26ba868691b2d8b7bf2b1322951eb591be70ccca`, built with `swift run` in the official Swift container).
 - **Pinned container image:** `swift:6.0.3-noble@sha256:f19aea3f9a889df5884e1186e60be74869613477d99656b598c115a4b91af8a1`.
@@ -13,5 +13,5 @@ This directory holds the reference inputs and outputs for `linuxxy_core::search:
 From the workspace root:
 
 ```bash
-python3 .agents/scripts/bounded.py -- docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/project-code/linuxxy/tests/fixtures/fuse:/work" -w /work swift:6.0.3-noble@sha256:f19aea3f9a889df5884e1186e60be74869613477d99656b598c115a4b91af8a1 bash -c 'swift run -c release --quiet fuse-fixture > expected.json'
+python3 .agents/scripts/bounded.py -- docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/project-code/coppy/tests/fixtures/fuse:/work" -w /work swift:6.0.3-noble@sha256:f19aea3f9a889df5884e1186e60be74869613477d99656b598c115a4b91af8a1 bash -c 'swift run -c release --quiet fuse-fixture > expected.json'
 ```

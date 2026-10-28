@@ -4,10 +4,10 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import system from 'system';
 
-const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
-const BRIDGE_BUS_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge';
-const BRIDGE_OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
-const BRIDGE_INTERFACE = 'io.github.smlblr.Linuxxy.GnomeBridge1';
+const APP_BUS_NAME = 'io.github.smlblr.Coppy';
+const BRIDGE_BUS_NAME = 'io.github.smlblr.Coppy.GnomeBridge';
+const BRIDGE_OBJECT_PATH = '/io/github/smlblr/Coppy/GnomeBridge';
+const BRIDGE_INTERFACE = 'io.github.smlblr.Coppy.GnomeBridge1';
 
 function sleep(ms) {
     const loop = GLib.MainLoop.new(null, false);
@@ -124,14 +124,14 @@ async function main() {
             null,
             Gio.DBusSignalFlags.NONE,
             (_conn, _sender, _obj, _iface, _signal, params) => {
-                const [serial, selection, mimeTypes, appId, wmClass, fromLinuxxy] = params.deepUnpack();
+                const [serial, selection, mimeTypes, appId, wmClass, fromCoppy] = params.deepUnpack();
                 const record = JSON.stringify({
                     serial: Number(serial),
                     selection,
                     mimeTypes,
                     appId,
                     wmClass,
-                    fromLinuxxy,
+                    fromCoppy,
                 });
                 print(record);
             }

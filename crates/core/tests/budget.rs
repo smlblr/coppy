@@ -7,10 +7,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{History, HistorySettings, STORE_BYTES_CEILING, blobs};
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{History, HistorySettings, STORE_BYTES_CEILING, blobs};
 
 const TEXT_PLAIN_STORED: &str = "text/plain;charset=utf-8";
 
@@ -109,7 +109,7 @@ fn total_stored_bytes(history: &History) -> u64 {
 #[test]
 fn byte_trim_deletes_oldest_unpinned_item_and_sweeps_trimmed_blobs() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 250 * kib as u64);
 
@@ -130,7 +130,7 @@ fn byte_trim_deletes_oldest_unpinned_item_and_sweeps_trimmed_blobs() {
 
     // Also verify blob-backed items (> 256 KiB) have their orphaned blob files swept on byte trim.
     let temp_blob = tempfile::tempdir().unwrap();
-    let dir_blob = temp_blob.path().join("linuxxy");
+    let dir_blob = temp_blob.path().join("coppy");
     let mut blob_history = open_with_budget(&dir_blob, 650 * kib as u64);
     let bytes_a = vec![0xAA; 300 * kib];
     let hash_a = *blake3::hash(&bytes_a).as_bytes();
@@ -161,7 +161,7 @@ fn pinned_items_count_toward_budget_are_never_deleted_and_warn_once_without_secr
     let log_buf = init_logs();
 
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 250 * kib as u64);
 
@@ -222,7 +222,7 @@ fn single_oversized_unpinned_item_is_kept_by_its_own_add_and_warns_once() {
     let log_buf = init_logs();
 
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 250 * kib as u64);
 
@@ -254,7 +254,7 @@ fn single_oversized_unpinned_item_is_kept_by_its_own_add_and_warns_once() {
 #[test]
 fn max_bytes_above_four_gib_is_clamped_to_store_bytes_ceiling() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let ten_gib = 10 * 1024 * 1024 * 1024u64;
     let mut history = open_with_budget(&dir, ten_gib);
 
@@ -287,7 +287,7 @@ fn max_bytes_above_four_gib_is_clamped_to_store_bytes_ceiling() {
 #[test]
 fn startup_open_trims_to_lowered_max_bytes_and_respects_sort_by() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     {
         let mut history = open_with_budget(&dir, 500 * kib as u64);
@@ -328,7 +328,7 @@ fn startup_open_trims_to_lowered_max_bytes_and_respects_sort_by() {
 #[ignore = "timing report; run with --ignored"]
 fn sum_contents_size_on_10020_items_takes_under_two_milliseconds() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let history = open_with_budget(&dir, STORE_BYTES_CEILING);
     let conn = history.store().connection();
 
@@ -386,7 +386,7 @@ fn sum_contents_size_on_10020_items_takes_under_two_milliseconds() {
 #[test]
 fn lowering_max_bytes_with_set_settings_trims_at_the_next_add() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 500 * kib as u64);
     for (n, ts) in [(b'1', 1_000), (b'2', 2_000), (b'3', 3_000)] {
@@ -424,7 +424,7 @@ fn unpinned_add_is_kept_when_pins_alone_exceed_the_budget() {
     let _guard = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let log_buf = init_logs();
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 250 * kib as u64);
     history
@@ -461,7 +461,7 @@ fn unpinned_add_is_kept_when_pins_alone_exceed_the_budget() {
 #[test]
 fn a_negative_size_row_does_not_disable_the_budget() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let kib = 1024usize;
     let mut history = open_with_budget(&dir, 250 * kib as u64);
     history

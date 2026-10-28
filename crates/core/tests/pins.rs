@@ -2,13 +2,13 @@
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{
     DEFAULT_RESERVED_SHORTCUTS, OrderKey, PinTo, SortBy, base_letter, display_order, free_letters,
     number_keys, pin_alphabet,
 };
-use linuxxy_core::store::{ContentKinds, History, HistorySettings, PinOutcome, blobs};
+use coppy_core::store::{ContentKinds, History, HistorySettings, PinOutcome, blobs};
 
 const TEXT_PLAIN_STORED: &str = "text/plain;charset=utf-8";
 const URI_LIST: &str = "text/uri-list";

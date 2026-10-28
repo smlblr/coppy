@@ -1,22 +1,22 @@
 //! Item editor dialog for SCR-03 (TASK-2.3.5; PROJECT-PLAN §5.11).
 //!
 //! Stock `AdwDialog` presented over the popup window allowing title (alias),
-//! pin letter, and plain-text editing without Linuxxy-specific stylesheet rules.
+//! pin letter, and plain-text editing without Coppy-specific stylesheet rules.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use coppy_core::order;
+use coppy_core::richtext::{html_to_text, rtf_to_text};
+use coppy_core::store::{Edit, EditOutcome, Reason, StoredContent, StoredItem, Summary};
+use coppy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use gettextrs::gettext;
 use gtk4::gdk;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
-use linuxxy_core::order;
-use linuxxy_core::richtext::{html_to_text, rtf_to_text};
-use linuxxy_core::store::{Edit, EditOutcome, Reason, StoredContent, StoredItem, Summary};
-use linuxxy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 
 use super::PopupController;
 
@@ -760,7 +760,7 @@ mod tests {
 
     #[test]
     fn test_compute_key_choices() {
-        use linuxxy_core::order;
+        use coppy_core::order;
 
         let alphabet =
             order::pin_alphabet(&["<Alt>p", "<Alt>BackSpace", "<Control>space", "<Alt>b"]);

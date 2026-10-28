@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Headless round-trip check for GnomeBridge1's popup members (TASK-2.2.1).
 # Proves ShortcutActivated, PresentPopup and PopupMoved under headless gnome-shell with
-# linuxxy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
+# coppy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
 # Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS;
 # TASK-3.1.1-R1 adds 8h-8i (any app window refused by pid; the popup by identity while the pid is unknown).
 set -euo pipefail
@@ -9,7 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-TMP_DIR="$(mktemp -d -t linuxxy-popup-check.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-popup-check.XXXXXX)"
 cleanup() {
     rm -rf "$TMP_DIR" 2>/dev/null || true
 }
@@ -20,7 +20,7 @@ SHELL_LOG="$TMP_DIR/shell.log"
 # The expected-rect helper: placement.js itself computes what the extension should do, so this
 # check cannot drift from the product's arithmetic (unit tests pin the arithmetic itself).
 cat > "$TMP_DIR/expected.js" <<'EOF'
-import {computePopupPosition} from 'file://__REPO__/gnome-extension/linuxxy@smlblr.github.io/placement.js';
+import {computePopupPosition} from 'file://__REPO__/gnome-extension/coppy@smlblr.github.io/placement.js';
 const input = JSON.parse(ARGV[0]);
 const p = computePopupPosition(input);
 print(`${p.x},${p.y}`);
@@ -36,9 +36,9 @@ CLIENT_JS="$REPO_ROOT/tests/support/popup-client.js"
 EXPECTED_JS="__TMP__/expected.js"
 SCALE_JS="$REPO_ROOT/tests/support/monitor-scale.js"
 
-TS_DEST="io.github.smlblr.LinuxxyTestSource"
-TS_OBJ="/io/github/smlblr/LinuxxyTestSource"
-TS_IFACE="io.github.smlblr.LinuxxyTestSource1"
+TS_DEST="io.github.smlblr.CoppyTestSource"
+TS_OBJ="/io/github/smlblr/CoppyTestSource"
+TS_IFACE="io.github.smlblr.CoppyTestSource1"
 
 fail() {
     echo "CHECK FAILED: $*" >&2
@@ -261,9 +261,9 @@ mode="$(ts_str ShortcutActionMode)"
 echo '  Criterion 5a: OK'
 
 echo '  Criterion 5b: token minting, pointer and identity; a second window gets token + 1'
-gjs -m "$CLIENT_JS" window focus-one --app-id=io.github.smlblr.LinuxxyTestOne --stay-ms=0 > "$TEST_DIR/focus-one.out" 2>&1 &
+gjs -m "$CLIENT_JS" window focus-one --app-id=io.github.smlblr.CoppyTestOne --stay-ms=0 > "$TEST_DIR/focus-one.out" 2>&1 &
 FOCUS_ONE_PID=$!
-gjs -m "$CLIENT_JS" window focus-two --app-id=io.github.smlblr.LinuxxyTestTwo --stay-ms=0 > "$TEST_DIR/focus-two.out" 2>&1 &
+gjs -m "$CLIENT_JS" window focus-two --app-id=io.github.smlblr.CoppyTestTwo --stay-ms=0 > "$TEST_DIR/focus-two.out" 2>&1 &
 FOCUS_TWO_PID=$!
 wait_for_window focus-one
 wait_for_window focus-two
@@ -293,7 +293,7 @@ token1="$(jq -r .token <<<"$line")"
 read_layout
 focus_line="$(field 'focus=')"
 [[ "${focus_line##*|}" == "focus-one" ]] || fail "5b: focus is not focus-one ($focus_line)"
-[[ "$(jq -r .appId <<<"$line")" == "io.github.smlblr.LinuxxyTestOne" ]] || fail "5b: appId mismatch ($line)"
+[[ "$(jq -r .appId <<<"$line")" == "io.github.smlblr.CoppyTestOne" ]] || fail "5b: appId mismatch ($line)"
 wm_expected="$(cut -d'|' -f2 <<<"$focus_line")"
 [[ "$(jq -r .wmClass <<<"$line")" == "$wm_expected" ]] || fail "5b: wmClass mismatch ($line)"
 
@@ -314,7 +314,7 @@ token2="$(jq -r .token <<<"$line2")"
 app2="$(jq -r .appId <<<"$line2")"
 wm2="$(jq -r .wmClass <<<"$line2")"
 # Each window carries its own identity: a stale identity riding a fresh token would fail here.
-[[ "$app2" == "io.github.smlblr.LinuxxyTestTwo" ]] || fail "5b: second appId $app2"
+[[ "$app2" == "io.github.smlblr.CoppyTestTwo" ]] || fail "5b: second appId $app2"
 [[ -n "$wm2" && "$wm2" != "$(jq -r .wmClass <<<"$line")" ]] || fail "5b: second wmClass $wm2"
 echo '  Criterion 5b: OK'
 
@@ -339,16 +339,16 @@ echo '  Criterion 5e: placement per mode'
 ts WarpPointer 400 300 >/dev/null
 run_present_case cursor ok any cursor 0 0 0 0.5 0.8 none
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 run_present_case panel-icon ok any panel-icon 500 400 0 0.5 0.8 none
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 run_present_case center ok any center 0 0 1 0.5 0.8 none
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 run_present_case last-position ok any last-position 0 0 1 0.25 0.3 none
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 gjs -m "$CLIENT_JS" window focus-three --stay-ms=0 > "$TEST_DIR/focus-three.out" 2>&1 &
 FOCUS_THREE_PID=$!
 wait_for_window focus-three
@@ -364,7 +364,7 @@ app3="$(jq -r .appId <<<"$line3b")"
 wm3="$(jq -r .wmClass <<<"$line3b")"
 run_present_case window ok any window 0 0 0 0.5 0.8 "$(window_rect focus-three)"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 run_present_case center-screen2 ok any center 0 0 2 0.5 0.8 none
 echo '  Criterion 5e: OK (five modes plus screen=2 on the second monitor)'
 
@@ -387,7 +387,7 @@ sleep 0.5
 moved_after="$(count_signals PopupMoved)"
 [[ $((moved_after - moved_before)) -eq 1 ]] || fail "5h: expected exactly one PopupMoved, got $((moved_after - moved_before))"
 read_layout
-popup_rect="$(window_rect linuxxy-popup)"
+popup_rect="$(window_rect coppy-popup)"
 popup_line="$(last_signal PopupMoved)"
 # The anchor expectation is computed here, not with placement.js: comparing the extension with
 # the same module would be tautological (a swapped axis would agree with itself).
@@ -411,7 +411,7 @@ verdict="$(awk -v fx="$fx" -v fy="$fy" -v fw="$fw" -v wx="$wx" -v wy="$wy" -v ww
 [[ "$verdict" == ok* ]] || fail "5h: anchor $anchor_got_x,$anchor_got_y != $verdict"
 echo "  Criterion 5h: OK (rel_x=$anchor_got_x rel_y=$anchor_got_y $verdict)"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  Criterion 5e (continues): a closed target window no longer resolves'
 kill "$FOCUS_THREE_PID" 2>/dev/null || true
@@ -419,12 +419,12 @@ wait "$FOCUS_THREE_PID" 2>/dev/null || true
 wait_for_no_window focus-three
 run_present_case window-no-target ok any window 0 0 0 0.5 0.8 none
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  Criterion 5e (continues): a second present while the popup is mapped places it at once'
 again_out="$(gjs -m "$CLIENT_JS" present cursor --again --stay-ms=300 2>&1 || true)"
 [[ "$again_out" == *"result=ok"* && "$again_out" == *"result2=ok"* ]] || fail "5e: re-present answered '$again_out'"
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 echo '  Criterion 5e (continues): OK'
 
 echo '  Criterion 5f: no window within 1000 ms answers "no-window"'
@@ -443,13 +443,13 @@ echo '  Criterion 5f: OK'
 
 echo '  Criterion 5g: foreign caller and invalid arguments are refused by name'
 foreign_out="$(gjs -m "$CLIENT_JS" present --foreign cursor --no-window --stay-ms=100 2>&1 || true)"
-[[ "$foreign_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+[[ "$foreign_out" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || \
     fail "5g: foreign caller got: $foreign_out"
 invalid_mode_out="$(gjs -m "$CLIENT_JS" present nowhere --no-window --stay-ms=100 2>&1 || true)"
-[[ "$invalid_mode_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || \
+[[ "$invalid_mode_out" == *"io.github.smlblr.Coppy.Error.InvalidArgument"* ]] || \
     fail "5g: bad mode got: $invalid_mode_out"
 invalid_rel_out="$(gjs -m "$CLIENT_JS" present rel_x=2.0 --no-window --stay-ms=100 2>&1 || true)"
-[[ "$invalid_rel_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || \
+[[ "$invalid_rel_out" == *"io.github.smlblr.Coppy.Error.InvalidArgument"* ]] || \
     fail "5g: bad rel_x got: $invalid_rel_out"
 echo '  Criterion 5g: OK'
 
@@ -473,20 +473,20 @@ for _ in $(seq 1 100); do
     sleep 0.1
 done
 read_layout
-[[ "$(field 'focus=' | cut -d'|' -f3)" == "linuxxy-popup" ]] || fail "4a: the popup did not take focus"
+[[ "$(field 'focus=' | cut -d'|' -f3)" == "coppy-popup" ]] || fail "4a: the popup did not take focus"
 
 paste_out="$(paste_call "$tokenP" none --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=focused"* ]] || fail "4a: none answered '$paste_out'"
 wait_for_focus focus-paste
 
-ts FocusWindow linuxxy-popup >/dev/null
-wait_for_focus linuxxy-popup
+ts FocusWindow coppy-popup >/dev/null
+wait_for_focus coppy-popup
 paste_out="$(paste_call "$tokenP" shift-insert --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=pasted"* ]] || fail "4b: shift-insert answered '$paste_out'"
 wait_for_focus focus-paste
-if [[ "${LINUXXY_DEBUG_TIMING:-}" == "1" ]]; then
+if [[ "${COPPY_DEBUG_TIMING:-}" == "1" ]]; then
     # Keys are invisible headless; the shell logs whom focus was on when it sent them.
-    [[ "$(grep 'linuxxy: paste focus=' "$LINUXXY_SHELL_LOG" | tail -n1)" == *"focus=target" ]] || \
+    [[ "$(grep 'coppy: paste focus=' "$COPPY_SHELL_LOG" | tail -n1)" == *"focus=target" ]] || \
         fail "4b: the combo was sent while focus was not on the target"
 fi
 echo '  Criteria 4a/4b: OK (focused and pasted; focus asserted from the shell side)'
@@ -524,11 +524,11 @@ echo '  Criterion 4d: OK'
 
 echo '  Criteria 4f/4g: refusals by name — bad combo, foreign caller on both methods'
 paste_out="$(paste_call 0 ctrl+v --stay-ms=100 2>&1 || true)"
-[[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "4f: ctrl+v answered '$paste_out'"
+[[ "$paste_out" == *"io.github.smlblr.Coppy.Error.InvalidArgument"* ]] || fail "4f: ctrl+v answered '$paste_out'"
 paste_out="$(paste_call --foreign 1 shift-insert --stay-ms=100 2>&1 || true)"
-[[ "$paste_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign paste answered '$paste_out'"
+[[ "$paste_out" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || fail "4g: foreign paste answered '$paste_out'"
 terminal_out="$(terminal_call --foreign 1 --stay-ms=100 2>&1 || true)"
-[[ "$terminal_out" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "4g: foreign terminal answered '$terminal_out'"
+[[ "$terminal_out" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || fail "4g: foreign terminal answered '$terminal_out'"
 echo '  Criteria 4f/4g: OK'
 
 echo '  Criterion 4h: TargetIsTerminal is false headless and for token 0'
@@ -563,7 +563,7 @@ echo '  Criterion 4h: OK'
 kill "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
 wait "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
 wait_for_no_window focus-term
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  Criterion 6: zero jump at scale 2x'
 gjs -m "$SCALE_JS" 1 2 >/dev/null
@@ -577,7 +577,7 @@ ts WarpPointer "${scale2_center%,*}" "${scale2_center#*,}" >/dev/null
 run_present_case scale2-ok ok any cursor 0 0 0 0.5 0.8 none
 echo "  Criterion 6: scale=2 result=ok first_frame/later equal, monitor1=$scale2_rect"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  Criterion 6: zero jump at scale 1.25x'
 gjs -m "$SCALE_JS" 1 1.25 >/dev/null
@@ -591,12 +591,12 @@ ts WarpPointer "${scale125_center%,*}" "${scale125_center#*,}" >/dev/null
 run_present_case scale125-ok ok any cursor 0 0 0 0.5 0.8 none
 echo "  Criterion 6: scale=1.25 result=ok first_frame/later equal, monitor1=$scale125_rect"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '=== Criterion 7: SlidePopup (TASK-2.3.4) ==='
 echo '  SlidePopup: foreign caller refused'
 slide_foreign="$(slide_call --foreign 411 2>&1 || true)"
-[[ "$slide_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || fail "SlidePopup foreign caller was not rejected: $slide_foreign"
+[[ "$slide_foreign" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || fail "SlidePopup foreign caller was not rejected: $slide_foreign"
 
 echo '  SlidePopup: no popup returns no-window'
 slide_nowin="$(slide_call 411 2>&1 || true)"
@@ -604,16 +604,16 @@ slide_nowin="$(slide_call 411 2>&1 || true)"
 
 echo '  SlidePopup: invalid extra_width (0) returns InvalidArgument'
 slide_zero="$(slide_call 0 2>&1 || true)"
-[[ "$slide_zero" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "SlidePopup 0: $slide_zero"
+[[ "$slide_zero" == *"io.github.smlblr.Coppy.Error.InvalidArgument"* ]] || fail "SlidePopup 0: $slide_zero"
 
 echo '  SlidePopup: right edge moves left with x - extra_width and width + extra_width, then restores'
 gjs -m "$CLIENT_JS" present panel-icon anchor_x=1800 anchor_y=300 screen=0 \
     --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-right.out" 2>&1 &
 SLIDE_POPUP_PID=$!
-wait_for_window linuxxy-popup
-wait_for_window_sized linuxxy-popup
+wait_for_window coppy-popup
+wait_for_window_sized coppy-popup
 read_layout
-rect_before="$(window_rect linuxxy-popup)"
+rect_before="$(window_rect coppy-popup)"
 IFS=, read -r bx by bw bh <<<"$rect_before"
 
 for _ in $(seq 1 100); do
@@ -624,7 +624,7 @@ res1="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-right.out" | head -n1)"
 [[ "$res1" == *"result=left"* ]] || fail "SlidePopup right edge expected left, got $res1"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_after="$(window_rect linuxxy-popup)"
+rect_after="$(window_rect coppy-popup)"
 IFS=, read -r ax ay aw ah <<<"$rect_after"
 [[ "$ax" -eq $((bx - 411)) ]] || fail "SlidePopup left: ax=$ax != $((bx - 411))"
 [[ "$aw" -eq $((bw + 411)) ]] || fail "SlidePopup left: aw=$aw != $((bw + 411))"
@@ -638,22 +638,22 @@ res2="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-right.out" | head -n1)"
 [[ "$res2" == *"result=left"* ]] || fail "SlidePopup restore expected left, got $res2"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_restored="$(window_rect linuxxy-popup)"
+rect_restored="$(window_rect coppy-popup)"
 IFS=, read -r rx ry rw rh <<<"$rect_restored"
 [[ "$rx" -eq "$bx" ]] || fail "SlidePopup restore: rx=$rx != $bx"
 [[ "$rw" -eq "$bw" ]] || fail "SlidePopup restore: rw=$rw != $bw"
 
 wait "$SLIDE_POPUP_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  SlidePopup: left edge slides right (x unchanged, width + extra_width)'
 gjs -m "$CLIENT_JS" present panel-icon anchor_x=100 anchor_y=300 screen=0 \
     --slide-steps=411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-left.out" 2>&1 &
 SLIDE_POPUP_LEFT_PID=$!
-wait_for_window linuxxy-popup
-wait_for_window_sized linuxxy-popup
+wait_for_window coppy-popup
+wait_for_window_sized coppy-popup
 read_layout
-rect_before_l="$(window_rect linuxxy-popup)"
+rect_before_l="$(window_rect coppy-popup)"
 IFS=, read -r bx_l by_l bw_l bh_l <<<"$rect_before_l"
 
 for _ in $(seq 1 100); do
@@ -664,22 +664,22 @@ res3="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-left.out" | head -n1)"
 [[ "$res3" == *"result=right"* ]] || fail "SlidePopup expected right, got $res3"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_after_l="$(window_rect linuxxy-popup)"
+rect_after_l="$(window_rect coppy-popup)"
 IFS=, read -r ax_l ay_l aw_l ah_l <<<"$rect_after_l"
 [[ "$ax_l" -eq "$bx_l" ]] || fail "SlidePopup right: ax=$ax_l != $bx_l"
 [[ "$aw_l" -eq $((bw_l + 411)) ]] || fail "SlidePopup right: aw=$aw_l != $((bw_l + 411))"
 
 wait "$SLIDE_POPUP_LEFT_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  SlidePopup: a left slide clamped at the work area edge restores the original x (TASK-2.3.4-R2)'
 gjs -m "$CLIENT_JS" present panel-icon anchor_x=100 anchor_y=300 screen=0 \
     --slide-steps=2200,-2200 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-clamp.out" 2>&1 &
 SLIDE_CLAMP_PID=$!
-wait_for_window linuxxy-popup
-wait_for_window_sized linuxxy-popup
+wait_for_window coppy-popup
+wait_for_window_sized coppy-popup
 read_layout
-IFS=, read -r cbx cby cbw cbh <<<"$(window_rect linuxxy-popup)"
+IFS=, read -r cbx cby cbw cbh <<<"$(window_rect coppy-popup)"
 for _ in $(seq 1 100); do
     grep -q '^slide_step=2200 ' "$TEST_DIR/slide-popup-clamp.out" 2>/dev/null && break
     sleep 0.05
@@ -688,7 +688,7 @@ res_c1="$(grep '^slide_step=2200 ' "$TEST_DIR/slide-popup-clamp.out" | head -n1)
 [[ "$res_c1" == *"result=left"* ]] || fail "SlidePopup clamp expected left, got $res_c1"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-IFS=, read -r cax cay caw cah <<<"$(window_rect linuxxy-popup)"
+IFS=, read -r cax cay caw cah <<<"$(window_rect coppy-popup)"
 [[ "$cax" -eq 0 ]] || fail "SlidePopup clamp: x=$cax, expected the work area's left edge 0"
 [[ "$((cax + caw))" -le 2560 ]] || fail "SlidePopup clamp: right edge $((cax + caw)) past the work area (2560)"
 for _ in $(seq 1 100); do
@@ -697,11 +697,11 @@ for _ in $(seq 1 100); do
 done
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-IFS=, read -r crx cry crw crh <<<"$(window_rect linuxxy-popup)"
+IFS=, read -r crx cry crw crh <<<"$(window_rect coppy-popup)"
 [[ "$crx" -eq "$cbx" ]] || fail "SlidePopup clamp restore: x=$crx != original $cbx"
 [[ "$crw" -eq "$cbw" ]] || fail "SlidePopup clamp restore: width=$crw != original $cbw"
 wait "$SLIDE_CLAMP_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  SlidePopup at scale 2x: slides left on second monitor (logical px)'
 gjs -m "$SCALE_JS" 1 2 >/dev/null
@@ -709,10 +709,10 @@ sleep 0.7
 gjs -m "$CLIENT_JS" present panel-icon anchor_x=3200 anchor_y=200 screen=1 \
     --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-2x.out" 2>&1 &
 SLIDE_2X_PID=$!
-wait_for_window linuxxy-popup
-wait_for_window_sized linuxxy-popup
+wait_for_window coppy-popup
+wait_for_window_sized coppy-popup
 read_layout
-rect_before_2x="$(window_rect linuxxy-popup)"
+rect_before_2x="$(window_rect coppy-popup)"
 IFS=, read -r bx_2x by_2x bw_2x bh_2x <<<"$rect_before_2x"
 
 for _ in $(seq 1 100); do
@@ -723,7 +723,7 @@ res_2x1="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-2x.out" | head -n1)"
 [[ "$res_2x1" == *"result=left"* ]] || fail "SlidePopup 2x expected left, got $res_2x1"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_after_2x="$(window_rect linuxxy-popup)"
+rect_after_2x="$(window_rect coppy-popup)"
 IFS=, read -r ax_2x ay_2x aw_2x ah_2x <<<"$rect_after_2x"
 [[ "$ax_2x" -eq $((bx_2x - 411)) ]] || fail "SlidePopup 2x left: ax=$ax_2x != $((bx_2x - 411))"
 [[ "$aw_2x" -eq $((bw_2x + 411)) ]] || fail "SlidePopup 2x left: aw=$aw_2x != $((bw_2x + 411))"
@@ -736,13 +736,13 @@ res_2x2="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-2x.out" | head -n1)"
 [[ "$res_2x2" == *"result=left"* ]] || fail "SlidePopup 2x restore expected left, got $res_2x2"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_rest_2x="$(window_rect linuxxy-popup)"
+rect_rest_2x="$(window_rect coppy-popup)"
 IFS=, read -r rx_2x ry_2x rw_2x rh_2x <<<"$rect_rest_2x"
 [[ "$rx_2x" -eq "$bx_2x" ]] || fail "SlidePopup 2x restore: rx=$rx_2x != $bx_2x"
 [[ "$rw_2x" -eq "$bw_2x" ]] || fail "SlidePopup 2x restore: rw=$rw_2x != $bw_2x"
 
 wait "$SLIDE_2X_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  SlidePopup at scale 1.25x: slides left on second monitor (logical px)'
 gjs -m "$SCALE_JS" 1 1.25 >/dev/null
@@ -750,10 +750,10 @@ sleep 0.7
 gjs -m "$CLIENT_JS" present panel-icon anchor_x=3800 anchor_y=200 screen=1 \
     --slide-steps=411,-411 --slide-delay=1500 --stay-ms=500 > "$TEST_DIR/slide-popup-125.out" 2>&1 &
 SLIDE_125_PID=$!
-wait_for_window linuxxy-popup
-wait_for_window_sized linuxxy-popup
+wait_for_window coppy-popup
+wait_for_window_sized coppy-popup
 read_layout
-rect_before_125="$(window_rect linuxxy-popup)"
+rect_before_125="$(window_rect coppy-popup)"
 IFS=, read -r bx_125 by_125 bw_125 bh_125 <<<"$rect_before_125"
 
 for _ in $(seq 1 100); do
@@ -764,7 +764,7 @@ res_1251="$(grep '^slide_step=411 ' "$TEST_DIR/slide-popup-125.out" | head -n1)"
 [[ "$res_1251" == *"result=left"* ]] || fail "SlidePopup 1.25x expected left, got $res_1251"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_after_125="$(window_rect linuxxy-popup)"
+rect_after_125="$(window_rect coppy-popup)"
 IFS=, read -r ax_125 ay_125 aw_125 ah_125 <<<"$rect_after_125"
 [[ "$ax_125" -eq $((bx_125 - 411)) ]] || fail "SlidePopup 1.25x left: ax=$ax_125 != $((bx_125 - 411))"
 [[ "$aw_125" -eq $((bw_125 + 411)) ]] || fail "SlidePopup 1.25x left: aw=$aw_125 != $((bw_125 + 411))"
@@ -777,13 +777,13 @@ res_1252="$(grep '^slide_step=-411 ' "$TEST_DIR/slide-popup-125.out" | head -n1)
 [[ "$res_1252" == *"result=left"* ]] || fail "SlidePopup 1.25x restore expected left, got $res_1252"
 echo x >> "$TEST_DIR/slide.calls"
 read_layout
-rect_rest_125="$(window_rect linuxxy-popup)"
+rect_rest_125="$(window_rect coppy-popup)"
 IFS=, read -r rx_125 ry_125 rw_125 rh_125 <<<"$rect_rest_125"
 [[ "$rx_125" -eq "$bx_125" ]] || fail "SlidePopup 1.25x restore: rx=$rx_125 != $bx_125"
 [[ "$rw_125" -eq "$bw_125" ]] || fail "SlidePopup 1.25x restore: rw=$rw_125 != $bw_125"
 
 wait "$SLIDE_125_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 echo '  Criterion 7: OK'
 
@@ -791,22 +791,22 @@ echo '=== Criterion 8: FocusTarget and WriteSelection (TASK-3.1.1) ==='
 
 echo '  8a: a foreign caller is refused on FocusTarget and WriteSelection'
 focus_foreign="$(gdbus call --session \
-    --dest io.github.smlblr.Linuxxy.GnomeBridge \
-    --object-path /io/github/smlblr/Linuxxy/GnomeBridge \
-    --method io.github.smlblr.Linuxxy.GnomeBridge1.FocusTarget 2>&1 || true)"
-[[ "$focus_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+    --dest io.github.smlblr.Coppy.GnomeBridge \
+    --object-path /io/github/smlblr/Coppy/GnomeBridge \
+    --method io.github.smlblr.Coppy.GnomeBridge1.FocusTarget 2>&1 || true)"
+[[ "$focus_foreign" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || \
     fail "8a: foreign FocusTarget was not rejected: $focus_foreign"
 write_foreign="$(gdbus call --session \
-    --dest io.github.smlblr.Linuxxy.GnomeBridge \
-    --object-path /io/github/smlblr/Linuxxy/GnomeBridge \
-    --method io.github.smlblr.Linuxxy.GnomeBridge1.WriteSelection \
+    --dest io.github.smlblr.Coppy.GnomeBridge \
+    --object-path /io/github/smlblr/Coppy/GnomeBridge \
+    --method io.github.smlblr.Coppy.GnomeBridge1.WriteSelection \
     'text/plain;charset=utf-8' '[0x41]' 2>&1 || true)"
-[[ "$write_foreign" == *"io.github.smlblr.Linuxxy.Error.AccessDenied"* ]] || \
+[[ "$write_foreign" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || \
     fail "8a: foreign WriteSelection was not rejected: $write_foreign"
 echo '  8a: OK'
 
 echo '  8b: FocusTarget mints for a foreign window; a newer call expires the token'
-gjs -m "$CLIENT_JS" window focus-ft --app-id=io.github.smlblr.LinuxxyTestFT --stay-ms=0 > "$TEST_DIR/focus-ft.out" 2>&1 &
+gjs -m "$CLIENT_JS" window focus-ft --app-id=io.github.smlblr.CoppyTestFT --stay-ms=0 > "$TEST_DIR/focus-ft.out" 2>&1 &
 FOCUS_FT_PID=$!
 wait_for_window focus-ft
 wait_for_window_sized focus-ft
@@ -817,7 +817,7 @@ ft_token1="$(sed -n 's/^focus_target=token=\([0-9][0-9]*\).*/\1/p' <<<"$ft1")"
 [[ -n "$ft_token1" && "$ft_token1" -gt 0 ]] || fail "8b: no token minted ($ft1)"
 read_layout
 wm_ft="$(field 'focus=' | cut -d'|' -f2)"
-[[ "$ft1" == *"app_id=io.github.smlblr.LinuxxyTestFT"* ]] || fail "8b: app id mismatch ($ft1)"
+[[ "$ft1" == *"app_id=io.github.smlblr.CoppyTestFT"* ]] || fail "8b: app id mismatch ($ft1)"
 [[ "$ft1" == *"wm_class=$wm_ft"* ]] || fail "8b: wm class mismatch ($ft1, expected $wm_ft)"
 paste_out="$(paste_call "$ft_token1" none --stay-ms=100 2>&1 || true)"
 [[ "$paste_out" == *"result=focused"* || "$paste_out" == *"result=pasted"* ]] || \
@@ -836,8 +836,8 @@ for _ in $(seq 1 100); do
     grep -q '^result=ok' "$TEST_DIR/popup-ft.out" 2>/dev/null && break
     sleep 0.1
 done
-ts FocusWindow linuxxy-popup >/dev/null
-wait_for_focus linuxxy-popup
+ts FocusWindow coppy-popup >/dev/null
+wait_for_focus coppy-popup
 for _ in $(seq 1 100); do
     grep -q '^focus_target=' "$TEST_DIR/popup-ft.out" 2>/dev/null && break
     sleep 0.1
@@ -850,7 +850,7 @@ paste_out="$(paste_call "$ft_token2" none --stay-ms=100 2>&1 || true)"
 echo '  8c: OK'
 kill "$FT_POPUP_PID" 2>/dev/null || true
 wait "$FT_POPUP_PID" 2>/dev/null || true
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 
 # TASK-3.1.1-R1: any window of the app's process is refused by pid, and while the pid is not yet
 # known the popup is refused by its identity.
@@ -881,15 +881,15 @@ app_window_focus_target() {
 }
 
 echo '  8h: another window of the app process (not the popup) focused, FocusTarget answers 0'
-app_window_focus_target linuxxy-preferences 8h
+app_window_focus_target coppy-preferences 8h
 echo '  8h: OK'
 
 echo '  8i: with the app pid not yet known, the popup is refused by its identity'
-app_window_focus_target linuxxy-popup 8i forget
+app_window_focus_target coppy-popup 8i forget
 echo '  8i: OK'
 
 # The three VmRSS numbers AC 5 reports: the second 1 MiB write must not stack a second step.
-shell_pid="$(cat "$LINUXXY_PID_FILE")"
+shell_pid="$(cat "$COPPY_PID_FILE")"
 rss_kb() { awk '/VmRSS/ {print $2}' "/proc/$shell_pid/status"; }
 
 echo '  8d: a 1 MiB WriteSelection reads back byte-identical and owns one MIME type'
@@ -928,9 +928,9 @@ echo '  8d: OK'
 
 echo '  8f: 1,048,577 bytes and a foreign MIME are refused by name; the clipboard keeps its bytes'
 big_out="$(gjs -m "$CLIENT_JS" write-selection 'text/plain;charset=utf-8' 1048577 --stay-ms=100 2>&1 || true)"
-[[ "$big_out" == *"io.github.smlblr.Linuxxy.Error.TooLarge"* ]] || fail "8f: 1048577 bytes answered '$big_out'"
+[[ "$big_out" == *"io.github.smlblr.Coppy.Error.TooLarge"* ]] || fail "8f: 1048577 bytes answered '$big_out'"
 jpeg_out="$(gjs -m "$CLIENT_JS" write-selection 'image/jpeg' 64 --stay-ms=100 2>&1 || true)"
-[[ "$jpeg_out" == *"io.github.smlblr.Linuxxy.Error.InvalidArgument"* ]] || fail "8f: image/jpeg answered '$jpeg_out'"
+[[ "$jpeg_out" == *"io.github.smlblr.Coppy.Error.InvalidArgument"* ]] || fail "8f: image/jpeg answered '$jpeg_out'"
 read_out="$(gjs -m "$CLIENT_JS" read-clipboard 'text/plain;charset=utf-8' \
     --out="$TEST_DIR/ws-after-refuse.bin" --stay-ms=100 2>&1 || true)"
 [[ "$read_out" == *"read=1048576 bytes"* ]] || fail "8f: read-back length ($read_out)"
@@ -953,7 +953,7 @@ if [[ "$zero_out" == *"write_selection=ok"* ]]; then
     [[ "$read_out" == *"read=0 bytes"* ]] || fail "8g: zero-byte write read back as '$read_out'"
     echo '  8g: OK (owner set with zero bytes; read back 0 bytes)'
 else
-    [[ "$zero_out" == *"io.github.smlblr.Linuxxy.Error."* ]] || fail "8g: neither ok nor a named error ($zero_out)"
+    [[ "$zero_out" == *"io.github.smlblr.Coppy.Error."* ]] || fail "8g: neither ok nor a named error ($zero_out)"
     echo "  8g: OK (refused — ${zero_out//$'\n'/ })"
 fi
 
@@ -965,9 +965,9 @@ echo '  Criterion 8: OK'
 kill -TERM "$MONITOR_PID" 2>/dev/null || true
 wait "$MONITOR_PID" 2>/dev/null || true
 echo '  Criterion R3 (TASK-2.2.1-R3): the popup stays on screen when the pointer is at the bottom edge'
-# The 5e case leaves its client running: a stale linuxxy-popup would answer for ours.
+# The 5e case leaves its client running: a stale coppy-popup would answer for ours.
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 read_layout
 bottom_work="$(field 'work=0:')"
 IFS=, read -r wx wy ww wh <<<"$bottom_work"
@@ -986,7 +986,7 @@ grep -q '^result=ok' "$TEST_DIR/present-bottom.out" || fail "bottom-edge: $(cat 
 # Past the last growth step and the 50 ms settle that re-clamps at the new size.
 sleep 3.0
 read_layout
-bottom_rect="$(window_rect linuxxy-popup)"
+bottom_rect="$(window_rect coppy-popup)"
 IFS=, read -r bx by bw bh <<<"$bottom_rect"
 echo "    bottom-edge: work=$bottom_work pointer=900,$bottom_pointer frame=$bottom_rect"
 [[ -n "$bottom_rect" ]] || fail "bottom-edge: the popup never appeared"
@@ -994,14 +994,14 @@ echo "    bottom-edge: work=$bottom_work pointer=900,$bottom_pointer frame=$bott
 (( by >= wy )) || fail "bottom-edge: top $by is above the work area $wy"
 (( by + bh <= wy + wh )) || fail "bottom-edge: bottom $((by + bh)) is below the work area $((wy + wh))"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 echo '  Criterion R3: OK'
 
 echo '  Criterion R4 (TASK-2.2.1-R4): a widening after the opening is not re-clamped'
 # Near the right edge, so a re-clamp at the widened size would have to move the popup left.
 ts WarpPointer $((wx + ww - 600)) 300 >/dev/null
 sleep 0.3
-reclamps_before="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+reclamps_before="$(grep -c 'coppy: placement re-clamp' "$COPPY_SHELL_LOG" || true)"
 gjs -m "$CLIENT_JS" present cursor --widen=861@1200 --stay-ms=4000 > "$TEST_DIR/present-widen.out" 2>&1 &
 LAST_CLIENT_PID=$!
 for _ in $(seq 1 100); do
@@ -1011,20 +1011,20 @@ done
 grep -q '^result=ok' "$TEST_DIR/present-widen.out" || fail "widen: $(cat "$TEST_DIR/present-widen.out")"
 sleep 0.4
 read_layout
-IFS=, read -r ox _ ow _ <<<"$(window_rect linuxxy-popup)"
+IFS=, read -r ox _ ow _ <<<"$(window_rect coppy-popup)"
 sleep 1.6
 read_layout
-IFS=, read -r nx _ nw _ <<<"$(window_rect linuxxy-popup)"
+IFS=, read -r nx _ nw _ <<<"$(window_rect coppy-popup)"
 echo "    widen: before x=$ox w=$ow, after x=$nx w=$nw"
 (( nw > ow )) || fail "widen: the window never widened ($ow -> $nw)"
 (( nx == ox )) || fail "widen: x moved from $ox to $nx"
-reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+reclamps_after="$(grep -c 'coppy: placement re-clamp' "$COPPY_SHELL_LOG" || true)"
 (( reclamps_after == reclamps_before )) || fail "widen: a re-clamp ran after the opening"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 # The real preview slides before it widens, as early as 200 ms after the opening: the slide
 # itself must end the watch (second test review, L5).
-reclamps_before="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+reclamps_before="$(grep -c 'coppy: placement re-clamp' "$COPPY_SHELL_LOG" || true)"
 echo x >> "$TEST_DIR/slide.calls"
 gjs -m "$CLIENT_JS" present cursor --slide-steps=411 --slide-delay=300 --stay-ms=3000 > "$TEST_DIR/present-slide.out" 2>&1 &
 LAST_CLIENT_PID=$!
@@ -1035,11 +1035,11 @@ done
 grep -q '^result=ok' "$TEST_DIR/present-slide.out" || fail "slide: $(cat "$TEST_DIR/present-slide.out")"
 sleep 1.5
 read_layout
-echo "    slide: $(window_rect linuxxy-popup)"
-reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+echo "    slide: $(window_rect coppy-popup)"
+reclamps_after="$(grep -c 'coppy: placement re-clamp' "$COPPY_SHELL_LOG" || true)"
 (( reclamps_after == reclamps_before )) || fail "slide: a re-clamp undid the slide"
 kill_client
-wait_for_no_window linuxxy-popup
+wait_for_no_window coppy-popup
 echo '  Criterion R4: OK'
 
 echo "All popup bridge criteria verified successfully."
@@ -1048,38 +1048,38 @@ INNER
 sed -i "s|__REPO__|$REPO_ROOT|g; s|__TMP__|$TMP_DIR|g" "$TMP_DIR/inner.sh" "$TMP_DIR/expected.js"
 
 echo "=== Running check-popup-bridge (criteria 5a-h, 6 and 8) ==="
-LINUXXY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
+COPPY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$SHELL_LOG" \
     --virtual-monitor 1920x1080 \
     --virtual-monitor 2560x1440 \
-    --extension linuxxy-test-source@smlblr.github.io \
+    --extension coppy-test-source@smlblr.github.io \
     -- bash "$TMP_DIR/inner.sh"
 
-echo "=== timing lines: one per call with LINUXXY_DEBUG_TIMING=1 (TASK-2.2.1, TASK-2.2.2 criterion 6) ==="
+echo "=== timing lines: one per call with COPPY_DEBUG_TIMING=1 (TASK-2.2.1, TASK-2.2.2 criterion 6) ==="
 count_lines() { grep -c "$1" "$SHELL_LOG" || true; }
 want_short="$(grep -c '"signal":"ShortcutActivated"' "$TMP_DIR/inner/signals.jsonl" || true)"
 want_paste="$(wc -l < "$TMP_DIR/inner/paste.calls")"
 want_term="$(wc -l < "$TMP_DIR/inner/terminal.calls")"
 want_slide="$(wc -l < "$TMP_DIR/inner/slide.calls")"
-[[ "$(count_lines 'linuxxy: timing ShortcutActivated ')" -eq "$want_short" ]] || { echo "FAIL: ShortcutActivated timing lines != $want_short"; exit 1; }
-[[ "$(count_lines 'linuxxy: timing ReturnFocusAndPaste .*send_us=')" -eq "$want_paste" ]] || { echo "FAIL: ReturnFocusAndPaste timing lines != $want_paste"; exit 1; }
-[[ "$(count_lines 'linuxxy: timing TargetIsTerminal ')" -eq "$want_term" ]] || { echo "FAIL: TargetIsTerminal timing lines != $want_term"; exit 1; }
-[[ "$(count_lines 'linuxxy: timing SlidePopup ')" -eq "$want_slide" ]] || { echo "FAIL: SlidePopup timing lines != $want_slide"; exit 1; }
-[[ "$(count_lines 'linuxxy: timing PresentPopup ')" -ge 1 ]] || { echo "FAIL: no PresentPopup timing line"; exit 1; }
+[[ "$(count_lines 'coppy: timing ShortcutActivated ')" -eq "$want_short" ]] || { echo "FAIL: ShortcutActivated timing lines != $want_short"; exit 1; }
+[[ "$(count_lines 'coppy: timing ReturnFocusAndPaste .*send_us=')" -eq "$want_paste" ]] || { echo "FAIL: ReturnFocusAndPaste timing lines != $want_paste"; exit 1; }
+[[ "$(count_lines 'coppy: timing TargetIsTerminal ')" -eq "$want_term" ]] || { echo "FAIL: TargetIsTerminal timing lines != $want_term"; exit 1; }
+[[ "$(count_lines 'coppy: timing SlidePopup ')" -eq "$want_slide" ]] || { echo "FAIL: SlidePopup timing lines != $want_slide"; exit 1; }
+[[ "$(count_lines 'coppy: timing PresentPopup ')" -ge 1 ]] || { echo "FAIL: no PresentPopup timing line"; exit 1; }
 echo "  OK: $want_short shortcut, $want_paste paste, $want_term terminal, $want_slide slide lines"
 
-echo "=== without LINUXXY_DEBUG_TIMING: no timing line ==="
+echo "=== without COPPY_DEBUG_TIMING: no timing line ==="
 QUIET_LOG="$TMP_DIR/quiet.log"
 cat > "$TMP_DIR/quiet.sh" <<QUIET
 set -euo pipefail
 # The harness waits for the product extension only; the test source exports its name a beat later.
-gdbus wait --session --timeout 10 io.github.smlblr.LinuxxyTestSource
-gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource --method io.github.smlblr.LinuxxyTestSource1.TriggerShortcut >/dev/null
+gdbus wait --session --timeout 10 io.github.smlblr.CoppyTestSource
+gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource --method io.github.smlblr.CoppyTestSource1.TriggerShortcut >/dev/null
 gjs -m "$REPO_ROOT/tests/support/popup-client.js" terminal 0 --stay-ms=100 | grep -q terminal=
 QUIET
-LINUXXY_DEBUG_TIMING= "$SCRIPT_DIR/headless-shell.sh" --log "$QUIET_LOG" \
-    --extension linuxxy-test-source@smlblr.github.io -- bash "$TMP_DIR/quiet.sh"
-if grep -q 'linuxxy: timing' "$QUIET_LOG"; then echo "FAIL: timing lines without the variable"; exit 1; fi
+COPPY_DEBUG_TIMING= "$SCRIPT_DIR/headless-shell.sh" --log "$QUIET_LOG" \
+    --extension coppy-test-source@smlblr.github.io -- bash "$TMP_DIR/quiet.sh"
+if grep -q 'coppy: timing' "$QUIET_LOG"; then echo "FAIL: timing lines without the variable"; exit 1; fi
 echo "  OK"
 
 echo "=== check-popup-bridge passed ==="

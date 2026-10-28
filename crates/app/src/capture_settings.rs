@@ -2,12 +2,12 @@
 
 use std::cell::RefCell;
 
+use coppy_core::content::Group;
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::rules::{CaptureSettings, IgnoreRegexps, SettingsEffect};
+use coppy_core::store::HistorySettings;
 use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
-use linuxxy_core::content::Group;
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, SettingsEffect};
-use linuxxy_core::store::HistorySettings;
 
 /// Caches compiled regexps and snapshots GSettings for capture.
 pub struct CaptureSettingsReader {
@@ -31,18 +31,18 @@ impl CaptureSettingsReader {
 
     /// Builds [`HistorySettings`] from GSettings once at worker startup.
     /// Falls back to schema defaults and logs `warn!` if hand-edited dconf has unknown values.
-    /// `LINUXXY_HISTORY_SIZE` (E2E and §14 runs, TASK-1.3.3/1.3.4) can only raise the GSettings
+    /// `COPPY_HISTORY_SIZE` (E2E and §14 runs, TASK-1.3.3/1.3.4) can only raise the GSettings
     /// cap, never lower it, so an environment file cannot trim a user's history (Phase-1.3
     /// security review, finding 5).
     pub fn read_history_settings(&self) -> HistorySettings {
         let configured = self.read_history_size_gsettings();
         let history_size = match Self::parse_history_size_override(
-            std::env::var("LINUXXY_HISTORY_SIZE").ok().as_deref(),
+            std::env::var("COPPY_HISTORY_SIZE").ok().as_deref(),
         ) {
             Some(size) if size > configured => {
                 tracing::warn!(
                     history_size = size,
-                    "LINUXXY_HISTORY_SIZE raises history-size"
+                    "COPPY_HISTORY_SIZE raises history-size"
                 );
                 size
             }
@@ -90,7 +90,7 @@ impl CaptureSettingsReader {
         let pin = self.settings.string("pin-shortcut");
         let del = self.settings.string("delete-shortcut");
         let prev = self.settings.string("toggle-preview-shortcut");
-        linuxxy_core::order::pin_alphabet(&[pin.as_str(), del.as_str(), prev.as_str()])
+        coppy_core::order::pin_alphabet(&[pin.as_str(), del.as_str(), prev.as_str()])
     }
 
     fn read_history_size_gsettings(&self) -> u16 {
@@ -116,7 +116,7 @@ impl CaptureSettingsReader {
             );
             1024 * 1_048_576
         } else {
-            (mb_raw as u64 * 1_048_576).min(linuxxy_core::store::STORE_BYTES_CEILING)
+            (mb_raw as u64 * 1_048_576).min(coppy_core::store::STORE_BYTES_CEILING)
         }
     }
 
@@ -249,11 +249,11 @@ impl CaptureSettingsReader {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+    use coppy_core::capture::{CaptureOutcome, ReadError, SelectionReader};
+    use coppy_core::clock::SystemClock;
+    use coppy_core::rules::{Selection, SelectionEvent, SkipReason};
+    use coppy_core::store::History;
     use gtk4::gio;
-    use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader};
-    use linuxxy_core::clock::SystemClock;
-    use linuxxy_core::rules::{Selection, SelectionEvent, SkipReason};
-    use linuxxy_core::store::History;
 
     use crate::settings;
 
@@ -479,9 +479,9 @@ mod tests {
             mime_types: vec!["text/plain".to_string()],
             app_id: "test-app".to_string(),
             wm_class: "test-app".to_string(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
-        let (outcome1, effect1) = linuxxy_core::capture::on_selection_changed(
+        let (outcome1, effect1) = coppy_core::capture::on_selection_changed(
             &event1,
             &snap1,
             &mut MockReader,
@@ -502,9 +502,9 @@ mod tests {
             mime_types: vec!["text/plain".to_string()],
             app_id: "test-app".to_string(),
             wm_class: "test-app".to_string(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
-        let (outcome2, _effect2) = linuxxy_core::capture::on_selection_changed(
+        let (outcome2, _effect2) = coppy_core::capture::on_selection_changed(
             &event2,
             &snap2,
             &mut MockReader,

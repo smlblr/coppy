@@ -1,0 +1,6 @@
+{
+  "uuid": "coppy-spike@smlblr.github.io",
+  "name": "Coppy Spike",
+  "description": "Throwaway spike extension for the Coppy Phase-0 experiments (S1-S4). Not part of the product; nothing under spikes/ ships.",
+  "shell-version": ["50"]
+}

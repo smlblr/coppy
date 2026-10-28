@@ -4,10 +4,10 @@
 
 use std::path::Path;
 
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{Edit, History, HistorySettings};
+use coppy_core::clock::SystemClock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{Edit, History, HistorySettings};
 
 fn settings() -> HistorySettings {
     HistorySettings {
@@ -74,7 +74,7 @@ fn ocr_state(history: &History, id: i64) -> i64 {
 #[test]
 fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     // A real v1 store first: the migration must run on data, not on an empty file.
     {
         let mut history = History::open(&dir, SystemClock, settings()).unwrap();
@@ -94,7 +94,7 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
             .unwrap();
         let pinned = history.add(image_item(b"pinned".to_vec())).unwrap();
         history
-            .pin(pinned.id, &mut linuxxy_core::order::random_pick())
+            .pin(pinned.id, &mut coppy_core::order::random_pick())
             .unwrap();
         history.add(jpeg_item(b"jpeg-only")).unwrap();
         // A v1 store has no `ocr_state`: drop back to v1 so the migration runs on these rows.
@@ -229,7 +229,7 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
         eprintln!("skipped: tesseract is not on PATH (MS-02)");
         return;
     }
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ocr/linuxxy-42.png");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ocr/coppy-42.png");
     let png = std::fs::read(&fixture).unwrap();
     let temp = tempfile::tempdir().unwrap();
     let mut history = History::open(temp.path(), SystemClock, settings()).unwrap();
@@ -244,15 +244,15 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
         .read_content_by_hash(&hash, "image/png")
         .unwrap();
     let installed = vec!["eng".to_string()];
-    let langs = linuxxy_core::ocr::languages(&installed, "en_US.UTF-8");
+    let langs = coppy_core::ocr::languages(&installed, "en_US.UTF-8");
     let find = |name: &str| {
         std::env::split_paths(&std::env::var_os("PATH").unwrap())
             .map(|dir| dir.join(name))
             .find(|path| path.is_file())
             .unwrap_or_else(|| panic!("{name} is not on PATH"))
     };
-    let words = linuxxy_core::ocr::command(
-        &linuxxy_core::ocr::ToolPaths {
+    let words = coppy_core::ocr::command(
+        &coppy_core::ocr::ToolPaths {
             prlimit: &find("prlimit"),
             nice: &find("nice"),
             ionice: &find("ionice"),
@@ -272,11 +272,11 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
             child.wait_with_output()
         })
         .unwrap();
-    let title = linuxxy_core::ocr::clean(&output.stdout).expect("recognised text");
-    assert!(title.contains("LINUXXY OCR 42"), "title was {title:?}");
+    let title = coppy_core::ocr::clean(&output.stdout).expect("recognised text");
+    assert!(title.contains("COPPY OCR 42"), "title was {title:?}");
     assert!(history.set_ocr_title(id, Some(title)).unwrap());
     let item = history.store().load_item(id, false).unwrap().unwrap();
-    assert!(item.title.contains("LINUXXY OCR 42"));
+    assert!(item.title.contains("COPPY OCR 42"));
     assert_eq!(ocr_state(&history, id), 1);
 }
 
@@ -290,8 +290,8 @@ fn an_over_budget_image_is_skipped_by_its_ihdr() {
     png.extend_from_slice(&6_000u32.to_be_bytes());
     png.extend_from_slice(&5_000u32.to_be_bytes());
     png.extend_from_slice(&[8, 2, 0, 0, 0]);
-    let (width, height) = linuxxy_core::ocr::png_dimensions(&png).expect("IHDR");
-    assert!(u64::from(width) * u64::from(height) > linuxxy_core::ocr::MAX_PIXELS);
+    let (width, height) = coppy_core::ocr::png_dimensions(&png).expect("IHDR");
+    assert!(u64::from(width) * u64::from(height) > coppy_core::ocr::MAX_PIXELS);
 }
 
 #[test]

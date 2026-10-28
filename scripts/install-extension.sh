@@ -36,7 +36,7 @@ done
 # `spikes/gnome-extension/`, TASK-0.3.2) — the UUID always comes from that tree's metadata.json, or
 # a spike would overwrite the product extension's directory.
 if [[ -z "$SOURCE" ]]; then
-    SOURCE="$REPO_ROOT/gnome-extension/linuxxy@smlblr.github.io"
+    SOURCE="$REPO_ROOT/gnome-extension/coppy@smlblr.github.io"
 fi
 if [[ ! -f "$SOURCE/metadata.json" ]]; then
     echo "install-extension: $SOURCE has no metadata.json" >&2

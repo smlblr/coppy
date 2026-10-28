@@ -1,22 +1,22 @@
-//! Integration test for the `linuxxy-fixture` generator (TASK-1.3.4; PROJECT-PLAN §14).
+//! Integration test for the `coppy-fixture` generator (TASK-1.3.4; PROJECT-PLAN §14).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../examples/linuxxy_fixture.rs"]
-mod linuxxy_fixture;
+#[path = "../examples/coppy_fixture.rs"]
+mod coppy_fixture;
 
 use std::collections::HashSet;
 use std::os::unix::fs::PermissionsExt;
 
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{DB_FILENAME, History, HistorySettings, Store};
+use coppy_core::clock::SystemClock;
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{DB_FILENAME, History, HistorySettings, Store};
 
 #[test]
 fn fixture_generator_produces_expected_store_shape() {
     let temp = tempfile::tempdir().expect("tempdir");
     let dir_str = temp.path().to_str().expect("utf8 path").to_string();
 
-    let config = linuxxy_fixture::parse_args(vec![
+    let config = coppy_fixture::parse_args(vec![
         "--dir".to_string(),
         dir_str,
         "--items".to_string(),
@@ -28,7 +28,7 @@ fn fixture_generator_produces_expected_store_shape() {
     ])
     .expect("parse args");
 
-    linuxxy_fixture::generate_fixture(&config).expect("generate fixture");
+    coppy_fixture::generate_fixture(&config).expect("generate fixture");
 
     let db_path = temp.path().join(DB_FILENAME);
     let mode = std::fs::metadata(&db_path)
@@ -44,7 +44,7 @@ fn fixture_generator_produces_expected_store_shape() {
         SystemClock,
         HistorySettings {
             history_size: u16::MAX,
-            max_bytes: linuxxy_core::store::STORE_BYTES_CEILING,
+            max_bytes: coppy_core::store::STORE_BYTES_CEILING,
             sort_by: SortBy::LastCopiedAt,
             pin_to: PinTo::Top,
         },

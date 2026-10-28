@@ -1,15 +1,15 @@
 export const PROTOCOL_VERSION = 1;
-export const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
-export const BUS_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge';
-export const OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
+export const APP_BUS_NAME = 'io.github.smlblr.Coppy';
+export const BUS_NAME = 'io.github.smlblr.Coppy.GnomeBridge';
+export const OBJECT_PATH = '/io/github/smlblr/Coppy/GnomeBridge';
 // Matches the app's READ_DEADLINE: past it the app has given up on the read anyway.
 export const TRANSFER_TIMEOUT_SECONDS = 30;
-export const INTERFACE_NAME = 'io.github.smlblr.Linuxxy.GnomeBridge1';
+export const INTERFACE_NAME = 'io.github.smlblr.Coppy.GnomeBridge1';
 
-export const STALE_ERROR = 'io.github.smlblr.Linuxxy.Error.Stale';
-export const ACCESS_DENIED_ERROR = 'io.github.smlblr.Linuxxy.Error.AccessDenied';
-export const INVALID_ARGUMENT_ERROR = 'io.github.smlblr.Linuxxy.Error.InvalidArgument';
-export const TOO_LARGE_ERROR = 'io.github.smlblr.Linuxxy.Error.TooLarge';
+export const STALE_ERROR = 'io.github.smlblr.Coppy.Error.Stale';
+export const ACCESS_DENIED_ERROR = 'io.github.smlblr.Coppy.Error.AccessDenied';
+export const INVALID_ARGUMENT_ERROR = 'io.github.smlblr.Coppy.Error.InvalidArgument';
+export const TOO_LARGE_ERROR = 'io.github.smlblr.Coppy.Error.TooLarge';
 
 // The three exact wire names WriteSelection accepts, at most 1 MiB (API-CONTRACT, spike S2).
 export const WRITE_SELECTION_TYPES = Object.freeze([
@@ -18,10 +18,10 @@ export const WRITE_SELECTION_TYPES = Object.freeze([
     'text/uri-list',
 ]);
 export const WRITE_SELECTION_MAX_BYTES = 1048576;
-export const LINUXXY_MARKER = 'application/x-linuxxy';
+export const COPPY_MARKER = 'application/x-coppy';
 
 // The popup window's identity, matched at `shown` (§5.9; at window-created both fields are empty).
-export const POPUP_TITLE = 'linuxxy-popup';
+export const POPUP_TITLE = 'coppy-popup';
 // PresentPopup gives up waiting for the window after this (API-CONTRACT).
 export const PRESENT_TIMEOUT_MS = 1000;
 
@@ -74,7 +74,7 @@ export function sendGate({focused, normalMode}) {
 
 // Export only implemented members (TASK-0.2.3, TASK-1.3.1).
 export const INTERFACE_XML = `<node>
-  <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">
+  <interface name="io.github.smlblr.Coppy.GnomeBridge1">
     <property name="ProtocolVersion" type="u" access="read"/>
     <property name="ShellVersion" type="s" access="read"/>
     <signal name="SelectionChanged">
@@ -83,7 +83,7 @@ export const INTERFACE_XML = `<node>
       <arg name="mime_types" type="as"/>
       <arg name="app_id" type="s"/>
       <arg name="wm_class" type="s"/>
-      <arg name="from_linuxxy" type="b"/>
+      <arg name="from_coppy" type="b"/>
     </signal>
     <method name="ReadSelection">
       <arg name="serial" type="t" direction="in"/>
@@ -137,8 +137,8 @@ export function shellVersion(packageVersion) {
     return packageVersion;
 }
 
-export function fromLinuxxy(mimeTypes) {
-    return Array.isArray(mimeTypes) && mimeTypes.includes(LINUXXY_MARKER);
+export function fromCoppy(mimeTypes) {
+    return Array.isArray(mimeTypes) && mimeTypes.includes(COPPY_MARKER);
 }
 
 export function callerAllowed(sender, appOwner) {

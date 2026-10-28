@@ -1,7 +1,7 @@
 //! The pure key table and shortcut cycle/toggle state machine (TASK-2.3.3; PROJECT-PLAN §5.10).
 
+use coppy_core::select::Modifiers;
 use gtk4::gdk;
-use linuxxy_core::select::Modifiers;
 
 /// Key actions produced by the pure classification function.
 #[derive(Debug, Clone, PartialEq, Eq)]

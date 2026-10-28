@@ -1,4 +1,4 @@
-//! `linuxxy-desktop` popup integration tests against a fake `GnomeBridge1` on the private bus
+//! `coppy-desktop` popup integration tests against a fake `GnomeBridge1` on the private bus
 //! (TASK-2.2.3). The fake is a test double under `tests/`, not a CONSTITUTION §11 mock.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -7,14 +7,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
-use futures_lite::StreamExt;
-use futures_lite::future;
-use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::gnome::{self, BRIDGE_OBJECT_PATH};
-use linuxxy_desktop::popup::{
+use coppy_desktop::gnome::popup::GnomePopup;
+use coppy_desktop::gnome::{self, BRIDGE_OBJECT_PATH};
+use coppy_desktop::popup::{
     Combo, FocusToken, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome, PresentRequest,
     SlideOutcome, Target, deliver_paste,
 };
+use futures_lite::StreamExt;
+use futures_lite::future;
 use zbus::interface;
 
 static BUS_LOCK: Mutex<()> = Mutex::new(());
@@ -84,7 +84,7 @@ fn comm_of(pid: u32) -> Option<String> {
 }
 
 #[derive(zbus::DBusError, Debug)]
-#[zbus(prefix = "io.github.smlblr.Linuxxy.Error")]
+#[zbus(prefix = "io.github.smlblr.Coppy.Error")]
 enum BridgeError {
     InvalidArgument(String),
     AccessDenied(String),
@@ -163,7 +163,7 @@ async fn answer(behavior: &Behavior) -> Result<String, BridgeError> {
     }
 }
 
-#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+#[interface(name = "io.github.smlblr.Coppy.GnomeBridge1")]
 impl FakeBridge {
     #[zbus(property)]
     fn protocol_version(&self) -> u32 {
@@ -260,7 +260,7 @@ async fn emit_shortcut(
     conn.emit_signal(
         None::<&str>,
         BRIDGE_OBJECT_PATH,
-        "io.github.smlblr.Linuxxy.GnomeBridge1",
+        "io.github.smlblr.Coppy.GnomeBridge1",
         "ShortcutActivated",
         &body,
     )
@@ -273,7 +273,7 @@ async fn emit_moved(conn: &zbus::Connection, rel_x: f64, rel_y: f64) {
     conn.emit_signal(
         None::<&str>,
         BRIDGE_OBJECT_PATH,
-        "io.github.smlblr.Linuxxy.GnomeBridge1",
+        "io.github.smlblr.Coppy.GnomeBridge1",
         "PopupMoved",
         &body,
     )
@@ -714,11 +714,11 @@ fn paste_sends_the_wire_combo_and_maps_every_answer() {
             match expected {
                 PasteOutcome::Pasted => assert_eq!(
                     deliver_paste(outcome),
-                    linuxxy_desktop::popup::PasteDelivery::Delivered
+                    coppy_desktop::popup::PasteDelivery::Delivered
                 ),
                 _ => assert_eq!(
                     deliver_paste(outcome),
-                    linuxxy_desktop::popup::PasteDelivery::NotifyFailed,
+                    coppy_desktop::popup::PasteDelivery::NotifyFailed,
                     "case {label}"
                 ),
             }

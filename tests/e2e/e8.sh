@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-e8.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e8.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -15,8 +15,8 @@ fail() { echo "E8 FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/e8-result.md"
 printf '# E8 — history size, sort modes, pin side — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
-[[ -x "$FIXTURE_BIN" ]] || fail "linuxxy-fixture not built"
+STORE="$DATA/coppy"
+[[ -x "$FIXTURE_BIN" ]] || fail "coppy-fixture not built"
 "$FIXTURE_BIN" --dir "$STORE" --items 0 --pins 2 >/dev/null
 
 unpinned() { store_types "$STORE" | awk -F'\t' '$2 == "-" {print $4}' | paste -sd' ' -; }
@@ -76,7 +76,7 @@ order_case() {
     settings_set sort-by "$sort"
     settings_set pin-to "$side"
     if [[ "$side" == top ]]; then expect="$PIN_TOP|$body"; else expect="$body|$PIN_TOP"; fi
-    run_loop e8 "$RESULTS" "$STORE" LINUXXY_E2E_CASE="sort-by=$sort pin-to=$side" LINUXXY_E2E_EXPECT="$expect" \
+    run_loop e8 "$RESULTS" "$STORE" COPPY_E2E_CASE="sort-by=$sort pin-to=$side" COPPY_E2E_EXPECT="$expect" \
         || fail "order sort-by=$sort pin-to=$side (see $ARCHIVE_DIR/loop-e8.log)"
 }
 order_case last-copied-at top "e8-B|e8-D|e8-A|e8-C|e8-09|e8-08"

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
+use coppy_core::search::SearchMode;
+use coppy_desktop::popup::{PopupPosition, PresentRequest};
 use gettextrs::gettext;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
-use linuxxy_core::search::SearchMode;
-use linuxxy_desktop::popup::{PopupPosition, PresentRequest};
 
 /// How the search field is displayed in the popup (SCR-01).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -198,7 +198,7 @@ impl PopupSettings {
         let pin_key = settings.string("pin-shortcut");
         let del_key = settings.string("delete-shortcut");
         let prev_key = settings.string("toggle-preview-shortcut");
-        let pin_alphabet = linuxxy_core::order::pin_alphabet(&[
+        let pin_alphabet = coppy_core::order::pin_alphabet(&[
             pin_key.as_str(),
             del_key.as_str(),
             prev_key.as_str(),

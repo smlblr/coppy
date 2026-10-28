@@ -1,4 +1,4 @@
-//! GNOME capture backend: trusted-sender subscription, pipe reads on `linuxxy-capture`
+//! GNOME capture backend: trusted-sender subscription, pipe reads on `coppy-capture`
 //! worker thread (TASK-1.3.2; PROJECT-PLAN §5.1, §11.3).
 
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -6,10 +6,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
+use coppy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader};
+use coppy_core::rules::{Selection, SelectionEvent, SettingsEffect};
+use coppy_core::store::{HistorySettings, StoreError};
 use futures_lite::stream::StreamExt;
-use linuxxy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, ReadError, SelectionReader};
-use linuxxy_core::rules::{Selection, SelectionEvent, SettingsEffect};
-use linuxxy_core::store::{HistorySettings, StoreError};
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::pipe::{PipeFlags, pipe_with};
 use zbus::names::UniqueName;
@@ -181,7 +181,7 @@ impl<F: Fn() -> bool + Send> GnomeReader<F> {
         let dest = self.trusted_unique_name.clone();
         let mime_owned = mime.to_string();
         std::thread::Builder::new()
-            .name("linuxxy-read".to_string())
+            .name("coppy-read".to_string())
             .spawn(move || {
                 let res = zbus::block_on(async {
                     let body = (
@@ -193,7 +193,7 @@ impl<F: Fn() -> bool + Send> GnomeReader<F> {
                         .call_method(
                             Some(dest.as_str()),
                             BRIDGE_OBJECT_PATH,
-                            Some("io.github.smlblr.Linuxxy.GnomeBridge1"),
+                            Some("io.github.smlblr.Coppy.GnomeBridge1"),
                             "ReadSelection",
                             &body,
                         )
@@ -211,7 +211,7 @@ fn call_error(result: CallResult) -> Option<ReadError> {
     match result {
         Ok(_) => None,
         Err(zbus::Error::MethodError(name, ..)) => {
-            if name.as_str() == "io.github.smlblr.Linuxxy.Error.Stale" {
+            if name.as_str() == "io.github.smlblr.Coppy.Error.Stale" {
                 Some(ReadError::Stale)
             } else {
                 Some(ReadError::Failed(name.as_str().to_string()))
@@ -264,7 +264,7 @@ pub async fn subscribe_selection_changed(
     let rule = zbus::MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .sender(trusted_unique_name.as_str())?
-        .interface("io.github.smlblr.Linuxxy.GnomeBridge1")?
+        .interface("io.github.smlblr.Coppy.GnomeBridge1")?
         .member("SelectionChanged")?
         .path(BRIDGE_OBJECT_PATH)?
         .build();
@@ -275,7 +275,7 @@ pub async fn subscribe_selection_changed(
         if msg.header().sender().map(|s| s.as_str()) != Some(trusted_str.as_str()) {
             return None;
         }
-        let (serial, sel_str, mime_types, app_id, wm_class, from_linuxxy): (
+        let (serial, sel_str, mime_types, app_id, wm_class, from_coppy): (
             u64,
             String,
             Vec<String>,
@@ -305,7 +305,7 @@ pub async fn subscribe_selection_changed(
             mime_types,
             app_id,
             wm_class,
-            from_linuxxy,
+            from_coppy,
         })
     }))
 }

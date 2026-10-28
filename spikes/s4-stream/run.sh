@@ -3,7 +3,7 @@
 # `transfer_async` into a pipe and measure frames, handler time, wall time and RSS.
 #
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s4-stream/run.sh [OUT_DIR]
+#   python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s4-stream/run.sh [OUT_DIR]
 set -euo pipefail
 
 SPIKE_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -40,11 +40,11 @@ set -uo pipefail
 OUT_DIR="$1"
 FIXTURES="$2"
 RUNS="${3:-20}"
-S="io.github.smlblr.LinuxxySpike"
-O="/io/github/smlblr/LinuxxySpike"
-BIN="$LINUXXY_REPO_ROOT/spikes/s4-stream/target/debug/s4-stream-spike"
+S="io.github.smlblr.CoppySpike"
+O="/io/github/smlblr/CoppySpike"
+BIN="$COPPY_REPO_ROOT/spikes/s4-stream/target/debug/s4-stream-spike"
 RESULTS="$OUT_DIR/headless-s4-results.md"
-SHELL_PID="$(cat "$LINUXXY_PID_FILE" 2>/dev/null || echo 0)"
+SHELL_PID="$(cat "$COPPY_PID_FILE" 2>/dev/null || echo 0)"
 
 spike() { timeout 30 gdbus call --session --dest "$S" --object-path "$O" --method "$S.$1" "${@:2}"; }
 
@@ -97,7 +97,7 @@ without measurable shell stall (§14)?* One isolated headless GNOME Shell 50.1 (
 frames really happen. The app side (\`spikes/s4-stream\`) creates a pipe, hands the write end to the
 spike's \`S4Read\`, drains the read end from the first byte (a pipe holds 64 KiB) and reports.
 
-- Command: \`python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s4-stream/run.sh\`
+- Command: \`python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s4-stream/run.sh\`
 - Runs per size: $RUNS (the time box's compromise; §14's definition is 100 — recorded, not met).
 - Date: $(date +%F)
 - **Source caveat:** \`wl-copy\` cannot own the clipboard in a headless shell ("This seat has no
@@ -138,6 +138,6 @@ INNER
 
 "$REPO_ROOT/scripts/headless-shell.sh" \
     --log "$OUT_DIR/headless-s4-shell.log" \
-    --extension linuxxy-spike@smlblr.github.io \
+    --extension coppy-spike@smlblr.github.io \
     --virtual-monitor 1920x1080@60 \
     -- bash "$OUT_DIR/inner.sh" "$OUT_DIR" "$FIXTURES" 20

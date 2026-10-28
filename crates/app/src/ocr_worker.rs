@@ -1,4 +1,4 @@
-//! The `linuxxy-ocr` thread (TASK-3.1.4; PROJECT-PLAN §5.3-A): blocks on a channel — idle it holds
+//! The `coppy-ocr` thread (TASK-3.1.4; PROJECT-PLAN §5.3-A): blocks on a channel — idle it holds
 //! no timer — wakes when an image is stored (or at start-up), and answers through the store
 //! worker (ADR-010: the worker never writes).
 
@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
-use linuxxy_core::ocr::{self, MAX_PIXELS, TIMEOUT};
-use linuxxy_core::store::StoreError;
-use linuxxy_desktop::store_worker::StoreWorkerHandle;
+use coppy_core::ocr::{self, MAX_PIXELS, TIMEOUT};
+use coppy_core::store::StoreError;
+use coppy_desktop::store_worker::StoreWorkerHandle;
 use tracing::{info, warn};
 
 /// Rows per `ocr_queue` read.
@@ -72,7 +72,7 @@ impl OcrTitleStore for StoreWorkerHandle {
 /// Starts the thread; `wake` fires once per stored image item (the store worker's `ocr_rx`).
 pub fn spawn(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String) -> std::io::Result<()> {
     std::thread::Builder::new()
-        .name("linuxxy-ocr".to_string())
+        .name("coppy-ocr".to_string())
         .spawn(move || run(worker, wake, locale, Engine::system()))
         .map(|_| ())
 }

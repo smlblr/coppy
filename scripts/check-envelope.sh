@@ -13,9 +13,9 @@ EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_M2/envelope"
 cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
-TEST_BIN="$(cargo test -p linuxxy --bin linuxxy --no-run --message-format=json | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+TEST_BIN="$(cargo test -p coppy --bin coppy --no-run --message-format=json | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 [[ -x "$TEST_BIN" ]] || { echo "check-envelope: no test binary" >&2; exit 1; }
-SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 
 POINTS=("$@")
 [[ ${#POINTS[@]} -gt 0 ]] || POINTS=(1366x768 1.25x 2x text-1.5 floor-200)
@@ -32,11 +32,11 @@ if [[ "$SCALE" != 1 ]]; then
     sleep 1
 fi
 gsettings set org.gnome.desktop.interface text-scaling-factor "$TEXT"
-[[ -n "$SIZE" ]] && gsettings set io.github.smlblr.Linuxxy window-size "$SIZE"
+[[ -n "$SIZE" ]] && gsettings set io.github.smlblr.Coppy window-size "$SIZE"
 # A pointer left over the new window selects the row under it (hover selection, §5.10).
-gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource \
-    --method io.github.smlblr.LinuxxyTestSource1.WarpPointer 1 1 >/dev/null
-LINUXXY_UI_ARCHIVE="$OUT" "$TEST_BIN" --ignored popup_ui --test-threads=1
+gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource \
+    --method io.github.smlblr.CoppyTestSource1.WarpPointer 1 1 >/dev/null
+COPPY_UI_ARCHIVE="$OUT" "$TEST_BIN" --ignored popup_ui --test-threads=1
 INNER_EOF
 chmod +x "$INNER"
 
@@ -54,7 +54,7 @@ for point in "${POINTS[@]}"; do
     out="$EVIDENCE/$point"
     rm -rf "$out" && mkdir -p "$out"
     code=0
-    "$SCRIPT_DIR/headless-shell.sh" --extension linuxxy-test-source@smlblr.github.io --virtual-monitor "$monitor" -- \
+    "$SCRIPT_DIR/headless-shell.sh" --extension coppy-test-source@smlblr.github.io --virtual-monitor "$monitor" -- \
         "$INNER" "$TEST_BIN" "$SCHEMA_DIR" "$scale" "$text" "$size" "$out" "$REPO_ROOT/tests/support/monitor-scale.js" \
         >"$out/suite.log" 2>&1 || code=$?
     frames="$(find "$out" -name '*.png' | wc -l)"

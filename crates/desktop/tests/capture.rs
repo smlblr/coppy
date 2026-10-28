@@ -1,4 +1,4 @@
-//! `linuxxy-desktop` capture integration tests against a fake `GnomeBridge1` on the private bus (TASK-1.3.2).
+//! `coppy-desktop` capture integration tests against a fake `GnomeBridge1` on the private bus (TASK-1.3.2).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -6,16 +6,16 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use linuxxy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, Stale};
-use linuxxy_core::content::Group;
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent, SkipReason};
-use linuxxy_core::store::{HistorySettings, Store};
-use linuxxy_desktop::gnome::capture::{
+use coppy_core::capture::{CaptureOutcome, MAX_TYPE_BYTES, Stale};
+use coppy_core::content::Group;
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent, SkipReason};
+use coppy_core::store::{HistorySettings, Store};
+use coppy_desktop::gnome::capture::{
     DrainError, DrainOutcome, READ_STALL, drain_pipe, start_capture_worker,
     subscribe_selection_changed,
 };
-use linuxxy_desktop::gnome::{self, BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
+use coppy_desktop::gnome::{self, BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use zbus::interface;
 
 static BUS_LOCK: Mutex<()> = Mutex::new(());
@@ -80,7 +80,7 @@ fn comm_of(pid: u32) -> Option<String> {
 }
 
 #[derive(zbus::DBusError, Debug)]
-#[zbus(prefix = "io.github.smlblr.Linuxxy.Error")]
+#[zbus(prefix = "io.github.smlblr.Coppy.Error")]
 enum BridgeError {
     Stale,
     Failed(String),
@@ -118,7 +118,7 @@ struct FakeBridge {
     state: Arc<Mutex<FakeBridgeState>>,
 }
 
-#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+#[interface(name = "io.github.smlblr.Coppy.GnomeBridge1")]
 impl FakeBridge {
     #[zbus(property)]
     fn protocol_version(&self) -> u32 {
@@ -221,14 +221,14 @@ async fn emit_selection_changed(
     mime_types: &[&str],
     app_id: &str,
     wm_class: &str,
-    from_linuxxy: bool,
+    from_coppy: bool,
 ) {
     let mimes: Vec<String> = mime_types.iter().map(|s| s.to_string()).collect();
-    let body = (serial, selection, mimes, app_id, wm_class, from_linuxxy);
+    let body = (serial, selection, mimes, app_id, wm_class, from_coppy);
     conn.emit_signal(
         None::<&str>,
         BRIDGE_OBJECT_PATH,
-        "io.github.smlblr.Linuxxy.GnomeBridge1",
+        "io.github.smlblr.Coppy.GnomeBridge1",
         "SelectionChanged",
         &body,
     )
@@ -452,7 +452,7 @@ fn text_event_stores_row() {
             mime_types: vec!["text/plain".into()],
             app_id: "org.gnome.TextEditor".into(),
             wm_class: "org.gnome.TextEditor".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
 
         worker.send_blocking(event, default_settings()).unwrap();
@@ -513,7 +513,7 @@ fn two_type_event_reads_in_order_and_stores_both() {
             mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
             app_id: "org.mozilla.firefox".into(),
             wm_class: "firefox".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
 
         worker.send_blocking(event, default_settings()).unwrap();
@@ -577,7 +577,7 @@ fn stale_on_first_read_aborts_silently_and_continues_with_next() {
             mime_types: vec!["text/plain".into()],
             app_id: "app1".into(),
             wm_class: "app1".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event1, default_settings()).unwrap();
         let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
@@ -589,7 +589,7 @@ fn stale_on_first_read_aborts_silently_and_continues_with_next() {
             mime_types: vec!["text/plain".into()],
             app_id: "app2".into(),
             wm_class: "app2".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event2, default_settings()).unwrap();
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
@@ -624,7 +624,7 @@ fn non_stale_dbus_error_on_html_stores_without_html() {
         );
         s.behavior_map.insert(
             (1, "text/html".into()),
-            ReadBehavior::Error("io.github.smlblr.Linuxxy.Error.Unknown".into()),
+            ReadBehavior::Error("io.github.smlblr.Coppy.Error.Unknown".into()),
         );
     }
 
@@ -648,7 +648,7 @@ fn non_stale_dbus_error_on_html_stores_without_html() {
             mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
             app_id: "browser".into(),
             wm_class: "browser".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event, default_settings()).unwrap();
         let (outcome, _) = outcome_rx.recv_blocking().unwrap();
@@ -737,7 +737,7 @@ fn read_over_max_type_bytes_skipped_and_capacity_bounded() {
             mime_types: vec!["UTF8_STRING".into(), "text/html".into()],
             app_id: "test".into(),
             wm_class: "test".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
 
         worker.send_blocking(event, default_settings()).unwrap();
@@ -785,7 +785,7 @@ fn fake_that_never_closes_fd_times_out() {
             mime_types: vec!["text/plain".into()],
             app_id: "test".into(),
             wm_class: "test".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event1, default_settings()).unwrap();
         let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
@@ -807,7 +807,7 @@ fn fake_that_never_closes_fd_times_out() {
             mime_types: vec!["text/plain".into()],
             app_id: "test".into(),
             wm_class: "test".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event2, default_settings()).unwrap();
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
@@ -917,7 +917,7 @@ fn lower_serial_after_higher_serial_is_processed() {
             mime_types: vec!["text/plain".into()],
             app_id: "app".into(),
             wm_class: "app".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event1, default_settings()).unwrap();
         let (outcome1, _) = outcome_rx.recv_blocking().unwrap();
@@ -929,7 +929,7 @@ fn lower_serial_after_higher_serial_is_processed() {
             mime_types: vec!["text/plain".into()],
             app_id: "app".into(),
             wm_class: "app".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         worker.send_blocking(event2, default_settings()).unwrap();
         let (outcome2, _) = outcome_rx.recv_blocking().unwrap();
@@ -973,7 +973,7 @@ fn newer_event_queued_during_read_aborts_older() {
             mime_types: vec!["text/plain".into(), "text/html".into()],
             app_id: "app".into(),
             wm_class: "app".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
         let event2 = SelectionEvent {
             serial: 2,
@@ -981,7 +981,7 @@ fn newer_event_queued_during_read_aborts_older() {
             mime_types: vec!["text/plain".into()],
             app_id: "app".into(),
             wm_class: "app".into(),
-            from_linuxxy: false,
+            from_coppy: false,
         };
 
         worker.send_blocking(event1, default_settings()).unwrap();
@@ -1005,7 +1005,7 @@ fn text_event(serial: u64) -> SelectionEvent {
         mime_types: vec!["text/plain".into()],
         app_id: "app".into(),
         wm_class: "app".into(),
-        from_linuxxy: false,
+        from_coppy: false,
     }
 }
 

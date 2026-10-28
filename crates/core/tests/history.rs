@@ -4,10 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{History, HistorySettings};
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{History, HistorySettings};
 
 struct TestClock(AtomicI64);
 
@@ -102,7 +102,7 @@ fn pin_order_of(history: &History) -> Option<String> {
 #[test]
 fn re_copying_the_same_text_merges_into_one_row() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let first = history.add(text_item("same", 1_000)).unwrap();
@@ -121,7 +121,7 @@ fn re_copying_the_same_text_merges_into_one_row() {
 #[test]
 fn a_copy_carrying_a_subset_of_types_merges_and_a_superset_does_not() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     // old: text + html; the new copy carries only the text → merges
@@ -142,7 +142,7 @@ fn a_copy_carrying_a_subset_of_types_merges_and_a_superset_does_not() {
 #[test]
 fn a_differing_transient_content_does_not_prevent_the_merge() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let mut old = text_item("body", 1_000);
@@ -178,7 +178,7 @@ fn the_supersede_search_prefers_a_pinned_match_under_either_pin_position() {
         (PinTo::Bottom, true),
     ] {
         let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("linuxxy");
+        let dir = temp.path().join("coppy");
         let mut history = History::open(
             &dir,
             TestClock::new(0),
@@ -239,7 +239,7 @@ fn the_supersede_search_prefers_a_pinned_match_under_either_pin_position() {
 #[test]
 fn the_merge_transfers_every_field_of_5_2() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let mut old = text_item("same", 1_000);
@@ -293,7 +293,7 @@ fn the_merge_transfers_every_field_of_5_2() {
 #[test]
 fn a_merged_pin_keeps_its_letter_and_pin_order() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let mut pinned = text_item("same", 1_000);
@@ -317,7 +317,7 @@ fn a_merged_pin_keeps_its_letter_and_pin_order() {
 #[test]
 fn trimming_keeps_every_pin_and_the_newest_unpinned() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 3);
 
     for (index, letter) in ["b", "c", "d"].iter().enumerate() {
@@ -344,7 +344,7 @@ fn trimming_keeps_every_pin_and_the_newest_unpinned() {
 #[test]
 fn history_size_one_leaves_exactly_the_new_item() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 1);
 
     history.add(text_item("first", 1_000)).unwrap();
@@ -358,7 +358,7 @@ fn history_size_one_leaves_exactly_the_new_item() {
 #[test]
 fn sorting_by_number_of_copies_trims_the_least_copied() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = History::open(
         &dir,
         TestClock::new(0),
@@ -391,7 +391,7 @@ fn sorting_by_number_of_copies_trims_the_least_copied() {
 #[test]
 fn a_merge_keeps_one_blob_and_sweeps_the_discarded_copy() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let payload_old = vec![0xAB; 300_000];
@@ -422,7 +422,7 @@ fn a_merge_keeps_one_blob_and_sweeps_the_discarded_copy() {
 #[test]
 fn start_up_trims_to_history_size_and_pins_stay() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     {
         let mut history = open(&dir, 5);
         for (index, letter) in ["b", "c"].iter().enumerate() {
@@ -451,7 +451,7 @@ fn start_up_trims_to_history_size_and_pins_stay() {
 #[test]
 fn pin_order_is_repaired_at_open() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     {
         let mut history = open(&dir, 200);
         for letter in ["b", "c"] {
@@ -476,7 +476,7 @@ fn pin_order_is_repaired_at_open() {
 #[test]
 fn a_malformed_pin_order_is_treated_as_empty_and_repaired() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     {
         let mut history = open(&dir, 200);
         let mut item = text_item("pinned", 1);
@@ -499,7 +499,7 @@ fn a_malformed_pin_order_is_treated_as_empty_and_repaired() {
 #[test]
 fn repair_writes_pin_order_back_only_when_something_changed() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     {
         let mut history = open(&dir, 200);
         history.add(text_item("plain", 1)).unwrap();
@@ -512,7 +512,7 @@ fn repair_writes_pin_order_back_only_when_something_changed() {
 #[test]
 fn re_copying_an_item_at_capacity_keeps_every_other_item() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 3);
 
     history.add(text_item("a", 1_000)).unwrap();
@@ -529,7 +529,7 @@ fn re_copying_an_item_at_capacity_keeps_every_other_item() {
 #[test]
 fn a_pinned_add_does_not_count_against_the_unpinned_cap() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 2);
 
     history.add(text_item("a", 1_000)).unwrap();
@@ -550,7 +550,7 @@ fn a_pinned_add_does_not_count_against_the_unpinned_cap() {
 #[test]
 fn re_copying_a_pin_at_capacity_keeps_both_unpinned_items() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 2);
 
     let mut pinned = text_item("p", 500);
@@ -569,7 +569,7 @@ fn re_copying_a_pin_at_capacity_keeps_both_unpinned_items() {
 #[test]
 fn the_same_text_with_different_html_does_not_merge() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
 
     let mut old = text_item("body", 1_000);
@@ -589,7 +589,7 @@ fn the_same_text_with_different_html_does_not_merge() {
 fn milestone_gate_7_size_five_two_pins_eighth_copy() {
     // MILESTONE-1-PLAN §6 item 7, with its own numbers.
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 5);
 
     for (index, letter) in ["b", "c"].iter().enumerate() {
@@ -625,7 +625,7 @@ fn milestone_gate_7_size_five_two_pins_eighth_copy() {
 #[test]
 fn a_lowered_history_size_applies_at_the_next_add() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
     for index in 0..4 {
         history
@@ -644,7 +644,7 @@ fn a_lowered_history_size_applies_at_the_next_add() {
 #[test]
 fn a_content_stays_readable_by_hash_after_its_item_merges_into_a_new_id() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir, 200);
     let mime = "text/plain;charset=utf-8";
     let large = "x".repeat(300_000);
@@ -673,8 +673,8 @@ fn a_content_stays_readable_by_hash_after_its_item_merges_into_a_new_id() {
 /// into the item it came from, whichever RTF name that item stored (§5.2, §5.7; M2 test review 1).
 #[test]
 fn a_write_back_recapture_merges_into_its_item_for_every_kind() {
-    use linuxxy_core::content::{Group, choose_types};
-    use linuxxy_core::select::{OfferSource, write_back_offer};
+    use coppy_core::content::{Group, choose_types};
+    use coppy_core::select::{OfferSource, write_back_offer};
     let plain = |t: &[u8]| content("text/plain;charset=utf-8", t);
     let cases: Vec<(&str, Vec<Content>)> = vec![
         ("plain text", vec![plain(b"rich")]),

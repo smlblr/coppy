@@ -1,6 +1,6 @@
 #!/usr/bin/env gjs
 // Test client for the popup members (TASK-2.2.1): owns the app bus name (unless --foreign),
-// calls PresentPopup asynchronously and opens the linuxxy-popup window without awaiting the reply.
+// calls PresentPopup asynchronously and opens the coppy-popup window without awaiting the reply.
 // Prints `result=<s>` and `window=...` for the check script to parse.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -8,14 +8,14 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import system from 'system';
 
-const APP_BUS_NAME = 'io.github.smlblr.Linuxxy';
-const BRIDGE_DEST = 'io.github.smlblr.Linuxxy.GnomeBridge';
-const BRIDGE_OBJECT_PATH = '/io/github/smlblr/Linuxxy/GnomeBridge';
-const BRIDGE_IFACE = 'io.github.smlblr.Linuxxy.GnomeBridge1';
-const TS_DEST = 'io.github.smlblr.LinuxxyTestSource';
-const TS_OBJECT_PATH = '/io/github/smlblr/LinuxxyTestSource';
-const TS_IFACE = 'io.github.smlblr.LinuxxyTestSource1';
-const POPUP_TITLE = 'linuxxy-popup';
+const APP_BUS_NAME = 'io.github.smlblr.Coppy';
+const BRIDGE_DEST = 'io.github.smlblr.Coppy.GnomeBridge';
+const BRIDGE_OBJECT_PATH = '/io/github/smlblr/Coppy/GnomeBridge';
+const BRIDGE_IFACE = 'io.github.smlblr.Coppy.GnomeBridge1';
+const TS_DEST = 'io.github.smlblr.CoppyTestSource';
+const TS_OBJECT_PATH = '/io/github/smlblr/CoppyTestSource';
+const TS_IFACE = 'io.github.smlblr.CoppyTestSource1';
+const POPUP_TITLE = 'coppy-popup';
 const CALL_TIMEOUT_MS = 3000;
 
 function parseValue(text) {
@@ -234,7 +234,7 @@ function main() {
 
             // A window of the app's own process that is not the popup (TASK-3.1.1-R1).
             if (command === 'app-window') {
-                const title = positional[0] ?? 'linuxxy-preferences';
+                const title = positional[0] ?? 'coppy-preferences';
                 const window = new Gtk.Window({
                     title,
                     defaultWidth: 500,
@@ -270,7 +270,7 @@ function main() {
                 // GTK4 has no Gtk.Clipboard — the clipboard is GDK's (GdkClipboard).
                 const text = positional[2] ?? '';
                 const window = new Gtk.Window({
-                    title: 'linuxxy-smoke',
+                    title: 'coppy-smoke',
                     defaultWidth: 400,
                     defaultHeight: 200,
                 });

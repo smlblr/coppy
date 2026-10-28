@@ -17,8 +17,8 @@ pub fn copied_title(title: &str) -> String {
         .collect()
 }
 
-pub fn should_notify(notifications: bool, merged: bool, from_linuxxy: bool) -> bool {
-    notifications && !merged && !from_linuxxy
+pub fn should_notify(notifications: bool, merged: bool, from_coppy: bool) -> bool {
+    notifications && !merged && !from_coppy
 }
 
 pub fn send_copied(app: &adw::Application, title: &str) {
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn a_clear_during_the_load_sends_no_copied_notification() {
         let app = adw::Application::builder()
-            .application_id("io.github.smlblr.Linuxxy.NotifyTest")
+            .application_id("io.github.smlblr.Coppy.NotifyTest")
             .build();
         let sent = || COPIED_SENT.with(|sent| sent.borrow().len());
         let epoch = withdraw_epoch();

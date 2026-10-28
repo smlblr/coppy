@@ -35,8 +35,7 @@ impl WelcomeActions {
             enable: Rc::new(move || {
                 let connection = enable_connection.clone();
                 gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
-                    if let Err(error) = linuxxy_desktop::gnome::enable_extension(&connection).await
-                    {
+                    if let Err(error) = coppy_desktop::gnome::enable_extension(&connection).await {
                         tracing::warn!(?error, "enabling the GNOME extension failed");
                     }
                 });
@@ -44,7 +43,7 @@ impl WelcomeActions {
             logout: Rc::new(move || {
                 let connection = logout_connection.clone();
                 gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
-                    if let Err(error) = linuxxy_desktop::gnome::log_out(&connection).await {
+                    if let Err(error) = coppy_desktop::gnome::log_out(&connection).await {
                         tracing::warn!(?error, "requesting logout failed");
                     }
                 });
@@ -104,7 +103,7 @@ impl Welcome {
     ) -> Self {
         let window = adw::Window::builder()
             .application(app)
-            .title("Welcome to Linuxxy")
+            .title("Welcome to Coppy")
             .default_width(480)
             .default_height(600)
             .build();
@@ -134,14 +133,14 @@ impl Welcome {
         icon.set_halign(gtk4::Align::Center);
         body.append(&icon);
 
-        let title = gtk4::Label::new(Some("Welcome to Linuxxy"));
+        let title = gtk4::Label::new(Some("Welcome to Coppy"));
         title.add_css_class("title-1");
         title.set_justify(gtk4::Justification::Center);
         title.set_halign(gtk4::Align::Center);
         body.append(&title);
 
         let description = gtk4::Label::new(Some(
-            "Linuxxy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped.",
+            "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped.",
         ));
         description.set_wrap(true);
         description.set_justify(gtk4::Justification::Center);
@@ -348,11 +347,11 @@ fn offer_button(text: &str) -> gtk4::Button {
 
 fn app_icon() -> gtk4::Image {
     let development = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("data/icons/hicolor/scalable/apps/io.github.smlblr.Linuxxy.svg");
+        .join("data/icons/hicolor/scalable/apps/io.github.smlblr.Coppy.svg");
     let image = if development.is_file() {
         gtk4::Image::from_file(&development)
     } else {
-        gtk4::Image::from_icon_name("io.github.smlblr.Linuxxy")
+        gtk4::Image::from_icon_name("io.github.smlblr.Coppy")
     };
     image.set_pixel_size(96);
     image
@@ -387,7 +386,7 @@ impl Status {
                     banner::Condition::Disabled => {
                         self.row.set_title("Enable the GNOME extension");
                         self.row.set_subtitle(
-                            "Clipboard capture is off — the Linuxxy GNOME extension is turned off",
+                            "Clipboard capture is off — the Coppy GNOME extension is turned off",
                         );
                     }
                     banner::Condition::NeedsLogout => {

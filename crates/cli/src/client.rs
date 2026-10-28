@@ -5,9 +5,9 @@ use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
 use std::time::Duration;
 
+use coppy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
 use futures_lite::future;
 use futures_lite::stream::StreamExt;
-use linuxxy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
 
 #[cfg(unix)]
 use std::os::unix::ffi::OsStringExt;
@@ -74,19 +74,19 @@ pub fn failure(error: &zbus::Error) -> Failure {
         _ => None,
     };
     match name.as_deref() {
-        Some("io.github.smlblr.Linuxxy.Error.NotFound") => Failure::new(3, gettext("No such item")),
-        Some("io.github.smlblr.Linuxxy.Error.NoSuchType") => {
+        Some("io.github.smlblr.Coppy.Error.NotFound") => Failure::new(3, gettext("No such item")),
+        Some("io.github.smlblr.Coppy.Error.NoSuchType") => {
             Failure::new(3, gettext("The item has no such type"))
         }
-        Some("io.github.smlblr.Linuxxy.Error.TooLarge") => Failure::new(
+        Some("io.github.smlblr.Coppy.Error.TooLarge") => Failure::new(
             4,
             gettext("This item is too large to set without focus (1 MiB)"),
         ),
-        Some("io.github.smlblr.Linuxxy.Error.BridgeUnavailable") => Failure::new(
+        Some("io.github.smlblr.Coppy.Error.BridgeUnavailable") => Failure::new(
             4,
             gettext("The GNOME bridge is unavailable — see Preferences → Advanced"),
         ),
-        Some("io.github.smlblr.Linuxxy.Error.InvalidArgument") => {
+        Some("io.github.smlblr.Coppy.Error.InvalidArgument") => {
             Failure::new(5, gettext("The app refused the request (invalid argument)"))
         }
         _ => Failure::new(5, error.to_string()),
@@ -188,10 +188,10 @@ pub(crate) async fn start_the_app(
         .map_err(|error| Failure::new(2, format!("cannot watch the app name: {error}")))?;
 
     let executable = (env.current_exe)()
-        .ok_or_else(|| Failure::new(2, gettextrs::gettext("Linuxxy could not be started")))?;
+        .ok_or_else(|| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
     spawn_command(executable)
         .spawn()
-        .map_err(|_| Failure::new(2, gettextrs::gettext("Linuxxy could not be started")))?;
+        .map_err(|_| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
 
     let bus_name = zbus::names::BusName::try_from(BUS_NAME)
         .map_err(|_| Failure::new(2, "bad name".to_string()))?;
@@ -224,7 +224,7 @@ pub(crate) async fn start_the_app(
     if !appeared {
         return Err(Failure::new(
             2,
-            gettextrs::gettext("Linuxxy is not running and could not be started"),
+            gettextrs::gettext("Coppy is not running and could not be started"),
         ));
     }
     Ok(())

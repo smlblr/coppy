@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Run a command inside an isolated headless GNOME Shell with the Linuxxy extension enabled.
+# Run a command inside an isolated headless GNOME Shell with the Coppy extension enabled.
 # Known limitation (MILESTONE-0-PLAN §8): headless gnome-shell has no real input devices or focus
 # history; popup placement (S1) and paste simulation (S3) are verified in the live session.
 # Exit codes: command's exit code when the shell started cleanly; 125 on harness/readiness failure.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-UUID="linuxxy@smlblr.github.io"
-WAYLAND_SOCKET="linuxxy-test"
+UUID="coppy@smlblr.github.io"
+WAYLAND_SOCKET="coppy-test"
 
 USAGE="usage: $0 [--log FILE] [--no-extension] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
@@ -81,7 +81,7 @@ if [[ -n "$LOG_DEST" ]]; then
     LOG_DEST="$(cd "$(dirname "$LOG_DEST")" && pwd)/$(basename "$LOG_DEST")"
 fi
 
-ROOT="$(mktemp -d -t linuxxy-shell.XXXXXX)"
+ROOT="$(mktemp -d -t coppy-shell.XXXXXX)"
 SHELL_LOG="$ROOT/shell.log"
 PID_FILE="$ROOT/shell.pid"
 DBUS_RUN_PID=""
@@ -187,7 +187,7 @@ mkdir -m 700 "$ROOT/run"
 
 # Resolved with the user's HOME: under the throwaway one rustup finds no toolchain and downloads
 # one on every run, which loaded the machine enough to flake check-popup's drag (TASK-2.4.1).
-TARGET_DEBUG_DIR="${LINUXXY_TARGET_DIR:-$("$REPO_ROOT/scripts/target-dir.sh")}/debug"
+TARGET_DEBUG_DIR="${COPPY_TARGET_DIR:-$("$REPO_ROOT/scripts/target-dir.sh")}/debug"
 export HOME="$ROOT/home"
 export XDG_DATA_HOME="$ROOT/data"
 export XDG_CONFIG_HOME="$ROOT/config"
@@ -196,13 +196,13 @@ export XDG_STATE_HOME="$ROOT/state"
 export XDG_RUNTIME_DIR="$ROOT/run"
 unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY
 
-export LINUXXY_REPO_ROOT="$REPO_ROOT"
-export LINUXXY_UUID="$UUID"
-export LINUXXY_WAYLAND_SOCKET="$WAYLAND_SOCKET"
-export LINUXXY_NO_EXTENSION="$NO_EXTENSION"
-export LINUXXY_SHELL_LOG="$SHELL_LOG"
-export LINUXXY_PID_FILE="$PID_FILE"
-export LINUXXY_DEBUG_TIMING="${LINUXXY_DEBUG_TIMING:-}"
+export COPPY_REPO_ROOT="$REPO_ROOT"
+export COPPY_UUID="$UUID"
+export COPPY_WAYLAND_SOCKET="$WAYLAND_SOCKET"
+export COPPY_NO_EXTENSION="$NO_EXTENSION"
+export COPPY_SHELL_LOG="$SHELL_LOG"
+export COPPY_PID_FILE="$PID_FILE"
+export COPPY_DEBUG_TIMING="${COPPY_DEBUG_TIMING:-}"
 
 # Install every enabled extension here, outside the session: no bus is needed, and doing it in the
 # outer script keeps the inner script free of `--source` plumbing (TASK-0.3.2).
@@ -211,9 +211,9 @@ if [[ "$NO_EXTENSION" -eq 0 ]]; then
     "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
     ENABLED_UUIDS+=("$UUID")
 fi
-if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" ]]; then
+if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" ]]; then
     mkdir -p "$XDG_DATA_HOME/applications"
-    cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop" "$XDG_DATA_HOME/applications/"
+    cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" "$XDG_DATA_HOME/applications/"
 fi
 for uuid in "${EXTENSIONS[@]}"; do
     source_dir="$REPO_ROOT/gnome-extension/$uuid"
@@ -230,16 +230,16 @@ enabled_extensions=""
 for uuid in "${ENABLED_UUIDS[@]}"; do
     enabled_extensions="${enabled_extensions:+$enabled_extensions, }'$uuid'"
 done
-export LINUXXY_ENABLED_EXTENSIONS="[$enabled_extensions]"
-export LINUXXY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
-export LINUXXY_X11="$X11"
+export COPPY_ENABLED_EXTENSIONS="[$enabled_extensions]"
+export COPPY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
+export COPPY_X11="$X11"
 
 exec 3>&1 4>&2
 set +e
 # The inner session starts from an environment allow-list (TASK-0.3.1, Phase-0.2 carry-over):
 # SSH_AUTH_SOCK, GNOME_KEYRING_CONTROL, AT_SPI_BUS_ADDRESS and the like must not reach the
 # isolated shell or the test command. Only PATH, HOME, LANG, XDG_* and the harness' own
-# LINUXXY_* contract cross the boundary.
+# COPPY_* contract cross the boundary.
 env -i \
     PATH="$TARGET_DEBUG_DIR:$PATH" \
     HOME="$HOME" \
@@ -250,17 +250,17 @@ env -i \
     XDG_STATE_HOME="$XDG_STATE_HOME" \
     XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
     XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}" \
-    LINUXXY_REPO_ROOT="$LINUXXY_REPO_ROOT" \
-    LINUXXY_UUID="$LINUXXY_UUID" \
-    LINUXXY_WAYLAND_SOCKET="$LINUXXY_WAYLAND_SOCKET" \
-    LINUXXY_NO_EXTENSION="$LINUXXY_NO_EXTENSION" \
-    LINUXXY_SHELL_LOG="$LINUXXY_SHELL_LOG" \
-    LINUXXY_PID_FILE="$LINUXXY_PID_FILE" \
-    LINUXXY_ENABLED_EXTENSIONS="$LINUXXY_ENABLED_EXTENSIONS" \
-    LINUXXY_VIRTUAL_MONITORS="$LINUXXY_VIRTUAL_MONITORS" \
-    LINUXXY_X11="$LINUXXY_X11" \
-    LINUXXY_DEBUG_TIMING="$LINUXXY_DEBUG_TIMING" \
-    LINUXXY_TARGET_DIR="${LINUXXY_TARGET_DIR:-}" \
+    COPPY_REPO_ROOT="$COPPY_REPO_ROOT" \
+    COPPY_UUID="$COPPY_UUID" \
+    COPPY_WAYLAND_SOCKET="$COPPY_WAYLAND_SOCKET" \
+    COPPY_NO_EXTENSION="$COPPY_NO_EXTENSION" \
+    COPPY_SHELL_LOG="$COPPY_SHELL_LOG" \
+    COPPY_PID_FILE="$COPPY_PID_FILE" \
+    COPPY_ENABLED_EXTENSIONS="$COPPY_ENABLED_EXTENSIONS" \
+    COPPY_VIRTUAL_MONITORS="$COPPY_VIRTUAL_MONITORS" \
+    COPPY_X11="$COPPY_X11" \
+    COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
+    COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 
@@ -284,33 +284,33 @@ stop_inner_shell() {
 trap stop_inner_shell EXIT
 trap "stop_inner_shell; exit 130" INT
 trap "stop_inner_shell; exit 143" TERM
-trap "echo \"headless-shell: setup failed at line \$LINENO; last 40 log lines:\" >&4; tail -n 40 \"\$LINUXXY_SHELL_LOG\" >&4 || true; exit 125" ERR
+trap "echo \"headless-shell: setup failed at line \$LINENO; last 40 log lines:\" >&4; tail -n 40 \"\$COPPY_SHELL_LOG\" >&4 || true; exit 125" ERR
 
 gsettings set org.gnome.shell disable-user-extensions false
-gsettings set org.gnome.shell enabled-extensions "$LINUXXY_ENABLED_EXTENSIONS"
+gsettings set org.gnome.shell enabled-extensions "$COPPY_ENABLED_EXTENSIONS"
 gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
 # A headless shell has no pointer, so the default click-to-focus mode leaves every window
 # unfocused; sloppy focus is what makes a scripted check (S3) able to address a window at all.
 gsettings set org.gnome.desktop.wm.preferences focus-mode "sloppy"
 
 monitor_args=()
-for monitor in $LINUXXY_VIRTUAL_MONITORS; do
+for monitor in $COPPY_VIRTUAL_MONITORS; do
     monitor_args+=(--virtual-monitor "$monitor")
 done
 
 x11_args=(--no-x11)
-if [[ "$LINUXXY_X11" -eq 1 ]]; then
+if [[ "$COPPY_X11" -eq 1 ]]; then
     x11_args=()
 fi
 
-gnome-shell --headless --wayland "${x11_args[@]}" "${monitor_args[@]}" --wayland-display "$LINUXXY_WAYLAND_SOCKET" >>"$LINUXXY_SHELL_LOG" 2>&1 3>&- 4>&- &
+gnome-shell --headless --wayland "${x11_args[@]}" "${monitor_args[@]}" --wayland-display "$COPPY_WAYLAND_SOCKET" >>"$COPPY_SHELL_LOG" 2>&1 3>&- 4>&- &
 SHELL_PID=$!
-echo "$SHELL_PID" > "$LINUXXY_PID_FILE"
+echo "$SHELL_PID" > "$COPPY_PID_FILE"
 
-if [[ "$LINUXXY_NO_EXTENSION" -eq 1 ]]; then
+if [[ "$COPPY_NO_EXTENSION" -eq 1 ]]; then
     READY_NAME="org.gnome.Shell"
 else
-    READY_NAME="io.github.smlblr.Linuxxy.GnomeBridge"
+    READY_NAME="io.github.smlblr.Coppy.GnomeBridge"
 fi
 
 READY=0
@@ -327,7 +327,7 @@ for _ in $(seq 1 150); do
         READY=1
         break
     fi
-    if [[ "$LINUXXY_NO_EXTENSION" -eq 0 ]] && grep -Eq "JS ERROR.*$LINUXXY_UUID|$LINUXXY_UUID.*JS ERROR|Extension $LINUXXY_UUID: Error:" "$LINUXXY_SHELL_LOG" 2>/dev/null; then
+    if [[ "$COPPY_NO_EXTENSION" -eq 0 ]] && grep -Eq "JS ERROR.*$COPPY_UUID|$COPPY_UUID.*JS ERROR|Extension $COPPY_UUID: Error:" "$COPPY_SHELL_LOG" 2>/dev/null; then
         sleep 0.2
         break
     fi
@@ -336,13 +336,13 @@ done
 
 if [[ "$READY" -ne 1 ]]; then
     echo "headless-shell: timed out waiting for $READY_NAME; last 40 log lines:" >&4
-    tail -n 40 "$LINUXXY_SHELL_LOG" >&4 || true
+    tail -n 40 "$COPPY_SHELL_LOG" >&4 || true
     exit 125
 fi
 
-export WAYLAND_DISPLAY="$LINUXXY_WAYLAND_SOCKET"
-if [[ "$LINUXXY_X11" -eq 1 ]]; then
-    detected_display="$(grep -oP "Using public X11 display \K:[0-9]+" "$LINUXXY_SHELL_LOG" | tail -1 || true)"
+export WAYLAND_DISPLAY="$COPPY_WAYLAND_SOCKET"
+if [[ "$COPPY_X11" -eq 1 ]]; then
+    detected_display="$(grep -oP "Using public X11 display \K:[0-9]+" "$COPPY_SHELL_LOG" | tail -1 || true)"
     if [[ -z "$detected_display" ]]; then
         echo "headless-shell: failed to detect public X11 display from shell log" >&4
         exit 125

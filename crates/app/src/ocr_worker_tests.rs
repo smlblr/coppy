@@ -8,11 +8,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{History, HistorySettings, Store};
-use linuxxy_desktop::store_worker::{StoreWorkerHandle, start_store_worker};
+use coppy_core::clock::SystemClock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{History, HistorySettings, Store};
+use coppy_desktop::store_worker::{StoreWorkerHandle, start_store_worker};
 
 use super::*;
 
@@ -48,7 +48,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let bin_dir = temp.path().join("bin");
         std::fs::create_dir_all(&bin_dir).unwrap();
         let marker = temp.path().join("ran");

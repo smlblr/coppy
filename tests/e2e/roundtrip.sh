@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-roundtrip.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-roundtrip.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -15,7 +15,7 @@ fail() { echo "ROUNDTRIP FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/roundtrip-result.md"
 printf '# Round trip — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
+STORE="$DATA/coppy"
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 printf 'round trip — plain text ✓' >"$TMP_DIR/plain.txt"
@@ -31,8 +31,8 @@ make_png 64 48 "$TMP_DIR/image.png"
 set_clipboard_file "image/png" "$TMP_DIR/image.png"
 wait_for_count "$STORE" 3 || fail "the image copy was not stored"
 
-printf 'file:///tmp/linuxxy-a.txt\r\nfile:///tmp/linuxxy%%20b.txt\r\n' >"$TMP_DIR/uris.txt"
-printf 'copy\nfile:///tmp/linuxxy-a.txt\nfile:///tmp/linuxxy%%20b.txt' >"$TMP_DIR/gnome.txt"
+printf 'file:///tmp/coppy-a.txt\r\nfile:///tmp/coppy%%20b.txt\r\n' >"$TMP_DIR/uris.txt"
+printf 'copy\nfile:///tmp/coppy-a.txt\nfile:///tmp/coppy%%20b.txt' >"$TMP_DIR/gnome.txt"
 offer_x11 "text/uri-list=$TMP_DIR/uris.txt" "x-special/gnome-copied-files=$TMP_DIR/gnome.txt"
 wait_for_count "$STORE" 4 || fail "the files copy was not stored"
 

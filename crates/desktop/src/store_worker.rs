@@ -1,19 +1,19 @@
 //! The single store writer and reader model (TASK-2.3.1; MILESTONE-2-PLAN §4).
 //!
 //! All store writes (captures, pins, deletes, edits, clears) run sequentially on one thread
-//! (`linuxxy-store`) owning the sole write connection. Read operations on demand (preview body,
-//! write-back bytes, thumbnails) run on a separate read-only, non-sweeping thread (`linuxxy-store-read`).
+//! (`coppy-store`) owning the sole write connection. Read operations on demand (preview body,
+//! write-back bytes, thumbnails) run on a separate read-only, non-sweeping thread (`coppy-store-read`).
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use async_channel::{Receiver, Sender};
-use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader, on_selection_changed};
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::order::random_pick;
-use linuxxy_core::rules::{CaptureSettings, SelectionEvent, SettingsEffect};
-use linuxxy_core::store::{
+use coppy_core::capture::{CaptureOutcome, ReadError, SelectionReader, on_selection_changed};
+use coppy_core::clock::SystemClock;
+use coppy_core::order::random_pick;
+use coppy_core::rules::{CaptureSettings, SelectionEvent, SettingsEffect};
+use coppy_core::store::{
     Checkpoint, ClearOutcome, Edit, EditOutcome, History, HistorySettings, PinOutcome, Store,
     StoreError, StoredItem, Summary,
 };
@@ -71,7 +71,7 @@ pub enum CommandOutcome {
 }
 
 /// Re-exported for the app-side handler (TASK-3.1.2).
-pub use linuxxy_core::store::ContentLocation;
+pub use coppy_core::store::ContentLocation;
 
 /// True once the WAL is truncated into the database; a reader's snapshot answers `Busy`, which
 /// the caller retries at the next command or reader-finished notice.
@@ -94,8 +94,8 @@ pub fn execute_command(
 ) -> Result<CommandOutcome, StoreError> {
     debug_assert_eq!(
         std::thread::current().name(),
-        Some("linuxxy-store"),
-        "Store commands must only execute on the linuxxy-store thread"
+        Some("coppy-store"),
+        "Store commands must only execute on the coppy-store thread"
     );
 
     match command {
@@ -864,7 +864,7 @@ fn publish_snapshot(history: &History, generation: &mut u64, snapshot_tx: &Sende
     }
 }
 
-/// Spawns the store worker thread (`linuxxy-store`) and the reader thread (`linuxxy-store-read`).
+/// Spawns the store worker thread (`coppy-store`) and the reader thread (`coppy-store-read`).
 pub fn start_store_worker(
     data_dir: PathBuf,
     history_settings: HistorySettings,
@@ -898,7 +898,7 @@ pub fn start_store_worker(
 
     // Spawn reader thread
     let _reader_thread = std::thread::Builder::new()
-        .name("linuxxy-store-read".to_string())
+        .name("coppy-store-read".to_string())
         .spawn(move || {
             let mut store: Option<Store> = None;
 
@@ -1017,7 +1017,7 @@ pub fn start_store_worker(
 
     // Spawn writer thread
     let join_handle = std::thread::Builder::new()
-        .name("linuxxy-store".to_string())
+        .name("coppy-store".to_string())
         .spawn(move || {
             let clock = SystemClock;
             let mut current_settings = history_settings;
@@ -1296,8 +1296,8 @@ mod tests {
         let settings = HistorySettings {
             history_size: 100,
             max_bytes: 1_048_576,
-            sort_by: linuxxy_core::order::SortBy::LastCopiedAt,
-            pin_to: linuxxy_core::order::PinTo::Top,
+            sort_by: coppy_core::order::SortBy::LastCopiedAt,
+            pin_to: coppy_core::order::PinTo::Top,
         };
         for _ in 0..5 {
             sender.set_history_settings(settings.clone());

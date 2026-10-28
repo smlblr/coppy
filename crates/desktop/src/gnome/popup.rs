@@ -103,7 +103,7 @@ impl GnomePopup {
             .msg_type(zbus::message::Type::Signal)
             .sender(self.trusted_unique_name.as_str())
             .ok()?
-            .interface("io.github.smlblr.Linuxxy.GnomeBridge1")
+            .interface("io.github.smlblr.Coppy.GnomeBridge1")
             .ok()?
             .member(member)
             .ok()?
@@ -366,7 +366,7 @@ mod tests {
     fn signal_from(sender: &str) -> zbus::Message {
         zbus::Message::signal(
             BRIDGE_OBJECT_PATH,
-            "io.github.smlblr.Linuxxy.GnomeBridge1",
+            "io.github.smlblr.Coppy.GnomeBridge1",
             "PopupMoved",
         )
         .and_then(|builder| builder.sender(sender))

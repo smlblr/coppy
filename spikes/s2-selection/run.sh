@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Spike S2 headless run (TASK-0.3.3): can the shell own a multi-type clipboard with no focused
-# Linuxxy window? Headless only — the live session's clipboard is never touched.
+# Coppy window? Headless only — the live session's clipboard is never touched.
 #
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s2-selection/run.sh [OUT_DIR]
+#   python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s2-selection/run.sh [OUT_DIR]
 set -euo pipefail
 
 SPIKE_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -36,15 +36,15 @@ cat >"$OUT_DIR/inner.sh" <<'INNER'
 set -uo pipefail
 
 OUT_DIR="$1"
-S="io.github.smlblr.LinuxxySpike"
-O="/io/github/smlblr/LinuxxySpike"
-S2="io.github.smlblr.LinuxxySpike.S2"
-S2O="/io/github/smlblr/LinuxxySpike/S2"
-BIN="$LINUXXY_REPO_ROOT/spikes/s2-selection/target/debug/s2-selection-spike"
-FIX="$LINUXXY_REPO_ROOT/spikes/s2-selection/fixtures"
+S="io.github.smlblr.CoppySpike"
+O="/io/github/smlblr/CoppySpike"
+S2="io.github.smlblr.CoppySpike.S2"
+S2O="/io/github/smlblr/CoppySpike/S2"
+BIN="$COPPY_REPO_ROOT/spikes/s2-selection/target/debug/s2-selection-spike"
+FIX="$COPPY_REPO_ROOT/spikes/s2-selection/fixtures"
 RESULTS="$OUT_DIR/headless-s2-results.md"
 DATE="$(date +%F)"
-SHELL_PID="$(cat "$LINUXXY_PID_FILE" 2>/dev/null || echo 0)"
+SHELL_PID="$(cat "$COPPY_PID_FILE" 2>/dev/null || echo 0)"
 APP_PID=""
 
 cleanup() {
@@ -120,13 +120,13 @@ after_exit_mimes="$(spike S2Mimetypes 2>&1)"
 cat >"$RESULTS" <<EOF
 # Spike S2 — headless results (TASK-0.3.3)
 
-Question (PROJECT-PLAN §2.5): *How does \`linuxxy select\` set a multi-type clipboard on GNOME with
-no focused Linuxxy window — a GJS subclass of \`Meta.SelectionSource\` serving all types, or
+Question (PROJECT-PLAN §2.5): *How does \`coppy select\` set a multi-type clipboard on GNOME with
+no focused Coppy window — a GJS subclass of \`Meta.SelectionSource\` serving all types, or
 \`Meta.SelectionSourceMemory\` with the single best type?* One isolated headless GNOME Shell 50.1
-with \`linuxxy-spike@smlblr.github.io\` beside the product extension; the app side is
+with \`coppy-spike@smlblr.github.io\` beside the product extension; the app side is
 \`spikes/s2-selection\`, which serves fixtures over pipes and acts as the reader's sink.
 
-- Command: \`python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s2-selection/run.sh\`
+- Command: \`python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s2-selection/run.sh\`
 - Raw logs: \`headless-s2-shell.log\` (gnome-shell + extension), \`app-side.log\` (the spike binary).
 - Date: $DATE
 - The 5 MB PNG fixture is generated on demand (\`fixtures/image-5mb.png\`), never committed.
@@ -173,5 +173,5 @@ INNER
 
 "$REPO_ROOT/scripts/headless-shell.sh" \
     --log "$OUT_DIR/headless-s2-shell.log" \
-    --extension linuxxy-spike@smlblr.github.io \
+    --extension coppy-spike@smlblr.github.io \
     -- bash "$OUT_DIR/inner.sh" "$OUT_DIR"

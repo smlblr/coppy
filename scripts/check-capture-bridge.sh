@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Headless round-trip check for GnomeBridge1 capture members (TASK-1.3.1).
-# Proves SelectionChanged and ReadSelection under headless gnome-shell with linuxxy-test-source.
+# Proves SelectionChanged and ReadSelection under headless gnome-shell with coppy-test-source.
 # Acceptance criteria: 4 (a-g), 5 (PRIMARY), and 6 (debug timing lines).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-TMP_DIR="$(mktemp -d -t linuxxy-capture-check.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-capture-check.XXXXXX)"
 cleanup() {
     rm -rf "$TMP_DIR" 2>/dev/null || true
 }
@@ -21,11 +21,11 @@ head -c $((12 * 1024 * 1024)) /dev/urandom > "$FIXTURE_12M"
 echo "=== Running check-capture-bridge round-trip tests (criteria 4 & 5) ==="
 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$NORMAL_LOG" \
-    --extension linuxxy-test-source@smlblr.github.io \
+    --extension coppy-test-source@smlblr.github.io \
     -- bash -c "
 set -euo pipefail
 
-TEST_DIR=\"\$(mktemp -d -t linuxxy-harness.XXXXXX)\"
+TEST_DIR=\"\$(mktemp -d -t coppy-harness.XXXXXX)\"
 cleanup_inner() {
     rm -rf \"\$TEST_DIR\" 2>/dev/null || true
 }
@@ -45,12 +45,12 @@ wait_reader() {
     return 1
 }
 
-TEST_SOURCE_DEST=\"io.github.smlblr.LinuxxyTestSource\"
-TEST_SOURCE_OBJ=\"/io/github/smlblr/LinuxxyTestSource\"
-TEST_SOURCE_IFACE=\"io.github.smlblr.LinuxxyTestSource1\"
-BRIDGE_DEST=\"io.github.smlblr.Linuxxy.GnomeBridge\"
-BRIDGE_OBJ=\"/io/github/smlblr/Linuxxy/GnomeBridge\"
-BRIDGE_IFACE=\"io.github.smlblr.Linuxxy.GnomeBridge1\"
+TEST_SOURCE_DEST=\"io.github.smlblr.CoppyTestSource\"
+TEST_SOURCE_OBJ=\"/io/github/smlblr/CoppyTestSource\"
+TEST_SOURCE_IFACE=\"io.github.smlblr.CoppyTestSource1\"
+BRIDGE_DEST=\"io.github.smlblr.Coppy.GnomeBridge\"
+BRIDGE_OBJ=\"/io/github/smlblr/Coppy/GnomeBridge\"
+BRIDGE_IFACE=\"io.github.smlblr.Coppy.GnomeBridge1\"
 CLIENT_JS=\"$REPO_ROOT/tests/support/bridge-client.js\"
 
 SIGNALS_FILE=\"\$TEST_DIR/signals.jsonl\"
@@ -59,7 +59,7 @@ gjs -m \"\$CLIENT_JS\" monitor >> \"\$SIGNALS_FILE\" 2>&1 &
 MONITOR_PID=\$!
 sleep 0.2
 
-# (4a) SetText text/plain 'hello' -> serial 1, from_linuxxy=false. Second SetText -> serial 2.
+# (4a) SetText text/plain 'hello' -> serial 1, from_coppy=false. Second SetText -> serial 2.
 echo 'Checking criterion 4a: SetText serial increments...'
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'hello' >/dev/null
@@ -67,7 +67,7 @@ sleep 0.2
 line1=\$(head -n 1 \"\$SIGNALS_FILE\")
 s1=\$(echo \"\$line1\" | jq -r .serial)
 sel1=\$(echo \"\$line1\" | jq -r .selection)
-fl1=\$(echo \"\$line1\" | jq -r .fromLinuxxy)
+fl1=\$(echo \"\$line1\" | jq -r .fromCoppy)
 mime1=\$(echo \"\$line1\" | jq -c '.mimeTypes')
 if [[ \"\$s1\" != \"1\" || \"\$sel1\" != \"clipboard\" || \"\$fl1\" != \"false\" || \"\$mime1\" != '[\"text/plain\"]' ]]; then
     echo \"Criterion 4a failed on first copy: \$line1\" >&2
@@ -85,15 +85,15 @@ if [[ \"\$s2\" != \"2\" ]]; then
 fi
 echo '  Criterion 4a: OK'
 
-# (4b) SetText application/x-linuxxy -> from_linuxxy = true
-echo 'Checking criterion 4b: from_linuxxy detection...'
+# (4b) SetText application/x-coppy -> from_coppy = true
+echo 'Checking criterion 4b: from_coppy detection...'
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
-    --method \"\$TEST_SOURCE_IFACE.SetText\" application/x-linuxxy 'marker' >/dev/null
+    --method \"\$TEST_SOURCE_IFACE.SetText\" application/x-coppy 'marker' >/dev/null
 sleep 0.2
 line3=\$(sed -n '3p' \"\$SIGNALS_FILE\")
-fl3=\$(echo \"\$line3\" | jq -r .fromLinuxxy)
+fl3=\$(echo \"\$line3\" | jq -r .fromCoppy)
 if [[ \"\$fl3\" != \"true\" ]]; then
-    echo \"Criterion 4b failed: expected fromLinuxxy=true, got \$fl3\" >&2
+    echo \"Criterion 4b failed: expected fromCoppy=true, got \$fl3\" >&2
     exit 1
 fi
 echo '  Criterion 4b: OK'
@@ -136,7 +136,7 @@ CAT_PID=\$!
 res_d=\$(gjs -m \"\$CLIENT_JS\" read 1 1 text/plain \"\$FIFO_D\" || true)
 wait_reader \"\$CAT_PID\"
 
-if [[ \"\$res_d\" != *'io.github.smlblr.Linuxxy.Error.Stale'* ]]; then
+if [[ \"\$res_d\" != *'io.github.smlblr.Coppy.Error.Stale'* ]]; then
     echo \"Criterion 4d failed: expected Error.Stale, got '\$res_d'\" >&2
     exit 1
 fi
@@ -180,7 +180,7 @@ cat \"\$FIFO_F\" > /dev/null &
 CAT_PID=\$!
 res_f_foreign=\$(gjs -m \"\$CLIENT_JS\" read 0 \"\$s5\" image/png \"\$FIFO_F\" || true)
 wait_reader \"\$CAT_PID\"
-if [[ \"\$res_f_foreign\" != *'io.github.smlblr.Linuxxy.Error.AccessDenied'* ]]; then
+if [[ \"\$res_f_foreign\" != *'io.github.smlblr.Coppy.Error.AccessDenied'* ]]; then
     echo \"Criterion 4f failed: expected AccessDenied for foreign caller, got '\$res_f_foreign'\" >&2
     exit 1
 fi
@@ -203,15 +203,15 @@ cat \"\$FIFO_FG\" > /dev/null &
 CAT_PID=\$!
 res_f_gone=\$(gjs -m \"\$CLIENT_JS\" read 0 \"\$s5\" image/png \"\$FIFO_FG\" || true)
 wait_reader \"\$CAT_PID\"
-if [[ \"\$res_f_gone\" != *'io.github.smlblr.Linuxxy.Error.AccessDenied'* ]]; then
+if [[ \"\$res_f_gone\" != *'io.github.smlblr.Coppy.Error.AccessDenied'* ]]; then
     echo \"Criterion 4f failed: expected AccessDenied once the owner is gone, got '\$res_f_gone'\" >&2
     exit 1
 fi
 
 # Screen lock simulation: disable / re-enable extension; verify owner can still read
-gnome-extensions disable linuxxy@smlblr.github.io
+gnome-extensions disable coppy@smlblr.github.io
 sleep 0.2
-gnome-extensions enable linuxxy@smlblr.github.io
+gnome-extensions enable coppy@smlblr.github.io
 sleep 0.3
 
 # SetText after re-enable establishes serial 1
@@ -295,22 +295,22 @@ kill -TERM \"\$MONITOR_PID\" 2>/dev/null || true
 "
 
 echo "=== Checking criterion 6: Debug timing output ==="
-# In the normal run without LINUXXY_DEBUG_TIMING, verify zero timing lines
-if grep -q "linuxxy: timing" "$NORMAL_LOG"; then
+# In the normal run without COPPY_DEBUG_TIMING, verify zero timing lines
+if grep -q "coppy: timing" "$NORMAL_LOG"; then
     echo "Criterion 6 failed: timing lines found in normal run log ($NORMAL_LOG)" >&2
     exit 1
 fi
 
-# Run again with LINUXXY_DEBUG_TIMING=1 and verify timing lines are emitted
-LINUXXY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
+# Run again with COPPY_DEBUG_TIMING=1 and verify timing lines are emitted
+COPPY_DEBUG_TIMING=1 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$TIMING_LOG" \
-    --extension linuxxy-test-source@smlblr.github.io \
+    --extension coppy-test-source@smlblr.github.io \
     -- bash -c "
 set -euo pipefail
 CLIENT_JS=\"$REPO_ROOT/tests/support/bridge-client.js\"
-TEST_SOURCE_DEST=\"io.github.smlblr.LinuxxyTestSource\"
-TEST_SOURCE_OBJ=\"/io/github/smlblr/LinuxxyTestSource\"
-TEST_SOURCE_IFACE=\"io.github.smlblr.LinuxxyTestSource1\"
+TEST_SOURCE_DEST=\"io.github.smlblr.CoppyTestSource\"
+TEST_SOURCE_OBJ=\"/io/github/smlblr/CoppyTestSource\"
+TEST_SOURCE_IFACE=\"io.github.smlblr.CoppyTestSource1\"
 
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'timing_check' >/dev/null
@@ -328,8 +328,8 @@ if kill -0 \"\$CAT_PID\" 2>/dev/null; then echo 'reader did not see EOF within 5
 wait \"\$CAT_PID\"
 "
 
-owner_lines="$(grep -c "linuxxy: timing owner-changed serial=" "$TIMING_LOG" || true)"
-read_lines="$(grep -c "linuxxy: timing ReadSelection serial=" "$TIMING_LOG" || true)"
+owner_lines="$(grep -c "coppy: timing owner-changed serial=" "$TIMING_LOG" || true)"
+read_lines="$(grep -c "coppy: timing ReadSelection serial=" "$TIMING_LOG" || true)"
 if [[ "$owner_lines" -ne 1 || "$read_lines" -ne 1 ]]; then
     echo "Criterion 6 failed: expected 1 owner-changed and 1 ReadSelection timing line, got $owner_lines and $read_lines ($TIMING_LOG)" >&2
     exit 1

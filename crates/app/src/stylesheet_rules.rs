@@ -4,24 +4,24 @@ const LIGHT_CSS: &str = include_str!("../data/style.css");
 const DARK_CSS: &str = include_str!("../data/style-dark.css");
 
 const ALLOWED_LIGHT_DEFINES: &[&str] = &[
-    "@define-color linuxxy_surface @popover_bg_color;",
-    "@define-color linuxxy_on_surface @popover_fg_color;",
-    "@define-color linuxxy_on_surface_dim alpha(@popover_fg_color, 0.7);",
-    "@define-color linuxxy_on_surface_placeholder alpha(@popover_fg_color, 0.8);",
-    "@define-color linuxxy_selected @accent_color;",
-    "@define-color linuxxy_on_selected #ffffff;",
-    "@define-color linuxxy_match_highlight #f6d32d;",
-    "@define-color linuxxy_on_match_highlight #000000;",
-    "@define-color linuxxy_accent_bg @accent_bg_color;",
+    "@define-color coppy_surface @popover_bg_color;",
+    "@define-color coppy_on_surface @popover_fg_color;",
+    "@define-color coppy_on_surface_dim alpha(@popover_fg_color, 0.7);",
+    "@define-color coppy_on_surface_placeholder alpha(@popover_fg_color, 0.8);",
+    "@define-color coppy_selected @accent_color;",
+    "@define-color coppy_on_selected #ffffff;",
+    "@define-color coppy_match_highlight #f6d32d;",
+    "@define-color coppy_on_match_highlight #000000;",
+    "@define-color coppy_accent_bg @accent_bg_color;",
 ];
 
-const ALLOWED_DARK_DEFINES: &[&str] = &["@define-color linuxxy_on_selected #1d1d20;"];
+const ALLOWED_DARK_DEFINES: &[&str] = &["@define-color coppy_on_selected #1d1d20;"];
 
 const ALLOWED_LITERAL_DEFINES: &[&str] = &[
-    "@define-color linuxxy_on_selected #ffffff;",
-    "@define-color linuxxy_match_highlight #f6d32d;",
-    "@define-color linuxxy_on_match_highlight #000000;",
-    "@define-color linuxxy_on_selected #1d1d20;",
+    "@define-color coppy_on_selected #ffffff;",
+    "@define-color coppy_match_highlight #f6d32d;",
+    "@define-color coppy_on_match_highlight #000000;",
+    "@define-color coppy_on_selected #1d1d20;",
 ];
 
 fn strip_comments(css: &str) -> String {
@@ -100,7 +100,7 @@ fn rejects_stray_hex_and_rgb_and_bad_defines_and_font_and_shadow() {
     let bad_rgb = format!("{LIGHT_CSS}\n.row {{ color: rgb(1, 2, 3); }}\n");
     assert!(check_stylesheets(&bad_rgb, DARK_CSS).is_err());
 
-    let bad_define = format!("{LIGHT_CSS}\n@define-color linuxxy_extra @accent_color;\n");
+    let bad_define = format!("{LIGHT_CSS}\n@define-color coppy_extra @accent_color;\n");
     assert!(check_stylesheets(&bad_define, DARK_CSS).is_err());
 
     let bad_family = format!("{LIGHT_CSS}\n.row {{ font-family: monospace; }}\n");

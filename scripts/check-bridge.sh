@@ -12,18 +12,18 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 cd "$REPO_ROOT"
 # Build before the harness: compiling inside it wastes the readiness window (TASK-0.3.1).
-cargo build -p linuxxy
-LINUXXY_TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
-export LINUXXY_TARGET_DIR
+cargo build -p coppy
+COPPY_TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
+export COPPY_TARGET_DIR
 
-OUT="$(mktemp -d -t linuxxy-check-bridge.XXXXXX)"
+OUT="$(mktemp -d -t coppy-check-bridge.XXXXXX)"
 
 cat >"$OUT/inner.sh" <<'INNER'
 set -euo pipefail
 
 OUT="$1"
-APP_BIN="$LINUXXY_TARGET_DIR/debug/linuxxy"
-BRIDGE_DEST="io.github.smlblr.Linuxxy.GnomeBridge"
+APP_BIN="$COPPY_TARGET_DIR/debug/coppy"
+BRIDGE_DEST="io.github.smlblr.Coppy.GnomeBridge"
 APP_PID=""
 SQUATTER_PID=""
 
@@ -71,32 +71,32 @@ grep -Fq "$ok_line" "$OUT/app-ok.log" || fail "app never logged '$ok_line' (see 
 
 # 2. The extension sees the app appear (the health check, extension side).
 for _ in $(seq 1 100); do
-    grep -Fq 'linuxxy: app present' "$LINUXXY_SHELL_LOG" && break
+    grep -Fq 'coppy: app present' "$COPPY_SHELL_LOG" && break
     sleep 0.1
 done
-grep -Fq 'linuxxy: app present' "$LINUXXY_SHELL_LOG" || fail "extension never logged 'linuxxy: app present'"
+grep -Fq 'coppy: app present' "$COPPY_SHELL_LOG" || fail "extension never logged 'coppy: app present'"
 
 # 2a. A second launch exits 0 and leaves the first instance owning the app's name (M0 gate 5).
 app_owner() {
     gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-        --method org.freedesktop.DBus.GetNameOwner io.github.smlblr.Linuxxy
+        --method org.freedesktop.DBus.GetNameOwner io.github.smlblr.Coppy
 }
 owner_before="$(app_owner)"
 second_code=0
 "$APP_BIN" >"$OUT/app-second.log" 2>&1 || second_code=$?
-[[ "$second_code" == 0 ]] || fail "a second linuxxy exited $second_code (see $OUT/app-second.log)"
-[[ "$(app_owner)" == "$owner_before" ]] || fail "a second linuxxy changed the owner of io.github.smlblr.Linuxxy"
+[[ "$second_code" == 0 ]] || fail "a second coppy exited $second_code (see $OUT/app-second.log)"
+[[ "$(app_owner)" == "$owner_before" ]] || fail "a second coppy changed the owner of io.github.smlblr.Coppy"
 
 # 2b. The running app follows the extension being disabled and enabled again (M0 gate 7).
 # Since TASK-3.1.5 a loaded-but-disabled extension prints the reason, so match that line.
 gone_line='bridge state: Missing (extension disabled)'
-gnome-extensions disable linuxxy@smlblr.github.io
+gnome-extensions disable coppy@smlblr.github.io
 for _ in $(seq 1 50); do
     log_has_line "$gone_line" "$OUT/app-ok.log" && break
     sleep 0.1
 done
 log_has_line "$gone_line" "$OUT/app-ok.log" || fail "app never logged '$gone_line' after the extension was disabled"
-gnome-extensions enable linuxxy@smlblr.github.io
+gnome-extensions enable coppy@smlblr.github.io
 for _ in $(seq 1 50); do
     [[ "$(grep -Fc "$ok_line" "$OUT/app-ok.log")" -ge 2 ]] && break
     sleep 0.1
@@ -108,14 +108,14 @@ kill "$APP_PID"
 wait "$APP_PID" 2>/dev/null || true
 APP_PID=""
 for _ in $(seq 1 50); do
-    grep -Fq 'linuxxy: app gone' "$LINUXXY_SHELL_LOG" && break
+    grep -Fq 'coppy: app gone' "$COPPY_SHELL_LOG" && break
     sleep 0.1
 done
-grep -Fq 'linuxxy: app gone' "$LINUXXY_SHELL_LOG" || fail "extension never logged 'linuxxy: app gone' after 'linuxxy: app present'"
+grep -Fq 'coppy: app gone' "$COPPY_SHELL_LOG" || fail "extension never logged 'coppy: app gone' after 'coppy: app present'"
 
 # 4. A non-Shell owner of the bridge name is not trusted (Phase-0.2 carry-over). The squatter
 # serves ProtocolVersion=1, so only the Shell-ownership rule keeps the state at Missing.
-gnome-extensions disable linuxxy@smlblr.github.io
+gnome-extensions disable coppy@smlblr.github.io
 for _ in $(seq 1 50); do
     [[ "$(has_bridge_owner)" == "(false,)" ]] && break
     sleep 0.1
@@ -127,7 +127,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const XML = `<node>
-  <interface name="io.github.smlblr.Linuxxy.GnomeBridge1">
+  <interface name="io.github.smlblr.Coppy.GnomeBridge1">
     <property name="ProtocolVersion" type="u" access="read"/>
     <property name="ShellVersion" type="s" access="read"/>
   </interface>
@@ -144,8 +144,8 @@ const impl = {
 
 const conn = Gio.DBus.session;
 const dbus = Gio.DBusExportedObject.wrapJSObject(XML, impl);
-dbus.export(conn, '/io/github/smlblr/Linuxxy/GnomeBridge');
-Gio.bus_own_name_on_connection(conn, 'io.github.smlblr.Linuxxy.GnomeBridge', Gio.BusNameOwnerFlags.NONE, null, null);
+dbus.export(conn, '/io/github/smlblr/Coppy/GnomeBridge');
+Gio.bus_own_name_on_connection(conn, 'io.github.smlblr.Coppy.GnomeBridge', Gio.BusNameOwnerFlags.NONE, null, null);
 GLib.MainLoop.new(null, false).run();
 SQUATTER
 

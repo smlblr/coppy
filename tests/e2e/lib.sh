@@ -9,14 +9,14 @@ DATE_STR="$(date +%Y-%m-%d)"
 ARCHIVE_DIR="${E2E_ARCHIVE_DIR:-${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3}"
 mkdir -p "$ARCHIVE_DIR"
 
-TEST_SOURCE_DEST="io.github.smlblr.LinuxxyTestSource"
-TEST_SOURCE_OBJ="/io/github/smlblr/LinuxxyTestSource"
-TEST_SOURCE_IFACE="io.github.smlblr.LinuxxyTestSource1"
+TEST_SOURCE_DEST="io.github.smlblr.CoppyTestSource"
+TEST_SOURCE_OBJ="/io/github/smlblr/CoppyTestSource"
+TEST_SOURCE_IFACE="io.github.smlblr.CoppyTestSource1"
 
-# run.sh resolves and builds into LINUXXY_TARGET_DIR before entering the harness; a missing
+# run.sh resolves and builds into COPPY_TARGET_DIR before entering the harness; a missing
 # binary is an error, never a search elsewhere (Phase-1.3 test review, finding 3).
 find_bin() {
-    local name="$1" dir="${LINUXXY_TARGET_DIR:?run through tests/e2e/run.sh}"
+    local name="$1" dir="${COPPY_TARGET_DIR:?run through tests/e2e/run.sh}"
     for candidate in "$dir/debug/$name" "$dir/debug/examples/$name"; do
         if [[ -x "$candidate" ]]; then
             echo "$candidate"
@@ -27,7 +27,7 @@ find_bin() {
     return 1
 }
 
-APP_BIN="$(find_bin linuxxy)"
+APP_BIN="$(find_bin coppy)"
 READ_HIST_BIN="$(find_bin read_history)"
 X11_SOURCE_BIN="$(find_bin x11-source)"
 
@@ -103,14 +103,14 @@ declare -A E2E_SAVED_SETTINGS=()
 settings_set() {
     local key="$1" value="$2"
     if [[ -z "${E2E_SAVED_SETTINGS[$key]+x}" ]]; then
-        E2E_SAVED_SETTINGS[$key]="$(gsettings get io.github.smlblr.Linuxxy "$key")"
+        E2E_SAVED_SETTINGS[$key]="$(gsettings get io.github.smlblr.Coppy "$key")"
     fi
-    gsettings set io.github.smlblr.Linuxxy "$key" "$value"
+    gsettings set io.github.smlblr.Coppy "$key" "$value"
 }
 settings_restore() {
     local key
     for key in "${!E2E_SAVED_SETTINGS[@]}"; do
-        gsettings set io.github.smlblr.Linuxxy "$key" "${E2E_SAVED_SETTINGS[$key]}"
+        gsettings set io.github.smlblr.Coppy "$key" "${E2E_SAVED_SETTINGS[$key]}"
     done
 }
 
@@ -120,8 +120,8 @@ run_loop() {
     local flow="$1" results="$2" store="$3"
     shift 3
     local log="$ARCHIVE_DIR/loop-$flow.log" code=0
-    env "$@" LINUXXY_E2E_FLOW="$flow" LINUXXY_E2E_STORE="$store" LINUXXY_X11_SOURCE="$X11_SOURCE_BIN" \
-        "${LINUXXY_TEST_BIN:?run through tests/e2e/run.sh}" --ignored --exact \
+    env "$@" COPPY_E2E_FLOW="$flow" COPPY_E2E_STORE="$store" COPPY_X11_SOURCE="$X11_SOURCE_BIN" \
+        "${COPPY_TEST_BIN:?run through tests/e2e/run.sh}" --ignored --exact \
         popup::loop_tests::popup_loop_e2e --nocapture --test-threads=1 >"$log" 2>&1 || code=$?
     grep -o 'RESULT .*' "$log" | sed 's/^RESULT /- /' >>"$results" || true
     if [[ "$code" -ne 0 ]]; then
@@ -131,7 +131,7 @@ run_loop() {
 }
 
 
-FIXTURE_BIN="$(find_bin linuxxy-fixture 2>/dev/null || true)"
+FIXTURE_BIN="$(find_bin coppy-fixture 2>/dev/null || true)"
 
 # A solid-colour PNG of the given size (an E3 "screenshot" and a round-trip image).
 make_png() {

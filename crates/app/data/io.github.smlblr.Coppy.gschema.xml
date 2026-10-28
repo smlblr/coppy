@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="linuxxy">
-  <schema id="io.github.smlblr.Linuxxy" path="/io/github/smlblr/Linuxxy/">
+<schemalist gettext-domain="coppy">
+  <schema id="io.github.smlblr.Coppy" path="/io/github/smlblr/Coppy/">
     <key name="history-size" type="i">
       <range min="1" max="999"/>
       <default>200</default>
@@ -112,12 +112,12 @@
     </key>
     <key name="menu-icon" type="s">
       <choices>
-        <choice value="linuxxy"/>
+        <choice value="coppy"/>
         <choice value="clipboard"/>
         <choice value="scissors"/>
         <choice value="paperclip"/>
       </choices>
-      <default>'linuxxy'</default>
+      <default>'coppy'</default>
       <summary>Panel indicator icon variant</summary>
     </key>
     <key name="show-recent-copy-in-panel" type="b">
@@ -190,7 +190,7 @@
     </key>
     <key name="launch-at-login" type="b">
       <default>true</default>
-      <summary>Start Linuxxy automatically at login</summary>
+      <summary>Start Coppy automatically at login</summary>
     </key>
     <key name="notifications" type="b">
       <default>false</default>
@@ -216,7 +216,7 @@
     <key name="cli-paste" type="b">
       <default>false</default>
       <summary>Let the command line paste</summary>
-      <description>Lets linuxxy select N --paste and App1.Select(n, true) send the paste keys into the focused window; off, they copy only (ADR-017).</description>
+      <description>Lets coppy select N --paste and App1.Select(n, true) send the paste keys into the focused window; off, they copy only (ADR-017).</description>
     </key>
     <key name="welcome-shown" type="b">
       <default>false</default>

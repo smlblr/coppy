@@ -1,5 +1,5 @@
 //! The content model and §4.3 type normalisation: what an item's contents are made of, and the
-//! one function that turns the MIME list a source offers into the types Linuxxy reads and stores
+//! one function that turns the MIME list a source offers into the types Coppy reads and stores
 //! (TASK-1.1.1; PROJECT-PLAN §4.3, §5.1, §5.2).
 
 /// The password-manager marker: its presence drops the whole capture before any byte is read
@@ -19,16 +19,16 @@ pub const X11_META: [&str; 8] = [
 ];
 
 /// Excluded from the §5.2 supersede comparison: the two Chromium source markers, Firefox's
-/// source-URL marker and Linuxxy's own write-back marker (PROJECT-PLAN §5.2).
+/// source-URL marker and Coppy's own write-back marker (PROJECT-PLAN §5.2).
 pub const TRANSIENT: [&str; 4] = [
-    "application/x-linuxxy",
+    "application/x-coppy",
     "chromium/x-source-url",
     "chromium/x-internal-source-rfh-token",
     "text/x-moz-url-priv",
 ];
 
-/// Linuxxy's own write-back marker — written on write-back, never stored (PROJECT-PLAN §4.3).
-pub const LINUXXY_MARKER: &str = "application/x-linuxxy";
+/// Coppy's own write-back marker — written on write-back, never stored (PROJECT-PLAN §4.3).
+pub const COPPY_MARKER: &str = "application/x-coppy";
 
 /// The plain-text names in §4.3's preference order: the first offered is what the source is asked
 /// for, and every one of them is stored as [`TEXT_PLAIN_STORED`].
@@ -214,7 +214,7 @@ fn same(name: &str) -> ChosenType {
 }
 
 fn is_never_stored(name: &str) -> bool {
-    name == SECRET_HINT || name == LINUXXY_MARKER || X11_META.contains(&name)
+    name == SECRET_HINT || name == COPPY_MARKER || X11_META.contains(&name)
 }
 
 /// C-009's "beside a text, images or files type": the stored names that make an item. `capture`
@@ -238,7 +238,7 @@ fn is_write_back_alias(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Group, LINUXXY_MARKER, SECRET_HINT, X11_META, choose_types, is_group_type};
+    use super::{COPPY_MARKER, Group, SECRET_HINT, X11_META, choose_types, is_group_type};
 
     const ALL: [Group; 3] = [Group::Text, Group::Images, Group::Files];
 
@@ -360,10 +360,7 @@ mod tests {
 
     #[test]
     fn never_stored_names_never_come_back() {
-        let never = X11_META
-            .iter()
-            .copied()
-            .chain([SECRET_HINT, LINUXXY_MARKER]);
+        let never = X11_META.iter().copied().chain([SECRET_HINT, COPPY_MARKER]);
         for name in never {
             assert_eq!(
                 chosen(&["text/plain", name], &ALL),

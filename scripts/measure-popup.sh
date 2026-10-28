@@ -10,18 +10,18 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
 EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_Phase-2.4"
 mkdir -p "$EVIDENCE"
-RUNS="${LINUXXY_MEASURE_RUNS:-100}"
+RUNS="${COPPY_MEASURE_RUNS:-100}"
 MODE="${1:-headless}"
 
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 cd "$REPO_ROOT"
 # §14 times the product, so the release profile; the search runs in the release test binary.
-cargo build --release -p linuxxy --bin linuxxy
-cargo build --release -p linuxxy-core --example linuxxy-fixture
-APP_BIN="$TARGET_DIR/release/linuxxy"
-FIXTURE_BIN="$TARGET_DIR/release/examples/linuxxy-fixture"
-SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR/release" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+cargo build --release -p coppy --bin coppy
+cargo build --release -p coppy-core --example coppy-fixture
+APP_BIN="$TARGET_DIR/release/coppy"
+FIXTURE_BIN="$TARGET_DIR/release/examples/coppy-fixture"
+SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR/release" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 COMMIT="$(git -C "$REPO_ROOT" rev-parse --short HEAD)$(git -C "$REPO_ROOT" diff --quiet || echo '+dirty')"
 
 conditions() {
@@ -29,7 +29,7 @@ conditions() {
         "$(sensors 2>/dev/null | grep -F 'Package id 0:' | head -1 | sed -E 's/[[:space:]]+/ /g; s/\(.*//' || echo unavailable)"
 }
 
-TMP="$(mktemp -d -t linuxxy-measure.XXXXXX)"
+TMP="$(mktemp -d -t coppy-measure.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 LABEL="headless"
 [[ "$MODE" == "--live-paste" ]] && LABEL="live-paste"
@@ -39,33 +39,33 @@ if [[ "$MODE" == "--live-paste" ]]; then
     exec "$SCRIPT_DIR/measure-popup-live.sh" "$APP_BIN" "$SCHEMA_DIR" "$RUNS" "$RESULTS" "$COMMIT"
 fi
 
-TEST_BIN="$(cargo test --release -p linuxxy --bin linuxxy --no-run --message-format=json 2>/dev/null \
+TEST_BIN="$(cargo test --release -p coppy --bin coppy --no-run --message-format=json 2>/dev/null \
     | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 [[ -x "$TEST_BIN" ]] || { echo "measure-popup: release test binary not built" >&2; exit 1; }
 
 # §14's budgets hold on the typical history; the stress history (M1's adversarial mix) only has to
 # stay interactive, P95 ≤ 100 ms (C-033).
 DATA="$TMP/data"
-"$FIXTURE_BIN" --dir "$DATA/linuxxy" --items 10000 --pins 20 --profile typical >/dev/null
+"$FIXTURE_BIN" --dir "$DATA/coppy" --items 10000 --pins 20 --profile typical >/dev/null
 STRESS="$TMP/stress"
-"$FIXTURE_BIN" --dir "$STRESS/linuxxy" --items 10000 --pins 20 --profile stress >/dev/null
+"$FIXTURE_BIN" --dir "$STRESS/coppy" --items 10000 --pins 20 --profile stress >/dev/null
 COND_START="$(conditions)"
 
 cat >"$TMP/inner.sh" <<'INNER'
 #!/usr/bin/env bash
 set -euo pipefail
 APP_BIN="$1" DATA="$2" RUNS="$3" OUT="$4" SAMPLER="$5"
-TS=(gdbus call --session --dest io.github.smlblr.LinuxxyTestSource --object-path /io/github/smlblr/LinuxxyTestSource)
-TSI=io.github.smlblr.LinuxxyTestSource1
+TS=(gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource)
+TSI=io.github.smlblr.CoppyTestSource1
 APP_LOG="$OUT/app.log"
-LINUXXY_HISTORY_SIZE=65535 LINUXXY_DEBUG_TIMING=1 XDG_DATA_HOME="$DATA" RUST_LOG=info "$APP_BIN" >"$APP_LOG" 2>&1 &
+COPPY_HISTORY_SIZE=65535 COPPY_DEBUG_TIMING=1 XDG_DATA_HOME="$DATA" RUST_LOG=info "$APP_BIN" >"$APP_LOG" 2>&1 &
 APP_PID=$!
 trap 'kill -TERM "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true' EXIT
 for _ in $(seq 1 200); do grep -Fq 'bridge state: Ok' "$APP_LOG" && break; sleep 0.05; done
 grep -Fq 'bridge state: Ok' "$APP_LOG" || { echo "app did not reach bridge state Ok" >&2; exit 1; }
 
-popup_shown() { "${TS[@]}" --method "$TSI.Layout" | grep -q 'linuxxy-popup'; }
-toggle() { gdbus call --session --dest io.github.smlblr.Linuxxy --object-path /io/github/smlblr/Linuxxy --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null; }
+popup_shown() { "${TS[@]}" --method "$TSI.Layout" | grep -q 'coppy-popup'; }
+toggle() { gdbus call --session --dest io.github.smlblr.Coppy --object-path /io/github/smlblr/Coppy --method io.github.smlblr.Coppy.App1.TogglePopup >/dev/null; }
 wait_gone() { for _ in $(seq 1 200); do popup_shown || return 0; sleep 0.02; done; echo "popup did not close" >&2; exit 1; }
 # RSS and its private part: a GL renderer maps its driver (llvmpipe headless) as shared pages.
 rss_kb() { echo "$(awk '/^VmRSS/ {print $2}' "/proc/$APP_PID/status") $(awk '/^Anonymous/ {print $2}' "/proc/$APP_PID/smaps_rollup")"; }
@@ -150,7 +150,7 @@ print(json.dumps({"ticks_delta": last["process"] - first["process"], "moved_thre
 PY
 
 echo "== headless shell: shortcut → first frame ($RUNS runs), RSS, idle CPU"
-"$SCRIPT_DIR/headless-shell.sh" --extension linuxxy-test-source@smlblr.github.io --log "$TMP/shell.log" \
+"$SCRIPT_DIR/headless-shell.sh" --extension coppy-test-source@smlblr.github.io --log "$TMP/shell.log" \
     -- env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" bash "$TMP/inner.sh" "$APP_BIN" "$DATA" "$RUNS" "$TMP" "$TMP/sampler.py"
 cp "$TMP/app.log" "$EVIDENCE/measure-popup-app.log"
 
@@ -158,21 +158,21 @@ echo "== search compute per mode ($RUNS runs each, in-process on the fixture sto
 : >"$TMP/search.log"
 : >"$TMP/search-stress.log"
 for profile in typical stress; do
-    store="$DATA/linuxxy"; log="$TMP/search.log"
-    [[ "$profile" == stress ]] && { store="$STRESS/linuxxy"; log="$TMP/search-stress.log"; }
+    store="$DATA/coppy"; log="$TMP/search.log"
+    [[ "$profile" == stress ]] && { store="$STRESS/coppy"; log="$TMP/search-stress.log"; }
     for mode in exact regexp fuzzy mixed; do
         GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" "$SCRIPT_DIR/headless-shell.sh" --no-extension -- \
-            env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" LINUXXY_HISTORY_SIZE=65535 LINUXXY_DEBUG_TIMING=1 \
-            LINUXXY_E2E_STORE="$store" LINUXXY_MEASURE_MODE="$mode" LINUXXY_MEASURE_RUNS="$RUNS" \
-            LINUXXY_MEASURE_PROFILE="$profile" \
+            env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" COPPY_HISTORY_SIZE=65535 COPPY_DEBUG_TIMING=1 \
+            COPPY_E2E_STORE="$store" COPPY_MEASURE_MODE="$mode" COPPY_MEASURE_RUNS="$RUNS" \
+            COPPY_MEASURE_PROFILE="$profile" \
             "$TEST_BIN" --ignored --exact popup::loop_tests::popup_measure_search --nocapture --test-threads=1 \
             >>"$log" 2>&1
     done
 done
-# Criterion 2's negative: the same search without LINUXXY_DEBUG_TIMING logs no timing line.
+# Criterion 2's negative: the same search without COPPY_DEBUG_TIMING logs no timing line.
 "$SCRIPT_DIR/headless-shell.sh" --no-extension -- \
-    env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" LINUXXY_HISTORY_SIZE=65535 \
-    LINUXXY_E2E_STORE="$DATA/linuxxy" LINUXXY_MEASURE_MODE=exact LINUXXY_MEASURE_RUNS=3 \
+    env GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" COPPY_HISTORY_SIZE=65535 \
+    COPPY_E2E_STORE="$DATA/coppy" COPPY_MEASURE_MODE=exact COPPY_MEASURE_RUNS=3 \
     "$TEST_BIN" --ignored --exact popup::loop_tests::popup_measure_search --nocapture --test-threads=1 \
     >"$TMP/search-off.log" 2>&1
 cp "$TMP/search.log" "$EVIDENCE/measure-popup-search.log"

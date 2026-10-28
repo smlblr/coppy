@@ -27,10 +27,10 @@ use futures_lite::future;
 use gettextrs::{LocaleCategory, bind_textdomain_codeset, setlocale, textdomain};
 use gtk4::{gio, glib};
 
-use application::LinuxxyApp;
+use application::CoppyApp;
 
-pub const ALREADY_RUNNING_MSG: &str = "Linuxxy is already running";
-pub const NAME_HELD_MSG: &str = "io.github.smlblr.Linuxxy is held by another process";
+pub const ALREADY_RUNNING_MSG: &str = "Coppy is already running";
+pub const NAME_HELD_MSG: &str = "io.github.smlblr.Coppy is held by another process";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum StartupOutcome<T> {
@@ -121,7 +121,7 @@ async fn start_bus() -> StartupOutcome<(
     };
     let (on_toggle, toggle_rx) = toggle_channel();
     let (app1_handler, app1_rx) = app1_handler::app1_channel();
-    match startup_outcome(linuxxy_core::app1::serve(&connection, on_toggle, app1_handler).await) {
+    match startup_outcome(coppy_core::app1::serve(&connection, on_toggle, app1_handler).await) {
         StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx, app1_rx)),
         StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
         // A taken name means "already running" only when the owner speaks App1. A squatter that
@@ -140,9 +140,9 @@ async fn start_bus() -> StartupOutcome<(
 /// Call `App1.TogglePopup` bounded by 2 seconds (§5.10 / TASK-2.3.3 Criterion 5).
 async fn call_toggle_popup(connection: &zbus::Connection) {
     let call = connection.call_method(
-        Some(linuxxy_core::app1::BUS_NAME),
-        linuxxy_core::app1::OBJECT_PATH,
-        Some(linuxxy_core::app1::INTERFACE),
+        Some(coppy_core::app1::BUS_NAME),
+        coppy_core::app1::OBJECT_PATH,
+        Some(coppy_core::app1::INTERFACE),
         "TogglePopup",
         &(),
     );
@@ -161,14 +161,14 @@ async fn call_toggle_popup(connection: &zbus::Connection) {
 /// `org.freedesktop.DBus.Properties.Get` (API-CONTRACT.md). The read is bounded: a process can own
 /// the name without running an object server and then never answer — zbus only warns that method
 /// calls are lost in that case — and a hang here would be an app that never starts. Anything but a
-/// successful read is "not a Linuxxy".
+/// successful read is "not a Coppy".
 async fn owner_serves_app1(connection: &zbus::Connection) -> bool {
     let read = connection.call_method(
-        Some(linuxxy_core::app1::BUS_NAME),
-        linuxxy_core::app1::OBJECT_PATH,
+        Some(coppy_core::app1::BUS_NAME),
+        coppy_core::app1::OBJECT_PATH,
         Some("org.freedesktop.DBus.Properties"),
         "Get",
-        &(linuxxy_core::app1::INTERFACE, "Version"),
+        &(coppy_core::app1::INTERFACE, "Version"),
     );
     future::or(async { read.await.is_ok() }, async {
         glib::timeout_future(Duration::from_secs(2)).await;
@@ -180,8 +180,8 @@ async fn owner_serves_app1(connection: &zbus::Connection) -> bool {
 // setlocale reads the environment unsynchronised (RUSTSEC-2026-0244): call it before any thread starts.
 fn init_gettext() {
     setlocale(LocaleCategory::LcAll, "");
-    let _ = textdomain("linuxxy");
-    let _ = bind_textdomain_codeset("linuxxy", "UTF-8");
+    let _ = textdomain("coppy");
+    let _ = bind_textdomain_codeset("coppy", "UTF-8");
 }
 
 fn init_logging() {
@@ -189,7 +189,7 @@ fn init_logging() {
     use tracing_subscriber::util::SubscriberInitExt;
 
     // Debug builds log to stderr so `cargo run` shows the bridge state live; the systemd journal
-    // (tracing-journald, PROJECT-PLAN §3.2) joins with syslog identifier `linuxxy`.
+    // (tracing-journald, PROJECT-PLAN §3.2) joins with syslog identifier `coppy`.
     // No colour when stderr is a file: check-bridge.sh greps these lines verbatim.
     let env_filter = tracing_subscriber::EnvFilter::builder()
         .with_default_directive(tracing_subscriber::filter::LevelFilter::INFO.into())
@@ -200,7 +200,7 @@ fn init_logging() {
         .with_writer(std::io::stderr);
 
     let journald_layer = match tracing_journald::layer() {
-        Ok(layer) => Some(layer.with_syslog_identifier("linuxxy".to_string())),
+        Ok(layer) => Some(layer.with_syslog_identifier("coppy".to_string())),
         Err(err) => {
             eprintln!("systemd journal not available, falling back to stderr: {err}");
             None
@@ -218,12 +218,12 @@ fn main() -> ExitCode {
     init_gettext();
     // ADR-003: the CLI path runs before logging, the bus and GTK, and `init_gettext` must run
     // before any thread starts (RUSTSEC-2026-0244). No subcommand falls through to today's app.
-    let cli_env = linuxxy_cli::CliEnv {
+    let cli_env = coppy_cli::CliEnv {
         suppress_clear_alert: settings::suppress_clear_alert,
         cli_paste: settings::cli_paste,
         current_exe: || std::env::current_exe().ok(),
     };
-    if let Some(code) = linuxxy_cli::dispatch(std::env::args_os().skip(1), cli_env) {
+    if let Some(code) = coppy_cli::dispatch(std::env::args_os().skip(1), cli_env) {
         return code;
     }
     init_logging();
@@ -250,12 +250,12 @@ fn main() -> ExitCode {
         }
     };
 
-    if let Err(err) = gio::resources_register_include!("linuxxy.gresource") {
+    if let Err(err) = gio::resources_register_include!("coppy.gresource") {
         eprintln!("{err}");
         return ExitCode::FAILURE;
     }
 
-    let app = LinuxxyApp::new(connection, toggle_rx);
+    let app = CoppyApp::new(connection, toggle_rx);
     if let Some(app1_rx) = app1_rx {
         app.serve_app1(app1_rx);
     }
@@ -313,9 +313,9 @@ mod tests {
 
     #[test]
     fn stylesheets_are_bundled_under_the_app_id_base_path() {
-        gtk4::gio::resources_register_include!("linuxxy.gresource").expect("register gresource");
+        gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
         for file in ["style.css", "style-dark.css"] {
-            let path = format!("/io/github/smlblr/Linuxxy/{file}");
+            let path = format!("/io/github/smlblr/Coppy/{file}");
             gtk4::gio::resources_lookup_data(&path, gtk4::gio::ResourceLookupFlags::NONE)
                 .unwrap_or_else(|err| panic!("{path} missing from the bundle: {err}"));
         }

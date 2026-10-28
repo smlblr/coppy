@@ -8,13 +8,13 @@ import system from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const BUS_NAME = 'io.github.smlblr.LinuxxyTestSource';
-const OBJECT_PATH = '/io/github/smlblr/LinuxxyTestSource';
-const PRODUCT_UUID = 'linuxxy@smlblr.github.io';
-const POPUP_TITLE = 'linuxxy-popup';
+const BUS_NAME = 'io.github.smlblr.CoppyTestSource';
+const OBJECT_PATH = '/io/github/smlblr/CoppyTestSource';
+const PRODUCT_UUID = 'coppy@smlblr.github.io';
+const POPUP_TITLE = 'coppy-popup';
 const SAMPLE_LIMIT = 20000;
 const INTERFACE_XML = `<node>
-  <interface name="io.github.smlblr.LinuxxyTestSource1">
+  <interface name="io.github.smlblr.CoppyTestSource1">
     <method name="SetText">
       <arg name="mime" type="s" direction="in"/>
       <arg name="text" type="s" direction="in"/>
@@ -82,11 +82,11 @@ const INTERFACE_XML = `<node>
   </interface>
 </node>`;
 
-export default class LinuxxyTestSourceExtension extends Extension {
+export default class CoppyTestSourceExtension extends Extension {
     enable() {
         // Harness-only guard: refuse to start unless running under the test harness (TASK-1.3.1).
-        if (!GLib.getenv('LINUXXY_SHELL_LOG')) {
-            console.log('linuxxy-test-source: LINUXXY_SHELL_LOG unset, refusing enable');
+        if (!GLib.getenv('COPPY_SHELL_LOG')) {
+            console.log('coppy-test-source: COPPY_SHELL_LOG unset, refusing enable');
             return;
         }
 
@@ -153,7 +153,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
             TriggerShortcut: () => {
                 const extension = Main.extensionManager.lookup(PRODUCT_UUID);
                 if (!extension?.stateObj)
-                    throw new Error('linuxxy extension is not running');
+                    throw new Error('coppy extension is not running');
                 // The §14 shortcut row starts here, on the shell's monotonic clock (TASK-2.4.2).
                 const t0 = GLib.get_monotonic_time();
                 extension.stateObj._onShortcut();
@@ -164,7 +164,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
             ForgetAppPid: () => {
                 const extension = Main.extensionManager.lookup(PRODUCT_UUID);
                 if (!extension?.stateObj)
-                    throw new Error('linuxxy extension is not running');
+                    throw new Error('coppy extension is not running');
                 const wasKnown = extension.stateObj._appPid !== null;
                 extension.stateObj._appPid = null;
                 return wasKnown;
@@ -238,7 +238,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
             Gio.BusNameOwnerFlags.NONE,
             null,
             null,
-            () => console.log('linuxxy-test-source: bus name lost')
+            () => console.log('coppy-test-source: bus name lost')
         );
     }
 
@@ -329,7 +329,7 @@ export default class LinuxxyTestSourceExtension extends Extension {
         const window = global.display.list_all_windows()
             .find(win => win.get_title() === POPUP_TITLE);
         if (!window)
-            throw new Error('no linuxxy-popup window');
+            throw new Error('no coppy-popup window');
         const frame = window.get_frame_rect();
         const device = this._pointerDevice();
         const time = global.get_current_time();

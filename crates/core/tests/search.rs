@@ -6,8 +6,8 @@
 
 use std::time::Instant;
 
-use linuxxy_core::order::UnknownSetting;
-use linuxxy_core::search::{
+use coppy_core::order::UnknownSetting;
+use coppy_core::search::{
     SearchHit, SearchItem, SearchMode, Section, byte_ranges, fold_title, search, search_prepared,
 };
 
@@ -467,8 +467,8 @@ fn maccy_test_fuzzy_search_lines_75_to_157() {
     let items = make_items(&titles);
 
     let assert_score = |query: &str, title_idx: usize, expected: f64| {
-        let pat = linuxxy_core::search::fuse::create_pattern(query);
-        let res = linuxxy_core::search::fuse::search(pat.as_ref(), titles[title_idx]).unwrap();
+        let pat = coppy_core::search::fuse::create_pattern(query);
+        let res = coppy_core::search::fuse::search(pat.as_ref(), titles[title_idx]).unwrap();
         assert!(
             (res.score - expected).abs() < 1e-9,
             "query={query:?} title_idx={title_idx}: expected {expected}, got {}",
@@ -599,8 +599,8 @@ fn maccy_test_fuzzy_search_lines_75_to_157() {
             },
         ]
     );
-    assert!(linuxxy_core::search::fuse::create_pattern("").is_none());
-    assert_eq!(linuxxy_core::search::fuse::search(None, "foo"), None);
+    assert!(coppy_core::search::fuse::create_pattern("").is_none());
+    assert_eq!(coppy_core::search::fuse::search(None, "foo"), None);
 }
 
 #[test]
@@ -932,7 +932,7 @@ fn search_item_and_pattern_debug_hide_titles_and_queries() {
         section: Section::Pinned,
     };
     assert!(!format!("{item:?}").contains("SECRET-TITLE"));
-    let pattern = linuxxy_core::search::fuse::create_pattern("SECRET-QUERY").unwrap();
+    let pattern = coppy_core::search::fuse::create_pattern("SECRET-QUERY").unwrap();
     let rendered = format!("{pattern:?}").to_lowercase();
     assert!(!rendered.contains("secret"), "{rendered}");
 }

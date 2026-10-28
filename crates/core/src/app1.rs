@@ -11,21 +11,21 @@ use zbus::fdo::RequestNameFlags;
 use zbus::zvariant::{OwnedFd, OwnedValue, Value};
 use zbus::{DBusError, interface};
 
-/// The app's well-known bus name; owning it is Linuxxy's single-instance mechanism, so the GTK
+/// The app's well-known bus name; owning it is Coppy's single-instance mechanism, so the GTK
 /// application runs `NON_UNIQUE` and zbus holds the name (PHASE-0.1-PLAN §2).
-pub const BUS_NAME: &str = "io.github.smlblr.Linuxxy";
+pub const BUS_NAME: &str = "io.github.smlblr.Coppy";
 
 /// The `App1` interface name. `#[interface]` needs a literal, so `tests/app1.rs` asserts the
 /// served interface carries this constant; every caller uses it instead of its own copy.
-pub const INTERFACE: &str = "io.github.smlblr.Linuxxy.App1";
+pub const INTERFACE: &str = "io.github.smlblr.Coppy.App1";
 
 /// The object path `App1` is served at (PROJECT-PLAN §2.4).
-pub const OBJECT_PATH: &str = "/io/github/smlblr/Linuxxy";
+pub const OBJECT_PATH: &str = "/io/github/smlblr/Coppy";
 
 /// `App1`'s named errors (API-CONTRACT's table). The prefix is the wire name's body, so the
 /// names leave this enum and never a call site's string.
 #[derive(DBusError, Debug)]
-#[zbus(prefix = "io.github.smlblr.Linuxxy.Error")]
+#[zbus(prefix = "io.github.smlblr.Coppy.Error")]
 pub enum App1Error {
     #[zbus(error)]
     ZBus(zbus::Error),
@@ -167,7 +167,7 @@ pub struct App1 {
     pub handler: Box<dyn App1Handler>,
 }
 
-#[interface(name = "io.github.smlblr.Linuxxy.App1")]
+#[interface(name = "io.github.smlblr.Coppy.App1")]
 impl App1 {
     #[zbus(property)]
     fn version(&self) -> &str {

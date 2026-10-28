@@ -12,8 +12,8 @@ import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const APP_ID = 'io.github.smlblr.Linuxxy';
-const POPUP_TITLE = 'linuxxy-popup';
+const APP_ID = 'io.github.smlblr.Coppy';
+const POPUP_TITLE = 'coppy-popup';
 const MOMENTS = ['window-created', 'shown', 'first-frame', 'later'];
 
 export default class S1Placement {

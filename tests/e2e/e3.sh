@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-e3.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e3.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -14,7 +14,7 @@ fail() { echo "E3 FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/e3-result.md"
 printf '# E3 — image copy — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
+STORE="$DATA/coppy"
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 make_png 1920 1080 "$TMP_DIR/screenshot.png"
@@ -28,5 +28,5 @@ echo "- stored id=$id types=$mimes title=\"$title\" ($(stat -c %s "$TMP_DIR/scre
 stop_app "$APP_PID"
 APP_PID=""
 
-run_loop e3 "$RESULTS" "$STORE" LINUXXY_E2E_E3_TITLE="$WANT" || fail "the loop test failed (see $ARCHIVE_DIR/loop-e3.log)"
+run_loop e3 "$RESULTS" "$STORE" COPPY_E2E_E3_TITLE="$WANT" || fail "the loop test failed (see $ARCHIVE_DIR/loop-e3.log)"
 echo "  E3 passed: $RESULTS"

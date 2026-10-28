@@ -8,17 +8,17 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader};
-use linuxxy_core::clock::SystemClock;
-use linuxxy_core::content::{Content, Group, NewItem};
-use linuxxy_core::order::{PinTo, SortBy, pin_alphabet};
-use linuxxy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent};
-use linuxxy_core::store::blobs::{blob_path, write_blob};
-use linuxxy_core::store::{
+use coppy_core::capture::{CaptureOutcome, ReadError, SelectionReader};
+use coppy_core::clock::SystemClock;
+use coppy_core::content::{Content, Group, NewItem};
+use coppy_core::order::{PinTo, SortBy, pin_alphabet};
+use coppy_core::rules::{CaptureSettings, IgnoreRegexps, Selection, SelectionEvent};
+use coppy_core::store::blobs::{blob_path, write_blob};
+use coppy_core::store::{
     Checkpoint, ClearOutcome, Edit, EditOutcome, History, HistorySettings, PinOutcome, Reason,
     Store,
 };
-use linuxxy_desktop::store_worker::{
+use coppy_desktop::store_worker::{
     StoreCommand, StoreWorkerHandle, StoreWorkerReceivers, execute_command, start_store_worker,
 };
 use tempfile::TempDir;
@@ -125,7 +125,7 @@ fn make_text_event(serial: u64, text: &str, reader: &MockReader) -> SelectionEve
         mime_types: vec!["text/plain;charset=utf-8".to_string()],
         app_id: "org.gnome.TextEditor".to_string(),
         wm_class: "org.gnome.TextEditor".to_string(),
-        from_linuxxy: false,
+        from_coppy: false,
     }
 }
 
@@ -137,7 +137,7 @@ fn make_image_event(serial: u64, png_bytes: Vec<u8>, reader: &MockReader) -> Sel
         mime_types: vec!["image/png".to_string()],
         app_id: "org.gnome.TextEditor".to_string(),
         wm_class: "org.gnome.TextEditor".to_string(),
-        from_linuxxy: false,
+        from_coppy: false,
     }
 }
 
@@ -749,7 +749,7 @@ fn test_3i_unreadable_data_dir_recovers_without_worker_exit() {
     let temp_dir = TempDir::new().expect("temp dir");
     let parent = temp_dir.path().join("unreadable_parent");
     fs::create_dir(&parent).expect("create parent");
-    let data_dir = parent.join("linuxxy");
+    let data_dir = parent.join("coppy");
 
     // Make parent unreadable so path resolution fails with EACCES
     fs::set_permissions(&parent, fs::Permissions::from_mode(0o000)).expect("chmod 000");
@@ -777,11 +777,11 @@ fn test_3i_unreadable_data_dir_recovers_without_worker_exit() {
 }
 
 /// Criterion 4:
-/// A debug-build unit test calls the command executor from a thread not named `linuxxy-store`
+/// A debug-build unit test calls the command executor from a thread not named `coppy-store`
 /// and panics (#[should_panic]). Skipped in release builds (#[cfg(debug_assertions)]).
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic(expected = "Store commands must only execute on the linuxxy-store thread")]
+#[should_panic(expected = "Store commands must only execute on the coppy-store thread")]
 fn test_criterion_4_execute_command_panics_on_wrong_thread() {
     let temp_dir = TempDir::new().expect("temp dir");
     let mut history =

@@ -1,4 +1,4 @@
-import {clampToWorkArea, computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../linuxxy@smlblr.github.io/placement.js';
+import {clampToWorkArea, computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../coppy@smlblr.github.io/placement.js';
 
 function assert(condition, message) {
     if (!condition)

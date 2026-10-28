@@ -11,24 +11,24 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
+use coppy_core::app1::{App1Error, App1Future, App1Handler, ItemView, resolve_number};
+use coppy_core::content::{RTF_NAMES, TEXT_PLAIN_STORED, TEXT_PLAIN_WRITE_BACK_NAMES, URI_LIST};
+use coppy_core::store::Summary;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
 use gtk4::glib;
 use libadwaita as adw;
-use linuxxy_core::app1::{App1Error, App1Future, App1Handler, ItemView, resolve_number};
-use linuxxy_core::content::{RTF_NAMES, TEXT_PLAIN_STORED, TEXT_PLAIN_WRITE_BACK_NAMES, URI_LIST};
-use linuxxy_core::store::Summary;
 use tracing::{info, warn};
 
 use crate::popup::PopupController;
 use crate::popup::select::send_paste_failed_notification;
 use crate::popup::settings::PopupSettings;
-use linuxxy_desktop::BridgeState;
-use linuxxy_desktop::gnome::popup::GnomePopup;
-use linuxxy_desktop::popup::{
+use coppy_desktop::BridgeState;
+use coppy_desktop::gnome::popup::GnomePopup;
+use coppy_desktop::popup::{
     FocusToken, PasteDelivery, PopupBackend, Target, choose_combo, deliver_paste,
 };
-use linuxxy_desktop::store_worker::{
+use coppy_desktop::store_worker::{
     ContentLocation, Snapshot, StoreReaderHandle, StoreWorkerHandle,
 };
 
@@ -495,7 +495,7 @@ async fn read_content(
         }
     };
     let thread = std::thread::Builder::new()
-        .name("linuxxy-app1-read".to_string())
+        .name("coppy-app1-read".to_string())
         .spawn(move || {
             let _slot = slot;
             let _ = reply.send_blocking(stream_location(location, file));
@@ -693,7 +693,7 @@ mod tests {
             let _ = std::io::Read::read_to_end(&mut reader, &mut rest);
         });
 
-        let dir = std::env::temp_dir().join("linuxxy-app1-stream-ceiling-test");
+        let dir = std::env::temp_dir().join("coppy-app1-stream-ceiling-test");
         std::fs::create_dir_all(&dir).unwrap();
         let blob = dir.join("slow.bin");
         std::fs::write(&blob, vec![7u8; 1024 * 1024]).unwrap();
@@ -710,7 +710,7 @@ mod tests {
 
     #[test]
     fn stream_location_copies_inline_bytes_and_blob_chunks() {
-        let dir = std::env::temp_dir().join("linuxxy-app1-stream-test");
+        let dir = std::env::temp_dir().join("coppy-app1-stream-test");
         std::fs::create_dir_all(&dir).unwrap();
         let inline_path = dir.join("inline.out");
         let file = File::create(&inline_path).unwrap();

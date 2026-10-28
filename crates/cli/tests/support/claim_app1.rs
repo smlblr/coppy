@@ -3,7 +3,7 @@
 //! exercised without a display.
 #![allow(clippy::unwrap_used)]
 
-use linuxxy_core::app1::{App1Error, App1Future, App1Handler, ItemView};
+use coppy_core::app1::{App1Error, App1Future, App1Handler, ItemView};
 
 struct Empty;
 
@@ -37,7 +37,7 @@ impl App1Handler for Empty {
 fn main() {
     zbus::block_on(async {
         let connection = zbus::Connection::session().await.unwrap();
-        linuxxy_core::app1::serve(&connection, || (), Empty)
+        coppy_core::app1::serve(&connection, || (), Empty)
             .await
             .unwrap();
         std::future::pending::<()>().await;

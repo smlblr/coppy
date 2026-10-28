@@ -8,12 +8,12 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 EVIDENCE="$(dirname "$RESULTS")"
 
-pgrep -x linuxxy >/dev/null && { echo "measure-popup-live: linuxxy is already running" >&2; exit 1; }
-diff -rq -x gschemas.compiled "$REPO_ROOT/gnome-extension/linuxxy@smlblr.github.io" \
-    "$HOME/.local/share/gnome-shell/extensions/linuxxy@smlblr.github.io" >/dev/null \
+pgrep -x coppy >/dev/null && { echo "measure-popup-live: coppy is already running" >&2; exit 1; }
+diff -rq -x gschemas.compiled "$REPO_ROOT/gnome-extension/coppy@smlblr.github.io" \
+    "$HOME/.local/share/gnome-shell/extensions/coppy@smlblr.github.io" >/dev/null \
     || { echo "measure-popup-live: the installed extension differs from the repo" >&2; exit 1; }
 
-TMP="$(mktemp -d -t linuxxy-live.XXXXXX)"
+TMP="$(mktemp -d -t coppy-live.XXXXXX)"
 APP_LOG="$EVIDENCE/live-paste-app.log"
 APP_PID="" GEDIT_PID="" DRIVER_PID=""
 cleanup() {
@@ -27,16 +27,16 @@ trap cleanup EXIT
 cond() { printf 'load=%s temp=%s' "$(cut -d' ' -f1-3 /proc/loadavg)" "$(sensors 2>/dev/null | grep -F 'Package id 0:' | head -1 | sed -E 's/[[:space:]]+/ /g; s/\(.*//')"; }
 COND_START="$(cond)"
 
-GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" XDG_DATA_HOME="$TMP/data" LINUXXY_DEBUG_TIMING=1 \
-    RUST_LOG=info,linuxxy=debug "$APP_BIN" >"$APP_LOG" 2>&1 &
+GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" XDG_DATA_HOME="$TMP/data" COPPY_DEBUG_TIMING=1 \
+    RUST_LOG=info,coppy=debug "$APP_BIN" >"$APP_LOG" 2>&1 &
 APP_PID=$!
 for _ in $(seq 1 200); do grep -Fq 'bridge state: Ok' "$APP_LOG" && break; sleep 0.05; done
 grep -Fq 'bridge state: Ok' "$APP_LOG" || { echo "app did not reach bridge state Ok" >&2; exit 1; }
 
 # With paste-by-default on, Return pastes and Alt+Return only copies (§5.7, C-023).
 PASTE="combo Alt+Return"
-[[ "$(GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" gsettings get io.github.smlblr.Linuxxy paste-by-default)" == true ]] && PASTE="tap Return"
-CANARY="linuxxy-paste-canary"
+[[ "$(GSETTINGS_SCHEMA_DIR="$SCHEMA_DIR" gsettings get io.github.smlblr.Coppy paste-by-default)" == true ]] && PASTE="tap Return"
+CANARY="coppy-paste-canary"
 wl-copy "$CANARY"
 sleep 1
 

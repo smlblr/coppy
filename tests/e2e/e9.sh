@@ -6,12 +6,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 echo "=== Running E2E Flow E9 (kill -9 mid-burst and crash resilience) ==="
-TMP_DIR="$(mktemp -d -t linuxxy-e9.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e9.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 DATA_DIR="$TMP_DIR/e9_data"
 LOG_FILE="$TMP_DIR/e9_app.log"
-STORE_DIR="$DATA_DIR/linuxxy"
+STORE_DIR="$DATA_DIR/coppy"
 IMG_DIR="$TMP_DIR/images"
 mkdir -p "$IMG_DIR"
 

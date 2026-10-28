@@ -1,5 +1,9 @@
 //! Selection flow, write-back content provider and paste delivery (TASK-2.3.3; PROJECT-PLAN §5.7, §5.8).
 
+use coppy_core::content::{COPPY_MARKER, TEXT_PLAIN_NAMES};
+use coppy_core::select::{Action, Modifiers, OfferEntry, OfferSource, action_for};
+use coppy_desktop::popup::{PasteDelivery, PasteOutcome, deliver_paste};
+use coppy_desktop::store_worker::StoreReaderHandle;
 use gettextrs::gettext;
 use gtk4::gdk;
 use gtk4::gio;
@@ -7,10 +11,6 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
 use libadwaita as adw;
-use linuxxy_core::content::{LINUXXY_MARKER, TEXT_PLAIN_NAMES};
-use linuxxy_core::select::{Action, Modifiers, OfferEntry, OfferSource, action_for};
-use linuxxy_desktop::popup::{PasteDelivery, PasteOutcome, deliver_paste};
-use linuxxy_desktop::store_worker::StoreReaderHandle;
 
 use super::list::{RowObject, SelectionTarget};
 
@@ -85,7 +85,7 @@ mod imp {
     use std::cell::RefCell;
 
     #[derive(Default)]
-    pub struct LinuxxyContentProvider {
+    pub struct CoppyContentProvider {
         pub(super) offer: RefCell<Vec<OfferEntry>>,
         pub(super) item_id: RefCell<Option<i64>>,
         pub(super) reader: RefCell<Option<StoreReaderHandle>>,
@@ -93,15 +93,15 @@ mod imp {
     }
 
     #[glib::object_subclass]
-    impl ObjectSubclass for LinuxxyContentProvider {
-        const NAME: &'static str = "LinuxxyContentProvider";
-        type Type = super::LinuxxyContentProvider;
+    impl ObjectSubclass for CoppyContentProvider {
+        const NAME: &'static str = "CoppyContentProvider";
+        type Type = super::CoppyContentProvider;
         type ParentType = gdk::ContentProvider;
     }
 
-    impl ObjectImpl for LinuxxyContentProvider {}
+    impl ObjectImpl for CoppyContentProvider {}
 
-    impl ContentProviderImpl for LinuxxyContentProvider {
+    impl ContentProviderImpl for CoppyContentProvider {
         fn formats(&self) -> gdk::ContentFormats {
             let offer = self.offer.borrow();
             let mime_types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
@@ -160,7 +160,7 @@ mod imp {
                         };
                         let raw = read_stored(&reader, id, hashes.get(&stored_mime), &stored_mime)
                             .await?;
-                        linuxxy_core::select::gnome_copied_files(&raw)
+                        coppy_core::select::gnome_copied_files(&raw)
                     }
                 };
 
@@ -191,11 +191,11 @@ async fn read_stored(
 }
 
 glib::wrapper! {
-    pub struct LinuxxyContentProvider(ObjectSubclass<imp::LinuxxyContentProvider>)
+    pub struct CoppyContentProvider(ObjectSubclass<imp::CoppyContentProvider>)
         @extends gdk::ContentProvider;
 }
 
-impl LinuxxyContentProvider {
+impl CoppyContentProvider {
     pub fn new(
         offer: Vec<OfferEntry>,
         item_id: Option<i64>,
@@ -224,7 +224,7 @@ impl LinuxxyContentProvider {
             });
         }
         offer.push(OfferEntry {
-            mime_type: LINUXXY_MARKER.to_string(),
+            mime_type: COPPY_MARKER.to_string(),
             source: OfferSource::Marker,
         });
         Self::new(offer, None, None)
@@ -355,9 +355,9 @@ mod tests {
         );
         assert_eq!(decision, SelectionDecision::None);
 
-        let provider = LinuxxyContentProvider::for_query("search query");
+        let provider = CoppyContentProvider::for_query("search query");
         let offer = provider.imp().offer.borrow();
-        assert!(offer.iter().any(|e| e.mime_type == "application/x-linuxxy"));
+        assert!(offer.iter().any(|e| e.mime_type == "application/x-coppy"));
         assert!(
             offer
                 .iter()
@@ -407,8 +407,8 @@ mod tests {
 
     #[test]
     fn test_content_provider_suite() {
-        use linuxxy_core::select::write_back_offer;
-        use linuxxy_core::store::{StoredContent, StoredItem};
+        use coppy_core::select::write_back_offer;
+        use coppy_core::store::{StoredContent, StoredItem};
 
         // 1. Formats and order
         let item = StoredItem {
@@ -436,7 +436,7 @@ mod tests {
             ],
         };
         let offer = write_back_offer(&item, false);
-        let provider = LinuxxyContentProvider::new(offer.clone(), Some(42), None);
+        let provider = CoppyContentProvider::new(offer.clone(), Some(42), None);
         let formats = provider.formats();
         let mime_types = formats.mime_types();
         let expected_mimes: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
@@ -451,7 +451,7 @@ mod tests {
                 mime_type: "text/plain".to_string(),
             },
         }];
-        let _provider2 = LinuxxyContentProvider::new(offer2, Some(42), Some(reader));
+        let _provider2 = CoppyContentProvider::new(offer2, Some(42), Some(reader));
         // Let anything the provider might have scheduled run before checking.
         let ctx = glib::MainContext::default();
         for _ in 0..50 {
@@ -485,16 +485,16 @@ mod tests {
                 },
             },
             OfferEntry {
-                mime_type: LINUXXY_MARKER.to_string(),
+                mime_type: COPPY_MARKER.to_string(),
                 source: OfferSource::Marker,
             },
         ];
 
-        let provider3 = LinuxxyContentProvider::new(offer3, Some(10), Some(reader3));
+        let provider3 = CoppyContentProvider::new(offer3, Some(10), Some(reader3));
 
         let responder_thread = std::thread::spawn(move || {
             for _ in 0..2 {
-                if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+                if let Ok(coppy_desktop::store_worker::ReaderRequest::ReadContent {
                     id,
                     mime_type,
                     reply,
@@ -506,7 +506,7 @@ mod tests {
                     } else if mime_type == "text/uri-list" {
                         let _ = reply.send_blocking(Ok(b"file:///home/user/file.txt\r\n".to_vec()));
                     } else {
-                        let _ = reply.send_blocking(Err(linuxxy_core::store::StoreError::Io {
+                        let _ = reply.send_blocking(Err(coppy_core::store::StoreError::Io {
                             path: std::path::PathBuf::from("store"),
                             source: std::io::Error::new(std::io::ErrorKind::NotFound, "not found"),
                         }));
@@ -559,7 +559,7 @@ mod tests {
             // Marker
             let stream_marker = gio::MemoryOutputStream::new_resizable();
             let res_marker = provider3
-                .write_mime_type_future(LINUXXY_MARKER, &stream_marker, glib::Priority::default())
+                .write_mime_type_future(COPPY_MARKER, &stream_marker, glib::Priority::default())
                 .await;
             assert!(res_marker.is_ok());
             stream_marker.close(gio::Cancellable::NONE).unwrap();
@@ -595,13 +595,13 @@ mod tests {
                     && matches!(e.source, OfferSource::GnomeCopiedFilesFrom { .. }))
         );
         let (reader_tx5, reader_rx5) = async_channel::unbounded();
-        let provider5 = LinuxxyContentProvider::new(
+        let provider5 = CoppyContentProvider::new(
             file_offer,
             Some(11),
             Some(StoreReaderHandle::new_mock(reader_tx5)),
         );
         let responder_thread5 = std::thread::spawn(move || {
-            if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent {
+            if let Ok(coppy_desktop::store_worker::ReaderRequest::ReadContent {
                 id,
                 mime_type,
                 reply,
@@ -640,13 +640,13 @@ mod tests {
                 mime_type: "text/plain".to_string(),
             },
         }];
-        let provider4 = LinuxxyContentProvider::new(offer4, Some(999), Some(reader4));
+        let provider4 = CoppyContentProvider::new(offer4, Some(999), Some(reader4));
 
         let responder_thread4 = std::thread::spawn(move || {
-            if let Ok(linuxxy_desktop::store_worker::ReaderRequest::ReadContent { reply, .. }) =
+            if let Ok(coppy_desktop::store_worker::ReaderRequest::ReadContent { reply, .. }) =
                 reader_rx4.recv_blocking()
             {
-                let _ = reply.send_blocking(Err(linuxxy_core::store::StoreError::Io {
+                let _ = reply.send_blocking(Err(coppy_core::store::StoreError::Io {
                     path: std::path::PathBuf::from("store"),
                     source: std::io::Error::new(std::io::ErrorKind::NotFound, "vanished item"),
                 }));
@@ -681,7 +681,7 @@ mod tests {
             mime_type: "text/plain".to_string(),
             source: OfferSource::Derived(payload.clone()),
         }];
-        let provider = LinuxxyContentProvider::new(offer, Some(1), None);
+        let provider = CoppyContentProvider::new(offer, Some(1), None);
 
         let (writer, mut reader) = std::os::unix::net::UnixStream::pair().unwrap();
         // GDK hands the provider a non-blocking fd for a Wayland paste request.

@@ -1,4 +1,4 @@
-//! Binds the pure banner model to the stock `AdwBanner` (TASK-3.2.3). No Linuxxy stylesheet rule
+//! Binds the pure banner model to the stock `AdwBanner` (TASK-3.2.3). No Coppy stylesheet rule
 //! targets the banner.
 
 use std::cell::RefCell;

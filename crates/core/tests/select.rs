@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use linuxxy_core::select::{
+use coppy_core::select::{
     Action, Modifiers, OfferEntry, OfferSource, action_for, gnome_copied_files, write_back_offer,
 };
-use linuxxy_core::store::{StoredContent, StoredItem};
+use coppy_core::store::{StoredContent, StoredItem};
 
 fn item_with(contents: Vec<(&str, &[u8])>) -> StoredItem {
     StoredItem {
@@ -153,7 +153,7 @@ fn offer_for_plain_text_item_has_the_two_mime_names_then_marker() {
     assert_eq!(
         offer[2],
         OfferEntry {
-            mime_type: "application/x-linuxxy".to_string(),
+            mime_type: "application/x-coppy".to_string(),
             source: OfferSource::Marker,
         }
     );
@@ -176,7 +176,7 @@ fn offer_for_rich_text_includes_aliases_and_filters_to_plain_when_requested() {
             "text/plain",
             "text/rtf",
             "application/rtf",
-            "application/x-linuxxy",
+            "application/x-coppy",
         ]
     );
     assert_eq!(
@@ -193,7 +193,7 @@ fn offer_for_rich_text_includes_aliases_and_filters_to_plain_when_requested() {
         vec![
             "text/plain;charset=utf-8",
             "text/plain",
-            "application/x-linuxxy",
+            "application/x-coppy",
         ]
     );
 
@@ -203,7 +203,7 @@ fn offer_for_rich_text_includes_aliases_and_filters_to_plain_when_requested() {
     let app_rtf_names: Vec<&str> = app_rtf_offer.iter().map(|e| e.mime_type.as_str()).collect();
     assert_eq!(
         app_rtf_names,
-        vec!["application/rtf", "text/rtf", "application/x-linuxxy"]
+        vec!["application/rtf", "text/rtf", "application/x-coppy"]
     );
 }
 
@@ -223,7 +223,7 @@ fn offer_for_image_item_is_unchanged_by_plain() {
                 },
             },
             OfferEntry {
-                mime_type: "application/x-linuxxy".to_string(),
+                mime_type: "application/x-coppy".to_string(),
                 source: OfferSource::Marker,
             },
         ]
@@ -252,7 +252,7 @@ fn offer_for_files_item_derives_gnome_and_kde_aliases_without_trailing_newline()
                 source: OfferSource::Derived(b"0".to_vec()),
             },
             OfferEntry {
-                mime_type: "application/x-linuxxy".to_string(),
+                mime_type: "application/x-coppy".to_string(),
                 source: OfferSource::Marker,
             },
         ]
@@ -275,7 +275,7 @@ fn extra_stored_types_are_offered_and_dropped_under_plain_with_unique_names() {
         ("text/plain;charset=utf-8", b"hello"),
         ("chromium/x-source-url", b"https://example.com"),
         ("chromium/x-source-url", b"https://duplicate.example.com"),
-        ("application/x-linuxxy", b"ignored"),
+        ("application/x-coppy", b"ignored"),
     ]);
     let full = write_back_offer(&item, false);
     let seen: HashSet<&str> = full.iter().map(|e| e.mime_type.as_str()).collect();
@@ -284,7 +284,7 @@ fn extra_stored_types_are_offered_and_dropped_under_plain_with_unique_names() {
     assert_eq!(
         full.last().unwrap(),
         &OfferEntry {
-            mime_type: "application/x-linuxxy".to_string(),
+            mime_type: "application/x-coppy".to_string(),
             source: OfferSource::Marker,
         }
     );
@@ -364,7 +364,7 @@ fn offer_leaves_x11_target_names_to_the_xwayland_bridge() {
             "text/plain;charset=utf-8",
             "text/plain",
             "text/x-moz-url-priv",
-            "application/x-linuxxy"
+            "application/x-coppy"
         ]
     );
 }
@@ -380,5 +380,5 @@ fn a_stored_qt_raw_image_is_never_offered() {
         .into_iter()
         .map(|e| e.mime_type)
         .collect();
-    assert_eq!(names, ["image/png", "application/x-linuxxy"]);
+    assert_eq!(names, ["image/png", "application/x-coppy"]);
 }

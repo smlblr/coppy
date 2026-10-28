@@ -27,7 +27,7 @@ pub struct SelectionEvent {
     pub mime_types: Vec<String>,
     pub app_id: String,
     pub wm_class: String,
-    pub from_linuxxy: bool,
+    pub from_coppy: bool,
 }
 
 /// The capture-relevant settings as a snapshot the app fills from GSettings — the core never

@@ -7,18 +7,18 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::store::{Store, StoreError, blobs};
+use coppy_core::content::{Content, NewItem};
+use coppy_core::store::{Store, StoreError, blobs};
 
 const INLINE_SIZE: usize = 262_144;
 const BLOB_SIZE: usize = 262_145;
-const CRASH_DIR_ENV: &str = "LINUXXY_CRASH_TEST_DIR";
+const CRASH_DIR_ENV: &str = "COPPY_CRASH_TEST_DIR";
 const CRASH_TEST: &str =
     "a_kill_between_blob_write_and_commit_leaves_an_orphan_the_next_open_cleans";
 const CRASH_PAYLOAD: usize = 300_000;
 
 fn open(dir: &Path) -> Store {
-    let dir = dir.join("linuxxy");
+    let dir = dir.join("coppy");
     Store::open_in(&dir).unwrap()
 }
 
@@ -50,7 +50,7 @@ fn mode(path: &Path) -> u32 {
 /// own helper.
 fn blob_file(data_dir: &Path, bytes: &[u8]) -> PathBuf {
     let hex = blake3::hash(bytes).to_hex().to_string();
-    data_dir.join("linuxxy/blobs").join(&hex[..2]).join(&hex)
+    data_dir.join("coppy/blobs").join(&hex[..2]).join(&hex)
 }
 
 fn load_values_of(store: &Store, mime_type: &str) -> Option<Vec<u8>> {
@@ -171,7 +171,7 @@ fn blob_files_and_directories_have_strict_permissions() {
         .unwrap();
 
     let file = blob_file(temp.path(), &payload);
-    assert_eq!(mode(&temp.path().join("linuxxy/blobs")), 0o700);
+    assert_eq!(mode(&temp.path().join("coppy/blobs")), 0o700);
     assert_eq!(mode(file.parent().unwrap()), 0o700);
     assert_eq!(mode(&file), 0o600);
 }
@@ -220,7 +220,7 @@ fn orphan_and_temp_files_are_swept_while_referenced_blobs_survive() {
 
     let orphan = vec![0x66; BLOB_SIZE];
     let orphan_hash = *blake3::hash(&orphan).as_bytes();
-    blobs::write_blob(&temp.path().join("linuxxy"), &orphan_hash, &orphan).unwrap();
+    blobs::write_blob(&temp.path().join("coppy"), &orphan_hash, &orphan).unwrap();
     let orphan_file = blob_file(temp.path(), &orphan);
 
     let temp_file = orphan_file.parent().unwrap().join("deadbeef.tmp-999-1");
@@ -273,7 +273,7 @@ fn a_kill_between_blob_write_and_commit_leaves_an_orphan_the_next_open_cleans() 
     }
 
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", CRASH_TEST, "--nocapture"])
         .env(CRASH_DIR_ENV, &dir)
@@ -335,7 +335,7 @@ fn crash_child(dir: &Path) {
 #[test]
 fn load_item_matches_load_items_and_handles_unknown_id() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let store = Store::open_in(&dir).unwrap();
 
     let inline_payload = b"hello inline".to_vec();

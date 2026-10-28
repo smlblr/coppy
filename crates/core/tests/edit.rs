@@ -1,9 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{Edit, EditOutcome, History, HistorySettings, PinOutcome, Reason, blobs};
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{Edit, EditOutcome, History, HistorySettings, PinOutcome, Reason, blobs};
 
 struct FixedClock(i64);
 

@@ -12,10 +12,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_channel::Sender;
+use coppy_desktop::store_worker::Snapshot;
 use futures_lite::StreamExt;
 use gtk4::gio;
 use gtk4::gio::prelude::SettingsExt;
-use linuxxy_desktop::store_worker::Snapshot;
 use zbus::message::Header;
 use zbus::names::{UniqueName, WellKnownName};
 use zbus::zvariant::{OwnedValue, Str, Value};
@@ -57,7 +57,7 @@ const REREGISTER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 
 /// Item ids stay fixed for the life of the item: a host keeps them across `LayoutUpdated`, so
-/// renumbering them would make a stale host act on the wrong row. *Open Linuxxy* (C-046) arrived
+/// renumbering them would make a stale host act on the wrong row. *Open Coppy* (C-046) arrived
 /// after the other four and so takes the next free ids (TASK-3.2.4-R1).
 pub const ID_PAUSE: i32 = 1;
 pub const ID_IGNORE_NEXT: i32 = 2;
@@ -113,9 +113,9 @@ impl Tray {
     pub fn new(connection: zbus::Connection, events: Sender<TrayEvent>) -> Self {
         let tray = Self {
             state: Arc::new(Mutex::new(TrayState {
-                icon_name: "io.github.smlblr.Linuxxy-panel-symbolic".to_string(),
-                title: "Linuxxy — clipboard history".to_string(),
-                tooltip: "Linuxxy — clipboard history".to_string(),
+                icon_name: "io.github.smlblr.Coppy-panel-symbolic".to_string(),
+                title: "Coppy — clipboard history".to_string(),
+                tooltip: "Coppy — clipboard history".to_string(),
                 label: String::new(),
                 paused: false,
                 revision: 1,
@@ -368,9 +368,9 @@ impl Tray {
     pub fn update(&self, settings: &gio::Settings, snapshot: Option<&Snapshot>, paused: bool) {
         let icon = icon_name(settings.string("menu-icon").as_str(), paused);
         let title = if paused {
-            "Linuxxy — clipboard history — paused".to_string()
+            "Coppy — clipboard history — paused".to_string()
         } else {
-            "Linuxxy — clipboard history".to_string()
+            "Coppy — clipboard history".to_string()
         };
         let label = if settings.boolean("show-recent-copy-in-panel") {
             snapshot
@@ -488,18 +488,18 @@ impl Tray {
 pub fn icon_name(menu_icon: &str, paused: bool) -> &'static str {
     match (menu_icon, paused) {
         ("clipboard", false) => "edit-paste-symbolic",
-        ("clipboard", true) => "io.github.smlblr.Linuxxy-panel-edit-paste-paused-symbolic",
+        ("clipboard", true) => "io.github.smlblr.Coppy-panel-edit-paste-paused-symbolic",
         ("scissors", false) => "edit-cut-symbolic",
-        ("scissors", true) => "io.github.smlblr.Linuxxy-panel-edit-cut-paused-symbolic",
+        ("scissors", true) => "io.github.smlblr.Coppy-panel-edit-cut-paused-symbolic",
         ("paperclip", false) => "mail-attachment-symbolic",
-        ("paperclip", true) => "io.github.smlblr.Linuxxy-panel-mail-attachment-paused-symbolic",
-        (_, false) => "io.github.smlblr.Linuxxy-panel-symbolic",
-        (_, true) => "io.github.smlblr.Linuxxy-panel-linuxxy-paused-symbolic",
+        ("paperclip", true) => "io.github.smlblr.Coppy-panel-mail-attachment-paused-symbolic",
+        (_, false) => "io.github.smlblr.Coppy-panel-symbolic",
+        (_, true) => "io.github.smlblr.Coppy-panel-coppy-paused-symbolic",
     }
 }
 
 pub fn icon_theme_path() -> String {
-    let installed = std::env::var_os("LINUXXY_ICON_DIR")
+    let installed = std::env::var_os("COPPY_ICON_DIR")
         .map(PathBuf::from)
         .filter(|path| path.is_dir());
     installed
@@ -579,7 +579,7 @@ fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     let children = vec![
         menu_item(
             ID_OPEN,
-            &gettextrs::gettext("Open Linuxxy"),
+            &gettextrs::gettext("Open Coppy"),
             "standard",
             true,
             None,
@@ -652,7 +652,7 @@ impl TrayItem {
 
     #[zbus(property)]
     fn id(&self) -> String {
-        "linuxxy".to_string()
+        "coppy".to_string()
     }
 
     #[zbus(property)]
@@ -848,7 +848,7 @@ mod tests {
 
     #[test]
     fn every_menu_icon_has_a_paused_variant() {
-        for icon in ["linuxxy", "clipboard", "scissors", "paperclip"] {
+        for icon in ["coppy", "clipboard", "scissors", "paperclip"] {
             assert!(icon_name(icon, true).contains("paused"));
             assert!(!icon_name(icon, false).contains("paused"));
         }

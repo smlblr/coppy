@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-e7.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e7.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -14,7 +14,7 @@ fail() { echo "E7 FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/e7-result.md"
 printf '# E7 — pins, letters and numbers — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
+STORE="$DATA/coppy"
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 for i in $(seq -w 1 12); do
     set_clipboard_text "text/plain;charset=utf-8" "e7 item $i"

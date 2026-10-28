@@ -9,25 +9,23 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use coppy_core::select::Modifiers;
+use coppy_core::store::Store;
+use coppy_desktop::popup::{Combo, FocusToken, PasteOutcome, PresentOutcome, SlideOutcome, Target};
+use coppy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use gtk4::gdk;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use linuxxy_core::select::Modifiers;
-use linuxxy_core::store::Store;
-use linuxxy_desktop::popup::{
-    Combo, FocusToken, PasteOutcome, PresentOutcome, SlideOutcome, Target,
-};
-use linuxxy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 
 use super::ui_tests::{descendants, drain_main_context, press_on, select_id, wait_until};
 use super::{BackendInvoker, PopupController};
 
-const TS_DEST: &str = "io.github.smlblr.LinuxxyTestSource";
-const TS_PATH: &str = "/io/github/smlblr/LinuxxyTestSource";
-const TS_IFACE: &str = "io.github.smlblr.LinuxxyTestSource1";
-const MARKER: &str = "application/x-linuxxy";
+const TS_DEST: &str = "io.github.smlblr.CoppyTestSource";
+const TS_PATH: &str = "/io/github/smlblr/CoppyTestSource";
+const TS_IFACE: &str = "io.github.smlblr.CoppyTestSource1";
+const MARKER: &str = "application/x-coppy";
 const PLAIN: &str = "text/plain;charset=utf-8";
 /// PROJECT-PLAN §5.5: the base set minus `p` with the default shortcuts.
 const PIN_ALPHABET: &str = "bcdefghijklmnorstuxy";
@@ -76,7 +74,7 @@ fn shell_bytes(mime: &str) -> Vec<u8> {
 /// What an X11 app gets when it pastes `target` through XWayland (C-032), read asynchronously
 /// so this process keeps serving its own clipboard to the compositor meanwhile.
 fn xwayland_read(target: &str) -> Vec<u8> {
-    let bin = std::env::var("LINUXXY_X11_SOURCE").expect("LINUXXY_X11_SOURCE");
+    let bin = std::env::var("COPPY_X11_SOURCE").expect("COPPY_X11_SOURCE");
     let out = Rc::new(RefCell::new(None));
     let o = out.clone();
     let proc = gio::Subprocess::newv(
@@ -149,8 +147,7 @@ struct Loop {
 
 impl Loop {
     fn new(app: &adw::Application) -> Self {
-        let store_dir =
-            PathBuf::from(std::env::var("LINUXXY_E2E_STORE").expect("LINUXXY_E2E_STORE"));
+        let store_dir = PathBuf::from(std::env::var("COPPY_E2E_STORE").expect("COPPY_E2E_STORE"));
         let gsettings = crate::settings::settings();
         let reader = crate::capture_settings::CaptureSettingsReader::new(gsettings.clone());
         let (worker, receivers) =
@@ -296,7 +293,7 @@ impl Loop {
         };
         let pins = titles(self.controller.pins_store());
         let history = titles(self.controller.history_store());
-        if self.controller.0.borrow().pin_to == linuxxy_core::order::PinTo::Top {
+        if self.controller.0.borrow().pin_to == coppy_core::order::PinTo::Top {
             [pins, history].concat()
         } else {
             [history, pins].concat()
@@ -375,7 +372,7 @@ fn flow_e2(l: &Loop) {
 
 fn flow_e3(l: &Loop) {
     let id = *l.rows_by_kind("image/png").last().expect("an image item");
-    let want = std::env::var("LINUXXY_E2E_E3_TITLE").expect("LINUXXY_E2E_E3_TITLE");
+    let want = std::env::var("COPPY_E2E_E3_TITLE").expect("COPPY_E2E_E3_TITLE");
     l.open(false);
     let title = l
         .displayed_titles()
@@ -539,12 +536,12 @@ fn flow_e7(l: &Loop) {
 }
 
 fn flow_e8(l: &Loop) {
-    let want: Vec<String> = std::env::var("LINUXXY_E2E_EXPECT")
-        .expect("LINUXXY_E2E_EXPECT")
+    let want: Vec<String> = std::env::var("COPPY_E2E_EXPECT")
+        .expect("COPPY_E2E_EXPECT")
         .split('|')
         .map(str::to_string)
         .collect();
-    let case = std::env::var("LINUXXY_E2E_CASE").unwrap_or_default();
+    let case = std::env::var("COPPY_E2E_CASE").unwrap_or_default();
     l.open(false);
     let shown = l.displayed_titles();
     assert_eq!(shown, want, "E8 {case}: the popup's order");
@@ -553,7 +550,7 @@ fn flow_e8(l: &Loop) {
 }
 
 /// §14 search compute (TASK-2.4.2): the popup's own debounced search on the fixture store; the
-/// `linuxxy-search` worker logs each compute when `LINUXXY_DEBUG_TIMING=1`.
+/// `coppy-search` worker logs each compute when `COPPY_DEBUG_TIMING=1`.
 /// The everyday words and fragments of the `typical` fixture (C-033).
 const MEASURE_QUERIES_TYPICAL: [&str; 10] = [
     "m",
@@ -592,17 +589,17 @@ fn popup_measure_search() {
         .with_writer(std::io::stderr)
         .with_ansi(false)
         .try_init();
-    let mode = std::env::var("LINUXXY_MEASURE_MODE").expect("LINUXXY_MEASURE_MODE");
-    let queries = match std::env::var("LINUXXY_MEASURE_PROFILE").as_deref() {
+    let mode = std::env::var("COPPY_MEASURE_MODE").expect("COPPY_MEASURE_MODE");
+    let queries = match std::env::var("COPPY_MEASURE_PROFILE").as_deref() {
         Ok("typical") => MEASURE_QUERIES_TYPICAL,
         _ => MEASURE_QUERIES,
     };
-    let runs: usize = std::env::var("LINUXXY_MEASURE_RUNS")
+    let runs: usize = std::env::var("COPPY_MEASURE_RUNS")
         .ok()
         .and_then(|r| r.parse().ok())
         .unwrap_or(100);
     let app = adw::Application::builder()
-        .application_id("io.github.smlblr.Linuxxy.MeasureSearch")
+        .application_id("io.github.smlblr.Coppy.MeasureSearch")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     let ran = Rc::new(std::cell::Cell::new(false));
@@ -653,9 +650,9 @@ fn popup_loop_e2e() {
         let _ = gtk4::init();
         let _ = libadwaita::init();
     }
-    let flow = std::env::var("LINUXXY_E2E_FLOW").expect("LINUXXY_E2E_FLOW");
+    let flow = std::env::var("COPPY_E2E_FLOW").expect("COPPY_E2E_FLOW");
     let app = adw::Application::builder()
-        .application_id("io.github.smlblr.Linuxxy.LoopE2e")
+        .application_id("io.github.smlblr.Coppy.LoopE2e")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     let ran = Rc::new(std::cell::Cell::new(false));

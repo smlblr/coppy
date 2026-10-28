@@ -4,7 +4,7 @@
 # enabled. Exits 0 when all 12 runs produced a measurement line (pass or fail), 1 otherwise.
 #
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s1-placement/run.sh [OUT_DIR]
+#   python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s1-placement/run.sh [OUT_DIR]
 set -euo pipefail
 
 SPIKE_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -15,17 +15,17 @@ OUT_DIR="${1:-$WORKSPACE_ROOT/verification-archive/${DATE}_TASK-0.3.2}"
 mkdir -p "$OUT_DIR"
 
 cd "$REPO_ROOT"
-cargo build -p linuxxy
+cargo build -p coppy
 
 cat >"$OUT_DIR/inner.sh" <<'INNER'
 set -uo pipefail
 
 OUT_DIR="$1"
-SPIKE_DEST="io.github.smlblr.LinuxxySpike"
-SPIKE_OBJ="/io/github/smlblr/LinuxxySpike"
-SPIKE_IFACE="io.github.smlblr.LinuxxySpike"
-APP_BIN="$LINUXXY_REPO_ROOT/target/debug/linuxxy"
-SHELL_LOG="$LINUXXY_SHELL_LOG"
+SPIKE_DEST="io.github.smlblr.CoppySpike"
+SPIKE_OBJ="/io/github/smlblr/CoppySpike"
+SPIKE_IFACE="io.github.smlblr.CoppySpike"
+APP_BIN="$COPPY_REPO_ROOT/target/debug/coppy"
+SHELL_LOG="$COPPY_SHELL_LOG"
 RAW_LOG="$OUT_DIR/headless-s1-raw.log"
 RESULTS="$OUT_DIR/headless-s1-results.md"
 DATE="$(date +%F)"
@@ -143,11 +143,11 @@ cat >"$RESULTS" <<EOF
 Question (PROJECT-PLAN §2.5): *Can the extension move the app's own popup window with
 \`Meta.Window.move_frame\` on Wayland, and at which signal (\`shown\`, first frame) without a visible
 jump?* Twelve runs — 4 candidate moments x 3 pointer targets, each a fresh app start — in one
-isolated headless GNOME Shell 50.1 with \`linuxxy-spike@smlblr.github.io\` beside the product
+isolated headless GNOME Shell 50.1 with \`coppy-spike@smlblr.github.io\` beside the product
 extension. A run **passes** when the frame rect at the actor's first painted frame already equals
 the placed target (±1 logical px): only then is there nothing to see.
 
-- Command: \`python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s1-placement/run.sh\`
+- Command: \`python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s1-placement/run.sh\`
 - Raw logs: \`headless-s1-shell.log\` (gnome-shell + extension output), \`headless-s1-raw.log\` (per run).
 - Date: $DATE
 - Meaning of *later*: the frame rect one \`Meta.LaterType.BEFORE_REDRAW\` after the first frame.
@@ -172,6 +172,6 @@ INNER
 
 "$REPO_ROOT/scripts/headless-shell.sh" \
     --log "$OUT_DIR/headless-s1-shell.log" \
-    --extension linuxxy-spike@smlblr.github.io \
+    --extension coppy-spike@smlblr.github.io \
     --virtual-monitor 1920x1080 --virtual-monitor 2560x1440 \
     -- bash "$OUT_DIR/inner.sh" "$OUT_DIR"

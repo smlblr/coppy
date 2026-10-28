@@ -1,4 +1,4 @@
-// Spike S2 — can the shell own a multi-type clipboard with no focused Linuxxy window, serving
+// Spike S2 — can the shell own a multi-type clipboard with no focused Coppy window, serving
 // every type without holding the bytes? (TASK-0.3.3; PROJECT-PLAN §2.5, §2.3, §4.3.)
 //
 // Ground truth read from the installed GNOME Shell 50.1 / Mutter 50 and Mutter's
@@ -16,16 +16,16 @@ import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 
-const S2_DEST = 'io.github.smlblr.LinuxxySpike.S2';
-const S2_PATH = '/io/github/smlblr/LinuxxySpike/S2';
-const S2_IFACE = 'io.github.smlblr.LinuxxySpike.S2';
+const S2_DEST = 'io.github.smlblr.CoppySpike.S2';
+const S2_PATH = '/io/github/smlblr/CoppySpike/S2';
+const S2_IFACE = 'io.github.smlblr.CoppySpike.S2';
 
 /** Build the multi-type source, or return the reason GJS would not. */
 function createSubclass(mimetypes) {
     try {
-        const LinuxxyS2Source = GObject.registerClass(
-            {GTypeName: 'LinuxxySpikeS2Source'},
-            class LinuxxyS2Source extends Meta.SelectionSource {
+        const CoppyS2Source = GObject.registerClass(
+            {GTypeName: 'CoppySpikeS2Source'},
+            class CoppyS2Source extends Meta.SelectionSource {
                 _init(mimes) {
                     super._init();
                     this._mimetypes = mimes;
@@ -95,7 +95,7 @@ function createSubclass(mimetypes) {
                 }
             }
         );
-        return {source: new LinuxxyS2Source(mimetypes)};
+        return {source: new CoppyS2Source(mimetypes)};
     } catch (error) {
         return {error: error.message ?? String(error)};
     }

@@ -4,11 +4,11 @@
 
 use std::path::Path;
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{History, HistorySettings};
-use linuxxy_core::title;
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{History, HistorySettings};
+use coppy_core::title;
 
 struct TestClock(i64);
 
@@ -75,7 +75,7 @@ fn png(width: u32, height: u32) -> Vec<u8> {
 #[test]
 fn regeneration_round_trips_a_text_item() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     let contents = vec![content("text/plain;charset=utf-8", b"   foo")];
@@ -93,7 +93,7 @@ fn regeneration_round_trips_a_text_item() {
 #[test]
 fn aliases_and_image_items_are_never_regenerated() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history
@@ -119,7 +119,7 @@ fn aliases_and_image_items_are_never_regenerated() {
 #[test]
 fn a_blob_backed_text_regenerates_from_its_blob() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     let text = format!("  {}a", "a".repeat(300_000));

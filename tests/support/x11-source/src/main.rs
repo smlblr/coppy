@@ -193,7 +193,7 @@ fn read_selection(target: &str) -> Result<(), Box<dyn std::error::Error>> {
     let screen = &conn.setup().roots[screen_num];
     let clipboard = conn.intern_atom(false, b"CLIPBOARD")?.reply()?.atom;
     let target_atom = conn.intern_atom(false, target.as_bytes())?.reply()?.atom;
-    let property = conn.intern_atom(false, b"LINUXXY_READ")?.reply()?.atom;
+    let property = conn.intern_atom(false, b"COPPY_READ")?.reply()?.atom;
     let wid = conn.generate_id()?;
     conn.create_window(
         screen.root_depth,

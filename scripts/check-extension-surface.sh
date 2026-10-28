@@ -6,7 +6,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
 
-EXT_DIR="gnome-extension/linuxxy@smlblr.github.io"
+EXT_DIR="gnome-extension/coppy@smlblr.github.io"
 LIST="gnome-extension/shell-api-surface.txt"
 
 # All three modules count: the pure ones get shell objects passed in. Comment lines carry addresses, not API use.

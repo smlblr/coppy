@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-e4.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e4.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -15,7 +15,7 @@ fail() { echo "E4 FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/e4-result.md"
 printf '# E4 — files copy — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
+STORE="$DATA/coppy"
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 printf 'file:///tmp/e4/report.pdf\r\nfile:///tmp/e4/photo%%201.jpg\r\n' >"$TMP_DIR/uris.txt"

@@ -52,7 +52,7 @@ pub fn handle_dialog_response(response: &str, dont_ask_again: bool) -> ClearOutc
 /// Body: "You can't undo this action."
 /// Check: "Don't ask again"
 /// Responses: "cancel" (default, close) and "clear" (destructive)
-/// No Linuxxy CSS reaches this dialog (Hierarchy of Truth Level 1).
+/// No Coppy CSS reaches this dialog (Hierarchy of Truth Level 1).
 pub fn build_clear_alert() -> (adw::AlertDialog, gtk4::CheckButton) {
     let check = gtk4::CheckButton::builder()
         .label(gettext("Don't ask again"))

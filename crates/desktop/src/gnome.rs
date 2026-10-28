@@ -16,13 +16,13 @@ pub mod capture;
 pub mod popup;
 
 /// `GnomeBridge1`'s well-known name (PROJECT-PLAN §2.4).
-pub const BRIDGE_BUS_NAME: &str = "io.github.smlblr.Linuxxy.GnomeBridge";
+pub const BRIDGE_BUS_NAME: &str = "io.github.smlblr.Coppy.GnomeBridge";
 
 /// `GnomeBridge1`'s object path (PROJECT-PLAN §2.4).
-pub const BRIDGE_OBJECT_PATH: &str = "/io/github/smlblr/Linuxxy/GnomeBridge";
+pub const BRIDGE_OBJECT_PATH: &str = "/io/github/smlblr/Coppy/GnomeBridge";
 
 /// The extension's UUID; `org.gnome.Shell.Extensions` answers for it (TASK-3.1.5).
-pub const EXTENSION_UUID: &str = "linuxxy@smlblr.github.io";
+pub const EXTENSION_UUID: &str = "coppy@smlblr.github.io";
 
 const EXTENSIONS_OBJECT_PATH: &str = "/org/gnome/Shell/Extensions";
 const EXTENSIONS_INTERFACE: &str = "org.gnome.Shell.Extensions";
@@ -37,9 +37,9 @@ pub const SHELL_BUS_NAME: &str = "org.gnome.Shell";
 const READ_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[proxy(
-    interface = "io.github.smlblr.Linuxxy.GnomeBridge1",
-    default_service = "io.github.smlblr.Linuxxy.GnomeBridge",
-    default_path = "/io/github/smlblr/Linuxxy/GnomeBridge"
+    interface = "io.github.smlblr.Coppy.GnomeBridge1",
+    default_service = "io.github.smlblr.Coppy.GnomeBridge",
+    default_path = "/io/github/smlblr/Coppy/GnomeBridge"
 )]
 pub(crate) trait GnomeBridge1 {
     // `emits_changed_signal = "false"`: GnomeBridge1 never emits `PropertiesChanged` (PROJECT-PLAN
@@ -59,7 +59,7 @@ pub(crate) trait GnomeBridge1 {
         mime_types: Vec<String>,
         app_id: String,
         wm_class: String,
-        from_linuxxy: bool,
+        from_coppy: bool,
     ) -> zbus::Result<()>;
 
     fn read_selection(

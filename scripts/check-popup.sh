@@ -10,26 +10,26 @@ cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 
-cargo build -p linuxxy --bin linuxxy
-APP_BIN="$TARGET_DIR/debug/linuxxy"
+cargo build -p coppy --bin coppy
+APP_BIN="$TARGET_DIR/debug/coppy"
 export PATH="$(dirname "$APP_BIN"):$PATH"
 
-cargo build --release -p linuxxy-core --example linuxxy-fixture
-FIXTURE_BIN="$TARGET_DIR/release/examples/linuxxy-fixture"
+cargo build --release -p coppy-core --example coppy-fixture
+FIXTURE_BIN="$TARGET_DIR/release/examples/coppy-fixture"
 if [[ ! -x "$FIXTURE_BIN" ]]; then
-    FIXTURE_BIN="$TARGET_DIR/release/linuxxy-fixture"
+    FIXTURE_BIN="$TARGET_DIR/release/coppy-fixture"
 fi
 
-TMP_DATA_DIR="$(mktemp -d -t linuxxy-popup-data.XXXXXX)"
-"$FIXTURE_BIN" --dir "$TMP_DATA_DIR/linuxxy" --items 10000 --pins 20
+TMP_DATA_DIR="$(mktemp -d -t coppy-popup-data.XXXXXX)"
+"$FIXTURE_BIN" --dir "$TMP_DATA_DIR/coppy" --items 10000 --pins 20
 
-TEST_BIN="$(cargo test -p linuxxy --bin linuxxy --no-run --message-format=json 2>/dev/null | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+TEST_BIN="$(cargo test -p coppy --bin coppy --no-run --message-format=json 2>/dev/null | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 if [[ -z "$TEST_BIN" || ! -x "$TEST_BIN" ]]; then
     echo "Failed to compile/locate test binary" >&2
     exit 1
 fi
 
-SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*linuxxy-*/out/schemas/gschemas.compiled' | head -1)")"
+SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 
 TMP_RUNNER="$(mktemp -t check-popup-inner.XXXXXX.sh)"
 cleanup() {
@@ -50,20 +50,20 @@ DATA_DIR="$4"
 CLIENT_JS="$5"
 DESKTOP_FILE="$6"
 
-TS_DEST=io.github.smlblr.LinuxxyTestSource
-TS_PATH=/io/github/smlblr/LinuxxyTestSource
-TS_IFACE=io.github.smlblr.LinuxxyTestSource1
-APP_DEST=io.github.smlblr.Linuxxy
-APP_PATH=/io/github/smlblr/Linuxxy
+TS_DEST=io.github.smlblr.CoppyTestSource
+TS_PATH=/io/github/smlblr/CoppyTestSource
+TS_IFACE=io.github.smlblr.CoppyTestSource1
+APP_DEST=io.github.smlblr.Coppy
+APP_PATH=/io/github/smlblr/Coppy
 
 fail() { echo "CHECK FAILED: $*" >&2; [[ -n "${APP_LOG:-}" && -f "$APP_LOG" ]] && tail -40 "$APP_LOG" >&2; exit 1; }
 ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.$1" "${@:2}"; }
 layout() { ts Layout; }
 popup_rect() {
-    layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=linuxxy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
+    layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=coppy-popup|//p' | head -n1 | cut -d'|' -f1 | tr 'x' ','
 }
 focus_field() { layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^focus=//p' | head -n1; }
-toggle() { gdbus call --session --dest "$APP_DEST" --object-path "$APP_PATH" --method io.github.smlblr.Linuxxy.App1.TogglePopup >/dev/null; }
+toggle() { gdbus call --session --dest "$APP_DEST" --object-path "$APP_PATH" --method io.github.smlblr.Coppy.App1.TogglePopup >/dev/null; }
 wait_rect() {
     local r=""
     for _ in $(seq 1 100); do r="$(popup_rect)"; [[ -n "$r" && "$(cut -d, -f3 <<<"$r")" -gt 0 ]] && { printf '%s' "$r"; return 0; }; sleep 0.05; done
@@ -72,7 +72,7 @@ wait_rect() {
 wait_no_popup() { for _ in $(seq 1 100); do [[ -z "$(popup_rect)" ]] && return 0; sleep 0.05; done; return 1; }
 start_app() {
     APP_LOG="$(mktemp -p "$DATA_DIR" app.log.XXXXXX)"
-    XDG_DATA_HOME="$DATA_DIR" LINUXXY_HISTORY_SIZE=65535 RUST_LOG=linuxxy=debug,info "$APP_BIN" >"$APP_LOG" 2>&1 &
+    XDG_DATA_HOME="$DATA_DIR" COPPY_HISTORY_SIZE=65535 RUST_LOG=coppy=debug,info "$APP_BIN" >"$APP_LOG" 2>&1 &
     APP_PID=$!
     for _ in $(seq 1 100); do grep -Fq "bridge state: Ok" "$APP_LOG" && return 0; sleep 0.1; done
     fail "the app never reached bridge state: Ok"
@@ -96,20 +96,20 @@ for _ in $(seq 1 50); do
     IFS=, read -r px py pw ph <<<"$(popup_rect)"
 done
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
-for _ in $(seq 1 50); do [[ "$(focus_field)" == *"linuxxy-popup"* ]] && break; sleep 0.05; done
-[[ "$(focus_field)" == *"linuxxy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
+for _ in $(seq 1 50); do [[ "$(focus_field)" == *"coppy-popup"* ]] && break; sleep 0.05; done
+[[ "$(focus_field)" == *"coppy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
 for _ in $(seq 1 50); do grep -q 'popup opened rows=10020' "$APP_LOG" && break; sleep 0.05; done
 grep -q 'popup opened rows=10020' "$APP_LOG" || fail "the popup did not open on the 10,000 + 20 fixture"
 # The `blocking` pool's last idle thread wakes every 500 ms forever; the app's own session-bus
 # connect keeps the pool from starting (TASK-2.4.2, §14 idle CPU).
 ! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread is running: $(cat /proc/"$APP_PID"/task/*/comm | tr '\n' ' ')"
 
-before_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
+before_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
 # The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
 sleep 1
 ts DragPopup 120 80 >/dev/null
-for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Linuxxy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
-after_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
+for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Coppy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
+after_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
 [[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
 
 # last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
@@ -117,7 +117,7 @@ after_pos="$(gsettings get io.github.smlblr.Linuxxy window-position)"
 IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
 toggle
 wait_no_popup || fail "TogglePopup did not hide the popup"
-gsettings set io.github.smlblr.Linuxxy popup-position last-position
+gsettings set io.github.smlblr.Coppy popup-position last-position
 toggle
 IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
 for _ in $(seq 1 50); do
@@ -127,9 +127,9 @@ for _ in $(seq 1 50); do
 done
 (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
     || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
-gsettings reset io.github.smlblr.Linuxxy popup-position
+gsettings reset io.github.smlblr.Coppy popup-position
 
-gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.LinuxxyOther --stay-ms=0 >/dev/null 2>&1 &
+gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.CoppyOther --stay-ms=0 >/dev/null 2>&1 &
 OTHER_PID=$!
 for _ in $(seq 1 100); do layout | grep -q 'window=other|' && break; sleep 0.05; done
 ts FocusWindow other >/dev/null
@@ -139,7 +139,7 @@ kill "$OTHER_PID" 2>/dev/null || true; wait "$OTHER_PID" 2>/dev/null || true
 echo "=== Criterion 6 (TASK-2.3.3): second launch toggles and exits 0 ==="
 code=0; second="$("$APP_BIN" 2>&1)" || code=$?
 (( code == 0 )) || fail "second launch exited $code"
-[[ "$second" == *"Linuxxy is already running"* ]] || fail "second launch printed: $second"
+[[ "$second" == *"Coppy is already running"* ]] || fail "second launch printed: $second"
 wait_rect >/dev/null || fail "the second launch did not show the popup"
 code=0; third="$("$APP_BIN" 2>&1)" || code=$?
 (( code == 0 )) || fail "third launch exited $code"
@@ -149,7 +149,7 @@ stop_app
 echo "=== Criterion 6 (TASK-2.3.3): GNOME Shell accepts the notification only with the desktop entry ==="
 note() {
     gdbus call --session --dest org.gtk.Notifications --object-path /org/gtk/Notifications \
-        --method org.gtk.Notifications.AddNotification "io.github.smlblr.Linuxxy" "paste-failed" \
+        --method org.gtk.Notifications.AddNotification "io.github.smlblr.Coppy" "paste-failed" \
         "{'title': <'Copied — press Ctrl+V to paste'>}" 2>&1
 }
 # Without the entry first (--no-desktop-entry): once looked up, the shell keeps the app after its file goes.
@@ -159,7 +159,7 @@ mkdir -p "$XDG_DATA_HOME/applications"
 cp "$DESKTOP_FILE" "$XDG_DATA_HOME/applications/"
 for _ in $(seq 1 50); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
 [[ "$out" == "()" ]] || fail "with the desktop entry AddNotification answered: $out"
-rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Linuxxy.desktop"
+rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
 
 echo "=== Display tests (TASK-2.3.2..2.3.6) ==="
 # A pointer left over the new window selects the row under it (hover selection, §5.10).
@@ -168,9 +168,9 @@ ts WarpPointer 1 1 >/dev/null
 
 echo "=== Criterion 8 (TASK-2.3.4): the preview opens right and left through the real extension ==="
 # Long enough that the opening width is read before the preview widens the popup.
-gsettings set io.github.smlblr.Linuxxy preview-delay 800
-gsettings set io.github.smlblr.Linuxxy open-preview-automatically true
-gsettings set io.github.smlblr.Linuxxy popup-position cursor
+gsettings set io.github.smlblr.Coppy preview-delay 800
+gsettings set io.github.smlblr.Coppy open-preview-automatically true
+gsettings set io.github.smlblr.Coppy popup-position cursor
 start_app
 
 slide_case() {
@@ -215,10 +215,10 @@ start_app
 for cycle in 1 2; do
     oks="$(count_log 'bridge state: Ok')"
     missing="$(count_log 'bridge state: Missing')"
-    gnome-extensions disable linuxxy@smlblr.github.io
+    gnome-extensions disable coppy@smlblr.github.io
     for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] && break; sleep 0.05; done
     [[ "$(count_log 'bridge state: Missing')" -gt "$missing" ]] || fail "lock cycle $cycle: the app never saw the bridge go"
-    gnome-extensions enable linuxxy@smlblr.github.io
+    gnome-extensions enable coppy@smlblr.github.io
     for _ in $(seq 1 100); do [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] && break; sleep 0.05; done
     [[ "$(count_log 'bridge state: Ok')" -gt "$oks" ]] || fail "lock cycle $cycle: the bridge never came back"
 done
@@ -238,4 +238,4 @@ echo "=== All check-popup tests passed ==="
 INNER_EOF
 
 chmod +x "$TMP_RUNNER"
-"$SCRIPT_DIR/headless-shell.sh" --no-desktop-entry --extension "linuxxy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR" "$TMP_DATA_DIR" "$REPO_ROOT/tests/support/popup-client.js" "$REPO_ROOT/crates/app/data/io.github.smlblr.Linuxxy.desktop"
+"$SCRIPT_DIR/headless-shell.sh" --no-desktop-entry --extension "coppy-test-source@smlblr.github.io" -- "$TMP_RUNNER" "$TEST_BIN" "$APP_BIN" "$SCHEMA_DIR" "$TMP_DATA_DIR" "$REPO_ROOT/tests/support/popup-client.js" "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop"

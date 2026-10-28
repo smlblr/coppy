@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 echo "=== Running E2E Flow E5 (Password/Secret marker drop before read) ==="
-TMP_DIR="$(mktemp -d -t linuxxy-e5.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e5.XXXXXX)"
 MONITOR_PID=""
 cleanup() {
     [[ -n "$MONITOR_PID" ]] && kill "$MONITOR_PID" 2>/dev/null
@@ -17,14 +17,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-: "${LINUXXY_SHELL_LOG:?E5 needs the harness shell log}"
-[[ -f "$LINUXXY_SHELL_LOG" ]] || { echo "E5 FAILED: shell log $LINUXXY_SHELL_LOG missing" >&2; exit 1; }
-[[ "${LINUXXY_DEBUG_TIMING:-}" == "1" ]] || { echo "E5 FAILED: LINUXXY_DEBUG_TIMING=1 is required for the read probe" >&2; exit 1; }
+: "${COPPY_SHELL_LOG:?E5 needs the harness shell log}"
+[[ -f "$COPPY_SHELL_LOG" ]] || { echo "E5 FAILED: shell log $COPPY_SHELL_LOG missing" >&2; exit 1; }
+[[ "${COPPY_DEBUG_TIMING:-}" == "1" ]] || { echo "E5 FAILED: COPPY_DEBUG_TIMING=1 is required for the read probe" >&2; exit 1; }
 
 DATA_DIR="$TMP_DIR/e5_data"
 LOG_FILE="$TMP_DIR/e5_app.log"
 MONITOR_LOG="$TMP_DIR/e5_signals.log"
-STORE_DIR="$DATA_DIR/linuxxy"
+STORE_DIR="$DATA_DIR/coppy"
 CANARY="E5-SECRET-4711"
 HINT="x-kde-passwordManagerHint"
 
@@ -56,10 +56,10 @@ wait_for_offer() {
 }
 
 read_lines_for() {
-    grep -cE "timing ReadSelection serial=$1 " "$LINUXXY_SHELL_LOG" || true
+    grep -cE "timing ReadSelection serial=$1 " "$COPPY_SHELL_LOG" || true
 }
 
-gdbus monitor --session --dest io.github.smlblr.Linuxxy.GnomeBridge >"$MONITOR_LOG" 2>&1 &
+gdbus monitor --session --dest io.github.smlblr.Coppy.GnomeBridge >"$MONITOR_LOG" 2>&1 &
 MONITOR_PID=$!
 
 APP_PID="$(start_app "$DATA_DIR" "$LOG_FILE")"
@@ -115,7 +115,7 @@ echo "  Verified: serial $UNMARKED_SERIAL stored 1 row after $UNMARKED_READS Rea
 # Part 3: the canary never reaches a log.
 echo "  3. Verifying secret canary '$CANARY' is absent from all logs..."
 grep -Fq "$CANARY" "$LOG_FILE" && fail "the canary leaked into the app log"
-grep -Fq "$CANARY" "$LINUXXY_SHELL_LOG" && fail "the canary leaked into the shell log"
+grep -Fq "$CANARY" "$COPPY_SHELL_LOG" && fail "the canary leaked into the shell log"
 echo "  Verified: secret canary absent from both app and shell logs."
 
 stop_app "$APP_PID"

@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
-TMP_DIR="$(mktemp -d -t linuxxy-e2.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e2.XXXXXX)"
 APP_PID=""
 cleanup() { stop_app "$APP_PID"; settings_restore; rm -rf "$TMP_DIR"; }
 trap cleanup EXIT
@@ -15,7 +15,7 @@ fail() { echo "E2 FAILED: $1" >&2; exit 1; }
 RESULTS="$ARCHIVE_DIR/e2-result.md"
 printf '# E2 — rich text from Firefox and Chrome — %s\n\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
-STORE="$DATA/linuxxy"
+STORE="$DATA/coppy"
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 FIREFOX_TYPES=(text/x-moz-url-priv text/plain "text/plain;charset=utf-8" STRING TEXT COMPOUND_TEXT UTF8_STRING text/_moz_htmlinfo text/_moz_htmlcontext text/html)

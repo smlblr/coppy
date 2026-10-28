@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/github/smlblr/Linuxxy">
+  <gresource prefix="/io/github/smlblr/Coppy">
     <file>style.css</file>
     <file>style-dark.css</file>
   </gresource>

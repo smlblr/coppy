@@ -10,11 +10,11 @@ use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
 use gtk4::glib::translate::IntoGlib;
 
-pub const EXTENSION_SCHEMA_ID: &str = "org.gnome.shell.extensions.linuxxy";
+pub const EXTENSION_SCHEMA_ID: &str = "org.gnome.shell.extensions.coppy";
 pub const POPUP_SHORTCUT: &str = "popup-shortcut";
 pub const OFFERED_SHORTCUT: &str = "<Alt><Shift>v";
-/// Linuxxy's own extension: its `popup-shortcut` is the key being checked, never a holder.
-pub const OWN_EXTENSION_UUID: &str = "linuxxy@smlblr.github.io";
+/// Coppy's own extension: its `popup-shortcut` is the key being checked, never a holder.
+pub const OWN_EXTENSION_UUID: &str = "coppy@smlblr.github.io";
 
 pub const KEYBINDING_SCHEMAS: &[&str] = &[
     "org.gnome.desktop.wm.keybindings",
@@ -282,18 +282,18 @@ fn extension_schema_dirs() -> Vec<PathBuf> {
         dirs.push(data_dir);
     }
     if let Ok(root) = std::env::var("CARGO_MANIFEST_DIR") {
-        dirs.push(PathBuf::from(root).join("../../gnome-extension/linuxxy@smlblr.github.io"));
+        dirs.push(PathBuf::from(root).join("../../gnome-extension/coppy@smlblr.github.io"));
     }
     dirs.into_iter()
-        .map(|dir| dir.join("gnome-shell/extensions/linuxxy@smlblr.github.io/schemas"))
+        .map(|dir| dir.join("gnome-shell/extensions/coppy@smlblr.github.io/schemas"))
         .chain(std::env::var("CARGO_MANIFEST_DIR").ok().map(|root| {
-            PathBuf::from(root).join("../../gnome-extension/linuxxy@smlblr.github.io/schemas")
+            PathBuf::from(root).join("../../gnome-extension/coppy@smlblr.github.io/schemas")
         }))
         .collect()
 }
 
 /// Every enabled extension whose schema declares a key, read from its own directory under the
-/// data dirs. Linuxxy's own `popup-shortcut` is the key being checked, so its UUID is skipped
+/// data dirs. Coppy's own `popup-shortcut` is the key being checked, so its UUID is skipped
 /// (TASK-3.2.2-R1: the old path looked one level too deep and found nothing).
 #[cfg(test)]
 fn enabled_extension_schemas(
@@ -521,7 +521,7 @@ mod tests {
         assert_ne!(normalize("<Alt>v"), normalize("<Shift><Alt>v"));
     }
 
-    /// A data directory with one enabled extension carrying a schema, plus Linuxxy's own
+    /// A data directory with one enabled extension carrying a schema, plus Coppy's own
     /// extension directory and an `enabled-extensions` entry that escapes the data dir.
     fn extension_fixture() -> (tempfile::TempDir, std::path::PathBuf, gio::SettingsSchema) {
         let temp = tempfile::tempdir().unwrap();
@@ -541,17 +541,17 @@ mod tests {
               </schema>
             </schemalist>"#,
         );
-        let own = data.join("gnome-shell/extensions/linuxxy@smlblr.github.io");
+        let own = data.join("gnome-shell/extensions/coppy@smlblr.github.io");
         std::fs::create_dir_all(own.join("schemas")).unwrap();
         std::fs::write(
             own.join("metadata.json"),
-            r#"{"uuid":"linuxxy@smlblr.github.io","name":"Linuxxy","settings-schema":"org.gnome.shell.extensions.linuxxy"}"#,
+            r#"{"uuid":"coppy@smlblr.github.io","name":"Coppy","settings-schema":"org.gnome.shell.extensions.coppy"}"#,
         )
         .unwrap();
         let own_source = compiled(
             &own.join("schemas"),
             r#"<schemalist>
-              <schema id="org.gnome.shell.extensions.linuxxy" path="/org/gnome/shell/extensions/linuxxy/">
+              <schema id="org.gnome.shell.extensions.coppy" path="/org/gnome/shell/extensions/coppy/">
                 <key name="popup-shortcut" type="as"><default>[]</default></key>
               </schema>
             </schemalist>"#,
@@ -559,7 +559,7 @@ mod tests {
         let _ = fake_source;
         let extension = own_source
             .lookup(EXTENSION_SCHEMA_ID, false)
-            .expect("the compiled Linuxxy extension schema");
+            .expect("the compiled Coppy extension schema");
         (temp, data, extension)
     }
 
@@ -643,7 +643,7 @@ mod tests {
                 .holders
                 .iter()
                 .any(|holder| holder.schema_id == EXTENSION_SCHEMA_ID),
-            "Linuxxy's own popup-shortcut is the key being checked, never a holder"
+            "Coppy's own popup-shortcut is the key being checked, never a holder"
         );
         assert!(
             !scan
@@ -776,7 +776,7 @@ mod tests {
                 <key name="name" type="s"><default>''</default></key>
                 <key name="binding" type="s"><default>''</default></key>
               </schema>
-              <schema id="org.gnome.shell.extensions.linuxxy" path="/org/gnome/shell/extensions/linuxxy/">
+              <schema id="org.gnome.shell.extensions.coppy" path="/org/gnome/shell/extensions/coppy/">
                 <key name="popup-shortcut" type="as"><default>[]</default></key>
               </schema>
               <schema id="org.gnome.shell.extensions.fake" path="/org/gnome/shell/extensions/fake/">
@@ -786,7 +786,7 @@ mod tests {
         );
         let backend = memory();
         let engine = source
-            .lookup("org.gnome.shell.extensions.linuxxy", false)
+            .lookup("org.gnome.shell.extensions.coppy", false)
             .unwrap();
         let settings = settings_for(&engine, Some(&backend), None);
         settings.set_strv(POPUP_SHORTCUT, ["<Alt>v"]).unwrap();

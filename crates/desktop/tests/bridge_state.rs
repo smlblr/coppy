@@ -1,4 +1,4 @@
-//! `linuxxy-desktop` bridge-state tests on the private session bus (TASK-0.3.1).
+//! `coppy-desktop` bridge-state tests on the private session bus (TASK-0.3.1).
 //!
 //! The doubles here are test servers under `tests/`, not CONSTITUTION §11 mocks: they stand in for
 //! the extension's `GnomeBridge1` to reach the states a running extension cannot produce
@@ -11,8 +11,8 @@ use std::{
     time::Duration,
 };
 
-use linuxxy_desktop::gnome::XdgRoots;
-use linuxxy_desktop::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify, gnome};
+use coppy_desktop::gnome::XdgRoots;
+use coppy_desktop::{BridgeState, MissingReason, Probe, ProtocolCompatibility, classify, gnome};
 use zbus::interface;
 
 /// The address of this binary's own bus: `dbus-run-session` with `tests/no-activation-bus.conf`,
@@ -154,7 +154,7 @@ struct FakeBridge {
     shell_version: &'static str,
 }
 
-#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+#[interface(name = "io.github.smlblr.Coppy.GnomeBridge1")]
 impl FakeBridge {
     #[zbus(property)]
     fn protocol_version(&self) -> u32 {
@@ -170,7 +170,7 @@ impl FakeBridge {
 /// A double whose `ProtocolVersion` has the wrong D-Bus type (`s` instead of `u`).
 struct MalformedBridge;
 
-#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+#[interface(name = "io.github.smlblr.Coppy.GnomeBridge1")]
 impl MalformedBridge {
     #[zbus(property)]
     fn protocol_version(&self) -> &str {

@@ -1,5 +1,5 @@
 //! Squatted-name startup behaviour on the private session bus (TASK-0.3.1, Phase-0.2 carry-over):
-//! `linuxxy` exits 1 when `io.github.smlblr.Linuxxy` is owned by something that does not serve
+//! `coppy` exits 1 when `io.github.smlblr.Coppy` is owned by something that does not serve
 //! `App1`, and exits 0 when the owner answers `App1.Version` like a real first instance.
 //!
 //! This runs the real binary: only its process exit code shows what the user would see.
@@ -67,7 +67,7 @@ fn comm_of(pid: u32) -> Option<String> {
 /// A first instance that answers `App1.Version`.
 struct RealApp1;
 
-#[interface(name = "io.github.smlblr.Linuxxy.App1")]
+#[interface(name = "io.github.smlblr.Coppy.App1")]
 impl RealApp1 {
     #[zbus(property)]
     fn version(&self) -> &str {
@@ -78,7 +78,7 @@ impl RealApp1 {
 async fn request_app_name(connection: &zbus::Connection) {
     connection
         .request_name_with_flags(
-            linuxxy_core::app1::BUS_NAME,
+            coppy_core::app1::BUS_NAME,
             zbus::fdo::RequestNameFlags::DoNotQueue.into(),
         )
         .await
@@ -99,9 +99,9 @@ fn squatted_name_exits_one() {
         connection
     });
 
-    let output = Command::new(env!("CARGO_BIN_EXE_linuxxy"))
+    let output = Command::new(env!("CARGO_BIN_EXE_coppy"))
         .output()
-        .expect("run the linuxxy binary");
+        .expect("run the coppy binary");
     assert_eq!(output.status.code(), Some(1), "must exit 1, not 0");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -111,7 +111,7 @@ fn squatted_name_exits_one() {
 }
 
 #[test]
-fn name_held_by_a_real_linuxxy_exits_zero() {
+fn name_held_by_a_real_coppy_exits_zero() {
     assert_private_bus();
     let _guard = bus_lock();
 
@@ -119,20 +119,20 @@ fn name_held_by_a_real_linuxxy_exits_zero() {
         let connection = zbus::Connection::session().await.unwrap();
         connection
             .object_server()
-            .at(linuxxy_core::app1::OBJECT_PATH, RealApp1)
+            .at(coppy_core::app1::OBJECT_PATH, RealApp1)
             .await
             .unwrap();
         request_app_name(&connection).await;
         connection
     });
 
-    let output = Command::new(env!("CARGO_BIN_EXE_linuxxy"))
+    let output = Command::new(env!("CARGO_BIN_EXE_coppy"))
         .output()
-        .expect("run the linuxxy binary");
+        .expect("run the coppy binary");
     assert_eq!(output.status.code(), Some(0));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("Linuxxy is already running"),
+        stderr.contains("Coppy is already running"),
         "stderr must say it is already running, got: {stderr}"
     );
 }

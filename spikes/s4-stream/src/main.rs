@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 
 use zbus::zvariant::OwnedFd;
 
-const SPIKE_DEST: &str = "io.github.smlblr.LinuxxySpike";
-const SPIKE_PATH: &str = "/io/github/smlblr/LinuxxySpike";
-const SPIKE_IFACE: &str = "io.github.smlblr.LinuxxySpike";
+const SPIKE_DEST: &str = "io.github.smlblr.CoppySpike";
+const SPIKE_PATH: &str = "/io/github/smlblr/CoppySpike";
+const SPIKE_IFACE: &str = "io.github.smlblr.CoppySpike";
 
 fn pipe() -> std::io::Result<(StdOwnedFd, StdOwnedFd)> {
     let mut fds = [0 as libc::c_int; 2];

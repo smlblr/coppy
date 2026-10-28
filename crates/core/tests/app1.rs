@@ -11,15 +11,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use zbus::zvariant::{OwnedFd, OwnedValue};
 
-use linuxxy_core::app1::{
+use coppy_core::app1::{
     App1Error, App1Future, App1Handler, ItemView, resolve_number, validate_mime_type,
 };
-use linuxxy_core::app1::{BUS_NAME, OBJECT_PATH};
+use coppy_core::app1::{BUS_NAME, OBJECT_PATH};
 
-const IFACE: &str = linuxxy_core::app1::INTERFACE;
-const NOT_FOUND: &str = "io.github.smlblr.Linuxxy.Error.NotFound";
-const INVALID_ARGUMENT: &str = "io.github.smlblr.Linuxxy.Error.InvalidArgument";
-const NO_SUCH_TYPE: &str = "io.github.smlblr.Linuxxy.Error.NoSuchType";
+const IFACE: &str = coppy_core::app1::INTERFACE;
+const NOT_FOUND: &str = "io.github.smlblr.Coppy.Error.NotFound";
+const INVALID_ARGUMENT: &str = "io.github.smlblr.Coppy.Error.InvalidArgument";
+const NO_SUCH_TYPE: &str = "io.github.smlblr.Coppy.Error.NoSuchType";
 
 /// Two scripted items: 1 is a pinned text item with an application, 2 an unpinned image without.
 struct TestHandler;
@@ -102,7 +102,7 @@ fn serve(
     calls: Arc<AtomicUsize>,
 ) -> impl std::future::Future<Output = zbus::Result<()>> {
     let calls_for_toggle = calls.clone();
-    linuxxy_core::app1::serve(
+    coppy_core::app1::serve(
         server,
         move || {
             calls_for_toggle.fetch_add(1, Ordering::SeqCst);
@@ -132,7 +132,7 @@ fn owned_fd(path: &str) -> OwnedFd {
 
 /// A regular-file fd (the contract's writable file; `/dev/null` is a char device and refused).
 fn file_fd() -> OwnedFd {
-    let path = std::env::temp_dir().join("linuxxy-app1-read-content-fd");
+    let path = std::env::temp_dir().join("coppy-app1-read-content-fd");
     let file = File::create(&path).unwrap();
     OwnedFd::from(std::os::fd::OwnedFd::from(file))
 }
@@ -229,7 +229,7 @@ async fn version_toggle_and_members_are_served(
 async fn second_serve_fails_rather_than_queueing() {
     let third = zbus::Connection::session().await.unwrap();
     assert!(matches!(
-        linuxxy_core::app1::serve(&third, || (), TestHandler).await,
+        coppy_core::app1::serve(&third, || (), TestHandler).await,
         Err(zbus::Error::NameTaken)
     ));
 }

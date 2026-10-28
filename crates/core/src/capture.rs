@@ -52,8 +52,8 @@ pub enum CaptureOutcome {
     Stored {
         id: i64,
         merged: bool,
-        /// True when the clipboard owner is Linuxxy itself (a write-back echo).
-        from_linuxxy: bool,
+        /// True when the clipboard owner is Coppy itself (a write-back echo).
+        from_coppy: bool,
     },
     Aborted(Stale),
     Paused(StoreError),
@@ -176,7 +176,7 @@ pub fn on_selection_changed(
                 CaptureOutcome::Stored {
                     id: outcome.id,
                     merged: outcome.merged,
-                    from_linuxxy: event.from_linuxxy,
+                    from_coppy: event.from_coppy,
                 },
                 None,
             )

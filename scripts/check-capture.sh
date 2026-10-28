@@ -3,7 +3,7 @@
 # Proves:
 # 1. Running with no GNOME Shell running enters Missing within 2 s and logs no crashes (Criterion 9).
 # 2. Running under XDG_CURRENT_DESKTOP=KDE logs capture off and records nothing (Criterion 9).
-# 3. Inside headless GNOME Shell with linuxxy-test-source, text and ~1MB PNG image are recorded byte-identically (Criterion 7).
+# 3. Inside headless GNOME Shell with coppy-test-source, text and ~1MB PNG image are recorded byte-identically (Criterion 7).
 # 4. Stderr logs contain no plain text, titles, or 64-hex content hashes (Criterion 8).
 # 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
 # Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
@@ -15,15 +15,15 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
 # Build binary and example upfront before entering the harness
-echo "=== Building linuxxy and read_history example ==="
-cargo build -p linuxxy -p linuxxy-core --example read_history
+echo "=== Building coppy and read_history example ==="
+cargo build -p coppy -p coppy-core --example read_history
 
-LINUXXY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
-export LINUXXY_TARGET_DIR
-APP_BIN="$LINUXXY_TARGET_DIR/debug/linuxxy"
-READ_HIST_BIN="$LINUXXY_TARGET_DIR/debug/examples/read_history"
+COPPY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
+export COPPY_TARGET_DIR
+APP_BIN="$COPPY_TARGET_DIR/debug/coppy"
+READ_HIST_BIN="$COPPY_TARGET_DIR/debug/examples/read_history"
 
-TMP_DIR="$(mktemp -d -t linuxxy-check-capture.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-check-capture.XXXXXX)"
 cleanup() {
     rm -rf "$TMP_DIR" 2>/dev/null || true
 }
@@ -84,13 +84,13 @@ HARNESS_LOG="$TMP_DIR/shell_capture.log"
 
 "$SCRIPT_DIR/headless-shell.sh" \
     --log "$HARNESS_LOG" \
-    --extension linuxxy-test-source@smlblr.github.io \
+    --extension coppy-test-source@smlblr.github.io \
     -- bash -c "
 set -euo pipefail
 
-TEST_SOURCE_DEST=\"io.github.smlblr.LinuxxyTestSource\"
-TEST_SOURCE_OBJ=\"/io/github/smlblr/LinuxxyTestSource\"
-TEST_SOURCE_IFACE=\"io.github.smlblr.LinuxxyTestSource1\"
+TEST_SOURCE_DEST=\"io.github.smlblr.CoppyTestSource\"
+TEST_SOURCE_OBJ=\"/io/github/smlblr/CoppyTestSource\"
+TEST_SOURCE_IFACE=\"io.github.smlblr.CoppyTestSource1\"
 
 APP_BIN=\"$APP_BIN\"
 READ_HIST_BIN=\"$READ_HIST_BIN\"
@@ -135,8 +135,8 @@ if grep -Fq 'capture attached' \"\$KDE_LOG\"; then
     echo 'Failed: the capture worker attached on a KDE session' >&2
     exit 1
 fi
-if [[ -e \"\$KDE_DATA/linuxxy/history.sqlite3\" ]]; then
-    count=\$(\"\$READ_HIST_BIN\" count \"\$KDE_DATA/linuxxy\")
+if [[ -e \"\$KDE_DATA/coppy/history.sqlite3\" ]]; then
+    count=\$(\"\$READ_HIST_BIN\" count \"\$KDE_DATA/coppy\")
     if [[ \"\$count\" -ne 0 ]]; then
         echo \"Failed: KDE session recorded \$count items, expected 0\" >&2
         exit 1
@@ -156,7 +156,7 @@ for _ in \$(seq 1 100); do
 done
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
-\"\$READ_HIST_BIN\" wait_for_count \"\$KDE_DATA/linuxxy\" 1 5 >/dev/null || {
+\"\$READ_HIST_BIN\" wait_for_count \"\$KDE_DATA/coppy\" 1 5 >/dev/null || {
     echo 'Failed: positive control under GNOME stored nothing' >&2
     cat \"\$GNOME_LOG\" >&2
     kill -9 \$CONTROL_PID 2>/dev/null || true
@@ -188,11 +188,11 @@ grep -Fq 'bridge state: Ok' \"\$GNOME_LOG\" || {
     exit 1
 }
 
-# Find TID of linuxxy-store thread
+# Find TID of coppy-store thread
 CAPTURE_TID=\"\"
 for _ in \$(seq 1 50); do
     for comm in /proc/\$APP_PID/task/*/comm; do
-        if [[ -f \"\$comm\" ]] && grep -Fq 'linuxxy-store' \"\$comm\" 2>/dev/null; then
+        if [[ -f \"\$comm\" ]] && grep -Fq 'coppy-store' \"\$comm\" 2>/dev/null; then
             CAPTURE_TID=\"\$(basename \"\$(dirname \"\$comm\")\")\"
             break 2
         fi
@@ -201,7 +201,7 @@ for _ in \$(seq 1 50); do
 done
 
 if [[ -z \"\$CAPTURE_TID\" ]]; then
-    echo 'Failed: could not find linuxxy-store thread in /proc/\$APP_PID/task/' >&2
+    echo 'Failed: could not find coppy-store thread in /proc/\$APP_PID/task/' >&2
     kill -9 \$APP_PID 2>/dev/null || true
     exit 1
 fi
@@ -215,16 +215,16 @@ TEXT_PAYLOAD=\$(cat \"\$TEXT_FIXTURE\")
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain \"\$TEXT_PAYLOAD\" >/dev/null
 
-if ! \"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/linuxxy\" 1 5; then
+if ! \"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/coppy\" 1 5; then
     echo \"=== GNOME APP LOG ===\" >&2
     cat \"\$GNOME_LOG\" >&2 || true
     echo \"=== SHELL LOG ===\" >&2
-    cat \"\$LINUXXY_SHELL_LOG\" >&2 || true
+    cat \"\$COPPY_SHELL_LOG\" >&2 || true
     kill -9 \$APP_PID 2>/dev/null || true
     exit 1
 fi
 DUMPED_TEXT=\"\$TMP_DIR/dumped_text.txt\"
-\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/linuxxy\" 1 > \"\$DUMPED_TEXT\"
+\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/coppy\" 1 > \"\$DUMPED_TEXT\"
 
 if ! cmp -s \"\$TEXT_FIXTURE\" \"\$DUMPED_TEXT\"; then
     echo 'Failed: text content mismatch!' >&2
@@ -238,9 +238,9 @@ echo '  Text copy verified byte-identical: OK'
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetFile\" image/png \"\$PNG_FIXTURE\" >/dev/null
 
-\"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/linuxxy\" 2 5 >/dev/null
+\"\$READ_HIST_BIN\" wait_for_count \"\$GNOME_DATA/coppy\" 2 5 >/dev/null
 DUMPED_PNG=\"\$TMP_DIR/dumped_image.png\"
-\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/linuxxy\" 2 > \"\$DUMPED_PNG\"
+\"\$READ_HIST_BIN\" read_first \"\$GNOME_DATA/coppy\" 2 > \"\$DUMPED_PNG\"
 
 if ! cmp -s \"\$PNG_FIXTURE\" \"\$DUMPED_PNG\"; then
     echo 'Failed: image content mismatch!' >&2

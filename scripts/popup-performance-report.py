@@ -46,7 +46,7 @@ if h:
     for mode, (b50, b95) in [("exact", (5, 16)), ("regexp", (5, 16)), ("fuzzy", (20, 50)), ("mixed", (20, 50))]:
         lines.append(row(f"Search compute, `{mode}`", "in-process popup on the typical fixture, release build",
                          h["search_ms"].get(mode, []), b50, b95,
-                         "`linuxxy-search` worker: job taken → hits ready (after the 200 ms debounce)"))
+                         "`coppy-search` worker: job taken → hits ready (after the 200 ms debounce)"))
     # C-033: the stress fixture only has to stay interactive.
     for mode in ("exact", "regexp", "fuzzy", "mixed"):
         vals = h.get("search_stress_ms", {}).get(mode, [])
@@ -84,7 +84,7 @@ if h:
                      f"threads whose own counter moved: {idle['moved_threads'] or 'none'}; "
                      f"threads that appeared or vanished: {idle['churned_threads'] or 'none'}; "
                      f"seconds with a tick: {[i for i, t in enumerate(idle['ticks_per_second']) if t]}.")
-    lines.append(f"- Timing lines with `LINUXXY_DEBUG_TIMING` unset: {h['timing_lines_without_flag']} (expected 0).")
+    lines.append(f"- Timing lines with `COPPY_DEBUG_TIMING` unset: {h['timing_lines_without_flag']} (expected 0).")
     lines += ["", "## Conditions", "",
               f"- Commit `{h['commit']}`; fixtures 10,000 unpinned + 20 pinned text items: {h.get('fixture', 'stress')}.",
               f"- Start: {h['conditions'][0]}", f"- End: {h['conditions'][1]}"]

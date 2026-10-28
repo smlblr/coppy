@@ -15,7 +15,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for HeaderLayout {
-        const NAME: &'static str = "LinuxxyHeaderLayout";
+        const NAME: &'static str = "CoppyHeaderLayout";
         type Type = super::HeaderLayout;
         type ParentType = gtk4::LayoutManager;
     }

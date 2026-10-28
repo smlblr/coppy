@@ -4,15 +4,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use coppy_core::richtext;
+use coppy_core::store::{ContentKinds, Summary};
+use coppy_desktop::popup::SlideOutcome;
+use coppy_desktop::store_worker::StoreReaderHandle;
 use gettextrs::gettext;
 use gtk4::gdk;
 use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
-use linuxxy_core::richtext;
-use linuxxy_core::store::{ContentKinds, Summary};
-use linuxxy_desktop::popup::SlideOutcome;
-use linuxxy_desktop::store_worker::StoreReaderHandle;
 
 /// Default width of the preview pane in logical pixels.
 pub const PREVIEW_DEFAULT_WIDTH: i32 = 400;
@@ -328,7 +328,7 @@ pub(super) async fn off_thread<T: Send + 'static>(
 ) -> Option<T> {
     let (tx, rx) = async_channel::bounded(1);
     std::thread::Builder::new()
-        .name("linuxxy-preview".to_string())
+        .name("coppy-preview".to_string())
         .spawn(move || {
             let _ = tx.send_blocking(work());
         })

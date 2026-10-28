@@ -269,6 +269,77 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
+name = "coppy"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "coppy-cli",
+ "coppy-core",
+ "coppy-desktop",
+ "futures-lite",
+ "gettext-rs",
+ "glib-build-tools",
+ "gtk4",
+ "libadwaita",
+ "rusqlite",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+ "unicode-segmentation",
+ "zbus",
+]
+
+[[package]]
+name = "coppy-cli"
+version = "0.1.0"
+dependencies = [
+ "coppy-core",
+ "futures-lite",
+ "gettext-rs",
+ "rustix",
+ "serde",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
+name = "coppy-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "memchr",
+ "regex",
+ "rusqlite",
+ "rustix",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+ "unicode-segmentation",
+ "zbus",
+]
+
+[[package]]
+name = "coppy-desktop"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "async-io",
+ "coppy-core",
+ "coppy-desktop",
+ "futures-lite",
+ "rustix",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "zbus",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -880,77 +951,6 @@ name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
-
-[[package]]
-name = "linuxxy"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "futures-lite",
- "gettext-rs",
- "glib-build-tools",
- "gtk4",
- "libadwaita",
- "linuxxy-cli",
- "linuxxy-core",
- "linuxxy-desktop",
- "rusqlite",
- "rustix",
- "serde_json",
- "tempfile",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
- "unicode-segmentation",
- "zbus",
-]
-
-[[package]]
-name = "linuxxy-cli"
-version = "0.1.0"
-dependencies = [
- "futures-lite",
- "gettext-rs",
- "linuxxy-core",
- "rustix",
- "serde",
- "serde_json",
- "zbus",
-]
-
-[[package]]
-name = "linuxxy-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "memchr",
- "regex",
- "rusqlite",
- "rustix",
- "serde_json",
- "tempfile",
- "thiserror",
- "tracing",
- "tracing-subscriber",
- "unicode-segmentation",
- "zbus",
-]
-
-[[package]]
-name = "linuxxy-desktop"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "async-io",
- "futures-lite",
- "linuxxy-core",
- "linuxxy-desktop",
- "rustix",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "zbus",
-]
 
 [[package]]
 name = "locale_config"

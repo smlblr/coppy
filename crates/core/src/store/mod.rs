@@ -54,7 +54,7 @@ pub enum StoreError {
     NotWal(String),
     #[error("database schema version {found} is newer than this build supports ({supported})")]
     NewerSchema { found: i64, supported: i64 },
-    #[error("database schema version {0} is negative — not a Linuxxy database")]
+    #[error("database schema version {0} is negative — not a Coppy database")]
     InvalidSchema(i64),
     #[error("neither XDG_DATA_HOME nor HOME is an absolute path")]
     NoDataDir,
@@ -87,7 +87,7 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens the store under `$XDG_DATA_HOME/linuxxy` (default `$HOME/.local/share/linuxxy`).
+    /// Opens the store under `$XDG_DATA_HOME/coppy` (default `$HOME/.local/share/coppy`).
     pub fn open_default() -> Result<Self, StoreError> {
         Self::open_in(&data_dir().ok_or(StoreError::NoDataDir)?)
     }
@@ -188,7 +188,7 @@ impl Store {
 }
 
 /// `$XDG_DATA_HOME` when it is absolute, else `$HOME/.local/share` (a relative XDG value is
-/// ignored per the spec), with `linuxxy` appended (PROJECT-PLAN §4.1). A relative or missing
+/// ignored per the spec), with `coppy` appended (PROJECT-PLAN §4.1). A relative or missing
 /// `HOME` yields `None`: falling back to the working directory would write history anywhere.
 pub fn data_dir() -> Option<PathBuf> {
     let absolute = |name| {
@@ -198,7 +198,7 @@ pub fn data_dir() -> Option<PathBuf> {
     };
     let base = absolute("XDG_DATA_HOME")
         .or_else(|| absolute("HOME").map(|home| home.join(".local/share")))?;
-    Some(base.join("linuxxy"))
+    Some(base.join("coppy"))
 }
 
 fn io_err(path: &Path, source: std::io::Error) -> StoreError {
@@ -472,7 +472,7 @@ mod tests {
     #[test]
     fn set_aside_renames_the_sidecars_and_the_blob_directory() {
         let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("linuxxy");
+        let dir = temp.path().join("coppy");
         std::fs::create_dir_all(&dir).unwrap();
         for name in [DB_FILENAME, "history.sqlite3-wal", "history.sqlite3-shm"] {
             std::fs::write(dir.join(name), b"junk").unwrap();

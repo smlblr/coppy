@@ -1,1 +1,1 @@
-file:///tmp/linuxxy-spike-s2-fixture.txt
+file:///tmp/coppy-spike-s2-fixture.txt

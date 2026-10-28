@@ -5,10 +5,10 @@ use std::io::{Seek, SeekFrom, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{Checkpoint, History, HistorySettings, Store, StoreError, blobs};
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{Checkpoint, History, HistorySettings, Store, StoreError, blobs};
 
 /// 2023-11-14 22:13:20 UTC — fixed so the set-aside names are checkable (TASK-1.1.4).
 const FIXED_NOW_MS: i64 = 1_700_000_000_000;
@@ -144,7 +144,7 @@ fn corrupt_files(dir: &Path) -> Vec<String> {
 #[test]
 fn clear_deletes_the_unpinned_items_and_checkpoints() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history.add(pinned_item("pin b", "b", 1_000)).unwrap();
@@ -179,7 +179,7 @@ fn clear_deletes_the_unpinned_items_and_checkpoints() {
 #[test]
 fn clear_all_empties_items_and_pin_order() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history.add(pinned_item("pin b", "b", 1_000)).unwrap();
@@ -200,9 +200,9 @@ fn clear_all_empties_items_and_pin_order() {
 
 #[test]
 fn cleared_text_does_not_survive_in_the_database_files() {
-    const CANARY: &str = "LINUXXY-SECURE-DELETE-CANARY";
+    const CANARY: &str = "COPPY-SECURE-DELETE-CANARY";
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history.add(text_item(CANARY, 1_000)).unwrap();
@@ -230,7 +230,7 @@ fn cleared_text_does_not_survive_in_the_database_files() {
 #[test]
 fn a_corrupt_database_is_set_aside_and_a_fresh_store_opens() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     // Sidecars are not fabricated here: SQLite removes a stale `-wal`/`-shm` during the failed
     // open, before any rename could see them — the sidecar naming is proven by
@@ -255,7 +255,7 @@ fn a_corrupt_database_is_set_aside_and_a_fresh_store_opens() {
 #[test]
 fn a_page_overwritten_in_a_valid_store_is_detected() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     {
         let mut history = open(&dir);
         history
@@ -278,7 +278,7 @@ fn a_page_overwritten_in_a_valid_store_is_detected() {
 #[test]
 fn a_second_corruption_the_same_day_gets_the_next_name() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("history.sqlite3"), vec![0x11; 4_096]).unwrap();
     let (store, first) = Store::open_or_recover(&dir, &TestClock(FIXED_NOW_MS)).unwrap();
@@ -300,7 +300,7 @@ fn a_second_corruption_the_same_day_gets_the_next_name() {
 #[test]
 fn a_set_aside_store_takes_its_blobs_with_it() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let payload = vec![0x64; 300_000];
     {
         let mut history = open(&dir);
@@ -329,7 +329,7 @@ fn a_set_aside_store_takes_its_blobs_with_it() {
 #[test]
 fn a_newer_schema_is_refused_and_never_set_aside() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     {
         let connection = rusqlite::Connection::open(dir.join("history.sqlite3")).unwrap();
@@ -354,7 +354,7 @@ fn a_newer_schema_is_refused_and_never_set_aside() {
 #[test]
 fn open_in_reports_corruption_without_repairing() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("history.sqlite3"), vec![0x33; 4_096]).unwrap();
 
@@ -372,7 +372,7 @@ fn open_in_reports_corruption_without_repairing() {
 #[test]
 fn a_disk_full_write_pauses_without_touching_stored_items() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
     history.add(text_item("kept", 1_000)).unwrap();
 
@@ -414,7 +414,7 @@ fn a_disk_full_write_pauses_without_touching_stored_items() {
 #[test]
 fn a_read_only_blob_directory_pauses_without_inserting() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
     let blobs = dir.join("blobs");
     std::fs::set_permissions(&blobs, std::fs::Permissions::from_mode(0o500)).unwrap();
@@ -434,7 +434,7 @@ fn a_read_only_blob_directory_pauses_without_inserting() {
 #[test]
 fn a_fresh_database_never_sweeps_blobs_it_did_not_create() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let payload = vec![7u8; 300_000];
     {
         let mut history = open(&dir);
@@ -458,7 +458,7 @@ fn a_fresh_database_never_sweeps_blobs_it_did_not_create() {
 #[test]
 fn secure_delete_reads_back_on() {
     let temp = tempfile::tempdir().unwrap();
-    let history = open(&temp.path().join("linuxxy"));
+    let history = open(&temp.path().join("coppy"));
     let on: i64 = history
         .store()
         .connection()
@@ -470,7 +470,7 @@ fn secure_delete_reads_back_on() {
 #[test]
 fn blob_mode_and_fan_out_dir_mode_are_repaired_on_open_and_duplicate_write_blob() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let payload = vec![0xA5; 300_000];
     let hash = *blake3::hash(&payload).as_bytes();
     let blob = blob_file(&dir, &payload);
@@ -519,7 +519,7 @@ fn blob_mode_and_fan_out_dir_mode_are_repaired_on_open_and_duplicate_write_blob(
 #[ignore = "timing report; run with --ignored"]
 fn remove_orphans_mode_check_on_1000_blobs_is_fast() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let history = open(&dir);
     let conn = history.store().connection();
 
@@ -563,9 +563,9 @@ fn remove_orphans_mode_check_on_1000_blobs_is_fast() {
 
 #[test]
 fn clear_all_reports_busy_checkpoint_while_reader_holds_wal_and_done_once_released() {
-    const CANARY: &str = "LINUXXY-BUSY-CHECKPOINT-CANARY";
+    const CANARY: &str = "COPPY-BUSY-CHECKPOINT-CANARY";
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history.add(text_item(CANARY, 1_000)).unwrap();
@@ -621,7 +621,7 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
     // 1. Merge under disk-full
     {
         let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("linuxxy");
+        let dir = temp.path().join("coppy");
         let mut history = open(&dir);
         let large_text = "m".repeat(20_000);
         let orig = history.add(text_item(&large_text, 1_000)).unwrap();
@@ -663,7 +663,7 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
     // (Phase-2.1 test review: the old version failed in the insert and never reached the trim).
     {
         let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("linuxxy");
+        let dir = temp.path().join("coppy");
         let mut history = History::open(
             &dir,
             TestClock(FIXED_NOW_MS),
@@ -702,7 +702,7 @@ fn disk_full_during_merge_count_trim_and_byte_trim_rolls_back_cleanly() {
     // 3. Byte trim under disk-full, same technique.
     {
         let temp = tempfile::tempdir().unwrap();
-        let dir = temp.path().join("linuxxy");
+        let dir = temp.path().join("coppy");
         let mut history = History::open(
             &dir,
             TestClock(FIXED_NOW_MS),
@@ -773,7 +773,7 @@ fn lift_disk_limit(history: &History) {
 #[test]
 fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let _history = open(&dir);
     let victim = temp.path().join("victim.txt");
     std::fs::write(&victim, b"not yours").unwrap();
@@ -806,7 +806,7 @@ fn a_symlink_at_a_blob_name_is_replaced_not_followed() {
 #[test]
 fn delete_set_aside_removes_only_the_set_aside_entries() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("history.sqlite3"), b"corrupt db").unwrap();
     let mut history = open(&dir);
@@ -833,7 +833,7 @@ fn delete_set_aside_removes_only_the_set_aside_entries() {
 #[test]
 fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
 
     // Corrupt store on disk so open(&dir) triggers recovery and records set_aside
@@ -930,7 +930,7 @@ fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
     let reopened = open(&dir);
     assert_eq!(
         reopened.summaries().unwrap(),
-        Vec::<linuxxy_core::store::Summary>::new()
+        Vec::<coppy_core::store::Summary>::new()
     );
     assert_eq!(reopened.pin_order().unwrap(), Vec::<String>::new());
     assert!(reopened.set_aside().is_none());
@@ -939,7 +939,7 @@ fn clear_all_removes_every_set_aside_entry_without_following_symlinks() {
 #[test]
 fn clear_leaves_all_set_aside_entries_in_place() {
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     let mut history = open(&dir);
 
     history.add(text_item("alpha", 1_000)).unwrap();
@@ -967,10 +967,10 @@ fn clear_leaves_all_set_aside_entries_in_place() {
 
 #[test]
 fn matcher_accepts_set_aside_corrupt_names_and_rejects_unrelated() {
-    use linuxxy_core::store::is_set_aside_name;
+    use coppy_core::store::is_set_aside_name;
 
     let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path().join("linuxxy");
+    let dir = temp.path().join("coppy");
     std::fs::create_dir_all(&dir).unwrap();
 
     // First corruption

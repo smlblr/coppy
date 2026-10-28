@@ -3,7 +3,7 @@
 # `ctrl-shift-insert` and `shift-insert`. Headless only; the user's session is never touched.
 #
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s3-paste/run-terminals.sh [OUT_DIR]
+#   python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s3-paste/run-terminals.sh [OUT_DIR]
 set -euo pipefail
 
 SPIKE_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -17,8 +17,8 @@ cat >"$OUT_DIR/terminals-inner.sh" <<'INNER'
 set -uo pipefail
 
 OUT_DIR="$1"
-S="io.github.smlblr.LinuxxySpike"
-O="/io/github/smlblr/LinuxxySpike"
+S="io.github.smlblr.CoppySpike"
+O="/io/github/smlblr/CoppySpike"
 RESULTS="$OUT_DIR/s3-terminals.md"
 DATE="$(date +%F)"
 PAYLOAD='s3-spike-payload'
@@ -105,7 +105,7 @@ Each run puts a known payload on the clipboard through the spike's \`SelectionSo
 opens a terminal running \`cat > <file>\` in a fresh window, sends the combo, then Return and Ctrl+D,
 and compares what the terminal received. Date: $DATE.
 
-Command: \`python3 .agents/scripts/bounded.py -- project-code/linuxxy/spikes/s3-paste/run-terminals.sh\`
+Command: \`python3 .agents/scripts/bounded.py -- project-code/coppy/spikes/s3-paste/run-terminals.sh\`
 
 | Terminal | Combo | Focused window | Keystroke delivery | Terminal received | Screenshot | Verdict |
 |---|---|---|---|---|---|---|
@@ -125,5 +125,5 @@ INNER
 
 "$REPO_ROOT/scripts/headless-shell.sh" \
     --log "$OUT_DIR/headless-s3-shell.log" \
-    --extension linuxxy-spike@smlblr.github.io \
+    --extension coppy-spike@smlblr.github.io \
     -- bash "$OUT_DIR/terminals-inner.sh" "$OUT_DIR"

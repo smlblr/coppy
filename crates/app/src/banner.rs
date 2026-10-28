@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use linuxxy_desktop::{BridgeState, Probe};
+use coppy_desktop::{BridgeState, Probe};
 
 use crate::application::PauseKind;
 
@@ -37,11 +37,11 @@ pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
             protocol: *protocol,
         },
         BridgeState::Missing => match probe.reason {
-            Some(linuxxy_desktop::MissingReason::NotInstalled) => BridgeView::NotInstalled,
-            Some(linuxxy_desktop::MissingReason::NeedsLogout) => BridgeView::NeedsLogout,
-            Some(linuxxy_desktop::MissingReason::Disabled) => BridgeView::Disabled,
-            Some(linuxxy_desktop::MissingReason::OutOfDate) => BridgeView::OutOfDate,
-            Some(linuxxy_desktop::MissingReason::Error) => BridgeView::Error,
+            Some(coppy_desktop::MissingReason::NotInstalled) => BridgeView::NotInstalled,
+            Some(coppy_desktop::MissingReason::NeedsLogout) => BridgeView::NeedsLogout,
+            Some(coppy_desktop::MissingReason::Disabled) => BridgeView::Disabled,
+            Some(coppy_desktop::MissingReason::OutOfDate) => BridgeView::OutOfDate,
+            Some(coppy_desktop::MissingReason::Error) => BridgeView::Error,
             _ => BridgeView::Transient,
         },
     }
@@ -112,17 +112,17 @@ pub fn copy(condition: &Condition) -> String {
     use gettextrs::gettext;
     match condition {
         Condition::NotInstalled => gettext(
-            "Clipboard capture is off — the Linuxxy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall linuxxy",
+            "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy",
         ),
         Condition::NeedsLogout => gettext("Log out and back in once to finish setup"),
         Condition::Disabled => {
-            gettext("Clipboard capture is off — the Linuxxy GNOME extension is turned off")
+            gettext("Clipboard capture is off — the Coppy GNOME extension is turned off")
         }
         Condition::CannotRun { out_of_date: true } => gettext(
-            "Clipboard capture is off — the Linuxxy GNOME extension doesn't support this GNOME version",
+            "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version",
         ),
         Condition::CannotRun { out_of_date: false } => gettext(
-            "Clipboard capture is off — the Linuxxy GNOME extension stopped with an error",
+            "Clipboard capture is off — the Coppy GNOME extension stopped with an error",
         ),
         Condition::ProtocolSkew => gettext("Log out to finish the update"),
         Condition::CannotSave(crate::application::PauseKind::DiskFull) => {
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn bridge_view_maps_every_probe_and_reason() {
-        use linuxxy_desktop::MissingReason;
+        use coppy_desktop::MissingReason;
         let missing = |reason| bridge_view(&Probe::missing(reason), true);
         assert_eq!(
             missing(MissingReason::NotInstalled),

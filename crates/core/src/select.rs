@@ -1,9 +1,9 @@
 //! Selection actions (`HistoryItemAction` with ⌘ → Ctrl, ⌥ → Alt) and clipboard write-back
-//! offer construction with §4.3 aliases and the `application/x-linuxxy` marker (TASK-2.1.4;
+//! offer construction with §4.3 aliases and the `application/x-coppy` marker (TASK-2.1.4;
 //! PROJECT-PLAN §4.3, §5.7).
 
 use crate::content::{
-    FILES_WRITE_BACK_NAMES, LINUXXY_MARKER, QT_IMAGE, RTF_NAMES, TEXT_PLAIN_STORED,
+    COPPY_MARKER, FILES_WRITE_BACK_NAMES, QT_IMAGE, RTF_NAMES, TEXT_PLAIN_STORED,
     TEXT_PLAIN_WRITE_BACK_NAMES, URI_LIST,
 };
 use crate::store::StoredItem;
@@ -133,7 +133,7 @@ pub struct OfferEntry {
 }
 
 /// Builds the write-back offer in stored order with §4.3 aliases and the trailing
-/// `application/x-linuxxy` marker (§5.7; TASK-2.1.4).
+/// `application/x-coppy` marker (§5.7; TASK-2.1.4).
 pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
     let has_plain = item
         .contents
@@ -212,7 +212,7 @@ pub fn write_back_offer(item: &StoredItem, plain: bool) -> Vec<OfferEntry> {
     }
 
     entries.push(OfferEntry {
-        mime_type: LINUXXY_MARKER.to_string(),
+        mime_type: COPPY_MARKER.to_string(),
         source: OfferSource::Marker,
     });
     entries
@@ -235,7 +235,7 @@ pub fn gnome_copied_files(uri_list: &[u8]) -> Vec<u8> {
 }
 
 fn push_unique(entries: &mut Vec<OfferEntry>, mime_type: &str, source: OfferSource) {
-    if mime_type != LINUXXY_MARKER && !entries.iter().any(|e| e.mime_type == mime_type) {
+    if mime_type != COPPY_MARKER && !entries.iter().any(|e| e.mime_type == mime_type) {
         entries.push(OfferEntry {
             mime_type: mime_type.to_string(),
             source,

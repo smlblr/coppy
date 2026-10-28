@@ -6,15 +6,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
 echo "=== Running E2E Flow E1 (1,000 scripted copies) ==="
-TMP_DIR="$(mktemp -d -t linuxxy-e1.XXXXXX)"
+TMP_DIR="$(mktemp -d -t coppy-e1.XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 DATA_DIR="$TMP_DIR/e1_data"
 LOG_FILE="$TMP_DIR/e1_app.log"
-STORE_DIR="$DATA_DIR/linuxxy"
+STORE_DIR="$DATA_DIR/coppy"
 
 # Override default 200 history size so all 1,000 copies are retained (TASK-1.3.3)
-export LINUXXY_HISTORY_SIZE=1500
+export COPPY_HISTORY_SIZE=1500
 
 APP_PID="$(start_app "$DATA_DIR" "$LOG_FILE")"
 echo "  App started with PID $APP_PID"

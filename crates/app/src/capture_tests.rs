@@ -7,25 +7,25 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::Duration;
 
+use coppy_core::app1::App1Handler;
+use coppy_core::store::Store;
+use coppy_desktop::BridgeState;
+use coppy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
 use gtk4::glib;
-use linuxxy_core::app1::App1Handler;
-use linuxxy_core::store::Store;
-use linuxxy_desktop::BridgeState;
-use linuxxy_desktop::gnome::{BRIDGE_BUS_NAME, BRIDGE_OBJECT_PATH, SHELL_BUS_NAME};
 use zbus::interface;
 
-use crate::application::{LinuxxyApp, PauseKind, is_gnome, pause_kind, should_forward};
+use crate::application::{CoppyApp, PauseKind, is_gnome, pause_kind, should_forward};
 use crate::banner::BridgeView;
 use crate::capture_settings::CaptureSettingsReader;
 use crate::settings;
-use linuxxy_desktop::store_worker::Snapshot;
+use coppy_desktop::store_worker::Snapshot;
 
 static BUS_LOCK: Mutex<()> = Mutex::new(());
 
 /// TASK-3.1.3-R2: the guard of the workspace's bus tests. Claiming `org.gnome.Shell` or the
-/// app's name on the user's login bus would disturb their own Linuxxy.
+/// app's name on the user's login bus would disturb their own Coppy.
 fn assert_private_bus() {
     let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
         .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
@@ -150,7 +150,7 @@ pub(crate) struct BridgeScript {
     pub(crate) paste_result: String,
 }
 
-#[interface(name = "io.github.smlblr.Linuxxy.GnomeBridge1")]
+#[interface(name = "io.github.smlblr.Coppy.GnomeBridge1")]
 impl FakeBridge {
     #[zbus(property)]
     fn protocol_version(&self) -> u32 {
@@ -237,7 +237,7 @@ impl FakeBridge {
 }
 
 /// A bridge double that claims no name: the display suite reaches it by the connection's unique
-/// name (the headless shell already owns `io.github.smlblr.Linuxxy.GnomeBridge`).
+/// name (the headless shell already owns `io.github.smlblr.Coppy.GnomeBridge`).
 pub(crate) async fn setup_fake_bridge_standalone() -> (zbus::Connection, FakeBridge) {
     let bridge = FakeBridge {
         data: Arc::new(Mutex::new(HashMap::new())),
@@ -278,14 +278,14 @@ async fn emit_selection_changed(
     mime_types: &[&str],
     app_id: &str,
     wm_class: &str,
-    from_linuxxy: bool,
+    from_coppy: bool,
 ) {
     let mimes: Vec<String> = mime_types.iter().map(|s| s.to_string()).collect();
-    let body = (serial, selection, mimes, app_id, wm_class, from_linuxxy);
+    let body = (serial, selection, mimes, app_id, wm_class, from_coppy);
     conn.emit_signal(
         None::<&str>,
         BRIDGE_OBJECT_PATH,
-        "io.github.smlblr.Linuxxy.GnomeBridge1",
+        "io.github.smlblr.Coppy.GnomeBridge1",
         "SelectionChanged",
         &body,
     )
@@ -353,11 +353,11 @@ fn session_desktop_detection_handles_colon_separated_gnome() {
 
 #[test]
 fn a_full_database_pauses_as_disk_full() {
-    use linuxxy_core::capture::{CaptureOutcome, ReadError, SelectionReader, on_selection_changed};
-    use linuxxy_core::clock::SystemClock;
-    use linuxxy_core::order::{PinTo, SortBy};
-    use linuxxy_core::rules::{Selection, SelectionEvent};
-    use linuxxy_core::store::{History, HistorySettings};
+    use coppy_core::capture::{CaptureOutcome, ReadError, SelectionReader, on_selection_changed};
+    use coppy_core::clock::SystemClock;
+    use coppy_core::order::{PinTo, SortBy};
+    use coppy_core::rules::{Selection, SelectionEvent};
+    use coppy_core::store::{History, HistorySettings};
 
     struct Big;
     impl SelectionReader for Big {
@@ -388,7 +388,7 @@ fn a_full_database_pauses_as_disk_full() {
         mime_types: vec!["text/plain".into()],
         app_id: String::new(),
         wm_class: String::new(),
-        from_linuxxy: false,
+        from_coppy: false,
     };
     let (outcome, _) = on_selection_changed(
         &event,
@@ -418,12 +418,12 @@ fn paused_state_disk_full_and_resumes_when_space_restored() {
             .insert("text/plain".into(), b"first-copy".to_vec());
 
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let settings = memory_settings();
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(settings));
 
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
 
         assert!(
@@ -543,12 +543,12 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
             .insert("UTF8_STRING".into(), canary.as_bytes().to_vec());
 
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let settings = memory_settings();
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(settings));
 
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
 
         assert!(
@@ -659,14 +659,14 @@ fn log_redaction_contains_no_canary_nor_content_hashes() {
 
 #[test]
 fn an_empty_offer_is_not_forwarded_so_it_cannot_use_up_ignore_next() {
-    use linuxxy_core::rules::{Selection, SelectionEvent};
+    use coppy_core::rules::{Selection, SelectionEvent};
     let mut event = SelectionEvent {
         serial: 1,
         selection: Selection::Clipboard,
         mime_types: Vec::new(),
         app_id: String::new(),
         wm_class: String::new(),
-        from_linuxxy: false,
+        from_coppy: false,
     };
     assert!(!should_forward(&event));
     event.mime_types.push("text/plain".into());
@@ -759,10 +759,10 @@ fn seed_copy(
 
 fn views_by_number(
     ctx: &glib::MainContext,
-    app: &LinuxxyApp,
+    app: &CoppyApp,
     handler: &crate::app1_handler::App1RequestHandler,
     count: u32,
-) -> Vec<(u32, linuxxy_core::app1::ItemView)> {
+) -> Vec<(u32, coppy_core::app1::ItemView)> {
     // The snapshot reaches the handler a beat after the store commits (TASK-3.1.2): wait for it,
     // or `number` resolves against rows that are not there yet.
     assert!(
@@ -796,10 +796,10 @@ fn app1_select_writes_the_best_type_and_honours_the_cap_and_the_bridge() {
             .unwrap()
             .insert("text/plain".into(), b"first".to_vec());
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(memory_settings()));
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
         let (handler, rx) = crate::app1_handler::app1_channel();
         app.serve_app1(rx);
@@ -885,7 +885,7 @@ fn app1_select_writes_the_best_type_and_honours_the_cap_and_the_bridge() {
         let writes_before = fake_bridge.script.lock().unwrap().writes.len();
         let error = run_on(&ctx, handler.select(big_n, false)).unwrap_err();
         assert!(
-            matches!(error, linuxxy_core::app1::App1Error::TooLarge(_)),
+            matches!(error, coppy_core::app1::App1Error::TooLarge(_)),
             "2 MiB item: {error:?}"
         );
         assert_eq!(
@@ -898,7 +898,7 @@ fn app1_select_writes_the_best_type_and_honours_the_cap_and_the_bridge() {
         *app.bridge_state().borrow_mut() = BridgeState::Missing;
         let error = run_on(&ctx, handler.select(text_n, false)).unwrap_err();
         assert!(
-            matches!(error, linuxxy_core::app1::App1Error::BridgeUnavailable(_)),
+            matches!(error, coppy_core::app1::App1Error::BridgeUnavailable(_)),
             "missing bridge: {error:?}"
         );
     })
@@ -912,11 +912,11 @@ fn app1_select_paste_chains_focus_target_and_paste() {
     ctx.with_thread_default(|| {
         let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let gsettings = memory_settings();
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
         let (handler, rx) = crate::app1_handler::app1_channel();
         app.serve_app1(rx);
@@ -969,13 +969,13 @@ fn app1_select_paste_chains_focus_target_and_paste() {
         gsettings.set_boolean("cli-paste", true).unwrap();
         let title = run_on(&ctx, handler.select(1, true)).unwrap();
         assert_eq!(title, "paste-me");
-        let target = linuxxy_desktop::popup::Target {
-            token: linuxxy_desktop::popup::FocusToken(7),
+        let target = coppy_desktop::popup::Target {
+            token: coppy_desktop::popup::FocusToken(7),
             app_id: "org.example.Terminal".to_string(),
             wm_class: "Terminal".to_string(),
             is_terminal: false,
         };
-        let expected_combo = linuxxy_desktop::popup::choose_combo(&target, &Default::default());
+        let expected_combo = coppy_desktop::popup::choose_combo(&target, &Default::default());
         assert_eq!(
             fake_bridge.script.lock().unwrap().pastes,
             vec![(7, expected_combo.as_wire().to_string())],
@@ -1055,11 +1055,11 @@ fn app1_delete_clear_read_content_and_the_echo_merge() {
     ctx.with_thread_default(|| {
         let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
         let gsettings = memory_settings();
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         app.start_bridge_tracking();
         let (handler, rx) = crate::app1_handler::app1_channel();
         app.serve_app1(rx);
@@ -1222,17 +1222,17 @@ fn app1_delete_clear_read_content_and_the_echo_merge() {
 
 #[test]
 fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
-    use linuxxy_core::clock::SystemClock;
-    use linuxxy_core::content::{Content, NewItem};
-    use linuxxy_core::order::{PinTo, SortBy};
-    use linuxxy_core::store::{History, HistorySettings};
+    use coppy_core::clock::SystemClock;
+    use coppy_core::content::{Content, NewItem};
+    use coppy_core::order::{PinTo, SortBy};
+    use coppy_core::store::{History, HistorySettings};
 
     let _lock = bus_lock();
     let ctx = glib::MainContext::new();
     ctx.with_thread_default(|| {
         let (_fake_conn, _fake_bridge) = zbus::block_on(setup_fake_bridge());
         let temp = tempfile::tempdir().unwrap();
-        let data_dir = temp.path().join("linuxxy");
+        let data_dir = temp.path().join("coppy");
 
         // Capture caps one type at 10 MiB (MAX_TYPE_BYTES); D20's 64 MiB items only appear
         // through History::add, so the streaming case seeds its 20 MiB blob at store level.
@@ -1267,7 +1267,7 @@ fn app1_read_content_streams_a_20_mib_blob_seeded_at_store_level() {
 
         let reader = std::rc::Rc::new(CaptureSettingsReader::new(memory_settings()));
         let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-        let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+        let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
         let (handler, rx) = crate::app1_handler::app1_channel();
         app.serve_app1(rx);
 
@@ -1440,7 +1440,7 @@ fn live_settings_apply_at_the_next_capture_add_and_symbol_change() {
             .unwrap();
         assert!(
             wait_for(&ctx, Duration::from_secs(2), || {
-                let ordering = |snapshot: &linuxxy_desktop::store_worker::Snapshot| {
+                let ordering = |snapshot: &coppy_desktop::store_worker::Snapshot| {
                     let position = |title: &str| {
                         snapshot
                             .rows
@@ -1672,10 +1672,10 @@ async fn dbusmenu_event(connection: &zbus::Connection, id: i32) {
 }
 
 fn unpinned_snapshot(title: &str) -> Snapshot {
-    use linuxxy_core::store::ContentKinds;
+    use coppy_core::store::ContentKinds;
     Snapshot {
         generation: 1,
-        rows: vec![linuxxy_core::store::Summary {
+        rows: vec![coppy_core::store::Summary {
             id: 1,
             title: title.to_string(),
             pin: None,
@@ -1723,7 +1723,7 @@ fn the_panel_menu_publishes_labels_types_and_the_ayatana_label() {
             assert_eq!(
                 labels,
                 vec![
-                    gettextrs::gettext("Open Linuxxy"),
+                    gettextrs::gettext("Open Coppy"),
                     String::new(),
                     "Pause capture".to_string(),
                     "Ignore next copy".to_string(),
@@ -1988,7 +1988,7 @@ fn the_paused_glyph_follows_every_capture_off_state() {
             tray.update(&settings, None, paused(&settings, BridgeView::Ok));
             assert_eq!(
                 icon().await,
-                "io.github.smlblr.Linuxxy-panel-linuxxy-paused-symbolic"
+                "io.github.smlblr.Coppy-panel-coppy-paused-symbolic"
             );
             settings.set_boolean("ignore-events", false).unwrap();
 
@@ -2004,7 +2004,7 @@ fn the_paused_glyph_follows_every_capture_off_state() {
             assert!(icon().await.contains("paused"), "the bridge is disabled");
 
             for (menu_icon, normal) in [
-                ("linuxxy", "io.github.smlblr.Linuxxy-panel-symbolic"),
+                ("coppy", "io.github.smlblr.Coppy-panel-symbolic"),
                 ("clipboard", "edit-paste-symbolic"),
                 ("scissors", "edit-cut-symbolic"),
                 ("paperclip", "mail-attachment-symbolic"),
@@ -2012,7 +2012,7 @@ fn the_paused_glyph_follows_every_capture_off_state() {
                 settings.set_string("menu-icon", menu_icon).unwrap();
                 tray.update(&settings, None, false);
                 assert_eq!(icon().await, normal, "{menu_icon}");
-                if normal.starts_with("io.github.smlblr.Linuxxy") {
+                if normal.starts_with("io.github.smlblr.Coppy") {
                     assert!(
                         icon_theme_has(normal),
                         "{normal} resolves under IconThemePath"
@@ -2030,10 +2030,10 @@ fn the_paused_glyph_follows_every_capture_off_state() {
                 }
             }
             for paused_name in [
-                "io.github.smlblr.Linuxxy-panel-linuxxy-paused-symbolic",
-                "io.github.smlblr.Linuxxy-panel-edit-paste-paused-symbolic",
-                "io.github.smlblr.Linuxxy-panel-edit-cut-paused-symbolic",
-                "io.github.smlblr.Linuxxy-panel-mail-attachment-paused-symbolic",
+                "io.github.smlblr.Coppy-panel-coppy-paused-symbolic",
+                "io.github.smlblr.Coppy-panel-edit-paste-paused-symbolic",
+                "io.github.smlblr.Coppy-panel-edit-cut-paused-symbolic",
+                "io.github.smlblr.Coppy-panel-mail-attachment-paused-symbolic",
             ] {
                 assert!(
                     icon_theme_has(paused_name),
@@ -2375,7 +2375,7 @@ fn the_copied_notification_follows_its_gate_and_is_withdrawn() {
         wait_for(&ctx, Duration::from_millis(300), || false);
         assert_eq!(sent().len(), 1, "a merge notified again");
 
-        // An echo from Linuxxy itself never notifies.
+        // An echo from Coppy itself never notifies.
         rig.fake_bridge
             .data
             .lock()
@@ -2554,7 +2554,7 @@ struct App1Rig {
     fake_conn: zbus::Connection,
     fake_bridge: FakeBridge,
     gsettings: gio::Settings,
-    app: LinuxxyApp,
+    app: CoppyApp,
     handler: crate::app1_handler::App1RequestHandler,
     store: Store,
 }
@@ -2562,12 +2562,12 @@ struct App1Rig {
 fn app1_rig(ctx: &glib::MainContext, seed: impl FnOnce(&std::path::Path)) -> App1Rig {
     let (fake_conn, fake_bridge) = zbus::block_on(setup_fake_bridge());
     let temp = tempfile::tempdir().unwrap();
-    let data_dir = temp.path().join("linuxxy");
+    let data_dir = temp.path().join("coppy");
     seed(&data_dir);
     let gsettings = memory_settings();
     let reader = std::rc::Rc::new(CaptureSettingsReader::new(gsettings.clone()));
     let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
-    let app = LinuxxyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
+    let app = CoppyApp::new_with_config(app_conn, Some(data_dir.clone()), reader, None);
     app.start_bridge_tracking();
     let (handler, rx) = crate::app1_handler::app1_channel();
     app.serve_app1(rx);
@@ -2597,10 +2597,10 @@ fn app1_rig(ctx: &glib::MainContext, seed: impl FnOnce(&std::path::Path)) -> App
 }
 
 fn seed_blob_image(data_dir: &std::path::Path, bytes: usize) {
-    use linuxxy_core::clock::SystemClock;
-    use linuxxy_core::content::{Content, NewItem};
-    use linuxxy_core::order::{PinTo, SortBy};
-    use linuxxy_core::store::{History, HistorySettings};
+    use coppy_core::clock::SystemClock;
+    use coppy_core::content::{Content, NewItem};
+    use coppy_core::order::{PinTo, SortBy};
+    use coppy_core::store::{History, HistorySettings};
     let mut history = History::open(
         data_dir,
         SystemClock,
@@ -2636,7 +2636,7 @@ fn app1_read_content_refuses_a_read_only_fd_on_the_wire() {
     let (handler, rx) = crate::app1_handler::app1_channel();
     drop(rx);
     let server = zbus::block_on(zbus::Connection::session()).unwrap();
-    zbus::block_on(linuxxy_core::app1::serve(&server, || (), handler)).unwrap();
+    zbus::block_on(coppy_core::app1::serve(&server, || (), handler)).unwrap();
     let client = zbus::block_on(zbus::Connection::session()).unwrap();
     let call = |fd: std::os::fd::OwnedFd| -> String {
         let body = (
@@ -2645,9 +2645,9 @@ fn app1_read_content_refuses_a_read_only_fd_on_the_wire() {
             zbus::zvariant::OwnedFd::from(fd),
         );
         match zbus::block_on(client.call_method(
-            Some(linuxxy_core::app1::BUS_NAME),
-            linuxxy_core::app1::OBJECT_PATH,
-            Some(linuxxy_core::app1::INTERFACE),
+            Some(coppy_core::app1::BUS_NAME),
+            coppy_core::app1::OBJECT_PATH,
+            Some(coppy_core::app1::INTERFACE),
             "ReadContent",
             &body,
         )) {
@@ -2658,15 +2658,15 @@ fn app1_read_content_refuses_a_read_only_fd_on_the_wire() {
     let (read_end, _write_end) = std::io::pipe().unwrap();
     assert_eq!(
         call(read_end.into()),
-        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+        "io.github.smlblr.Coppy.Error.InvalidArgument"
     );
     let temp = tempfile::NamedTempFile::new().unwrap();
     let read_only = std::fs::File::open(temp.path()).unwrap();
     assert_eq!(
         call(read_only.into()),
-        "io.github.smlblr.Linuxxy.Error.InvalidArgument"
+        "io.github.smlblr.Coppy.Error.InvalidArgument"
     );
-    zbus::block_on(server.release_name(linuxxy_core::app1::BUS_NAME)).unwrap();
+    zbus::block_on(server.release_name(coppy_core::app1::BUS_NAME)).unwrap();
 }
 
 #[test]
@@ -2709,10 +2709,7 @@ fn app1_read_content_runs_four_streams_and_ends_stalled_ones() {
             ),
         );
         assert!(
-            matches!(
-                fifth,
-                Err(linuxxy_core::app1::App1Error::InvalidArgument(_))
-            ),
+            matches!(fifth, Err(coppy_core::app1::App1Error::InvalidArgument(_))),
             "the fifth stream was not refused as busy: {fifth:?}"
         );
 
@@ -2798,7 +2795,7 @@ fn app1_get_selected_mirrors_the_closed_popups_first_unpinned_row() {
         assert!(
             matches!(
                 run_on(&ctx, rig.handler.get(0, true)),
-                Err(linuxxy_core::app1::App1Error::NotFound(_))
+                Err(coppy_core::app1::App1Error::NotFound(_))
             ),
             "an empty history must answer NotFound"
         );

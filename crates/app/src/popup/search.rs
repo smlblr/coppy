@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
-use gtk4::glib;
-use linuxxy_core::search::{
+use coppy_core::search::{
     FoldedTitle, SearchHit, SearchItem, SearchMode, Section, fold_title, search_prepared,
 };
-use linuxxy_desktop::store_worker::Snapshot;
+use coppy_desktop::store_worker::Snapshot;
+use gtk4::glib;
 use tracing::{error, info, warn};
 
 /// Each title's case fold, kept across snapshots by item id so a new capture refolds one title, not
@@ -89,9 +89,9 @@ impl SearchController {
         let (job_tx, job_rx) = async_channel::unbounded::<SearchJob>();
         let (result_tx, result_rx) = async_channel::unbounded::<SearchResults>();
 
-        // Spawn linuxxy-search thread
+        // Spawn coppy-search thread
         if let Err(e) = std::thread::Builder::new()
-            .name("linuxxy-search".to_string())
+            .name("coppy-search".to_string())
             .spawn(move || {
                 let mut folds = FoldCache::default();
                 while let Ok(job) = job_rx.recv_blocking() {
@@ -138,7 +138,7 @@ impl SearchController {
                 }
             })
         {
-            error!("failed to spawn linuxxy-search thread: {e}");
+            error!("failed to spawn coppy-search thread: {e}");
         }
 
         Self {
@@ -283,7 +283,7 @@ impl Drop for SearchController {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
-    use linuxxy_core::store::Summary;
+    use coppy_core::store::Summary;
 
     #[test]
     fn test_older_generation_discarded() {
@@ -315,7 +315,7 @@ mod tests {
                 first_copied_at: 100,
                 last_copied_at: 100,
                 number_of_copies: 1,
-                kinds: linuxxy_core::store::ContentKinds {
+                kinds: coppy_core::store::ContentKinds {
                     text: true,
                     ..Default::default()
                 },

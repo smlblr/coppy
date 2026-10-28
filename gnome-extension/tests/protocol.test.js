@@ -10,7 +10,7 @@ import {
     INTERFACE_XML,
     INVALID_ARGUMENT_ERROR,
     KEY_COMBOS,
-    LINUXXY_MARKER,
+    COPPY_MARKER,
     OBJECT_PATH,
     PRESENT_DEFAULTS,
     PROTOCOL_VERSION,
@@ -22,7 +22,7 @@ import {
     TokenCounter,
     callerAllowed,
     focusTargetFor,
-    fromLinuxxy,
+    fromCoppy,
     isTerminal,
     MODIFIER_WAIT_MS,
     modifierWait,
@@ -34,7 +34,7 @@ import {
     validateSlideExtraWidth,
     validateWriteSelection,
     windowIdentity,
-} from '../linuxxy@smlblr.github.io/protocol.js';
+} from '../coppy@smlblr.github.io/protocol.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -62,20 +62,20 @@ export default [
         name: 'protocol constants match PROJECT-PLAN §2.4 and TASK-1.3.1',
         fn() {
             assertEq(PROTOCOL_VERSION, 1, 'PROTOCOL_VERSION');
-            assertEq(APP_BUS_NAME, 'io.github.smlblr.Linuxxy', 'APP_BUS_NAME');
-            assertEq(BUS_NAME, 'io.github.smlblr.Linuxxy.GnomeBridge', 'BUS_NAME');
-            assertEq(OBJECT_PATH, '/io/github/smlblr/Linuxxy/GnomeBridge', 'OBJECT_PATH');
-            assertEq(INTERFACE_NAME, 'io.github.smlblr.Linuxxy.GnomeBridge1', 'INTERFACE_NAME');
-            assertEq(STALE_ERROR, 'io.github.smlblr.Linuxxy.Error.Stale', 'STALE_ERROR');
-            assertEq(ACCESS_DENIED_ERROR, 'io.github.smlblr.Linuxxy.Error.AccessDenied', 'ACCESS_DENIED_ERROR');
-            assertEq(INVALID_ARGUMENT_ERROR, 'io.github.smlblr.Linuxxy.Error.InvalidArgument', 'INVALID_ARGUMENT_ERROR');
-            assertEq(TOO_LARGE_ERROR, 'io.github.smlblr.Linuxxy.Error.TooLarge', 'TOO_LARGE_ERROR');
+            assertEq(APP_BUS_NAME, 'io.github.smlblr.Coppy', 'APP_BUS_NAME');
+            assertEq(BUS_NAME, 'io.github.smlblr.Coppy.GnomeBridge', 'BUS_NAME');
+            assertEq(OBJECT_PATH, '/io/github/smlblr/Coppy/GnomeBridge', 'OBJECT_PATH');
+            assertEq(INTERFACE_NAME, 'io.github.smlblr.Coppy.GnomeBridge1', 'INTERFACE_NAME');
+            assertEq(STALE_ERROR, 'io.github.smlblr.Coppy.Error.Stale', 'STALE_ERROR');
+            assertEq(ACCESS_DENIED_ERROR, 'io.github.smlblr.Coppy.Error.AccessDenied', 'ACCESS_DENIED_ERROR');
+            assertEq(INVALID_ARGUMENT_ERROR, 'io.github.smlblr.Coppy.Error.InvalidArgument', 'INVALID_ARGUMENT_ERROR');
+            assertEq(TOO_LARGE_ERROR, 'io.github.smlblr.Coppy.Error.TooLarge', 'TOO_LARGE_ERROR');
             assertEq(WRITE_SELECTION_MAX_BYTES, 1048576, 'WRITE_SELECTION_MAX_BYTES');
             assertEq(WRITE_SELECTION_TYPES.length, 3, 'WRITE_SELECTION_TYPES length');
             assertEq(WRITE_SELECTION_TYPES[0], 'text/plain;charset=utf-8', 'WRITE_SELECTION_TYPES[0]');
             assertEq(WRITE_SELECTION_TYPES[1], 'image/png', 'WRITE_SELECTION_TYPES[1]');
             assertEq(WRITE_SELECTION_TYPES[2], 'text/uri-list', 'WRITE_SELECTION_TYPES[2]');
-            assertEq(LINUXXY_MARKER, 'application/x-linuxxy', 'LINUXXY_MARKER');
+            assertEq(COPPY_MARKER, 'application/x-coppy', 'COPPY_MARKER');
             assertEq(PRESENT_DEFAULTS.mode, 'cursor', 'PRESENT_DEFAULTS.mode');
             assertEq(PRESENT_DEFAULTS.screen, 0, 'PRESENT_DEFAULTS.screen');
             assertEq(PRESENT_DEFAULTS.relX, 0.5, 'PRESENT_DEFAULTS.relX');
@@ -159,14 +159,14 @@ export default [
         },
     },
     {
-        name: 'fromLinuxxy detects application/x-linuxxy marker accurately',
+        name: 'fromCoppy detects application/x-coppy marker accurately',
         fn() {
-            assertEq(fromLinuxxy(['text/plain']), false, 'plain text');
-            assertEq(fromLinuxxy(['text/plain', 'application/x-linuxxy']), true, 'marker present');
-            assertEq(fromLinuxxy(['application/x-linuxxy']), true, 'marker only');
-            assertEq(fromLinuxxy([]), false, 'empty array');
-            assertEq(fromLinuxxy(null), false, 'null input');
-            assertEq(fromLinuxxy('application/x-linuxxy'), false, 'string instead of array');
+            assertEq(fromCoppy(['text/plain']), false, 'plain text');
+            assertEq(fromCoppy(['text/plain', 'application/x-coppy']), true, 'marker present');
+            assertEq(fromCoppy(['application/x-coppy']), true, 'marker only');
+            assertEq(fromCoppy([]), false, 'empty array');
+            assertEq(fromCoppy(null), false, 'null input');
+            assertEq(fromCoppy('application/x-coppy'), false, 'string instead of array');
         },
     },
     {
@@ -408,7 +408,7 @@ export default [
                 '{"token":0,"appId":"","wmClass":""}', 'null window');
 
             const win = {
-                get_gtk_application_id: () => 'io.github.smlblr.LinuxxyTestOne',
+                get_gtk_application_id: () => 'io.github.smlblr.CoppyTestOne',
                 get_wm_class: () => 'FocusOne',
             };
             assertEq(JSON.stringify(focusTargetFor({focusWindow: win, isAppWindow: true, tokens: new TokenCounter()})),
@@ -417,7 +417,7 @@ export default [
             const tokens = new TokenCounter();
             const first = focusTargetFor({focusWindow: win, isAppWindow: false, tokens});
             assertEq(first.token, 1, 'fresh token');
-            assertEq(first.appId, 'io.github.smlblr.LinuxxyTestOne', 'appId from the window');
+            assertEq(first.appId, 'io.github.smlblr.CoppyTestOne', 'appId from the window');
             assertEq(first.wmClass, 'FocusOne', 'wmClass from the window');
             const second = focusTargetFor({focusWindow: win, isAppWindow: false, tokens});
             assertEq(second.token, 2, 'the next call mints a newer token');

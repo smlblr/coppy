@@ -1,18 +1,18 @@
 //! Generates the §14 benchmark fixture store (10,000 unpinned text items plus 20 pins by default)
 //! through `History::add` with `history_size = u16::MAX` — deliberately beyond §4.4's 1–999 range
 //! (§14: "ten times Maccy's 999 ceiling, as headroom"); opening with default `history-size = 200`
-//! trims it, so M2 measurements open it with `u16::MAX` or `LINUXXY_HISTORY_SIZE` (TASK-1.3.4).
+//! trims it, so M2 measurements open it with `u16::MAX` or `COPPY_HISTORY_SIZE` (TASK-1.3.4).
 
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Instant;
 
-use linuxxy_core::clock::Clock;
-use linuxxy_core::content::{Content, NewItem};
-use linuxxy_core::order::{PinTo, SortBy};
-use linuxxy_core::store::{DB_FILENAME, History, HistorySettings};
-use linuxxy_core::title;
+use coppy_core::clock::Clock;
+use coppy_core::content::{Content, NewItem};
+use coppy_core::order::{PinTo, SortBy};
+use coppy_core::store::{DB_FILENAME, History, HistorySettings};
+use coppy_core::title;
 
 const APPS: [&str; 7] = [
     "org.gnome.TextEditor",
@@ -228,7 +228,7 @@ pub fn generate_fixture(config: &FixtureConfig) -> Result<(), Box<dyn std::error
     let clock = SteppingClock::new(1_700_000_000_000);
     let settings = HistorySettings {
         history_size: u16::MAX,
-        max_bytes: linuxxy_core::store::STORE_BYTES_CEILING,
+        max_bytes: coppy_core::store::STORE_BYTES_CEILING,
         sort_by: SortBy::LastCopiedAt,
         pin_to: PinTo::Top,
     };
@@ -321,7 +321,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db_path = config.dir.join(DB_FILENAME);
     let size_bytes = std::fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
     println!(
-        "linuxxy-fixture: generated {} unpinned + {} pinned in {:.2}s (db_bytes={})",
+        "coppy-fixture: generated {} unpinned + {} pinned in {:.2}s (db_bytes={})",
         config.items,
         config.pins,
         elapsed.as_secs_f64(),
