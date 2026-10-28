@@ -1334,11 +1334,17 @@ fn present_welcome(
         app,
         settings_reader.settings().clone(),
         WelcomeActions::from_connection(bus),
-        shortcuts::system(),
+        crate::welcome::ShortcutActions::system(),
+        None,
     );
     window.set_bridge_view(bridge_view.borrow().clone());
     *welcome.borrow_mut() = Some(window.clone());
     window.present();
+    // The collision line follows once the scan's file reads finish off the main loop.
+    let window_for_scan = window.clone();
+    glib::MainContext::ref_thread_default().spawn_local(async move {
+        window_for_scan.set_scan(shortcuts::system_async().await);
+    });
 }
 
 /// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the

@@ -2,6 +2,8 @@
 //! It informs and asks nothing; capture is already running (topics/first-run-consent.md).
 
 use std::cell::{Cell, RefCell};
+use std::future::Future;
+use std::pin::Pin;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -51,6 +53,25 @@ impl WelcomeActions {
     }
 }
 
+/// What the shortcut offer writes, and the scan that redraws it afterwards; injected so a test
+/// can press *Use* or *Take* without touching the desktop (TASK-3.2.2-R2).
+#[derive(Clone)]
+pub struct ShortcutActions {
+    pub use_offered: Rc<dyn Fn(&str) -> bool>,
+    pub take: Rc<dyn Fn(&shortcuts::Holder) -> bool>,
+    pub rescan: Rc<dyn Fn() -> Pin<Box<dyn Future<Output = shortcuts::Scan>>>>,
+}
+
+impl ShortcutActions {
+    pub fn system() -> Self {
+        Self {
+            use_offered: Rc::new(shortcuts::use_offered_system),
+            take: Rc::new(shortcuts::take_from_system),
+            rescan: Rc::new(|| Box::pin(shortcuts::system_async())),
+        }
+    }
+}
+
 struct Status {
     row: adw::ActionRow,
     icon: gtk4::Image,
@@ -67,6 +88,8 @@ pub struct Welcome {
     status: Rc<RefCell<Status>>,
     settings: gio::Settings,
     shortcut: ShortcutRow,
+    offer: gtk4::FlowBox,
+    shortcut_actions: ShortcutActions,
 }
 
 #[allow(dead_code)]
@@ -75,7 +98,8 @@ impl Welcome {
         app: &adw::Application,
         settings: gio::Settings,
         actions: WelcomeActions,
-        scan: shortcuts::Scan,
+        shortcut_actions: ShortcutActions,
+        scan: Option<shortcuts::Scan>,
     ) -> Self {
         let window = adw::Window::builder()
             .application(app)
@@ -143,37 +167,18 @@ impl Welcome {
         status.borrow_mut().apply(&BridgeView::Ok);
 
         let shortcut_group = adw::PreferencesGroup::builder().title("Shortcut").build();
-        let shortcut = ShortcutRow::new(scan.popup_shortcut.as_deref().unwrap_or("<Alt>v"));
-        if let Some(first) = scan.holders.first() {
-            shortcut.set_subtitle(Some(&format!("Used by “{}”", first.name)));
-            let offer = gtk4::Button::with_label("Use Alt+Shift+V");
-            offer.set_valign(gtk4::Align::Center);
-            let shortcut_for_offer = shortcut.clone();
-            offer.connect_clicked(move |_| {
-                if shortcuts::use_offered_system(shortcuts::OFFERED_SHORTCUT) {
-                    shortcut_for_offer.set_accelerator(shortcuts::OFFERED_SHORTCUT);
-                } else {
-                    tracing::warn!("the offered popup shortcut was refused");
-                }
-            });
-            shortcut.widget().add_suffix(&offer);
-            // One button per holder (plan §4): a row that named only the first left the other
-            // holders invisible, and its take could not reach an extension's own schema.
-            for holder in &scan.holders {
-                let take = gtk4::Button::with_label(&format!("Take it from “{}”", holder.name));
-                take.set_valign(gtk4::Align::Center);
-                let holder_for_take = holder.clone();
-                take.connect_clicked(move |_| {
-                    if !shortcuts::take_from_system(&holder_for_take) {
-                        tracing::warn!("taking the popup shortcut was refused");
-                    }
-                });
-                shortcut.widget().add_suffix(&take);
-            }
-        } else if scan.popup_shortcut.is_none() {
-            shortcut.set_subtitle(Some("The GNOME extension is needed for this shortcut"));
-        }
+        let shortcut = ShortcutRow::new("<Alt>v");
+        // C-047: the offer sits on its own line under the row; as row suffixes it squeezed the
+        // title to one character per line.
+        let offer = gtk4::FlowBox::builder()
+            .selection_mode(gtk4::SelectionMode::None)
+            .column_spacing(6)
+            .row_spacing(6)
+            .margin_top(6)
+            .visible(false)
+            .build();
         shortcut_group.add(shortcut.widget());
+        shortcut_group.add(&offer);
         body.append(&shortcut_group);
 
         let close_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
@@ -189,12 +194,81 @@ impl Welcome {
         close_box.append(&close);
         toolbar.add_bottom_bar(&close_box);
 
-        Self {
+        let welcome = Self {
             window,
             status,
             settings,
             shortcut,
+            offer,
+            shortcut_actions,
+        };
+        if let Some(scan) = scan {
+            welcome.set_scan(scan);
         }
+        welcome
+    }
+
+    pub fn offer(&self) -> &gtk4::FlowBox {
+        &self.offer
+    }
+
+    /// Draws the shortcut row from a scan: the accelerator, who holds it, and one button to
+    /// move away plus one *Take* per holder (plan §4); no holder, no offer.
+    pub fn set_scan(&self, scan: shortcuts::Scan) {
+        if let Some(accelerator) = scan.popup_shortcut.as_deref() {
+            self.shortcut.set_accelerator(accelerator);
+        }
+        while let Some(child) = self.offer.first_child() {
+            self.offer.remove(&child);
+        }
+        if scan.holders.is_empty() {
+            self.shortcut.set_subtitle(
+                scan.popup_shortcut
+                    .is_none()
+                    .then_some("The GNOME extension is needed for this shortcut"),
+            );
+            self.offer.set_visible(false);
+            return;
+        }
+        let names: Vec<String> = scan
+            .holders
+            .iter()
+            .map(|holder| format!("“{}”", holder.name))
+            .collect();
+        self.shortcut
+            .set_subtitle(Some(&format!("Used by {}", names.join(", "))));
+        let use_offered = offer_button("Use Alt+Shift+V");
+        let this = self.clone();
+        use_offered.connect_clicked(move |_| {
+            if (this.shortcut_actions.use_offered)(shortcuts::OFFERED_SHORTCUT) {
+                this.shortcut.set_accelerator(shortcuts::OFFERED_SHORTCUT);
+                this.rescan();
+            } else {
+                tracing::warn!("the offered popup shortcut was refused");
+            }
+        });
+        self.offer.append(&use_offered);
+        for holder in scan.holders {
+            let take = offer_button(&format!("Take it from “{}”", holder.name));
+            let this = self.clone();
+            take.connect_clicked(move |_| {
+                if (this.shortcut_actions.take)(&holder) {
+                    this.rescan();
+                } else {
+                    tracing::warn!("taking the popup shortcut was refused");
+                }
+            });
+            self.offer.append(&take);
+        }
+        self.offer.set_visible(true);
+    }
+
+    fn rescan(&self) {
+        let this = self.clone();
+        gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
+            let scan = (this.shortcut_actions.rescan)().await;
+            this.set_scan(scan);
+        });
     }
 
     pub fn window(&self) -> &adw::Window {
@@ -250,6 +324,19 @@ impl Welcome {
     pub fn current_bridge_view(&self) -> BridgeView {
         self.status.borrow().current.clone()
     }
+}
+
+/// A holder's name can outgrow the 400 px column at text scale 1.5; the label wraps rather than
+/// being cut (TASK-3.2.2-R2, measured in `check-envelope.sh text-1.5`).
+fn offer_button(text: &str) -> gtk4::Button {
+    let label = gtk4::Label::builder()
+        .label(text)
+        .use_markup(false)
+        .wrap(true)
+        .wrap_mode(gtk4::pango::WrapMode::WordChar)
+        .justify(gtk4::Justification::Center)
+        .build();
+    gtk4::Button::builder().child(&label).build()
 }
 
 fn app_icon() -> gtk4::Image {

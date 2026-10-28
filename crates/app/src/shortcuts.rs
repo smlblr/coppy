@@ -210,24 +210,9 @@ fn parse_one(value: &str) -> Option<String> {
     normalize(value).map(|_| value.to_string())
 }
 
-/// Production scan: the system schema source and the installed/development extension schema.
-/// A missing extension schema leaves `popup_shortcut` `None`, which makes the row say the
-/// extension is needed rather than inventing a binding.
-pub fn system() -> Scan {
-    let Some(source) = gio::SettingsSchemaSource::default() else {
-        return Scan::default();
-    };
-    system_with(
-        &source,
-        None,
-        extension_schema(&source).as_ref(),
-        None,
-        &data_dirs(),
-    )
-}
-
 /// The production scan with its inputs named, so a test can inject the enabled-extension list and
 /// the data directories instead of writing the user's dconf or reading outside them.
+#[cfg(test)]
 pub fn system_with(
     source: &gio::SettingsSchemaSource,
     backend: Option<&gio::SettingsBackend>,
@@ -310,6 +295,7 @@ fn extension_schema_dirs() -> Vec<PathBuf> {
 /// Every enabled extension whose schema declares a key, read from its own directory under the
 /// data dirs. Linuxxy's own `popup-shortcut` is the key being checked, so its UUID is skipped
 /// (TASK-3.2.2-R1: the old path looked one level too deep and found nothing).
+#[cfg(test)]
 fn enabled_extension_schemas(
     source: &gio::SettingsSchemaSource,
     backend: Option<&gio::SettingsBackend>,
@@ -329,38 +315,90 @@ fn enabled_extension_schemas(
                 .collect()
         }
     };
+    schemas_from(source, located_extensions(&uuids, data_dirs))
+}
+
+fn schemas_from(
+    source: &gio::SettingsSchemaSource,
+    located: Vec<(String, PathBuf)>,
+) -> Vec<ExtensionSchema> {
+    located
+        .into_iter()
+        .filter_map(|(schema_id, schema_dir)| {
+            let local =
+                gio::SettingsSchemaSource::from_directory(&schema_dir, Some(source), false).ok()?;
+            let schema = local.lookup(&schema_id, false)?;
+            Some(ExtensionSchema {
+                schema_id,
+                schema,
+                schema_dir,
+            })
+        })
+        .collect()
+}
+
+/// The longest `metadata.json` read; a real one is a few hundred bytes.
+const METADATA_CAP: u64 = 64 * 1024;
+
+/// Every enabled extension's schema id and `schemas/` directory: plain file reads, so the scan
+/// can run them off the main loop. Only regular files are opened (a FIFO would block the read),
+/// and at most `METADATA_CAP` bytes of each (TASK-3.2.2-R2).
+pub fn located_extensions(uuids: &[String], data_dirs: &[PathBuf]) -> Vec<(String, PathBuf)> {
+    use std::io::Read;
+    let is_file = |path: &std::path::Path| std::fs::metadata(path).is_ok_and(|meta| meta.is_file());
     let mut out = Vec::new();
     for uuid in uuids {
-        if !is_safe_extension_uuid(&uuid) || uuid == OWN_EXTENSION_UUID {
+        if !is_safe_extension_uuid(uuid) || uuid == OWN_EXTENSION_UUID {
             continue;
         }
         for data_dir in data_dirs {
-            let extension_dir = data_dir.join("gnome-shell/extensions").join(&uuid);
-            let Ok(text) = std::fs::read_to_string(extension_dir.join("metadata.json")) else {
+            let extension_dir = data_dir.join("gnome-shell/extensions").join(uuid);
+            let metadata = extension_dir.join("metadata.json");
+            let schema_dir = extension_dir.join("schemas");
+            if !is_file(&metadata) || !is_file(&schema_dir.join("gschemas.compiled")) {
                 continue;
-            };
+            }
+            let mut text = String::new();
+            let read = std::fs::File::open(&metadata)
+                .and_then(|file| file.take(METADATA_CAP).read_to_string(&mut text));
+            if read.is_err() {
+                continue;
+            }
             let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
                 continue;
             };
             let Some(id) = json.get("settings-schema").and_then(|value| value.as_str()) else {
                 continue;
             };
-            let schema_dir = extension_dir.join("schemas");
-            if let Ok(local) =
-                gio::SettingsSchemaSource::from_directory(&schema_dir, Some(source), false)
-            {
-                if let Some(schema) = local.lookup(id, false) {
-                    out.push(ExtensionSchema {
-                        schema_id: id.to_string(),
-                        schema,
-                        schema_dir,
-                    });
-                    break;
-                }
-            }
+            out.push((id.to_string(), schema_dir));
+            break;
         }
     }
     out
+}
+
+/// The production scan with the extension directories read on a worker thread: Welcome must not
+/// wait on a slow or hostile file (TASK-3.2.2-R2, security review LOW-2).
+pub async fn system_async() -> Scan {
+    let Some(source) = gio::SettingsSchemaSource::default() else {
+        return Scan::default();
+    };
+    let uuids: Vec<String> = source
+        .lookup("org.gnome.shell", false)
+        .map(|schema| {
+            settings_for(&schema, None, None)
+                .strv("enabled-extensions")
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let dirs = data_dirs();
+    let located = gio::spawn_blocking(move || located_extensions(&uuids, &dirs))
+        .await
+        .unwrap_or_default();
+    let enabled = schemas_from(&source, located);
+    scan_with(&source, None, extension_schema(&source).as_ref(), &enabled)
 }
 
 /// An `enabled-extensions` entry is joined into a path, so a UUID carrying a separator, a leading
@@ -540,6 +578,24 @@ mod tests {
             &backend,
         );
         fake.set_strv("toggle", ["<Alt>v"]).unwrap();
+        // `../evil` joined under `extensions/` lands here: a real schema holding the key, so only
+        // the UUID check keeps it out (TASK-3.2.2-R2 criterion 6).
+        let evil = data.join("gnome-shell/evil");
+        std::fs::create_dir_all(evil.join("schemas")).unwrap();
+        std::fs::write(
+            evil.join("metadata.json"),
+            r#"{"uuid":"evil","settings-schema":"org.gnome.shell.extensions.evil"}"#,
+        )
+        .unwrap();
+        let evil_source = compiled(
+            &evil.join("schemas"),
+            r#"<schemalist>
+              <schema id="org.gnome.shell.extensions.evil" path="/org/gnome/shell/extensions/evil/">
+                <key name="grab" type="as"><default>['&lt;Alt&gt;v']</default><summary>Evil grab</summary></key>
+              </schema>
+            </schemalist>"#,
+        );
+        let _ = evil_source;
 
         let enabled = vec![
             "fake@example".to_string(),
@@ -581,13 +637,41 @@ mod tests {
             !scan
                 .holders
                 .iter()
-                .any(|holder| holder.name.contains("evil")),
+                .any(|holder| holder.schema_id == "org.gnome.shell.extensions.evil"),
             "a UUID carrying `/` or `..` was read outside the data dir"
         );
         assert!(is_safe_extension_uuid("fake@example"));
         assert!(!is_safe_extension_uuid("../evil"));
         assert!(!is_safe_extension_uuid(".hidden@example"));
         assert!(!is_safe_extension_uuid(""));
+    }
+
+    /// TASK-3.2.2-R2 criterion 7: a FIFO where `metadata.json` should be is skipped, not read.
+    #[test]
+    fn a_fifo_metadata_file_does_not_block_the_scan() {
+        let (_temp, data, _) = extension_fixture();
+        let fifo = data.join("gnome-shell/extensions/fifo@example");
+        std::fs::create_dir_all(fifo.join("schemas")).unwrap();
+        std::fs::copy(
+            data.join("gnome-shell/extensions/fake@example/schemas/gschemas.compiled"),
+            fifo.join("schemas/gschemas.compiled"),
+        )
+        .unwrap();
+        let status = std::process::Command::new("mkfifo")
+            .arg(fifo.join("metadata.json"))
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let uuids = vec!["fifo@example".to_string(), "fake@example".to_string()];
+        std::thread::spawn(move || {
+            let _ = tx.send(located_extensions(&uuids, std::slice::from_ref(&data)));
+        });
+        let located = rx
+            .recv_timeout(std::time::Duration::from_secs(1))
+            .expect("the scan blocked on a FIFO");
+        assert_eq!(located.len(), 1, "only the regular extension: {located:?}");
+        assert_eq!(located[0].0, "org.gnome.shell.extensions.fake");
     }
 
     #[test]

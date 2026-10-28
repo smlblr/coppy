@@ -352,6 +352,23 @@ fn welcome_scan() -> crate::shortcuts::Scan {
     }
 }
 
+fn offer_text(button: &gtk4::Button) -> String {
+    button
+        .child()
+        .and_downcast::<gtk4::Label>()
+        .map(|label| label.text().to_string())
+        .unwrap_or_default()
+}
+
+/// Shortcut actions that refuse and record nothing: the Welcome under test writes no binding.
+fn no_shortcut_writes() -> crate::welcome::ShortcutActions {
+    crate::welcome::ShortcutActions {
+        use_offered: Rc::new(|_| false),
+        take: Rc::new(|_| false),
+        rescan: Rc::new(|| Box::pin(async { welcome_scan() })),
+    }
+}
+
 fn save_welcome(window: &adw::Window, state: &str, mode: &str) {
     let path = archive_dir("TASK-3.2.2").join(format!("headless-scr-05-{state}-{mode}.png"));
     save_window_screenshot(window, path).expect("welcome frame");
@@ -381,7 +398,13 @@ fn popup_ui_scr05_welcome(app: &adw::Application) {
             Rc::new(move || logged_out.set(logged_out.get() + 1))
         },
     };
-    let welcome = crate::welcome::Welcome::new(app, settings.clone(), actions, welcome_scan());
+    let welcome = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        actions,
+        no_shortcut_writes(),
+        Some(welcome_scan()),
+    );
     welcome.present();
     drain_main_context(5);
     assert!(welcome.window().is_visible(), "Welcome was not presented");
@@ -514,18 +537,12 @@ fn popup_ui_welcome_on_a_real_start(app: &adw::Application) {
     drain_main_context(5);
 }
 
-/// TASK-3.2.2-R1 criteria 5 and 6: one *Take* button per holder, plain-text names, and nothing
-/// written before a button is pressed.
+/// TASK-3.2.2-R1 criteria 5 and 6 and TASK-3.2.2-R2 criteria 2–5: one *Take* button per holder
+/// on the offer line under the row (C-047), plain-text names, nothing written before a press,
+/// the row and its buttons at their natural width, and a redraw after *Take* and *Use*.
 fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
+    use std::cell::{Cell, RefCell};
     let settings = welcome_test_settings();
-    let backend = gtk4::gio::memory_settings_backend_new();
-    // Any `Settings` object stands for the ones a scan opens: what matters is that Welcome
-    // writes nothing until a button is pressed.
-    let app_schema = crate::settings::schema();
-    let watched = gtk4::gio::Settings::new_full(&app_schema, Some(&backend), None::<&str>);
-    let changes = Rc::new(std::cell::Cell::new(0));
-    let counter = changes.clone();
-    watched.connect_changed(None, move |_, _| counter.set(counter.get() + 1));
     let holder = |name: &str| crate::shortcuts::Holder {
         schema_id: "org.gnome.desktop.wm.keybindings".to_string(),
         key: "switch-windows".to_string(),
@@ -534,41 +551,68 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
         path: None,
         schema_dir: None,
     };
-    let scan = crate::shortcuts::Scan {
+    let first = holder("Terminal & <b>Files</b>");
+    let second = holder("Switch windows");
+    let scan = |holders: Vec<crate::shortcuts::Holder>| crate::shortcuts::Scan {
         popup_shortcut: Some("<Alt>v".to_string()),
-        holders: vec![holder("Terminal & <b>Files</b>"), holder("Switch windows")],
+        holders,
+    };
+    let writes = Rc::new(Cell::new(0));
+    let taken = Rc::new(RefCell::new(Vec::<String>::new()));
+    let next_scan = Rc::new(RefCell::new(scan(Vec::new())));
+    let shortcut_actions = crate::welcome::ShortcutActions {
+        use_offered: {
+            let writes = writes.clone();
+            Rc::new(move |_| {
+                writes.set(writes.get() + 1);
+                true
+            })
+        },
+        take: {
+            let (writes, taken) = (writes.clone(), taken.clone());
+            Rc::new(move |holder| {
+                writes.set(writes.get() + 1);
+                taken.borrow_mut().push(holder.name.clone());
+                true
+            })
+        },
+        rescan: {
+            let next_scan = next_scan.clone();
+            Rc::new(move || {
+                let scan = next_scan.borrow().clone();
+                Box::pin(async move { scan })
+            })
+        },
     };
     let actions = crate::welcome::WelcomeActions {
         enable: Rc::new(|| {}),
         logout: Rc::new(|| {}),
     };
-    let welcome = crate::welcome::Welcome::new(app, settings.clone(), actions, scan);
-    drain_main_context(3);
-    assert_eq!(
-        changes.get(),
-        0,
-        "Welcome wrote a keybinding before any button was pressed"
+    let welcome = crate::welcome::Welcome::new(
+        app,
+        settings.clone(),
+        actions,
+        shortcut_actions,
+        Some(scan(vec![first.clone(), second.clone()])),
     );
+    welcome.present();
+    drain_main_context(5);
+    assert_eq!(writes.get(), 0, "Welcome wrote a binding before any press");
 
-    let labels: Vec<String> = descendants::<gtk4::Button>(welcome.shortcut_row().widget())
-        .iter()
-        .filter_map(|button| button.label())
-        .map(|label| label.to_string())
-        .collect();
-    let takes: Vec<&String> = labels
-        .iter()
-        .filter(|label| label.starts_with("Take it from"))
-        .collect();
-    assert_eq!(takes.len(), 2, "one *Take* button per holder: {labels:?}");
-    assert!(
-        takes
-            .iter()
-            .any(|label| label.as_str() == "Take it from “Terminal & <b>Files</b>”")
-    );
-    assert!(
-        takes
-            .iter()
-            .any(|label| label.as_str() == "Take it from “Switch windows”")
+    let offer_buttons = || descendants::<gtk4::Button>(welcome.offer());
+    // Sorted: `descendants` walks children in its own order, not the line's.
+    let labels = || -> Vec<String> {
+        let mut labels: Vec<String> = offer_buttons().iter().map(offer_text).collect();
+        labels.sort();
+        labels
+    };
+    assert_eq!(
+        labels(),
+        vec![
+            "Take it from “Switch windows”".to_string(),
+            "Take it from “Terminal & <b>Files</b>”".to_string(),
+            "Use Alt+Shift+V".to_string(),
+        ]
     );
     let row = welcome.shortcut_row().widget();
     assert!(
@@ -577,9 +621,93 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     );
     assert_eq!(
         row.subtitle().as_deref(),
-        Some("Used by “Terminal & <b>Files</b>”"),
-        "the row shows the holder's name exactly as typed"
+        Some("Used by “Terminal & <b>Files</b>”, “Switch windows”")
     );
+    assert!(
+        descendants::<gtk4::Button>(row)
+            .iter()
+            .all(|button| !offer_text(button).starts_with("Take")),
+        "C-047: the offer is not in the row"
+    );
+
+    // MC-39: the row's title wrapped one character per line when the buttons were its suffixes.
+    for label in descendants::<gtk4::Label>(row) {
+        let text = label.text();
+        if text == "Open" {
+            let (_, natural, _, _) = label.measure(gtk4::Orientation::Horizontal, -1);
+            assert!(
+                label.width() >= natural,
+                "the row title got {} px of its {natural} px",
+                label.width()
+            );
+        } else if text.starts_with("Used by") {
+            assert!(
+                label.width() >= 120,
+                "the subtitle was squeezed to {} px",
+                label.width()
+            );
+        }
+    }
+    // A button narrower than its one-line text must wrap it, never cut it (text scale 1.5).
+    for button in offer_buttons() {
+        assert!(
+            button.width() <= welcome.offer().width(),
+            "an offer button overflows"
+        );
+        let label = button
+            .child()
+            .and_downcast::<gtk4::Label>()
+            .expect("the offer label");
+        let (_, natural, _, _) = label.measure(gtk4::Orientation::Horizontal, -1);
+        assert!(
+            label.width() >= natural || label.wraps(),
+            "an offer button cuts its text"
+        );
+    }
+    // The offer line sits below the fold at the default size; the frame shows it scrolled in.
+    for scrolled in descendants::<gtk4::ScrolledWindow>(welcome.window()) {
+        let adjustment = scrolled.vadjustment();
+        adjustment.set_value(adjustment.upper());
+    }
+    drain_main_context(3);
+    let style_manager = adw::StyleManager::default();
+    style_manager.set_color_scheme(adw::ColorScheme::ForceLight);
+    save_welcome(welcome.window(), "shortcut-taken", "light");
+    style_manager.set_color_scheme(adw::ColorScheme::ForceDark);
+    save_welcome(welcome.window(), "shortcut-taken", "dark");
+    style_manager.set_color_scheme(adw::ColorScheme::Default);
+
+    // *Take* on the first: the scan afterwards finds only the second.
+    *next_scan.borrow_mut() = scan(vec![second.clone()]);
+    offer_buttons()
+        .into_iter()
+        .find(|button| offer_text(button).contains("Terminal"))
+        .expect("the first Take")
+        .emit_clicked();
+    wait_until("the redraw after Take", || labels().len() == 2);
+    assert_eq!(*taken.borrow(), vec!["Terminal & <b>Files</b>".to_string()]);
+    assert_eq!(
+        labels(),
+        vec![
+            "Take it from “Switch windows”".to_string(),
+            "Use Alt+Shift+V".to_string()
+        ]
+    );
+    assert_eq!(row.subtitle().as_deref(), Some("Used by “Switch windows”"));
+
+    // *Use Alt+Shift+V*: nothing holds the new accelerator, so the offer goes.
+    *next_scan.borrow_mut() = crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt><Shift>v".to_string()),
+        holders: Vec::new(),
+    };
+    offer_buttons()
+        .into_iter()
+        .find(|button| offer_text(button).starts_with("Use"))
+        .expect("Use Alt+Shift+V")
+        .emit_clicked();
+    wait_until("the redraw after Use", || !welcome.offer().is_visible());
+    assert_eq!(row.subtitle().as_deref().unwrap_or(""), "");
+    assert!(offer_buttons().is_empty());
     welcome.window().close();
     drain_main_context(5);
 }
