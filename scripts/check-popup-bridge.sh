@@ -1022,6 +1022,24 @@ reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || 
 (( reclamps_after == reclamps_before )) || fail "widen: a re-clamp ran after the opening"
 kill_client
 wait_for_no_window linuxxy-popup
+# The real preview slides before it widens, as early as 200 ms after the opening: the slide
+# itself must end the watch (second test review, L5).
+reclamps_before="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+echo x >> "$TEST_DIR/slide.calls"
+gjs -m "$CLIENT_JS" present cursor --slide-steps=411 --slide-delay=300 --stay-ms=3000 > "$TEST_DIR/present-slide.out" 2>&1 &
+LAST_CLIENT_PID=$!
+for _ in $(seq 1 100); do
+    grep -q '^result=' "$TEST_DIR/present-slide.out" 2>/dev/null && break
+    sleep 0.1
+done
+grep -q '^result=ok' "$TEST_DIR/present-slide.out" || fail "slide: $(cat "$TEST_DIR/present-slide.out")"
+sleep 1.5
+read_layout
+echo "    slide: $(window_rect linuxxy-popup)"
+reclamps_after="$(grep -c 'linuxxy: placement re-clamp' "$LINUXXY_SHELL_LOG" || true)"
+(( reclamps_after == reclamps_before )) || fail "slide: a re-clamp undid the slide"
+kill_client
+wait_for_no_window linuxxy-popup
 echo '  Criterion R4: OK'
 
 echo "All popup bridge criteria verified successfully."
