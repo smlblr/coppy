@@ -56,7 +56,7 @@ fn assert_private_bus() {
     );
 }
 
-fn bus_lock() -> MutexGuard<'static, ()> {
+pub(crate) fn bus_lock() -> MutexGuard<'static, ()> {
     assert_private_bus();
     let guard = BUS_LOCK.lock().unwrap_or_else(|err| err.into_inner());
     zbus::block_on(async {
@@ -690,7 +690,7 @@ fn vm_hwm_kb() -> u64 {
 
 /// Drives one handler future to completion while the context keeps dispatching (the drain is a
 /// `spawn_local` task: `MainContext::block_on` alone never polls it, and the call would hang).
-fn run_on<T>(ctx: &glib::MainContext, fut: impl std::future::Future<Output = T>) -> T {
+pub(crate) fn run_on<T>(ctx: &glib::MainContext, fut: impl std::future::Future<Output = T>) -> T {
     use std::task::{Context, Poll, Waker};
     let mut fut = Box::pin(fut);
     let waker = Waker::noop();
@@ -2120,6 +2120,219 @@ fn ignore_next_copy_from_the_menu_skips_one_copy() {
             zbus::names::WellKnownName::try_from(crate::tray::WATCHER_NAME).unwrap(),
         ))
         .unwrap();
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.1-R1: the notification's gate (a new, external item) and its withdrawal once the
+/// item it named is gone (Clear, Clear all, Delete).
+#[test]
+fn the_copied_notification_follows_its_gate_and_is_withdrawn() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        let sent = || crate::notify::COPIED_SENT.with(|sent| sent.borrow().clone());
+        let withdrawn = || crate::notify::WITHDRAWN.with(std::cell::Cell::get);
+        let count = || rig.store.load_items(false).unwrap().len();
+        let emit = |serial: u64, bytes: &[u8], expected: usize| {
+            rig.fake_bridge
+                .data
+                .lock()
+                .unwrap()
+                .insert("text/plain".to_string(), bytes.to_vec());
+            emit_until(&ctx, &rig.fake_conn, serial, &["text/plain"], || {
+                count() >= expected
+            })
+        };
+
+        // notifications off (the default): a new item sends nothing.
+        assert!(!rig.gsettings.boolean("notifications"));
+        assert!(emit(1, b"first", 1));
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert!(
+            sent().is_empty(),
+            "a notification went out with the key off"
+        );
+
+        rig.gsettings.set_boolean("notifications", true).unwrap();
+        assert!(emit(2, b"second", 2));
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || sent().len() == 1),
+            "a new external item sent no notification"
+        );
+        assert_eq!(sent(), vec!["second".to_string()]);
+
+        // The same copy again merges into one item: no second notification.
+        assert!(emit(3, b"second", 2));
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(sent().len(), 1, "a merge notified again");
+
+        // An echo from Linuxxy itself never notifies.
+        rig.fake_bridge
+            .data
+            .lock()
+            .unwrap()
+            .insert("text/plain".to_string(), b"echo".to_vec());
+        for _ in 0..5 {
+            zbus::block_on(emit_selection_changed(
+                &rig.fake_conn,
+                4,
+                "clipboard",
+                &["text/plain"],
+                "test-app",
+                "test-app",
+                true,
+            ));
+            if wait_for(&ctx, Duration::from_secs(1), || count() >= 3) {
+                break;
+            }
+        }
+        assert_eq!(count(), 3, "the echo was not stored");
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(sent().len(), 1, "an echo notified");
+
+        // Clear takes the notification away with the history it named.
+        let withdrawn_before = withdrawn();
+        run_on(&ctx, rig.handler.clear(false)).expect("Clear");
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || withdrawn()
+                > withdrawn_before),
+            "Clear left the Copied notification on the desktop"
+        );
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.1-R1: `ignore-events`, the ignore lists, the two in-popup shortcut keys and `pin-to`
+/// all apply at the next capture without a restart.
+#[test]
+fn every_ignore_and_shortcut_key_applies_at_the_next_capture() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        let count = || rig.store.load_items(false).unwrap().len();
+        let emit = |serial: u64, mime: &str, bytes: &[u8]| {
+            rig.fake_bridge
+                .data
+                .lock()
+                .unwrap()
+                .insert(mime.to_string(), bytes.to_vec());
+            zbus::block_on(emit_selection_changed(
+                &rig.fake_conn,
+                serial,
+                "clipboard",
+                &[mime],
+                "test-app",
+                "test-app",
+                false,
+            ));
+        };
+
+        rig.gsettings.set_boolean("ignore-events", true).unwrap();
+        emit(1, "text/plain", b"while-paused");
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(count(), 0, "ignore-events did not stop the next capture");
+        rig.gsettings.set_boolean("ignore-events", false).unwrap();
+
+        rig.gsettings
+            .set_strv("ignored-types", ["text/plain"])
+            .unwrap();
+        emit(2, "text/plain", b"ignored-type");
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(count(), 0, "ignored-types did not stop the next capture");
+        rig.gsettings
+            .set_strv("ignored-types", Vec::<String>::new())
+            .unwrap();
+
+        rig.gsettings
+            .set_strv("ignored-apps", ["test-app"])
+            .unwrap();
+        emit(3, "text/plain", b"ignored-app");
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(count(), 0, "ignored-apps did not stop the next capture");
+        rig.gsettings
+            .set_strv("ignored-apps", ["other-app"])
+            .unwrap();
+        rig.gsettings
+            .set_boolean("ignore-all-apps-except-listed", true)
+            .unwrap();
+        emit(4, "text/plain", b"not-listed");
+        wait_for(&ctx, Duration::from_millis(300), || false);
+        assert_eq!(
+            count(),
+            0,
+            "ignore-all-apps-except-listed did not stop the next capture"
+        );
+        rig.gsettings
+            .set_boolean("ignore-all-apps-except-listed", false)
+            .unwrap();
+        rig.gsettings
+            .set_strv("ignored-apps", Vec::<String>::new())
+            .unwrap();
+
+        emit(5, "text/plain", b"stored");
+        assert!(wait_for(&ctx, Duration::from_secs(2), || count() == 1));
+
+        // delete-shortcut and toggle-preview-shortcut free their letters like pin-shortcut does.
+        rig.gsettings
+            .set_string("delete-shortcut", "<Alt>d")
+            .unwrap();
+        assert!(
+            !rig.app.settings_reader().read_pin_alphabet().contains(&'d'),
+            "delete-shortcut did not remove its key from the pin alphabet"
+        );
+        rig.gsettings
+            .set_string("toggle-preview-shortcut", "<Alt>e")
+            .unwrap();
+        assert!(
+            !rig.app.settings_reader().read_pin_alphabet().contains(&'e'),
+            "toggle-preview-shortcut did not remove its key from the pin alphabet"
+        );
+
+        // pin-to sends a pinned item to the bottom of the list.
+        rig.gsettings.set_string("pin-to", "bottom").unwrap();
+        let id = rig.store.load_items(false).unwrap()[0].id;
+        let worker = rig.app.active_worker().borrow().clone().unwrap();
+        worker.pin_blocking(id).unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || {
+                rig.app
+                    .latest_snapshot()
+                    .borrow()
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.rows.last())
+                    .is_some_and(|row| row.pin.is_some())
+            }),
+            "pin-to=bottom did not move the pinned item to the bottom"
+        );
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.1-R1: `show-in-panel` off unregisters the item while the app runs.
+#[test]
+fn show_in_panel_off_unregisters_the_item() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let _watcher = zbus::block_on(claim_watcher());
+        let rig = app1_rig(&ctx, |_| {});
+        let tray = rig.app.tray_handle().expect("the app keeps its tray");
+        run_on(&ctx, tray.serve());
+        assert!(tray.host_available());
+        rig.gsettings.set_boolean("show-in-panel", false).unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || !tray.host_available()),
+            "show-in-panel=false left the icon registered"
+        );
+        rig.gsettings.set_boolean("show-in-panel", true).unwrap();
+        assert!(
+            wait_for(&ctx, Duration::from_secs(2), || tray.host_available()),
+            "show-in-panel=true did not register the item again"
+        );
+        run_on(&ctx, tray.stop());
     })
     .unwrap();
 }

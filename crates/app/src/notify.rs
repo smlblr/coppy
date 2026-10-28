@@ -30,10 +30,20 @@ pub fn send_copied(app: &adw::Application, title: &str) {
     app.send_notification(Some("copied"), &notification);
 }
 
+/// Takes the `copied` notification out of the desktop's list: after Clear, Clear all, the quit
+/// clear, or the notified item's own Delete the title it names is no longer in the history
+/// (TASK-3.2.1-R1, C-004).
+pub fn withdraw(app: &adw::Application) {
+    #[cfg(test)]
+    WITHDRAWN.with(|count| count.set(count.get() + 1));
+    app.withdraw_notification("copied");
+}
+
 #[cfg(test)]
 thread_local! {
     pub(crate) static COPIED_SENT: std::cell::RefCell<Vec<String>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    pub(crate) static WITHDRAWN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

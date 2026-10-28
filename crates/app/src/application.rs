@@ -145,6 +145,7 @@ impl LinuxxyApp {
         let settled_bridge = Rc::new(RefCell::new(BridgeView::Transient));
         let banner_settle = BridgeSettle::new(BridgeView::Transient);
         let welcome = Rc::new(RefCell::new(None));
+        let notified_item: Rc<Cell<Option<i64>>> = Rc::new(Cell::new(None));
         let set_aside = Rc::new(RefCell::new(None));
         let (tray_tx, tray_rx) = async_channel::unbounded::<TrayEvent>();
         let tray = Rc::new(RefCell::new(Some(Tray::new(bus.clone(), tray_tx))));
@@ -326,6 +327,8 @@ impl LinuxxyApp {
                     let tray_for_snap = tray.clone();
                     let bridge_for_snap = settled_bridge.clone();
                     let settings_for_snap = settings_reader.settings().clone();
+                    let notified_for_snap = notified_item.clone();
+                    let app_for_withdraw = app.clone();
                     let ctx_snap = glib::MainContext::ref_thread_default();
                     let popup_ctrl_for_visible = popup_ctrl_for_snap.clone();
                     ctx_snap.spawn_local(forward_snapshots(
@@ -349,6 +352,14 @@ impl LinuxxyApp {
                                     Some(snap),
                                     tray_paused(&bridge_for_snap.borrow(), &settings_for_snap),
                                 );
+                            }
+                            // Clear, Clear all and Delete all publish a snapshot without the
+                            // item the notification named; it must leave the desktop's list too.
+                            if let Some(id) = notified_for_snap.get() {
+                                if !snap.rows.iter().any(|row| row.id == id) {
+                                    crate::notify::withdraw(&app_for_withdraw);
+                                    notified_for_snap.set(None);
+                                }
                             }
                         },
                     ));
@@ -381,6 +392,7 @@ impl LinuxxyApp {
                     let reader_for_outcomes = settings_reader.clone();
                     let worker_for_notifications = worker.clone();
                     let app_for_notifications = app.clone();
+                    let notified_for_outcomes = notified_item.clone();
                     let popup_for_outcomes = popup_controller.clone();
                     let bridge_for_outcomes = settled_bridge.clone();
                     let set_aside_for_outcomes = set_aside.clone();
@@ -412,6 +424,7 @@ impl LinuxxyApp {
                                     ) {
                                         let reader = worker_for_notifications.reader().clone();
                                         let app = app_for_notifications.clone();
+                                        let notified = notified_for_outcomes.clone();
                                         glib::spawn_future_local(async move {
                                             let loaded = gio::spawn_blocking(move || {
                                                 reader.load_item_blocking(id, false)
@@ -419,6 +432,7 @@ impl LinuxxyApp {
                                             .await;
                                             if let Ok(Ok(Some(item))) = loaded {
                                                 crate::notify::send_copied(&app, &item.title);
+                                                notified.set(Some(id));
                                             }
                                         });
                                     }
@@ -1091,6 +1105,17 @@ fn make_banner_actions(
     }
 }
 
+/// How long a quit waits for the worker's `Clear` before quitting anyway (§5.13 D11).
+pub(crate) const QUIT_CLEAR_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The quit is bounded: a worker that never answers must not keep the app alive.
+async fn clear_with_deadline<F, T>(timeout: Duration, work: F) -> Option<T>
+where
+    F: std::future::Future<Output = T>,
+{
+    glib::future_with_timeout(timeout, work).await.ok()
+}
+
 /// The Quit action and the two logout signals share one path: when `clear-on-quit` is on, wait
 /// at most two seconds for the worker's `Clear` (pins survive), then quit (TASK-3.2.1; §5.4,
 /// §5.13 D11). A second signal quits at once.
@@ -1132,7 +1157,7 @@ fn install_quit_path(
     }
 }
 
-fn request_quit(
+pub(crate) fn request_quit(
     app: adw::Application,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
@@ -1141,38 +1166,38 @@ fn request_quit(
     pending: Rc<Cell<bool>>,
 ) {
     if pending.replace(true) {
-        app.quit();
+        quit(&app);
         return;
     }
     if !settings.settings().boolean("clear-on-quit") {
-        app.quit();
+        quit(&app);
         return;
     }
     let Some(worker) = worker.borrow().clone() else {
         warn!("quit: store worker is not running; history not cleared");
-        app.quit();
+        quit(&app);
         return;
     };
     glib::MainContext::ref_thread_default().spawn_local(async move {
-        let cleared = match glib::future_with_timeout(Duration::from_secs(2), async move {
-            gio::spawn_blocking(move || worker.clear_blocking()).await
-        })
-        .await
-        {
-            Ok(Ok(Ok(_))) => true,
-            Ok(Ok(Err(error))) => {
+        let work = async move { gio::spawn_blocking(move || worker.clear_blocking()).await };
+        let cleared = match clear_with_deadline(QUIT_CLEAR_TIMEOUT, work).await {
+            Some(Ok(Ok(_))) => true,
+            Some(Ok(Err(error))) => {
                 warn!(kind = error.kind(), "quit: clear failed");
                 false
             }
-            Ok(Err(_)) => {
+            Some(Err(_)) => {
                 warn!("quit: clear task failed");
                 false
             }
-            Err(_) => {
+            None => {
                 warn!("quit: clear did not finish within 2 s");
                 false
             }
         };
+        if cleared {
+            crate::notify::withdraw(&app);
+        }
         if cleared && settings.settings().boolean("clear-system-clipboard") {
             let backend = backend.borrow().clone();
             let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
@@ -1182,8 +1207,20 @@ fn request_quit(
                 }
             }
         }
-        app.quit();
+        quit(&app);
     });
+}
+
+/// One quit request, recorded so a test can prove the path reached `quit` (TASK-3.2.1-R1).
+fn quit(app: &adw::Application) {
+    #[cfg(test)]
+    QUIT_REQUESTS.with(|count| count.set(count.get() + 1));
+    app.quit();
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static QUIT_REQUESTS: Cell<u32> = const { Cell::new(0) };
 }
 
 fn build_ui(_app: &adw::Application) {
@@ -1394,6 +1431,151 @@ mod quit_tests {
         })
         .unwrap();
         worker.stop_and_join();
+    }
+
+    fn bridge_ok() -> BridgeState {
+        BridgeState::Ok {
+            protocol: 1,
+            shell_version: "50.1".to_string(),
+        }
+    }
+
+    /// TASK-3.2.1-R1 criterion 4/5: the logout signals reach the same clear-and-quit path.
+    #[test]
+    fn clear_on_quit_runs_on_each_logout_signal() {
+        let _lock = crate::capture_tests::bus_lock();
+        for signal in [rustix::process::Signal::TERM, rustix::process::Signal::INT] {
+            let temp = tempfile::tempdir().unwrap();
+            let (_unpinned, pinned) = seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let store = Store::open_in_shared(temp.path()).unwrap();
+            // `g_unix_signal_add` attaches to the global default context, not the thread one.
+            let ctx = glib::MainContext::default();
+            ctx.with_thread_default(|| {
+                install_quit_path(
+                    &app(),
+                    Rc::new(RefCell::new(Some(worker.clone()))),
+                    Rc::new(CaptureSettingsReader::new(settings(true))),
+                    Rc::new(RefCell::new(None)),
+                    Rc::new(RefCell::new(BridgeState::Missing)),
+                );
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                rustix::process::kill_process(rustix::process::getpid(), signal).unwrap();
+                // A source from the previous signal is still attached to the default context,
+                // so the quit counter alone can answer for the earlier one: wait on the store.
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    store.load_items(false).unwrap().len() == 1
+                });
+                assert!(
+                    QUIT_REQUESTS.with(std::cell::Cell::get) > before,
+                    "{signal:?}: the quit was not requested"
+                );
+                let ids: Vec<i64> = store
+                    .load_items(false)
+                    .unwrap()
+                    .into_iter()
+                    .map(|item| item.id)
+                    .collect();
+                assert_eq!(ids, vec![pinned], "{signal:?}: only the pin survives");
+            })
+            .unwrap();
+            worker.stop_and_join();
+        }
+    }
+
+    /// Criterion 4: with a worker that never answers, the quit still happens in about 2 s.
+    #[test]
+    fn a_worker_that_never_answers_still_quits_within_the_deadline() {
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| {
+            let started = std::time::Instant::now();
+            let answered = crate::capture_tests::run_on(
+                &ctx,
+                clear_with_deadline(QUIT_CLEAR_TIMEOUT, std::future::pending::<()>()),
+            );
+            assert!(answered.is_none(), "a pending clear reported an answer");
+            assert!(
+                started.elapsed() < Duration::from_millis(2500),
+                "the quit waited {:?}",
+                started.elapsed()
+            );
+        })
+        .unwrap();
+    }
+
+    /// Criterion 3/5: `clear-system-clipboard` empties the clipboard after the clear, and the
+    /// Copied notification is withdrawn with the history it named.
+    #[test]
+    fn clear_on_quit_empties_the_clipboard_only_with_its_key() {
+        let _lock = crate::capture_tests::bus_lock();
+        for (clear_clipboard, expected_writes) in [(false, 0usize), (true, 1usize)] {
+            let (fake_conn, fake) =
+                zbus::block_on(crate::capture_tests::setup_fake_bridge_standalone());
+            let unique = zbus::names::OwnedUniqueName::try_from(
+                fake_conn.unique_name().expect("a unique name").to_string(),
+            )
+            .expect("unique name")
+            .into_inner();
+            let app_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+            let backend = Rc::new(GnomePopup::new(app_conn, unique));
+            let temp = tempfile::tempdir().unwrap();
+            seed(temp.path());
+            let (worker, _rx) = start_store_worker(
+                temp.path().to_path_buf(),
+                HistorySettings {
+                    history_size: 200,
+                    max_bytes: 1024 * 1_048_576,
+                    sort_by: SortBy::LastCopiedAt,
+                    pin_to: PinTo::Top,
+                },
+            )
+            .unwrap();
+            let gsettings = settings(true);
+            gsettings
+                .set_boolean("clear-system-clipboard", clear_clipboard)
+                .unwrap();
+            let ctx = glib::MainContext::new();
+            ctx.with_thread_default(|| {
+                let before = QUIT_REQUESTS.with(std::cell::Cell::get);
+                let withdrawn_before = crate::notify::WITHDRAWN.with(std::cell::Cell::get);
+                request_quit(
+                    app(),
+                    Rc::new(RefCell::new(Some(worker.clone()))),
+                    Rc::new(CaptureSettingsReader::new(gsettings.clone())),
+                    Rc::new(RefCell::new(Some(backend.clone()))),
+                    Rc::new(RefCell::new(bridge_ok())),
+                    Rc::new(Cell::new(false)),
+                );
+                wait_until(&ctx, Duration::from_secs(5), || {
+                    QUIT_REQUESTS.with(std::cell::Cell::get) > before
+                });
+                assert!(
+                    crate::notify::WITHDRAWN.with(std::cell::Cell::get) > withdrawn_before,
+                    "the quit clear left the Copied notification behind"
+                );
+            })
+            .unwrap();
+            let writes = fake.script.lock().unwrap().writes.clone();
+            assert_eq!(
+                writes.len(),
+                expected_writes,
+                "clear-system-clipboard={clear_clipboard}"
+            );
+            if clear_clipboard {
+                assert_eq!(writes[0].1, 0, "the clipboard was written with content");
+            }
+            worker.stop_and_join();
+            zbus::block_on(fake_conn.close()).ok();
+        }
     }
 
     fn wait_for_duration(ctx: &glib::MainContext, duration: Duration) {

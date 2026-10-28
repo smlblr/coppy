@@ -236,7 +236,90 @@ impl PopupSettings {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
     use super::*;
+    use gtk4::glib::prelude::ToVariant;
+
+    /// TASK-3.2.1-R1: every key `from_settings` reads applies at the next opening — the same
+    /// `Settings` object is changed and read again, exactly as a Preferences row would.
+    #[test]
+    fn every_presentation_key_applies_at_the_next_opening() {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None::<&str>);
+
+        settings.set_boolean("show-title", false).unwrap();
+        settings.set_boolean("show-search", false).unwrap();
+        settings
+            .set_string("search-visibility", "during-search")
+            .unwrap();
+        settings.set_boolean("show-footer", false).unwrap();
+        settings
+            .set_boolean("show-application-icons", true)
+            .unwrap();
+        settings
+            .set_boolean("show-hex-color-swatch", false)
+            .unwrap();
+        settings.set_string("highlight-match", "underline").unwrap();
+        settings.set_int("image-max-height", 77).unwrap();
+        settings.set_string("search-mode", "fuzzy").unwrap();
+        settings.set_string("popup-position", "center").unwrap();
+        settings.set_int("popup-screen", 2).unwrap();
+        settings
+            .set_value("window-size", &(640i32, 900i32).to_variant())
+            .unwrap();
+        settings
+            .set_value("window-position", &(0.25f64, 0.4f64).to_variant())
+            .unwrap();
+        settings.set_string("pin-to", "bottom").unwrap();
+        settings
+            .set_boolean("open-preview-automatically", false)
+            .unwrap();
+        settings.set_int("preview-delay", 2500).unwrap();
+        settings.set_int("preview-width", 320).unwrap();
+        settings.set_boolean("paste-by-default", true).unwrap();
+        settings
+            .set_boolean("remove-formatting-by-default", true)
+            .unwrap();
+        let mut overrides = std::collections::HashMap::new();
+        overrides.insert("org.example.App".to_string(), "ctrl-shift-v".to_string());
+        settings
+            .set_value("paste-key-overrides", &overrides.to_variant())
+            .unwrap();
+        settings.set_boolean("suppress-clear-alert", true).unwrap();
+        settings
+            .set_boolean("clear-system-clipboard", true)
+            .unwrap();
+
+        let read = PopupSettings::from_settings(&settings);
+        assert!(!read.show_title);
+        assert!(!read.show_search);
+        assert_eq!(read.search_visibility, SearchVisibility::DuringSearch);
+        assert!(!read.show_footer);
+        assert!(read.show_application_icons);
+        assert!(!read.show_hex_color_swatch);
+        assert_eq!(read.highlight_match, HighlightMatch::Underline);
+        assert_eq!(read.image_max_height, 77);
+        assert_eq!(read.search_mode, SearchMode::Fuzzy);
+        assert_eq!(read.present_request.position, PopupPosition::Center);
+        assert_eq!(read.present_request.screen, 2);
+        assert_eq!(read.window_size, (640, 900));
+        assert_eq!(read.present_request.rel, (0.25, 0.4));
+        assert_eq!(
+            read.paste_key_overrides
+                .get("org.example.App")
+                .map(String::as_str),
+            Some("ctrl-shift-v")
+        );
+        assert!(!read.open_preview_automatically);
+        assert_eq!(read.preview_delay, 2500);
+        assert_eq!(read.preview_width, 320);
+        assert!(read.paste_by_default);
+        assert!(read.remove_formatting_by_default);
+        assert!(read.suppress_clear_alert);
+        assert!(read.clear_system_clipboard);
+    }
 
     #[test]
     fn test_present_request_five_positions() {
