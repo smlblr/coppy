@@ -124,8 +124,6 @@ impl LinuxxyApp {
             .flags(gio::ApplicationFlags::NON_UNIQUE)
             .build();
 
-        app.connect_activate(build_ui);
-
         // Keep the application alive without an open window (TASK-2.3.2; §5.12)
         let hold_guard = app.hold();
 
@@ -254,6 +252,30 @@ impl LinuxxyApp {
                 }
             }
         });
+
+        // SCR-05 is presented from the first activation, once GTK is up and the popup controller
+        // exists (TASK-3.2.2-R1): calling it before `run()` returned at `is_initialized()`.
+        {
+            let app_for_activate = app.clone();
+            let welcome_for_activate = welcome.clone();
+            let settings_for_activate = settings_reader.clone();
+            let bus_for_activate = bus.clone();
+            let view_for_activate = bridge_view.clone();
+            let presented = Rc::new(Cell::new(false));
+            app.connect_activate(move |_| {
+                build_ui(&app_for_activate);
+                if presented.replace(true) {
+                    return;
+                }
+                present_welcome(
+                    &app_for_activate,
+                    &welcome_for_activate,
+                    &settings_for_activate,
+                    &bus_for_activate,
+                    &view_for_activate,
+                );
+            });
+        }
 
         let app_for_startup = app.clone();
         let popup_ctrl_for_startup = popup_controller.clone();
@@ -673,6 +695,12 @@ impl LinuxxyApp {
         self.active_worker.clone()
     }
 
+    /// The display suite drives the real start path (`activate`).
+    #[cfg(test)]
+    pub fn application(&self) -> &adw::Application {
+        &self.app
+    }
+
     /// The revision's tests drive the panel item through its real bus interface.
     #[cfg(test)]
     pub fn tray_handle(&self) -> Option<crate::tray::Tray> {
@@ -911,28 +939,6 @@ impl LinuxxyApp {
                 warn!("bridge state tracking stopped: {err}");
             }
         });
-    }
-
-    /// SCR-05: present the Welcome window once on the first GNOME launch. Called by `main` after
-    /// bridge tracking starts, so tests that construct `LinuxxyApp` directly do not open it.
-    pub fn show_welcome_if_needed(&self) {
-        if !gtk4::is_initialized()
-            || !crate::welcome::should_present(
-                is_gnome_session(),
-                self.settings_reader.settings().boolean("welcome-shown"),
-            )
-        {
-            return;
-        }
-        let welcome = Welcome::new(
-            &self.app,
-            self.settings_reader.settings().clone(),
-            WelcomeActions::from_connection(&self.bus),
-            shortcuts::system(),
-        );
-        welcome.set_bridge_view(self.bridge_view.borrow().clone());
-        *self.welcome.borrow_mut() = Some(welcome.clone());
-        welcome.present();
     }
 
     pub fn run(&self) -> glib::ExitCode {
@@ -1182,6 +1188,33 @@ fn request_quit(
 
 fn build_ui(_app: &adw::Application) {
     // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
+}
+
+/// SCR-05: the Welcome window on the first GNOME launch. Runs from `activate`, after GTK is up.
+fn present_welcome(
+    app: &adw::Application,
+    welcome: &Rc<RefCell<Option<Welcome>>>,
+    settings_reader: &Rc<CaptureSettingsReader>,
+    bus: &zbus::Connection,
+    bridge_view: &Rc<RefCell<BridgeView>>,
+) {
+    if !gtk4::is_initialized()
+        || !crate::welcome::should_present(
+            is_gnome_session(),
+            settings_reader.settings().boolean("welcome-shown"),
+        )
+    {
+        return;
+    }
+    let window = Welcome::new(
+        app,
+        settings_reader.settings().clone(),
+        WelcomeActions::from_connection(bus),
+        shortcuts::system(),
+    );
+    window.set_bridge_view(bridge_view.borrow().clone());
+    *welcome.borrow_mut() = Some(window.clone());
+    window.present();
 }
 
 /// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the

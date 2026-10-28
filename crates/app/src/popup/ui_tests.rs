@@ -454,6 +454,136 @@ fn popup_ui_scr05_welcome(app: &adw::Application) {
     drain_main_context(5);
 }
 
+/// TASK-3.2.2-R1 criterion 2: the real start path presents Welcome once, from `activate`.
+fn popup_ui_welcome_on_a_real_start(app: &adw::Application) {
+    let _ = app;
+    let data = tempfile::tempdir().expect("temp data dir");
+    let settings = welcome_test_settings();
+    assert!(!settings.boolean("welcome-shown"));
+    let reader = Rc::new(crate::capture_settings::CaptureSettingsReader::new(
+        settings.clone(),
+    ));
+    let bus = glib::MainContext::default()
+        .block_on(zbus::Connection::session())
+        .expect("session bus");
+    let under_test = crate::application::LinuxxyApp::new_with_config(
+        bus,
+        Some(data.path().join("linuxxy")),
+        reader,
+        None,
+    );
+    under_test.start_bridge_tracking();
+    // `activate` needs a registered application; a real run registers in `run()`.
+    under_test
+        .application()
+        .register(None::<&gtk4::gio::Cancellable>)
+        .expect("register the test application");
+
+    under_test.application().activate();
+    drain_main_context(10);
+    let windows = under_test.application().windows();
+    let welcome = windows.iter().find(|window| {
+        window
+            .title()
+            .is_some_and(|title| title == "Welcome to Linuxxy")
+    });
+    assert!(
+        welcome.is_some(),
+        "activate presented no Welcome window: {:?}",
+        windows
+            .iter()
+            .map(|window| window.title().map(|title| title.to_string()))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        settings.boolean("welcome-shown"),
+        "welcome-shown was not set when Welcome was presented"
+    );
+
+    let after_first = under_test.application().windows().len();
+    under_test.application().activate();
+    drain_main_context(10);
+    assert_eq!(
+        under_test.application().windows().len(),
+        after_first,
+        "a second activation presented a second Welcome"
+    );
+    if let Some(welcome) = welcome {
+        welcome.close();
+    }
+    drain_main_context(5);
+}
+
+/// TASK-3.2.2-R1 criteria 5 and 6: one *Take* button per holder, plain-text names, and nothing
+/// written before a button is pressed.
+fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
+    let settings = welcome_test_settings();
+    let backend = gtk4::gio::memory_settings_backend_new();
+    // Any `Settings` object stands for the ones a scan opens: what matters is that Welcome
+    // writes nothing until a button is pressed.
+    let app_schema = crate::settings::schema();
+    let watched = gtk4::gio::Settings::new_full(&app_schema, Some(&backend), None::<&str>);
+    let changes = Rc::new(std::cell::Cell::new(0));
+    let counter = changes.clone();
+    watched.connect_changed(None, move |_, _| counter.set(counter.get() + 1));
+    let holder = |name: &str| crate::shortcuts::Holder {
+        schema_id: "org.gnome.desktop.wm.keybindings".to_string(),
+        key: "switch-windows".to_string(),
+        name: name.to_string(),
+        accelerators: vec!["<Alt>v".to_string()],
+        path: None,
+        schema_dir: None,
+    };
+    let scan = crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>v".to_string()),
+        holders: vec![holder("Terminal & <b>Files</b>"), holder("Switch windows")],
+    };
+    let actions = crate::welcome::WelcomeActions {
+        enable: Rc::new(|| {}),
+        logout: Rc::new(|| {}),
+    };
+    let welcome = crate::welcome::Welcome::new(app, settings.clone(), actions, scan);
+    drain_main_context(3);
+    assert_eq!(
+        changes.get(),
+        0,
+        "Welcome wrote a keybinding before any button was pressed"
+    );
+
+    let labels: Vec<String> = descendants::<gtk4::Button>(welcome.shortcut_row().widget())
+        .iter()
+        .filter_map(|button| button.label())
+        .map(|label| label.to_string())
+        .collect();
+    let takes: Vec<&String> = labels
+        .iter()
+        .filter(|label| label.starts_with("Take it from"))
+        .collect();
+    assert_eq!(takes.len(), 2, "one *Take* button per holder: {labels:?}");
+    assert!(
+        takes
+            .iter()
+            .any(|label| label.as_str() == "Take it from “Terminal & <b>Files</b>”")
+    );
+    assert!(
+        takes
+            .iter()
+            .any(|label| label.as_str() == "Take it from “Switch windows”")
+    );
+    let row = welcome.shortcut_row().widget();
+    assert!(
+        !row.uses_markup(),
+        "a holder's name must render as plain text"
+    );
+    assert_eq!(
+        row.subtitle().as_deref(),
+        Some("Used by “Terminal & <b>Files</b>”"),
+        "the row shows the holder's name exactly as typed"
+    );
+    welcome.window().close();
+    drain_main_context(5);
+}
+
 #[allow(deprecated)] // Gtk4.12 deprecates allocation; the list shift is a layout assertion
 fn popup_ui_scr01_banners(app: &adw::Application) {
     use crate::application::PauseKind;
@@ -2247,6 +2377,8 @@ fn popup_ui_full_suite() {
     app.connect_activate(move |application| {
         activated_clone.set(true);
         popup_ui_scr05_welcome(application);
+        popup_ui_welcome_on_a_real_start(application);
+        popup_ui_welcome_names_every_holder(application);
         popup_ui_scr01_banners(application);
         popup_ui_criterion_4a_pins_and_history_selection(application);
         popup_ui_criterion_4b_search_order_and_highlight(application);

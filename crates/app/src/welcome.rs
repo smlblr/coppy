@@ -144,11 +144,10 @@ impl Welcome {
 
         let shortcut_group = adw::PreferencesGroup::builder().title("Shortcut").build();
         let shortcut = ShortcutRow::new(scan.popup_shortcut.as_deref().unwrap_or("<Alt>v"));
-        if let Some(holder) = scan.holders.first() {
-            shortcut.set_subtitle(Some(&format!("Used by “{}”", holder.name)));
+        if let Some(first) = scan.holders.first() {
+            shortcut.set_subtitle(Some(&format!("Used by “{}”", first.name)));
             let offer = gtk4::Button::with_label("Use Alt+Shift+V");
             offer.set_valign(gtk4::Align::Center);
-            let holder_for_offer = holder.clone();
             let shortcut_for_offer = shortcut.clone();
             offer.connect_clicked(move |_| {
                 if shortcuts::use_offered_system(shortcuts::OFFERED_SHORTCUT) {
@@ -157,16 +156,20 @@ impl Welcome {
                     tracing::warn!("the offered popup shortcut was refused");
                 }
             });
-            let take = gtk4::Button::with_label(&format!("Take it from “{}”", holder.name));
-            take.set_valign(gtk4::Align::Center);
-            let holder_for_take = holder_for_offer;
-            take.connect_clicked(move |_| {
-                if !shortcuts::take_from_system(&holder_for_take) {
-                    tracing::warn!("taking the popup shortcut was refused");
-                }
-            });
             shortcut.widget().add_suffix(&offer);
-            shortcut.widget().add_suffix(&take);
+            // One button per holder (plan §4): a row that named only the first left the other
+            // holders invisible, and its take could not reach an extension's own schema.
+            for holder in &scan.holders {
+                let take = gtk4::Button::with_label(&format!("Take it from “{}”", holder.name));
+                take.set_valign(gtk4::Align::Center);
+                let holder_for_take = holder.clone();
+                take.connect_clicked(move |_| {
+                    if !shortcuts::take_from_system(&holder_for_take) {
+                        tracing::warn!("taking the popup shortcut was refused");
+                    }
+                });
+                shortcut.widget().add_suffix(&take);
+            }
         } else if scan.popup_shortcut.is_none() {
             shortcut.set_subtitle(Some("The GNOME extension is needed for this shortcut"));
         }

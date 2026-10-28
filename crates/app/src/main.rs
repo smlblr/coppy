@@ -259,7 +259,6 @@ fn main() -> ExitCode {
         app.serve_app1(app1_rx);
     }
     app.start_bridge_tracking();
-    app.show_welcome_if_needed();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS
     } else {

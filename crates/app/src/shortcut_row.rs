@@ -25,7 +25,10 @@ pub struct ShortcutRow {
 #[allow(dead_code)]
 impl ShortcutRow {
     pub fn new(accelerator: &str) -> Self {
+        // A holder's name is plain text: a name carrying `&` or `<b>` must show as typed
+        // (TASK-3.2.2-R1).
         let row = adw::ActionRow::builder().title("Open").build();
+        row.set_use_markup(false);
         let button = gtk4::Button::new();
         button.set_valign(gtk4::Align::Center);
         button.set_tooltip_text(Some("Record a shortcut"));
@@ -124,8 +127,8 @@ impl ShortcutRow {
 
     pub fn set_subtitle(&self, text: Option<&str>) {
         self.row.set_subtitle(text.unwrap_or(""));
-        self.row
-            .set_subtitle_lines(if text.is_some() { -1 } else { 0 });
+        // 0 is libadwaita's "no limit"; -1 trips an assertion (TASK-3.2.2-R1).
+        self.row.set_subtitle_lines(0);
     }
 
     pub fn is_recording(&self) -> bool {

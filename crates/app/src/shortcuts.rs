@@ -13,6 +13,8 @@ use gtk4::glib::translate::IntoGlib;
 pub const EXTENSION_SCHEMA_ID: &str = "org.gnome.shell.extensions.linuxxy";
 pub const POPUP_SHORTCUT: &str = "popup-shortcut";
 pub const OFFERED_SHORTCUT: &str = "<Alt><Shift>v";
+/// Linuxxy's own extension: its `popup-shortcut` is the key being checked, never a holder.
+pub const OWN_EXTENSION_UUID: &str = "linuxxy@smlblr.github.io";
 
 pub const KEYBINDING_SCHEMAS: &[&str] = &[
     "org.gnome.desktop.wm.keybindings",
@@ -33,6 +35,17 @@ pub struct Holder {
     pub accelerators: Vec<String>,
     /// Relocatable custom-keybinding settings path, when this holder is one.
     pub path: Option<String>,
+    /// The `schemas/` directory an enabled extension's schema was loaded from: an extension's
+    /// schema is not in the system source, so "Take it from …" must write there (TASK-3.2.2-R1).
+    pub schema_dir: Option<PathBuf>,
+}
+
+/// One enabled extension whose schema could be read, with the directory it came from.
+#[derive(Clone, Debug)]
+pub struct ExtensionSchema {
+    pub schema_id: String,
+    pub schema: gio::SettingsSchema,
+    pub schema_dir: PathBuf,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -71,7 +84,7 @@ pub fn scan_with(
     source: &gio::SettingsSchemaSource,
     backend: Option<&gio::SettingsBackend>,
     extension: Option<&gio::SettingsSchema>,
-    enabled_extension_schemas: &[(&str, gio::SettingsSchema)],
+    enabled_extension_schemas: &[ExtensionSchema],
 ) -> Scan {
     let popup = extension.and_then(|schema| {
         let settings = settings_for(schema, backend, None);
@@ -92,7 +105,7 @@ pub fn scan_with(
             continue;
         };
         let settings = settings_for(&schema, backend, None);
-        collect_schema(&settings, schema_id, None, wanted, &mut holders);
+        collect_schema(&settings, schema_id, None, None, wanted, &mut holders);
     }
     if let Some(schema) = source.lookup("org.gnome.settings-daemon.plugins.media-keys", false) {
         let settings = settings_for(&schema, backend, None);
@@ -113,15 +126,23 @@ pub fn scan_with(
                             },
                             accelerators: vec![accel],
                             path: Some(path.to_string()),
+                            schema_dir: None,
                         });
                     }
                 }
             }
         }
     }
-    for (label, schema) in enabled_extension_schemas {
-        let settings = settings_for(schema, backend, None);
-        collect_schema(&settings, label, None, wanted, &mut holders);
+    for extension in enabled_extension_schemas {
+        let settings = settings_for(&extension.schema, backend, None);
+        collect_schema(
+            &settings,
+            &extension.schema_id,
+            None,
+            Some(&extension.schema_dir),
+            wanted,
+            &mut holders,
+        );
     }
     Scan {
         popup_shortcut: popup,
@@ -141,6 +162,7 @@ fn collect_schema(
     settings: &gio::Settings,
     schema_id: &str,
     path: Option<&str>,
+    schema_dir: Option<&PathBuf>,
     wanted: (i32, u32),
     holders: &mut Vec<Holder>,
 ) {
@@ -177,6 +199,7 @@ fn collect_schema(
                 name: summary,
                 accelerators: values.clone(),
                 path: path.map(ToString::to_string),
+                schema_dir: schema_dir.cloned(),
             });
             break;
         }
@@ -194,17 +217,48 @@ pub fn system() -> Scan {
     let Some(source) = gio::SettingsSchemaSource::default() else {
         return Scan::default();
     };
-    let extension = extension_schema(&source);
-    let enabled = enabled_extension_schemas(&source);
-    scan_with(
+    system_with(
         &source,
         None,
-        extension.as_ref(),
-        &enabled
-            .iter()
-            .map(|(id, schema)| (id.as_str(), schema.clone()))
-            .collect::<Vec<_>>(),
+        extension_schema(&source).as_ref(),
+        None,
+        &data_dirs(),
     )
+}
+
+/// The production scan with its inputs named, so a test can inject the enabled-extension list and
+/// the data directories instead of writing the user's dconf or reading outside them.
+pub fn system_with(
+    source: &gio::SettingsSchemaSource,
+    backend: Option<&gio::SettingsBackend>,
+    extension: Option<&gio::SettingsSchema>,
+    enabled_extensions: Option<&[String]>,
+    data_dirs: &[PathBuf],
+) -> Scan {
+    let enabled = enabled_extension_schemas(source, backend, enabled_extensions, data_dirs);
+    scan_with(source, backend, extension, &enabled)
+}
+
+/// `XDG_DATA_HOME` (or `~/.local/share`) then `XDG_DATA_DIRS` (or the two system directories).
+fn data_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        dirs.push(PathBuf::from(data_home));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".local/share"));
+    }
+    for data_dir in std::env::var_os("XDG_DATA_DIRS")
+        .map(|dirs| std::env::split_paths(&dirs).collect::<Vec<_>>())
+        .unwrap_or_else(|| {
+            vec![
+                PathBuf::from("/usr/local/share"),
+                PathBuf::from("/usr/share"),
+            ]
+        })
+    {
+        dirs.push(data_dir);
+    }
+    dirs
 }
 
 fn extension_schema(source: &gio::SettingsSchemaSource) -> Option<gio::SettingsSchema> {
@@ -253,43 +307,70 @@ fn extension_schema_dirs() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Every enabled extension whose schema declares a key, read from its own directory under the
+/// data dirs. Linuxxy's own `popup-shortcut` is the key being checked, so its UUID is skipped
+/// (TASK-3.2.2-R1: the old path looked one level too deep and found nothing).
 fn enabled_extension_schemas(
     source: &gio::SettingsSchemaSource,
-) -> Vec<(String, gio::SettingsSchema)> {
-    let Some(schema) = source.lookup("org.gnome.shell", false) else {
-        return Vec::new();
-    };
-    let settings = settings_for(&schema, None, None);
-    let mut out = Vec::new();
-    for uuid in settings.strv("enabled-extensions") {
-        for schemas in extension_schema_dirs() {
-            let Some(extension_dir) = schemas.parent() else {
-                continue;
+    backend: Option<&gio::SettingsBackend>,
+    enabled_extensions: Option<&[String]>,
+    data_dirs: &[PathBuf],
+) -> Vec<ExtensionSchema> {
+    let uuids: Vec<String> = match enabled_extensions {
+        Some(uuids) => uuids.to_vec(),
+        None => {
+            let Some(schema) = source.lookup("org.gnome.shell", false) else {
+                return Vec::new();
             };
-            let metadata = extension_dir.join(&uuid).join("metadata.json");
-            let Ok(text) = std::fs::read_to_string(&metadata) else {
+            settings_for(&schema, backend, None)
+                .strv("enabled-extensions")
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        }
+    };
+    let mut out = Vec::new();
+    for uuid in uuids {
+        if !is_safe_extension_uuid(&uuid) || uuid == OWN_EXTENSION_UUID {
+            continue;
+        }
+        for data_dir in data_dirs {
+            let extension_dir = data_dir.join("gnome-shell/extensions").join(&uuid);
+            let Ok(text) = std::fs::read_to_string(extension_dir.join("metadata.json")) else {
                 continue;
             };
             let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
                 continue;
             };
-            let Some(id) = json.get("settings-schema").and_then(|v| v.as_str()) else {
+            let Some(id) = json.get("settings-schema").and_then(|value| value.as_str()) else {
                 continue;
             };
-            let Some(parent) = metadata.parent() else {
-                continue;
-            };
-            let schema_dir = parent.join("schemas");
+            let schema_dir = extension_dir.join("schemas");
             if let Ok(local) =
                 gio::SettingsSchemaSource::from_directory(&schema_dir, Some(source), false)
             {
                 if let Some(schema) = local.lookup(id, false) {
-                    out.push((uuid.to_string(), schema));
+                    out.push(ExtensionSchema {
+                        schema_id: id.to_string(),
+                        schema,
+                        schema_dir,
+                    });
+                    break;
                 }
             }
         }
     }
     out
+}
+
+/// An `enabled-extensions` entry is joined into a path, so a UUID carrying a separator, a leading
+/// dot or `..` would read outside the data dir.
+fn is_safe_extension_uuid(uuid: &str) -> bool {
+    !uuid.is_empty()
+        && !uuid.contains('/')
+        && !uuid.contains('\\')
+        && !uuid.starts_with('.')
+        && !uuid.contains("..")
 }
 
 pub fn use_offered_system(accelerator: &str) -> bool {
@@ -328,7 +409,13 @@ pub fn take_from(
     source: &gio::SettingsSchemaSource,
     backend: Option<&gio::SettingsBackend>,
 ) -> bool {
-    let Some(schema) = source.lookup(&holder.schema_id, false) else {
+    // An extension's schema lives in its own directory, not in the system source.
+    let local = holder
+        .schema_dir
+        .as_ref()
+        .and_then(|dir| gio::SettingsSchemaSource::from_directory(dir, Some(source), false).ok());
+    let holder_source: &gio::SettingsSchemaSource = local.as_ref().unwrap_or(source);
+    let Some(schema) = holder_source.lookup(&holder.schema_id, false) else {
         return false;
     };
     let settings = settings_for(&schema, backend, holder.path.as_deref());
@@ -382,6 +469,199 @@ mod tests {
         assert_eq!(normalize("<Alt>v"), normalize("<Alt>V"));
         assert_eq!(normalize("<Alt>v"), normalize("<Mod1>v"));
         assert_ne!(normalize("<Alt>v"), normalize("<Shift><Alt>v"));
+    }
+
+    /// A data directory with one enabled extension carrying a schema, plus Linuxxy's own
+    /// extension directory and an `enabled-extensions` entry that escapes the data dir.
+    fn extension_fixture() -> (tempfile::TempDir, std::path::PathBuf, gio::SettingsSchema) {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        let fake = data.join("gnome-shell/extensions/fake@example");
+        std::fs::create_dir_all(fake.join("schemas")).unwrap();
+        std::fs::write(
+            fake.join("metadata.json"),
+            r#"{"uuid":"fake@example","name":"Fake Extension","settings-schema":"org.gnome.shell.extensions.fake"}"#,
+        )
+        .unwrap();
+        let fake_source = compiled(
+            &fake.join("schemas"),
+            r#"<schemalist>
+              <schema id="org.gnome.shell.extensions.fake" path="/org/gnome/shell/extensions/fake/">
+                <key name="toggle" type="as"><default>[]</default><summary>Fake toggle</summary></key>
+              </schema>
+            </schemalist>"#,
+        );
+        let own = data.join("gnome-shell/extensions/linuxxy@smlblr.github.io");
+        std::fs::create_dir_all(own.join("schemas")).unwrap();
+        std::fs::write(
+            own.join("metadata.json"),
+            r#"{"uuid":"linuxxy@smlblr.github.io","name":"Linuxxy","settings-schema":"org.gnome.shell.extensions.linuxxy"}"#,
+        )
+        .unwrap();
+        let own_source = compiled(
+            &own.join("schemas"),
+            r#"<schemalist>
+              <schema id="org.gnome.shell.extensions.linuxxy" path="/org/gnome/shell/extensions/linuxxy/">
+                <key name="popup-shortcut" type="as"><default>[]</default></key>
+              </schema>
+            </schemalist>"#,
+        );
+        let _ = fake_source;
+        let extension = own_source
+            .lookup(EXTENSION_SCHEMA_ID, false)
+            .expect("the compiled Linuxxy extension schema");
+        (temp, data, extension)
+    }
+
+    fn memory_settings_for(
+        schema: &gio::SettingsSchema,
+        backend: &gio::SettingsBackend,
+    ) -> gio::Settings {
+        gio::Settings::new_full(schema, Some(backend), None::<&str>)
+    }
+
+    #[test]
+    fn a_scan_reads_enabled_extensions_from_their_own_directories() {
+        let (_temp, data, extension) = extension_fixture();
+        let source = gio::SettingsSchemaSource::default().expect("the system schemas");
+        let backend = memory();
+        let popup = memory_settings_for(&extension, &backend);
+        popup.set_strv(POPUP_SHORTCUT, ["<Alt>v"]).unwrap();
+        let fake_source = gio::SettingsSchemaSource::from_directory(
+            data.join("gnome-shell/extensions/fake@example/schemas"),
+            Some(&source),
+            false,
+        )
+        .unwrap();
+        let fake = memory_settings_for(
+            &fake_source
+                .lookup("org.gnome.shell.extensions.fake", false)
+                .unwrap(),
+            &backend,
+        );
+        fake.set_strv("toggle", ["<Alt>v"]).unwrap();
+
+        let enabled = vec![
+            "fake@example".to_string(),
+            OWN_EXTENSION_UUID.to_string(),
+            "../evil".to_string(),
+        ];
+        let scan = system_with(
+            &source,
+            Some(&backend),
+            Some(&extension),
+            Some(&enabled),
+            std::slice::from_ref(&data),
+        );
+        assert_eq!(scan.popup_shortcut.as_deref(), Some("<Alt>v"));
+        let fake_holders: Vec<&Holder> = scan
+            .holders
+            .iter()
+            .filter(|holder| holder.schema_id == "org.gnome.shell.extensions.fake")
+            .collect();
+        assert_eq!(fake_holders.len(), 1, "the fake extension's binding");
+        assert_eq!(fake_holders[0].name, "Fake toggle");
+        assert_eq!(fake_holders[0].accelerators, vec!["<Alt>v".to_string()]);
+        assert_eq!(
+            fake_holders[0].schema_dir.as_deref(),
+            Some(
+                data.join("gnome-shell/extensions/fake@example/schemas")
+                    .as_path()
+            ),
+            "the holder knows the schema source it came from"
+        );
+        assert!(
+            !scan
+                .holders
+                .iter()
+                .any(|holder| holder.schema_id == EXTENSION_SCHEMA_ID),
+            "Linuxxy's own popup-shortcut is the key being checked, never a holder"
+        );
+        assert!(
+            !scan
+                .holders
+                .iter()
+                .any(|holder| holder.name.contains("evil")),
+            "a UUID carrying `/` or `..` was read outside the data dir"
+        );
+        assert!(is_safe_extension_uuid("fake@example"));
+        assert!(!is_safe_extension_uuid("../evil"));
+        assert!(!is_safe_extension_uuid(".hidden@example"));
+        assert!(!is_safe_extension_uuid(""));
+    }
+
+    #[test]
+    fn taking_a_binding_writes_only_that_extensions_key() {
+        let (_temp, data, extension) = extension_fixture();
+        let source = gio::SettingsSchemaSource::default().expect("the system schemas");
+        let backend = memory();
+        let popup = memory_settings_for(&extension, &backend);
+        popup.set_strv(POPUP_SHORTCUT, ["<Alt>v"]).unwrap();
+        let fake_source = gio::SettingsSchemaSource::from_directory(
+            data.join("gnome-shell/extensions/fake@example/schemas"),
+            Some(&source),
+            false,
+        )
+        .unwrap();
+        let fake_schema = fake_source
+            .lookup("org.gnome.shell.extensions.fake", false)
+            .unwrap();
+        let fake = memory_settings_for(&fake_schema, &backend);
+        fake.set_strv("toggle", ["<Alt>v", "<Super>v"]).unwrap();
+
+        let scan = system_with(
+            &source,
+            Some(&backend),
+            Some(&extension),
+            Some(&["fake@example".to_string()]),
+            &[data],
+        );
+        let holder = scan
+            .holders
+            .iter()
+            .find(|holder| holder.schema_id == "org.gnome.shell.extensions.fake")
+            .expect("the fake holder")
+            .clone();
+
+        // One `Settings` per schema the scan opens, each counting its own changes.
+        let watched = [
+            fake_schema.clone(),
+            extension.clone(),
+            source
+                .lookup("org.gnome.desktop.wm.keybindings", false)
+                .unwrap(),
+            source
+                .lookup("org.gnome.settings-daemon.plugins.media-keys", false)
+                .unwrap(),
+        ];
+        let counters: Vec<(gio::Settings, std::rc::Rc<std::cell::Cell<u32>>)> = watched
+            .iter()
+            .map(|schema| {
+                let settings = memory_settings_for(schema, &backend);
+                let count = std::rc::Rc::new(std::cell::Cell::new(0));
+                let for_signal = count.clone();
+                settings.connect_changed(None, move |_, _| for_signal.set(for_signal.get() + 1));
+                (settings, count)
+            })
+            .collect();
+
+        assert!(take_from(&holder, &source, Some(&backend)));
+        assert_eq!(
+            fake.strv("toggle")
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["<Super>v".to_string()],
+            "the taken accelerator is gone and the other value stays"
+        );
+        assert_eq!(
+            counters[0].1.get(),
+            1,
+            "the extension's own key changed once"
+        );
+        for (settings, count) in &counters[1..] {
+            assert_eq!(count.get(), 0, "{:?} was written", settings.schema_id());
+        }
     }
 
     #[test]
@@ -447,7 +727,11 @@ mod tests {
             &source,
             Some(&backend),
             Some(&engine),
-            &[("Fake Extension", fake)],
+            &[ExtensionSchema {
+                schema_id: "org.gnome.shell.extensions.fake".to_string(),
+                schema: fake,
+                schema_dir: dir.path().join("schemas"),
+            }],
         );
         assert_eq!(scan.popup_shortcut.as_deref(), Some("<Alt>v"));
         let names: Vec<&str> = scan.holders.iter().map(|h| h.name.as_str()).collect();
