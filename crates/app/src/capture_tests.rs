@@ -2172,6 +2172,41 @@ fn an_item_the_host_drops_registers_again() {
             "the dropped item did not register again"
         );
         assert!(tray.host_available());
+
+        // A peer that is not the watcher's owner forges the signal: no re-registration.
+        let stranger = zbus::block_on(zbus::Connection::session()).unwrap();
+        // Past the re-registration interval, so only the sender check can hold it back.
+        wait_for(&ctx, Duration::from_millis(1100), || false);
+        watcher.items.lock().unwrap().clear();
+        let forged =
+            zbus::object_server::SignalEmitter::new(&stranger, "/StatusNotifierWatcher").unwrap();
+        run_on(
+            &ctx,
+            FakeStatusNotifierWatcher::status_notifier_item_unregistered(&forged, &name),
+        )
+        .unwrap();
+        wait_for(&ctx, Duration::from_millis(1500), || false);
+        assert!(
+            watcher.items.lock().unwrap().is_empty(),
+            "a forged signal re-registered the item"
+        );
+
+        // A host that drops the item five times in a row gets about one registration a second.
+        for _ in 0..5 {
+            run_on(&ctx, watcher.unregister(&name));
+        }
+        wait_for(&ctx, Duration::from_millis(1500), || false);
+        let registrations = watcher
+            .items
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|item| **item == name)
+            .count();
+        assert!(
+            (1..=3).contains(&registrations),
+            "{registrations} registrations in 1.5 s"
+        );
         run_on(&ctx, tray.stop());
     })
     .unwrap();

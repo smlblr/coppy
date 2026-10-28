@@ -53,6 +53,7 @@ static LAST_ITEM: Mutex<String> = Mutex::new(String::new());
 pub const ITEM_PATH: &str = "/StatusNotifierItem";
 pub const MENU_PATH: &str = "/MenuBar";
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
+const REREGISTER_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 
 /// Item ids stay fixed for the life of the item: a host keeps them across `LayoutUpdated`, so
@@ -192,14 +193,42 @@ impl Tray {
             else {
                 return;
             };
-            while let Some(Ok(message)) = stream.next().await {
+            // Only the watcher's owner speaks for the host, and at most once a second: a host that
+            // drops every registration, or a forged signal, must not spin (second review, M2).
+            let mut last: Option<std::time::Instant> = None;
+            while let Some(message) = stream.next().await {
+                let Ok(message) = message else {
+                    continue;
+                };
+                let owner = tray
+                    .host_owner
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone();
+                let header = message.header();
+                if owner.is_none()
+                    || header.sender().map(UniqueName::as_str)
+                        != owner.as_ref().map(UniqueName::as_str)
+                {
+                    continue;
+                }
                 let Ok((service,)) = message.body().deserialize::<(String,)>() else {
                     continue;
                 };
-                if service.contains(&*tray.item_name) && tray.enabled.load(Ordering::Relaxed) {
-                    tray.host_available.store(false, Ordering::Relaxed);
-                    tray.register().await;
+                let ours = service == *tray.item_name
+                    || service.starts_with(&format!("{}/", tray.item_name));
+                if !ours || !tray.enabled.load(Ordering::Relaxed) {
+                    continue;
                 }
+                if let Some(at) = last {
+                    let wait = REREGISTER_INTERVAL.saturating_sub(at.elapsed());
+                    if !wait.is_zero() {
+                        gtk4::glib::timeout_future(wait).await;
+                    }
+                }
+                last = Some(std::time::Instant::now());
+                tray.host_available.store(false, Ordering::Relaxed);
+                tray.register().await;
             }
         });
     }
