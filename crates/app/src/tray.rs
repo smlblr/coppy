@@ -20,7 +20,36 @@ use zbus::message::Header;
 use zbus::names::{UniqueName, WellKnownName};
 use zbus::zvariant::{OwnedValue, Str, Value};
 
-pub const ITEM_NAME: &str = "io.github.smlblr.Linuxxy.StatusNotifierItem";
+/// One name per process and item, as the SNI convention has it: Ubuntu's host keys items by
+/// name and drops a vanished owner's item 500 ms later, so a fixed name restarted inside that
+/// window was folded into the dying item (TASK-3.2.4-R2).
+pub fn item_name() -> String {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    let name = format!(
+        "org.kde.StatusNotifierItem-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    #[cfg(test)]
+    {
+        *LAST_ITEM
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = name.clone();
+    }
+    name
+}
+
+/// The newest item's name, for tests that address the item over the bus.
+#[cfg(test)]
+pub fn last_item_name() -> String {
+    LAST_ITEM
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+#[cfg(test)]
+static LAST_ITEM: Mutex<String> = Mutex::new(String::new());
 pub const ITEM_PATH: &str = "/StatusNotifierItem";
 pub const MENU_PATH: &str = "/MenuBar";
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
@@ -39,7 +68,8 @@ pub const ID_OPEN_SEPARATOR: i32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuAction {
-    Open,
+    /// Carries whether the host is gnome-shell, which alone may hand over a paste target.
+    Open(bool),
     PauseCapture,
     IgnoreNext,
     Preferences,
@@ -48,7 +78,8 @@ pub enum MenuAction {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
-    Activate(i32, i32),
+    /// Carries whether the host is gnome-shell, which alone may hand over a paste target.
+    Activate(i32, i32, bool),
     SecondaryActivate,
     Menu(MenuAction),
 }
@@ -70,6 +101,8 @@ pub struct Tray {
     events: Sender<TrayEvent>,
     host_available: Arc<AtomicBool>,
     host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    item_name: Arc<str>,
     /// `show-in-panel` is on: a watcher that appears later is registered with.
     enabled: Arc<AtomicBool>,
     objects_served: Arc<AtomicBool>,
@@ -90,6 +123,8 @@ impl Tray {
             events,
             host_available: Arc::new(AtomicBool::new(false)),
             host_owner: Arc::new(Mutex::new(None)),
+            bridge_owner: Arc::new(Mutex::new(None)),
+            item_name: item_name().into(),
             enabled: Arc::new(AtomicBool::new(false)),
             objects_served: Arc::new(AtomicBool::new(false)),
         };
@@ -101,11 +136,21 @@ impl Tray {
         self.host_available.load(Ordering::Relaxed)
     }
 
+    /// The GnomeBridge1 owner (gnome-shell): only a host on that same connection may hand the
+    /// popup a paste target (ADR-018 as amended 2026-10-28).
+    pub fn set_bridge_owner(&self, owner: Option<UniqueName<'static>>) {
+        *self
+            .bridge_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = owner;
+    }
+
     /// A watcher that appears after the app started registers the item (H1: a fast restart lost
     /// the icon because `serve` checked the watcher once and never again). A raw match rule, not a
     /// `zbus::Proxy` subscription: the proxy's own owner tracking wakes the connection thread and
     /// the idle measurement saw it (4 ticks a minute, `TASK-3.2.4-R1`).
     fn watch_watcher(&self) {
+        self.watch_unregistered();
         let tray = self.clone();
         gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
             let Ok(rule) = zbus::MatchRule::builder()
@@ -126,6 +171,34 @@ impl Tray {
             while let Some(message) = stream.next().await {
                 if message.is_ok() {
                     tray.refresh_watcher().await;
+                }
+            }
+        });
+    }
+
+    /// The host can drop the item while both stay up; registering again brings it back.
+    fn watch_unregistered(&self) {
+        let tray = self.clone();
+        gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
+            let Ok(rule) = zbus::MatchRule::builder()
+                .msg_type(zbus::message::Type::Signal)
+                .interface(WATCHER_NAME)
+                .and_then(|rule| rule.member("StatusNotifierItemUnregistered"))
+            else {
+                return;
+            };
+            let Ok(mut stream) =
+                zbus::MessageStream::for_match_rule(rule.build(), &tray.connection, None).await
+            else {
+                return;
+            };
+            while let Some(Ok(message)) = stream.next().await {
+                let Ok((service,)) = message.body().deserialize::<(String,)>() else {
+                    continue;
+                };
+                if service.contains(&*tray.item_name) && tray.enabled.load(Ordering::Relaxed) {
+                    tray.host_available.store(false, Ordering::Relaxed);
+                    tray.register().await;
                 }
             }
         });
@@ -178,11 +251,13 @@ impl Tray {
             state: self.state.clone(),
             events: self.events.clone(),
             host_owner: self.host_owner.clone(),
+            bridge_owner: self.bridge_owner.clone(),
         };
         let menu = TrayMenu {
             state: self.state.clone(),
             events: self.events.clone(),
             host_owner: self.host_owner.clone(),
+            bridge_owner: self.bridge_owner.clone(),
         };
         let server = self.connection.object_server();
         if server.at(ITEM_PATH, item).await.is_err() {
@@ -215,11 +290,20 @@ impl Tray {
             self.host_available.store(false, Ordering::Relaxed);
             return;
         }
-        let Ok(name) = WellKnownName::try_from(ITEM_NAME) else {
+        let Ok(name) = WellKnownName::try_from(&*self.item_name) else {
             return;
         };
-        // AlreadyOwner on a re-registration is not an error.
-        if self.connection.request_name(name).await.is_err() {
+        // A queued request is no ownership; AlreadyOwner on a re-registration is.
+        let owned = self
+            .connection
+            .request_name_with_flags(name, zbus::fdo::RequestNameFlags::DoNotQueue.into())
+            .await;
+        if !matches!(
+            owned,
+            Ok(zbus::fdo::RequestNameReply::PrimaryOwner
+                | zbus::fdo::RequestNameReply::AlreadyOwner)
+        ) {
+            self.host_available.store(false, Ordering::Relaxed);
             return;
         }
         let registered = self
@@ -229,7 +313,7 @@ impl Tray {
                 WATCHER_PATH,
                 Some(WATCHER_NAME),
                 "RegisterStatusNotifierItem",
-                &(ITEM_NAME),
+                &(&*self.item_name),
             )
             .await
             .is_ok();
@@ -247,7 +331,7 @@ impl Tray {
         let _ = server.remove::<TrayItem, _>(ITEM_PATH).await;
         let _ = server.remove::<TrayMenu, _>(MENU_PATH).await;
         self.objects_served.store(false, Ordering::Relaxed);
-        if let Ok(name) = WellKnownName::try_from(ITEM_NAME) {
+        if let Ok(name) = WellKnownName::try_from(&*self.item_name) {
             let _ = self.connection.release_name(name).await;
         }
     }
@@ -497,27 +581,37 @@ fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     }
 }
 
-/// The message's sender must be the current unique owner of `org.kde.StatusNotifierWatcher`
-/// (ADR-018): the SNI's activation methods and the menu's events drive a paste-ready popup.
-fn from_watcher(host_owner: &Mutex<Option<UniqueName<'static>>>, header: &Header<'_>) -> bool {
+/// `None` unless the sender is the current owner of `org.kde.StatusNotifierWatcher` (ADR-018);
+/// otherwise whether that owner is also the GnomeBridge1 owner, which alone may hand the popup a
+/// paste target: a free watcher name lets any process become the "host" (TASK-3.2.4-R2).
+fn host_call(
+    host_owner: &Mutex<Option<UniqueName<'static>>>,
+    bridge_owner: &Mutex<Option<UniqueName<'static>>>,
+    header: &Header<'_>,
+) -> Option<bool> {
     let owner = host_owner
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     let sender = header.sender().map(UniqueName::as_str);
-    let allowed = owner.as_ref().map(UniqueName::as_str) == sender && sender.is_some();
-    if !allowed {
+    if sender.is_none() || owner.as_ref().map(UniqueName::as_str) != sender {
         tracing::info!(
             member = header.member().map(|member| member.as_str()).unwrap_or(""),
             "tray event ignored: the sender is not the StatusNotifierWatcher owner"
         );
+        return None;
     }
-    allowed
+    let bridge = bridge_owner
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Some(bridge.as_ref().map(UniqueName::as_str) == sender)
 }
 
 struct TrayItem {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
     host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
 }
 
 #[zbus::interface(name = "org.kde.StatusNotifierItem")]
@@ -602,20 +696,20 @@ impl TrayItem {
     }
 
     fn activate(&self, #[zbus(header)] header: Header<'_>, x: i32, y: i32) {
-        if from_watcher(&self.host_owner, &header) {
-            let _ = self.events.try_send(TrayEvent::Activate(x, y));
+        if let Some(shell) = host_call(&self.host_owner, &self.bridge_owner, &header) {
+            let _ = self.events.try_send(TrayEvent::Activate(x, y, shell));
         }
     }
 
     fn secondary_activate(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
-        if from_watcher(&self.host_owner, &header) {
+        if host_call(&self.host_owner, &self.bridge_owner, &header).is_some() {
             let _ = self.events.try_send(TrayEvent::SecondaryActivate);
         }
     }
 
     fn context_menu(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
         // Ubuntu's host opens the menu itself; nothing here may run on a stranger's call.
-        let _ = from_watcher(&self.host_owner, &header);
+        let _ = host_call(&self.host_owner, &self.bridge_owner, &header);
     }
 }
 
@@ -623,6 +717,7 @@ struct TrayMenu {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
     host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
 }
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
@@ -685,11 +780,14 @@ impl TrayMenu {
         _data: OwnedValue,
         _timestamp: u32,
     ) {
-        if event_id != "clicked" || !from_watcher(&self.host_owner, &header) {
+        if event_id != "clicked" {
             return;
         }
+        let Some(shell) = host_call(&self.host_owner, &self.bridge_owner, &header) else {
+            return;
+        };
         let action = match id {
-            ID_OPEN => Some(MenuAction::Open),
+            ID_OPEN => Some(MenuAction::Open(shell)),
             ID_PAUSE => Some(MenuAction::PauseCapture),
             ID_IGNORE_NEXT => Some(MenuAction::IgnoreNext),
             ID_PREFERENCES => Some(MenuAction::Preferences),

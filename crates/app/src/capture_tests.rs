@@ -690,12 +690,19 @@ fn vm_hwm_kb() -> u64 {
 
 /// Drives one handler future to completion while the context keeps dispatching (the drain is a
 /// `spawn_local` task: `MainContext::block_on` alone never polls it, and the call would hang).
+/// It gives up after `RUN_ON_DEADLINE`: a reply that never comes once hung six test processes
+/// for 1 h 40 min, and its 1 ms sleeps defeat `bounded.py`'s idle kill (TASK-3.2.4-R2).
 pub(crate) fn run_on<T>(ctx: &glib::MainContext, fut: impl std::future::Future<Output = T>) -> T {
     use std::task::{Context, Poll, Waker};
     let mut fut = Box::pin(fut);
     let waker = Waker::noop();
     let mut cx = Context::from_waker(waker);
+    let deadline = std::time::Instant::now() + RUN_ON_DEADLINE;
     loop {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "run_on: the future did not finish within {RUN_ON_DEADLINE:?}"
+        );
         match fut.as_mut().poll(&mut cx) {
             Poll::Ready(value) => return value,
             Poll::Pending => {
@@ -706,6 +713,15 @@ pub(crate) fn run_on<T>(ctx: &glib::MainContext, fut: impl std::future::Future<O
             }
         }
     }
+}
+
+pub(crate) const RUN_ON_DEADLINE: Duration = Duration::from_secs(10);
+
+#[test]
+#[should_panic(expected = "did not finish within")]
+fn run_on_gives_up_instead_of_hanging() {
+    let ctx = glib::MainContext::new();
+    run_on(&ctx, std::future::pending::<()>());
 }
 
 /// Seeds one copy and waits for it to reach the shared store (the capture path, not SQL).
@@ -1468,13 +1484,24 @@ fn live_settings_apply_at_the_next_capture_add_and_symbol_change() {
 #[derive(Default)]
 struct FakeStatusNotifierWatcher {
     items: Arc<Mutex<Vec<String>>>,
+    dying: Arc<Mutex<Vec<String>>>,
 }
 
 #[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
 impl FakeStatusNotifierWatcher {
+    /// Ubuntu's host folds a registration under a name whose item is still being torn down.
     fn register_status_notifier_item(&self, service: String) {
+        if self.dying.lock().unwrap().contains(&service) {
+            return;
+        }
         self.items.lock().unwrap().push(service);
     }
+
+    #[zbus(signal)]
+    async fn status_notifier_item_unregistered(
+        emitter: &zbus::object_server::SignalEmitter<'_>,
+        service: &str,
+    ) -> zbus::Result<()>;
 
     #[zbus(property)]
     fn is_status_notifier_host_registered(&self) -> bool {
@@ -1490,14 +1517,41 @@ impl FakeStatusNotifierWatcher {
 struct FakeWatcher {
     connection: zbus::Connection,
     items: Arc<Mutex<Vec<String>>>,
+    dying: Arc<Mutex<Vec<String>>>,
+}
+
+impl FakeWatcher {
+    /// The host's 500 ms grace after an item's owner vanished (Ubuntu's `util.js`).
+    fn vanish(&self, service: &str) {
+        self.dying.lock().unwrap().push(service.to_string());
+        let (items, dying, service) = (self.items.clone(), self.dying.clone(), service.to_string());
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(500));
+            items.lock().unwrap().retain(|item| *item != service);
+            dying.lock().unwrap().retain(|item| *item != service);
+        });
+    }
+
+    /// The host dropped the item while both stay up.
+    async fn unregister(&self, service: &str) {
+        self.items.lock().unwrap().retain(|item| item != service);
+        let emitter =
+            zbus::object_server::SignalEmitter::new(&self.connection, "/StatusNotifierWatcher")
+                .unwrap();
+        FakeStatusNotifierWatcher::status_notifier_item_unregistered(&emitter, service)
+            .await
+            .unwrap();
+    }
 }
 
 /// Claims `org.kde.StatusNotifierWatcher`: Ubuntu's AppIndicator extension hosts the real one.
 /// A previous test's connection can take a moment to release it, so the claim retries.
 async fn claim_watcher() -> FakeWatcher {
     let items = Arc::new(Mutex::new(Vec::new()));
+    let dying = Arc::new(Mutex::new(Vec::new()));
     let watcher = FakeStatusNotifierWatcher {
         items: items.clone(),
+        dying: dying.clone(),
     };
     let connection = zbus::connection::Builder::session()
         .unwrap()
@@ -1515,7 +1569,11 @@ async fn claim_watcher() -> FakeWatcher {
             .await
             .unwrap();
         if matches!(reply, zbus::fdo::RequestNameReply::PrimaryOwner) {
-            return FakeWatcher { connection, items };
+            return FakeWatcher {
+                connection,
+                items,
+                dying,
+            };
         }
         thread::sleep(Duration::from_millis(10));
     }
@@ -1531,7 +1589,7 @@ type MenuNode = (
 async fn menu_layout(connection: &zbus::Connection) -> (u32, Vec<MenuNode>) {
     let reply = connection
         .call_method(
-            Some(crate::tray::ITEM_NAME),
+            Some(crate::tray::last_item_name().as_str()),
             crate::tray::MENU_PATH,
             Some("com.canonical.dbusmenu"),
             "GetLayout",
@@ -1554,7 +1612,7 @@ async fn group_properties(
 ) -> Vec<(i32, HashMap<String, zbus::zvariant::OwnedValue>)> {
     let reply = connection
         .call_method(
-            Some(crate::tray::ITEM_NAME),
+            Some(crate::tray::last_item_name().as_str()),
             crate::tray::MENU_PATH,
             Some("com.canonical.dbusmenu"),
             "GetGroupProperties",
@@ -1574,7 +1632,7 @@ fn text_property(props: &HashMap<String, zbus::zvariant::OwnedValue>, key: &str)
 async fn tray_string_property(connection: &zbus::Connection, name: &str) -> String {
     let reply = connection
         .call_method(
-            Some(crate::tray::ITEM_NAME),
+            Some(crate::tray::last_item_name().as_str()),
             crate::tray::ITEM_PATH,
             Some("org.freedesktop.DBus.Properties"),
             "Get",
@@ -1589,7 +1647,7 @@ async fn tray_string_property(connection: &zbus::Connection, name: &str) -> Stri
 async fn activate_item(connection: &zbus::Connection, x: i32, y: i32) {
     connection
         .call_method(
-            Some(crate::tray::ITEM_NAME),
+            Some(crate::tray::last_item_name().as_str()),
             crate::tray::ITEM_PATH,
             Some("org.kde.StatusNotifierItem"),
             "Activate",
@@ -1603,7 +1661,7 @@ async fn dbusmenu_event(connection: &zbus::Connection, id: i32) {
     let data = zbus::zvariant::Value::from(0i32);
     connection
         .call_method(
-            Some(crate::tray::ITEM_NAME),
+            Some(crate::tray::last_item_name().as_str()),
             crate::tray::MENU_PATH,
             Some("com.canonical.dbusmenu"),
             "Event",
@@ -1712,7 +1770,7 @@ fn the_panel_menu_publishes_labels_types_and_the_ayatana_label() {
             let filtered = group_properties(&connection, vec![crate::tray::ID_PAUSE]).await;
             let pause_reply = connection
                 .call_method(
-                    Some(crate::tray::ITEM_NAME),
+                    Some(crate::tray::last_item_name().as_str()),
                     crate::tray::MENU_PATH,
                     Some("com.canonical.dbusmenu"),
                     "GetGroupProperties",
@@ -1783,7 +1841,7 @@ fn a_watcher_that_appears_later_registers_the_item() {
             assert!(!tray.host_available(), "a host without a watcher");
             assert!(
                 !dbus
-                    .name_has_owner(crate::tray::ITEM_NAME.try_into().unwrap())
+                    .name_has_owner(crate::tray::last_item_name().as_str().try_into().unwrap())
                     .await
                     .unwrap(),
                 "an item was served without a tray host"
@@ -1798,14 +1856,14 @@ fn a_watcher_that_appears_later_registers_the_item() {
                         .lock()
                         .unwrap()
                         .iter()
-                        .any(|item| item == crate::tray::ITEM_NAME)
+                        .any(|item| *item == crate::tray::last_item_name())
                 }),
                 "the item did not register when the watcher appeared"
             );
             assert!(tray.host_available(), "host_available after the claim");
             assert_eq!(
                 *watcher.items.lock().unwrap(),
-                vec![crate::tray::ITEM_NAME.to_string()]
+                vec![crate::tray::last_item_name()]
             );
 
             // Release and re-claim: a new watcher instance gets the item again.
@@ -1828,7 +1886,7 @@ fn a_watcher_that_appears_later_registers_the_item() {
                         .lock()
                         .unwrap()
                         .iter()
-                        .any(|item| item == crate::tray::ITEM_NAME)
+                        .any(|item| *item == crate::tray::last_item_name())
                 }),
                 "the item did not register with the re-claimed watcher"
             );
@@ -2005,7 +2063,7 @@ fn tray_events_come_only_from_the_watcher_owner() {
             activate_item(&stranger, 100, 20).await;
             stranger
                 .call_method(
-                    Some(crate::tray::ITEM_NAME),
+                    Some(crate::tray::last_item_name().as_str()),
                     crate::tray::ITEM_PATH,
                     Some("org.kde.StatusNotifierItem"),
                     "SecondaryActivate",
@@ -2023,12 +2081,12 @@ fn tray_events_come_only_from_the_watcher_owner() {
             activate_item(&watcher.connection, 100, 20).await;
             assert_eq!(
                 rx.recv().await.unwrap(),
-                crate::tray::TrayEvent::Activate(100, 20)
+                crate::tray::TrayEvent::Activate(100, 20, false)
             );
             watcher
                 .connection
                 .call_method(
-                    Some(crate::tray::ITEM_NAME),
+                    Some(crate::tray::last_item_name().as_str()),
                     crate::tray::ITEM_PATH,
                     Some("org.kde.StatusNotifierItem"),
                     "SecondaryActivate",
@@ -2043,12 +2101,126 @@ fn tray_events_come_only_from_the_watcher_owner() {
             dbusmenu_event(&watcher.connection, crate::tray::ID_OPEN).await;
             assert_eq!(
                 rx.recv().await.unwrap(),
-                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open)
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open(false))
             );
             dbusmenu_event(&watcher.connection, crate::tray::ID_IGNORE_NEXT).await;
             assert_eq!(
                 rx.recv().await.unwrap(),
                 crate::tray::TrayEvent::Menu(crate::tray::MenuAction::IgnoreNext)
+            );
+            tray.stop().await;
+        });
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.4-R2 criterion 2: an instance that starts while the host still tears down the last
+/// one's item gets an item of its own.
+#[test]
+fn a_restart_with_no_gap_keeps_the_icon() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let watcher = zbus::block_on(claim_watcher());
+        let first_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let first = crate::tray::Tray::new(first_conn.clone(), tx);
+        run_on(&ctx, first.serve());
+        let first_name = crate::tray::last_item_name();
+        assert!(watcher.items.lock().unwrap().contains(&first_name));
+
+        // The old instance exits; the new one registers at once, inside the host's grace.
+        zbus::block_on(first_conn.close()).unwrap();
+        watcher.vanish(&first_name);
+        let second_conn = zbus::block_on(zbus::Connection::session()).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let second = crate::tray::Tray::new(second_conn.clone(), tx);
+        run_on(&ctx, second.serve());
+        let second_name = crate::tray::last_item_name();
+
+        wait_for(&ctx, Duration::from_secs(1), || false);
+        // A host lists a name once however often it registers (`serve` and the watch both do).
+        let mut listed = watcher.items.lock().unwrap().clone();
+        listed.dedup();
+        assert_eq!(
+            listed,
+            vec![second_name],
+            "the new instance's item must outlive the old one's grace"
+        );
+        run_on(&ctx, second.stop());
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.4-R2 criterion 3: an item the host drops registers again.
+#[test]
+fn an_item_the_host_drops_registers_again() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let watcher = zbus::block_on(claim_watcher());
+        let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection, tx);
+        run_on(&ctx, tray.serve());
+        let name = crate::tray::last_item_name();
+        run_on(&ctx, watcher.unregister(&name));
+        assert!(
+            wait_for(&ctx, Duration::from_secs(1), || {
+                watcher.items.lock().unwrap().contains(&name)
+            }),
+            "the dropped item did not register again"
+        );
+        assert!(tray.host_available());
+        run_on(&ctx, tray.stop());
+    })
+    .unwrap();
+}
+
+/// TASK-3.2.4-R2 criterion 4: a process that took the free watcher name drives the item, but
+/// only gnome-shell (the bridge's owner) may hand the popup a paste target.
+#[test]
+fn only_the_shell_as_host_hands_over_a_paste_target() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let watcher = claim_watcher().await;
+            let shell = zbus::Connection::session().await.unwrap();
+            let connection = zbus::Connection::session().await.unwrap();
+            let (tx, rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::new(connection.clone(), tx);
+            tray.serve().await;
+            let unique = |conn: &zbus::Connection| {
+                zbus::names::OwnedUniqueName::try_from(conn.unique_name().unwrap().to_string())
+                    .unwrap()
+                    .into_inner()
+            };
+
+            // The bridge is another connection: the watcher owner is a stranger.
+            tray.set_bridge_owner(Some(unique(&shell)));
+            activate_item(&watcher.connection, 1, 1).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Activate(1, 1, false)
+            );
+            dbusmenu_event(&watcher.connection, crate::tray::ID_OPEN).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open(false))
+            );
+
+            // The watcher and the bridge share gnome-shell's connection, as on Ubuntu.
+            tray.set_bridge_owner(Some(unique(&watcher.connection)));
+            activate_item(&watcher.connection, 100, 20).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Activate(100, 20, true)
+            );
+            dbusmenu_event(&watcher.connection, crate::tray::ID_OPEN).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open(true))
             );
             tray.stop().await;
         });

@@ -2189,7 +2189,9 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
         );
         fake.script.lock().unwrap().paste_result = "pasted".to_string();
 
-        let open = |anchor: crate::application::Anchor, mint: bool| {
+        // The call sites' own mapping (TASK-3.2.4-R2): `tray_opening` and `toggle_popup_opening`.
+        let open = |(anchor, mint): (crate::application::Anchor, bool)| {
+            controller.hide();
             let done = Rc::new(std::cell::Cell::new(false));
             let (c, b, g, d) = (
                 controller.clone(),
@@ -2198,7 +2200,8 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
                 done.clone(),
             );
             glib::MainContext::default().spawn_local(async move {
-                crate::application::open_without_shortcut(&c, Some(&b), &g, anchor, mint).await;
+                crate::application::toggle_without_shortcut(&c, Some(&b), &g, None, anchor, mint)
+                    .await;
                 d.set(true);
             });
             wait_until("the token-less opening", || done.get());
@@ -2224,8 +2227,24 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
             )
         };
 
+        use crate::application::{toggle_popup_opening, tray_opening};
+        use crate::tray::{MenuAction, TrayEvent};
+
+        // A panel click from a host that is not gnome-shell: copy-only (ADR-018 as amended).
+        open(tray_opening(&TrayEvent::Activate(100, 20, false)).unwrap());
+        assert_eq!(
+            snapshot().0,
+            vec!["present"],
+            "a stranger host minted a token"
+        );
+        open(tray_opening(&TrayEvent::Menu(MenuAction::Open(false))).unwrap());
+        assert_eq!(snapshot().0, vec!["present", "present"]);
+        controller.hide();
+        fake.script.lock().unwrap().events.clear();
+        fake.script.lock().unwrap().presents.clear();
+
         // A panel click: FocusTarget, then the terminal answer, then the panel-icon placement.
-        open(crate::application::Anchor::PanelIcon(100, 20), true);
+        open(tray_opening(&TrayEvent::Activate(100, 20, true)).unwrap());
         let (events, presents, pastes) = snapshot();
         assert_eq!(
             events,
@@ -2265,7 +2284,8 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
         fake.script.lock().unwrap().events.clear();
         fake.script.lock().unwrap().presents.clear();
         fake.script.lock().unwrap().pastes.clear();
-        open(crate::application::Anchor::Default, false);
+        gsettings.set_boolean("cli-paste", false).unwrap();
+        open(toggle_popup_opening(&gsettings));
         let (events, presents, _) = snapshot();
         assert_eq!(events, vec!["present"], "no FocusTarget without cli-paste");
         assert_eq!(
@@ -2280,7 +2300,9 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
 
         // With `cli-paste` on it mints a token like the panel click does.
         fake.script.lock().unwrap().events.clear();
-        open(crate::application::Anchor::Default, true);
+        gsettings.set_boolean("cli-paste", true).unwrap();
+        open(toggle_popup_opening(&gsettings));
+        gsettings.reset("cli-paste");
         assert_eq!(snapshot().0, vec!["focus", "terminal", "present"]);
         select();
         assert_eq!(
@@ -2290,7 +2312,7 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
 
         // §5.9: a panel-icon request with both anchors 0 is cursor.
         fake.script.lock().unwrap().presents.clear();
-        open(crate::application::Anchor::PanelIcon(0, 0), true);
+        open(tray_opening(&TrayEvent::Menu(MenuAction::Open(true))).unwrap());
         assert_eq!(
             String::try_from(snapshot().1.last().unwrap()["mode"].clone()).unwrap(),
             "cursor"

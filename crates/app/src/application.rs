@@ -44,6 +44,41 @@ pub(crate) fn toggle_opening_mints_token(settings: &gio::Settings) -> bool {
     settings.boolean("cli-paste")
 }
 
+/// `App1.TogglePopup` and a second launch: the pointer, and a paste target only with
+/// `cli-paste` on (ADR-018).
+pub(crate) fn toggle_popup_opening(settings: &gio::Settings) -> (Anchor, bool) {
+    (Anchor::Default, toggle_opening_mints_token(settings))
+}
+
+/// The tray's openings: a panel click at the icon, *Open Linuxxy* at the pointer, each with a
+/// paste target only when gnome-shell is the host (ADR-018 as amended, TASK-3.2.4-R2).
+pub(crate) fn tray_opening(event: &TrayEvent) -> Option<(Anchor, bool)> {
+    match *event {
+        TrayEvent::Activate(x, y, shell) => Some((Anchor::PanelIcon(x, y), shell)),
+        TrayEvent::Menu(MenuAction::Open(shell)) => Some((Anchor::PanelIcon(0, 0), shell)),
+        _ => None,
+    }
+}
+
+/// A visible popup hides; a hidden one opens with the newest snapshot.
+pub(crate) async fn toggle_without_shortcut(
+    popup: &PopupController,
+    backend: Option<&GnomePopup>,
+    settings: &gio::Settings,
+    snapshot: Option<Arc<Snapshot>>,
+    anchor: Anchor,
+    mint_token: bool,
+) {
+    if popup.window().is_visible() {
+        popup.hide();
+        return;
+    }
+    if let Some(snapshot) = snapshot {
+        popup.set_snapshot(snapshot);
+    }
+    open_without_shortcut(popup, backend, settings, anchor, mint_token).await;
+}
+
 /// Where a token-less opening puts the popup (TASK-3.2.4-R1, §5.9): a panel click carries the
 /// icon's coordinates, the menu's *Open* item and `App1.TogglePopup` carry none — both anchors 0
 /// mean the pointer, exactly as `panel-icon` with a (0, 0) anchor is cursor.
@@ -147,7 +182,8 @@ impl LinuxxyApp {
         let welcome = Rc::new(RefCell::new(None));
         let notified_item: Rc<Cell<Option<i64>>> = Rc::new(Cell::new(None));
         let set_aside = Rc::new(RefCell::new(None));
-        let (tray_tx, tray_rx) = async_channel::unbounded::<TrayEvent>();
+        // Bounded: a flooding host cannot grow it; `try_send` drops when full (TASK-3.2.4-R2).
+        let (tray_tx, tray_rx) = async_channel::bounded::<TrayEvent>(8);
         let tray = Rc::new(RefCell::new(Some(Tray::new(bus.clone(), tray_tx))));
 
         // Wire D-Bus App1.TogglePopup channel
@@ -161,24 +197,18 @@ impl LinuxxyApp {
                 while let Ok(()) = toggle_rx.recv().await {
                     let popup = popup_ctrl_for_toggle.borrow().clone();
                     if let Some(p) = popup {
-                        let is_visible = p.window().is_visible();
-                        if is_visible {
-                            p.hide();
-                        } else {
-                            if let Some(ref snap) = *snap_cell_for_toggle.borrow() {
-                                p.set_snapshot(snap.clone());
-                            }
-                            let backend_opt = backend_cell_for_toggle.borrow().clone();
-                            let mint = toggle_opening_mints_token(&gsettings_for_toggle);
-                            open_without_shortcut(
-                                &p,
-                                backend_opt.as_deref(),
-                                &gsettings_for_toggle,
-                                Anchor::Default,
-                                mint,
-                            )
-                            .await;
-                        }
+                        let snapshot = snap_cell_for_toggle.borrow().clone();
+                        let backend_opt = backend_cell_for_toggle.borrow().clone();
+                        let (anchor, mint) = toggle_popup_opening(&gsettings_for_toggle);
+                        toggle_without_shortcut(
+                            &p,
+                            backend_opt.as_deref(),
+                            &gsettings_for_toggle,
+                            snapshot,
+                            anchor,
+                            mint,
+                        )
+                        .await;
                     }
                 }
             });
@@ -192,46 +222,20 @@ impl LinuxxyApp {
         glib::MainContext::ref_thread_default().spawn_local(async move {
             while let Ok(event) = tray_rx.recv().await {
                 match event {
-                    TrayEvent::Activate(x, y) => {
+                    TrayEvent::Activate(..) | TrayEvent::Menu(MenuAction::Open(_)) => {
                         let popup = popup_for_tray.borrow().clone();
-                        if let Some(popup) = popup {
-                            if popup.window().is_visible() {
-                                popup.hide();
-                            } else {
-                                if let Some(snapshot) = snapshot_for_tray.borrow().as_ref() {
-                                    popup.set_snapshot(snapshot.clone());
-                                }
-                                let backend = backend_for_tray.borrow().clone();
-                                open_without_shortcut(
-                                    &popup,
-                                    backend.as_deref(),
-                                    &settings_for_tray,
-                                    Anchor::PanelIcon(x, y),
-                                    true,
-                                )
-                                .await;
-                            }
-                        }
-                    }
-                    TrayEvent::Menu(MenuAction::Open) => {
-                        let popup = popup_for_tray.borrow().clone();
-                        if let Some(popup) = popup {
-                            if popup.window().is_visible() {
-                                popup.hide();
-                            } else {
-                                if let Some(snapshot) = snapshot_for_tray.borrow().as_ref() {
-                                    popup.set_snapshot(snapshot.clone());
-                                }
-                                let backend = backend_for_tray.borrow().clone();
-                                open_without_shortcut(
-                                    &popup,
-                                    backend.as_deref(),
-                                    &settings_for_tray,
-                                    Anchor::PanelIcon(0, 0),
-                                    true,
-                                )
-                                .await;
-                            }
+                        if let (Some(popup), Some((anchor, mint))) = (popup, tray_opening(&event)) {
+                            let snapshot = snapshot_for_tray.borrow().clone();
+                            let backend = backend_for_tray.borrow().clone();
+                            toggle_without_shortcut(
+                                &popup,
+                                backend.as_deref(),
+                                &settings_for_tray,
+                                snapshot,
+                                anchor,
+                                mint,
+                            )
+                            .await;
                         }
                     }
                     TrayEvent::SecondaryActivate | TrayEvent::Menu(MenuAction::PauseCapture) => {
@@ -786,6 +790,7 @@ impl LinuxxyApp {
         let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let active_unique = self.active_unique.clone();
+        let tray_for_bridge = self.tray.clone();
         let settings_reader = self.settings_reader.clone();
         let popup_ctrl = self.popup_controller.clone();
         let popup_backend = self.popup_backend.clone();
@@ -830,6 +835,9 @@ impl LinuxxyApp {
                             return;
                         }
                         *active_unique.borrow_mut() = Some(unique.clone());
+                        if let Some(tray) = tray_for_bridge.borrow().as_ref() {
+                            tray.set_bridge_owner(Some(unique.clone()));
+                        }
                         end_subscriptions();
 
                         if let Some(ref worker) = *active_worker.borrow() {
@@ -947,6 +955,9 @@ impl LinuxxyApp {
                     _ => {
                         end_subscriptions();
                         *active_unique.borrow_mut() = None;
+                        if let Some(tray) = tray_for_bridge.borrow().as_ref() {
+                            tray.set_bridge_owner(None);
+                        }
                         *popup_backend.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
                             worker.detach_reader();
@@ -1843,14 +1854,31 @@ mod forward_tests {
     use super::*;
     use std::cell::Cell;
 
+    /// TASK-3.2.4-R2 criterion 5: the values the `TogglePopup` call site opens with.
     #[test]
     fn a_toggle_popup_opening_pastes_only_with_cli_paste_on() {
         let schema = crate::settings::schema();
         let backend = gio::memory_settings_backend_new();
         let settings = gio::Settings::new_full(&schema, Some(&backend), None);
-        assert!(!toggle_opening_mints_token(&settings));
+        assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, false));
         settings.set_boolean("cli-paste", true).unwrap();
-        assert!(toggle_opening_mints_token(&settings));
+        assert_eq!(toggle_popup_opening(&settings), (Anchor::Default, true));
+    }
+
+    /// TASK-3.2.4-R2 criterion 5: the values the tray call site opens with.
+    #[test]
+    fn a_tray_opening_pastes_only_when_the_shell_is_the_host() {
+        for shell in [false, true] {
+            assert_eq!(
+                tray_opening(&TrayEvent::Activate(100, 20, shell)),
+                Some((Anchor::PanelIcon(100, 20), shell))
+            );
+            assert_eq!(
+                tray_opening(&TrayEvent::Menu(MenuAction::Open(shell))),
+                Some((Anchor::PanelIcon(0, 0), shell))
+            );
+        }
+        assert_eq!(tray_opening(&TrayEvent::SecondaryActivate), None);
     }
 
     fn burst(n: u64) -> async_channel::Receiver<Arc<Snapshot>> {
