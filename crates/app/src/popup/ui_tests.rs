@@ -1478,6 +1478,16 @@ fn popup_ui_scr02_preview_frames(app: &adw::Application) {
             preview().body_label().text() == "Standup notes for Monday"
         });
         assert!(!preview().body_picture().is_visible());
+        // TASK-2.3.4-R5: *Dimensions* is an image row; a text preview shows neither its label
+        // nor an empty value (MC-21, 2026-10-28).
+        assert!(
+            !preview().dim_label().is_visible(),
+            "a text preview shows the Dimensions label"
+        );
+        assert!(
+            !preview().dim_value_label().is_visible(),
+            "a text preview shows the Dimensions value"
+        );
         for (mode, name) in [
             (adw::ColorScheme::ForceLight, "light"),
             (adw::ColorScheme::ForceDark, "dark"),
@@ -1495,6 +1505,8 @@ fn popup_ui_scr02_preview_frames(app: &adw::Application) {
         wait_until("the image body", || {
             preview().body_picture().is_visible() && preview().body_picture().paintable().is_some()
         });
+        assert!(preview().dim_label().is_visible(), "an image shows the row");
+        assert!(preview().dim_value_label().is_visible());
         assert_eq!(preview().dim_value_label().text(), "64×32");
         for (mode, name) in [
             (adw::ColorScheme::ForceLight, "light"),
