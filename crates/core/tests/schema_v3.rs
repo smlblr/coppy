@@ -95,7 +95,8 @@ fn a_populated_v2_store_migrates_to_v3_and_takes_symbol_pins() {
             ))
             .unwrap();
         history
-            .pin(pinned.id, &mut coppy_core::order::random_pick())
+            // A letter, not a random key: BACK_TO_V2 copies the row under the letter-only check.
+            .pin(pinned.id, &mut |_| 0)
             .unwrap();
         let aliased = history
             .add(item(
