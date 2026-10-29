@@ -375,6 +375,8 @@ export default class CoppyExtension extends Extension {
                 state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
                 if (this._present !== state || !this._isPopup(window))
                     return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
+                // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
+                window.hide_from_window_list();
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
                 const result = this._place(window, state.request);
                 if (this._debugTiming) {

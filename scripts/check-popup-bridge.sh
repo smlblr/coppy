@@ -222,6 +222,8 @@ run_present_case() {
     identity="$(sed -n 's/.*identity=\(.*\)/\1/p' <<<"$report")"
     [[ -n "$first_frame" && "$first_frame" != none ]] || fail "$label: no first-frame rect"
     [[ "$first_frame" == "$later" ]] || fail "$label: zero jump broken (first_frame=$first_frame later=$later)"
+    # TASK-2.2.1-R5: the popup is no dock or Alt+Tab entry.
+    [[ "$later_report" == *"skip_taskbar=true"* ]] || fail "$label: popup is in the window list ($later_report)"
     echo "    $label: result=$result first_frame=$first_frame later=$later identity=$identity"
 
     if [[ "$expect_xy" != none ]]; then

@@ -319,6 +319,7 @@ export default class CoppyTestSourceExtension extends Extension {
         return `first_frame=${this._observe.firstFrame ?? 'none'} ` +
             `first_frame_us=${this._observe.firstFrameUs} window_id=${this._observe.window.get_id()} ` +
             `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
+            `skip_taskbar=${this._observe.window.is_skip_taskbar()} ` +
             `identity=${this._observe.identity}`;
     }
 

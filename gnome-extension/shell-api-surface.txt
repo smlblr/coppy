@@ -78,6 +78,7 @@ method:get_sender
 method:get_title
 method:get_type_string
 method:get_wm_class
+method:hide_from_window_list
 method:is_override_redirect
 method:list_all_windows
 method:move_frame
