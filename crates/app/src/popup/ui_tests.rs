@@ -1602,6 +1602,132 @@ fn popup_ui_banner_slot_and_large_font(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.4-R6: the pane is `preview-width` whatever it shows, the list keeps `window-size.0`,
+/// the metadata stays put, and a long text starts at its top.
+fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let long_lines = (1..=120)
+            .map(|i| format!("{i:03} Lorem ipsum dolor sit amet, consectetur adipiscing elit."))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let one_line = "/home/user/a-path-without-spaces-".repeat(60);
+        let fixture = StoreFixture::new(vec![
+            new_item(
+                "Short",
+                None,
+                1_000,
+                vec![("text/plain;charset=utf-8", b"Short".to_vec())],
+            ),
+            new_item(
+                "One line",
+                None,
+                2_000,
+                vec![("text/plain;charset=utf-8", one_line.into_bytes())],
+            ),
+            new_item(
+                "Lines",
+                None,
+                3_000,
+                vec![("text/plain;charset=utf-8", long_lines.into_bytes())],
+            ),
+            new_item(
+                "Image · 3840×2160",
+                None,
+                4_000,
+                vec![("image/png", small_png(3840, 2160))],
+            ),
+            new_item(
+                "a b.txt",
+                None,
+                5_000,
+                vec![("text/uri-list", b"file:///tmp/a%20b.txt".to_vec())],
+            ),
+            new_item(
+                "#ff8800",
+                None,
+                6_000,
+                vec![("text/plain;charset=utf-8", b"#ff8800".to_vec())],
+            ),
+        ]);
+        let snapshot = fixture.attach(controller);
+        let id_of = |title: &str| {
+            snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == title)
+                .expect(title)
+                .id
+        };
+        let window = controller.window();
+        let preview = || controller.0.borrow().preview.clone();
+        let list_width = controller.0.borrow().current_settings.window_size.0;
+
+        for pane_width in [400, 300] {
+            controller.0.borrow_mut().current_settings.preview_width = pane_width;
+            select_id(controller, id_of("Short"));
+            controller.open_preview();
+            wait_until("the pane revealed", || {
+                preview().revealer().is_child_revealed()
+            });
+            let mut metadata_y = Vec::new();
+            for title in [
+                "Short",
+                "One line",
+                "Lines",
+                "Image · 3840×2160",
+                "a b.txt",
+                "#ff8800",
+            ] {
+                select_id(controller, id_of(title));
+                if title.starts_with("Image") {
+                    wait_until("the image body", || {
+                        preview().body_picture().paintable().is_some()
+                    });
+                }
+                drain_main_context(30);
+                let pane = preview().frame().width();
+                let list = controller.0.borrow().list_column_box.width();
+                assert_eq!(pane, pane_width, "pane width after {title}");
+                // The natural width is what lets GTK grow the window live (TASK-2.3.4-R6).
+                let (_, natural, ..) = preview().frame().measure(gtk4::Orientation::Horizontal, -1);
+                assert_eq!(natural, pane_width, "pane natural width after {title}");
+                assert_eq!(list, list_width, "list width after {title}");
+                if ["Short", "Image · 3840×2160", "a b.txt"].contains(&title) {
+                    let bounds = preview().meta_grid().compute_bounds(&window).expect("grid");
+                    metadata_y.push((title, bounds.y() + bounds.height()));
+                }
+            }
+            let first = metadata_y[0].1;
+            for (title, y) in &metadata_y {
+                assert!(
+                    (y - first).abs() <= 1.0,
+                    "metadata bottom {y} for {title}, {first} for Short"
+                );
+            }
+
+            // A scrolled long text starts at its top when it is shown again.
+            select_id(controller, id_of("Lines"));
+            drain_main_context(30);
+            let adjustment = preview().body_scroll().vadjustment();
+            adjustment.set_value(adjustment.upper());
+            assert!(adjustment.value() > 0.0, "the text scrolls");
+            assert!(
+                preview().body_scroll().height() > 150,
+                "the text fills the body"
+            );
+            select_id(controller, id_of("Short"));
+            drain_main_context(10);
+            select_id(controller, id_of("Lines"));
+            drain_main_context(30);
+            assert_eq!(preview().body_scroll().vadjustment().value(), 0.0);
+
+            controller.close_preview_now();
+            drain_main_context(10);
+        }
+        fixture.worker.stop_and_join();
+    });
+}
+
 fn popup_ui_scr02_preview_frames(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let long_text = "Bring the measurements from Tuesday. ".repeat(40);
@@ -2736,6 +2862,7 @@ fn popup_ui_full_suite() {
         popup_ui_r2_state_rules(application);
         popup_ui_banner_slot_and_large_font(application);
         popup_ui_scr02_preview_frames(application);
+        popup_ui_preview_keeps_its_width(application);
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);

@@ -46,7 +46,7 @@ use self::list::{
     RowCallbacks, RowContext, RowObject, SelectionTarget, create_row_factory,
     decide_initial_selection,
 };
-use self::preview::{PREVIEW_SLIDE_EXTRA_WIDTH, PreviewSide, PreviewWidget, decide_side};
+use self::preview::{PreviewSide, PreviewWidget, decide_side};
 use self::search::SearchController;
 use self::select::{
     CoppyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
@@ -140,6 +140,17 @@ struct PopupState {
     preview: PreviewWidget,
     preview_side: Cell<PreviewSide>,
     preview_open: Cell<bool>,
+    /// What the window gains while the pane is open: `preview-width` plus the divider.
+    preview_extra: Cell<i32>,
+    /// The pane is sliding out and the window is still wide.
+    preview_closing: Cell<bool>,
+    /// The shell has widened the frame for the pane and not yet narrowed it: the window's own
+    /// width must follow, or a left-side frame is shrunk from its right edge (TASK-2.3.4-R6).
+    preview_wide: Cell<bool>,
+    /// The close is narrowing the frame; an opening now would widen the old frame again, so it
+    /// waits for the close to finish.
+    preview_settling: Cell<bool>,
+    preview_reopen: Cell<bool>,
     search_controller: SearchController,
     banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
@@ -169,6 +180,38 @@ struct PopupState {
 
 #[derive(Clone)]
 pub struct PopupController(Rc<RefCell<PopupState>>);
+
+/// Shows the selected row in the pane and slides it in.
+fn show_selected_in_preview(s: &PopupState) {
+    let current_item = match s.selected_target {
+        SelectionTarget::Pin(idx) => s
+            .pins_store
+            .item(idx as u32)
+            .and_downcast::<RowObject>()
+            .map(|r| r.id()),
+        SelectionTarget::History(idx) => s
+            .history_store
+            .item(idx as u32)
+            .and_downcast::<RowObject>()
+            .map(|r| r.id()),
+        _ => None,
+    };
+    let summary = current_item.and_then(|id| {
+        s.current_snapshot
+            .as_ref()
+            .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned())
+    });
+    s.preview
+        .update_content(summary.as_ref(), s.reader.as_ref());
+    s.preview.reveal(true);
+}
+
+/// The pane is gone: the list follows the window again (TASK-2.3.4-R6).
+fn release_list_width(s: &PopupState) {
+    s.preview_divider.set_visible(false);
+    s.list_column_box.set_hexpand_set(false);
+    s.content_box.set_halign(gtk4::Align::Fill);
+}
 
 impl PopupController {
     pub fn new(app: &adw::Application, gsettings: &gio::Settings) -> Self {
@@ -572,6 +615,11 @@ impl PopupController {
             preview,
             preview_side: Cell::new(PreviewSide::Right),
             preview_open: Cell::new(false),
+            preview_extra: Cell::new(0),
+            preview_closing: Cell::new(false),
+            preview_wide: Cell::new(false),
+            preview_settling: Cell::new(false),
+            preview_reopen: Cell::new(false),
             search_controller,
             current_snapshot: None,
             current_settings,
@@ -1081,8 +1129,8 @@ impl PopupController {
         s.history_scrolled.set_max_content_height(viewport);
         s.history_scrolled.set_min_content_height(floor);
 
-        let width = if s.preview_open.get() {
-            s.current_settings.window_size.0 + PREVIEW_SLIDE_EXTRA_WIDTH
+        let width = if s.preview_wide.get() {
+            s.current_settings.window_size.0 + s.preview_extra.get()
         } else {
             s.current_settings.window_size.0
         };
@@ -1291,6 +1339,13 @@ impl PopupController {
     }
 
     pub fn toggle_preview(&self, by_hand: bool) {
+        {
+            let s = self.0.borrow();
+            if s.preview_settling.get() {
+                s.preview_reopen.set(!s.preview_reopen.get());
+                return;
+            }
+        }
         let is_open = self.0.borrow().preview_open.get();
         if is_open {
             self.close_preview(by_hand);
@@ -1300,22 +1355,45 @@ impl PopupController {
     }
 
     pub fn open_preview(&self) {
-        let (backend, current_width) = {
+        let (backend, current_width, extra) = {
             let s = self.0.borrow();
             // An auto-open timer can fire while a hand-opened pane is still sliding in: a second
             // slide would widen the window again (TASK-2.3.4-R3).
             s.preview.cancel_auto_open();
+            if s.preview_settling.get() {
+                s.preview_reopen.set(true);
+                return;
+            }
             if s.preview_open.replace(true) {
                 return;
             }
-            tracing::debug!(width = s.window.width(), "preview opening");
-            (s.backend.clone(), s.current_settings.window_size.0)
+            // Reopened while it slides out: the window is still wide, so it must not grow again.
+            if s.preview_closing.replace(false) {
+                s.preview_divider.set_visible(true);
+                s.preview_toggle.add_css_class("active");
+                show_selected_in_preview(&s);
+                return;
+            }
+            // The list keeps its width while the window grows around it (TASK-2.3.4-R6).
+            s.list_column_box.set_hexpand(false);
+            s.preview.set_width(s.current_settings.preview_width);
+            // Visible only to be measured: it joins the layout once the side is known.
+            s.preview_divider.set_visible(true);
+            let divider = s
+                .preview_divider
+                .measure(gtk4::Orientation::Horizontal, -1)
+                .1;
+            s.preview_divider.set_visible(false);
+            let extra = s.current_settings.preview_width + divider;
+            s.preview_extra.set(extra);
+            tracing::debug!(width = s.window.width(), extra, "preview opening");
+            (s.backend.clone(), s.current_settings.window_size.0, extra)
         };
 
         let this = self.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
             let slide_outcome = if let Some(ref b) = backend {
-                Some((b.slide)(PREVIEW_SLIDE_EXTRA_WIDTH).await)
+                Some((b.slide)(extra).await)
             } else {
                 None
             };
@@ -1323,10 +1401,18 @@ impl PopupController {
             let (side, need_client_resize) = decide_side(slide_outcome);
             {
                 let s = this.0.borrow();
-                s.preview_open.set(true);
+                s.preview_wide.set(true);
+                // Closed while the shell widened the window: the close path narrows it again.
+                if !s.preview_open.get() {
+                    return;
+                }
                 s.preview_side.set(side);
                 s.preview_toggle.add_css_class("active");
                 s.preview.set_transition_side(side);
+                s.content_box.set_halign(match side {
+                    PreviewSide::Right => gtk4::Align::Start,
+                    PreviewSide::Left => gtk4::Align::End,
+                });
                 s.preview_divider.set_visible(true);
 
                 // Arrange container children according to side
@@ -1350,85 +1436,121 @@ impl PopupController {
                 }
 
                 if need_client_resize {
-                    s.window.set_default_size(
-                        current_width + PREVIEW_SLIDE_EXTRA_WIDTH,
-                        s.window.default_height(),
-                    );
+                    s.window
+                        .set_default_size(current_width + extra, s.window.default_height());
                 }
 
-                // Update preview content with currently selected item
-                let current_item = match s.selected_target {
-                    SelectionTarget::Pin(idx) => s
-                        .pins_store
-                        .item(idx as u32)
-                        .and_downcast::<RowObject>()
-                        .map(|r| r.id()),
-                    SelectionTarget::History(idx) => s
-                        .history_store
-                        .item(idx as u32)
-                        .and_downcast::<RowObject>()
-                        .map(|r| r.id()),
-                    _ => None,
-                };
-                let summary = current_item.and_then(|id| {
-                    s.current_snapshot
-                        .as_ref()
-                        .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned())
-                });
-                s.preview
-                    .update_content(summary.as_ref(), s.reader.as_ref());
-                s.preview.reveal(true);
+                show_selected_in_preview(&s);
             }
             this.update_window_height();
         });
     }
 
     pub fn close_preview(&self, by_hand: bool) {
-        let (backend, current_width) = {
+        let (backend, current_width, extra) = {
             let s = self.0.borrow();
-            s.preview_open.set(false);
-            s.preview.reveal(false);
+            if !s.preview_open.replace(false) {
+                return;
+            }
+            s.preview_closing.set(true);
+            // Gone a layout before the frame narrows: a window still wider than the narrowed frame
+            // keeps its width, and a left-side frame then never gets its x back (TASK-2.3.4-R6).
             s.preview_divider.set_visible(false);
+            s.preview.reveal(false);
             s.preview_toggle.remove_css_class("active");
             if by_hand {
                 s.preview.auto_open.borrow_mut().on_hand_close();
             } else {
                 s.preview.auto_open.borrow_mut().on_footer_hover_close();
             }
-            (s.backend.clone(), s.current_settings.window_size.0)
+            (
+                s.backend.clone(),
+                s.current_settings.window_size.0,
+                s.preview_extra.get(),
+            )
         };
 
         let this = self.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
             // GTK cannot shrink the window below the pane while it still slides out, and keeps the
             // wider size afterwards (TASK-2.3.4-R3).
-            let slide_ms = this.0.borrow().preview.revealer().transition_duration();
-            glib::timeout_future(Duration::from_millis(u64::from(slide_ms) + 50)).await;
-            if this.0.borrow().preview_open.get() {
-                tracing::debug!("preview reopened before its close finished");
-                return;
+            // The slide runs on the frame clock, so its duration is a floor, not a promise: wait
+            // until the pane is really gone, then one more frame for the smaller size (R6).
+            let revealer = this.0.borrow().preview.revealer().clone();
+            let slide_ms = u64::from(revealer.transition_duration());
+            glib::timeout_future(Duration::from_millis(slide_ms)).await;
+            let mut waited = slide_ms;
+            while revealer.is_child_revealed() && waited < 4 * slide_ms + 1_000 {
+                glib::timeout_future(Duration::from_millis(16)).await;
+                waited += 16;
+            }
+            glib::timeout_future(Duration::from_millis(50)).await;
+            {
+                let s = this.0.borrow();
+                // From here an opening waits for the narrowing to settle (`preview_settling`).
+                if !s.preview_closing.replace(false) {
+                    tracing::debug!("preview reopened before its close finished");
+                    return;
+                }
+                s.preview_settling.set(true);
             }
             if let Some(ref b) = backend {
-                let outcome = (b.slide)(-PREVIEW_SLIDE_EXTRA_WIDTH).await;
+                let outcome = (b.slide)(-extra).await;
                 tracing::debug!(
                     ?outcome,
                     width = this.0.borrow().window.width(),
                     "preview closed"
                 );
             }
-            this.0
-                .borrow()
-                .window
-                .set_default_size(current_width, this.0.borrow().window.default_height());
+            {
+                let s = this.0.borrow();
+                s.preview_wide.set(false);
+                s.window
+                    .set_default_size(current_width, s.window.default_height());
+                release_list_width(&s);
+            }
             this.update_window_height();
+            // A narrowing that lands while GTK still lays out the old width leaves the frame a few
+            // pixels wide, and GTK keeps it: trim the rest from the right edge (TASK-2.3.4-R6).
+            glib::timeout_future(Duration::from_millis(100)).await;
+            let excess = {
+                let s = this.0.borrow();
+                let content = s.window.child().map_or(0, |child| {
+                    child.measure(gtk4::Orientation::Horizontal, -1).0
+                });
+                s.window.width() - content.max(current_width)
+            };
+            if excess > 0 {
+                if let Some(ref b) = backend {
+                    let target = this.0.borrow().window.width() - excess;
+                    let outcome = (b.slide)(-excess).await;
+                    tracing::debug!(excess, ?outcome, "preview close trimmed the frame");
+                    let mut waited = 0;
+                    while this.0.borrow().window.width() > target && waited < 300 {
+                        glib::timeout_future(Duration::from_millis(16)).await;
+                        waited += 16;
+                    }
+                }
+            }
+            let reopen = {
+                let s = this.0.borrow();
+                s.preview_settling.set(false);
+                s.preview_reopen.replace(false)
+            };
+            if reopen {
+                this.open_preview();
+            }
         });
     }
 
     pub fn close_preview_now(&self) {
         let s = self.0.borrow();
         s.preview_open.set(false);
+        s.preview_closing.set(false);
+        s.preview_wide.set(false);
+        s.preview_reopen.set(false);
         s.preview.collapse_now();
-        s.preview_divider.set_visible(false);
+        release_list_width(&s);
         s.preview_toggle.remove_css_class("active");
         s.preview.cancel_auto_open();
         let current_width = s.current_settings.window_size.0;

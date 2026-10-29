@@ -47,3 +47,7 @@ With the preview open automatically, move the pointer down over *Clear*, *Prefer
 ## TASK-2.4.2 — Return → paste delivered, 100 runs
 
 `scripts/measure-popup.sh --live-paste` with `COPPY_DEBUG_TIMING=1`: 100 × (Alt+V → Alt+Return) into a gedit window the script starts and later stops by its PID; the app's `timing paste` lines give the spans.
+
+## TASK-2.3.4-R6 — the list keeps its width while the preview opens, closes and changes item
+
+Run the popup with items of every kind (short and 120-line text, an image, a long path, a hex colour). With the pointer near the left edge (the pane opens right) and again near the right edge (it opens left), drive: `rec <dir> 340`, Alt+V, wait for the automatic preview, Down through every row, Ctrl+Space (close), Ctrl+Space (open), Ctrl+Space and Ctrl+Space again within 150 ms, Ctrl+Space; close with Alt+V, never Escape (focus may be on another app). Then `gjs -m tests/e2e/row-extent.js <dir> 205 68 20 | uniq -f1 -c` (the selected row's accent colour on Ubuntu's orange): every line shows the same width and the same list edge (the right edge for a right pane, the left edge for a left pane). Measured 2026-10-29: 444 px in every frame, edges 797 and 1324; before the fix 844, 1357 and 919 px. An occasional line starting at x=4 is the dock's orange icon on the same row, not the list.

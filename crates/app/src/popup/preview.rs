@@ -19,8 +19,6 @@ pub const PREVIEW_DEFAULT_WIDTH: i32 = 400;
 /// Minimum width of the preview pane in logical pixels.
 #[allow(dead_code)]
 pub const PREVIEW_MIN_WIDTH: i32 = 200;
-/// Extra width added to the popup window: pane width (400) + divider (1) + 2 * spacing.sm (10) = 411.
-pub const PREVIEW_SLIDE_EXTRA_WIDTH: i32 = 411;
 
 /// The side on which the preview pane is placed relative to the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -397,6 +395,7 @@ pub struct PreviewWidget {
     #[allow(dead_code)]
     container: gtk4::Box,
     revealer: gtk4::Revealer,
+    frame: gtk4::ScrolledWindow,
     copy_text_button: gtk4::Button,
     pin_button: gtk4::ToggleButton,
     edit_button: gtk4::Button,
@@ -441,12 +440,27 @@ impl PreviewWidget {
         let container = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .spacing(0)
-            .width_request(PREVIEW_DEFAULT_WIDTH)
+            .vexpand(true)
             .css_classes(vec!["preview-pane".to_string()])
             .focusable(false)
             .build();
 
-        revealer.set_child(Some(&container));
+        // A pane is exactly its width: without this frame a `Picture` or wrapping label reports
+        // its content's natural width and GTK grows the window to it (TASK-2.3.4-R6).
+        // `Never` would take the child's natural size; `External` keeps `min_content_width` and
+        // shows no scrollbar.
+        let frame = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::External)
+            .vscrollbar_policy(gtk4::PolicyType::External)
+            .propagate_natural_width(false)
+            .propagate_natural_height(false)
+            .has_frame(false)
+            .width_request(PREVIEW_DEFAULT_WIDTH)
+            .min_content_width(PREVIEW_DEFAULT_WIDTH)
+            .focusable(false)
+            .child(&container)
+            .build();
+        revealer.set_child(Some(&frame));
 
         // Inset padding container (spacing.xl = 12)
         let inner_box = gtk4::Box::builder()
@@ -456,6 +470,7 @@ impl PreviewWidget {
             .margin_end(12)
             .margin_top(12)
             .margin_bottom(12)
+            .vexpand(true)
             .focusable(false)
             .build();
         container.append(&inner_box);
@@ -515,9 +530,10 @@ impl PreviewWidget {
         toolbar.append(&delete_button);
 
         // Body area
+        // The body takes the pane's free height, so the metadata stays put whatever is shown.
         let body_container = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
-            .vexpand(false)
+            .vexpand(true)
             .focusable(false)
             .build();
         inner_box.append(&body_container);
@@ -547,7 +563,7 @@ impl PreviewWidget {
             .vscrollbar_policy(gtk4::PolicyType::Automatic)
             .child(&body_text_view)
             .focusable(false)
-            .height_request(150)
+            .vexpand(true)
             .visible(false)
             .build();
         body_container.append(&body_scroll);
@@ -555,6 +571,7 @@ impl PreviewWidget {
         let body_picture = gtk4::Picture::builder()
             .content_fit(gtk4::ContentFit::Contain)
             .can_shrink(true)
+            .vexpand(true)
             .css_classes(vec!["preview-image".to_string()])
             .visible(false)
             .build();
@@ -704,6 +721,7 @@ impl PreviewWidget {
         Self {
             container,
             revealer,
+            frame,
             copy_text_button,
             pin_button,
             edit_button,
@@ -731,6 +749,17 @@ impl PreviewWidget {
 
     pub fn revealer(&self) -> &gtk4::Revealer {
         &self.revealer
+    }
+
+    /// The pane's width; nothing it shows can make it wider or narrower.
+    pub fn set_width(&self, width: i32) {
+        self.frame.set_width_request(width);
+        self.frame.set_min_content_width(width);
+    }
+
+    #[allow(dead_code)]
+    pub fn width(&self) -> i32 {
+        self.frame.width_request()
     }
 
     #[allow(dead_code)]
@@ -1032,8 +1061,14 @@ impl PreviewWidget {
                         TextDisplayMode::TextView => {
                             let buffer = text_view.buffer();
                             buffer.set_text(&text);
+                            buffer.place_cursor(&buffer.start_iter());
                             label.set_visible(false);
                             scroll.set_visible(true);
+                            // Every item starts at its top; the adjustment's range only settles
+                            // after the new text is laid out.
+                            scroll.vadjustment().set_value(0.0);
+                            let scroll = scroll.clone();
+                            glib::idle_add_local_once(move || scroll.vadjustment().set_value(0.0));
                         }
                     }
                 });
@@ -1101,6 +1136,24 @@ impl PreviewWidget {
     #[allow(dead_code)]
     pub fn dim_value_label(&self) -> &gtk4::Label {
         &self.dim_value_label
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn frame(&self) -> &gtk4::ScrolledWindow {
+        &self.frame
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn meta_grid(&self) -> &gtk4::Grid {
+        &self.meta_grid
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn body_scroll(&self) -> &gtk4::ScrolledWindow {
+        &self.body_scroll
     }
 }
 
