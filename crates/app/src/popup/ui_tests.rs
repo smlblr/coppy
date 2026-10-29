@@ -170,6 +170,18 @@ impl StoreFixture {
         latest.expect("snapshot")
     }
 
+    /// Hands any newer snapshot to the controller, as the app's forwarder does (TASK-2.3.2-R8).
+    fn pump(&self, controller: &PopupController) {
+        let mut latest = None;
+        while let Ok(snapshot) = self.snapshots.try_recv() {
+            latest = Some(snapshot);
+        }
+        if let Some(snapshot) = latest {
+            controller.set_snapshot(snapshot);
+        }
+        drain_main_context(2);
+    }
+
     fn attach(&self, controller: &PopupController) -> Arc<Snapshot> {
         controller.set_worker(self.worker.clone());
         controller.set_reader(self.worker.reader().clone());
@@ -1997,6 +2009,108 @@ fn popup_ui_symbol_and_keyless_pins(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.2-R8: pins move by Alt+Shift+Up/Down and by a drop, only while no query filters
+/// them, and the stored order survives a restart.
+fn popup_ui_pins_reorder(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(
+            ["b", "c", "d", "e", "f"]
+                .iter()
+                .enumerate()
+                .map(|(i, key)| {
+                    let title = format!("Pin {key}");
+                    new_item(
+                        &title,
+                        Some(key),
+                        1_000 + i as i64,
+                        vec![("text/plain;charset=utf-8", title.clone().into_bytes())],
+                    )
+                })
+                .chain(std::iter::once(new_item(
+                    "Loose",
+                    None,
+                    9_000,
+                    vec![("text/plain;charset=utf-8", b"Loose".to_vec())],
+                )))
+                .collect(),
+        );
+        fixture.attach(controller);
+        drain_main_context(10);
+        let order = || -> String {
+            (0..controller.pins_store().n_items())
+                .filter_map(|i| controller.pins_store().item(i).and_downcast::<RowObject>())
+                .map(|row| row.pin_char().unwrap_or('_'))
+                .collect()
+        };
+        assert_eq!(order(), "bcdef");
+        let alt_shift = gtk4::gdk::ModifierType::ALT_MASK | gtk4::gdk::ModifierType::SHIFT_MASK;
+        let pin_target = |index| super::list::SelectionTarget::Pin(index);
+
+        controller.apply_selection_target(pin_target(2));
+        controller.0.borrow_mut().selected_target = pin_target(2);
+        controller.handle_key_pressed(gtk4::gdk::Key::Up, alt_shift);
+        wait_until("d moved up", || {
+            fixture.pump(controller);
+            order() == "bdcef"
+        });
+        assert_eq!(
+            controller.selected_target(),
+            pin_target(1),
+            "the moved pin stays selected"
+        );
+        controller.handle_key_pressed(gtk4::gdk::Key::Up, alt_shift);
+        wait_until("d moved up again", || {
+            fixture.pump(controller);
+            order() == "dbcef"
+        });
+        assert_eq!(controller.selected_target(), pin_target(0));
+        controller.handle_key_pressed(gtk4::gdk::Key::Up, alt_shift);
+        drain_main_context(30);
+        fixture.pump(controller);
+        assert_eq!(order(), "dbcef", "the first pin stays first");
+
+        // A drop: `e` (3) onto the upper half of `b` (1) → d e b c f.
+        let id_of = |key: char| {
+            (0..controller.pins_store().n_items())
+                .filter_map(|i| controller.pins_store().item(i).and_downcast::<RowObject>())
+                .find(|row| row.pin_char() == Some(key))
+                .map(|row| row.id())
+                .expect("pin")
+        };
+        controller.drop_pin(id_of('e'), id_of('b'), false);
+        wait_until("e dropped above b", || {
+            fixture.pump(controller);
+            order() == "debcf"
+        });
+
+        // Not while a query filters the pins.
+        controller.search_entry().set_text("Pin");
+        wait_until("the query applied", || controller.history_count() == 0);
+        controller.drop_pin(id_of('f'), id_of('d'), false);
+        drain_main_context(40);
+        std::thread::sleep(Duration::from_millis(200));
+        fixture.pump(controller);
+        controller.search_entry().set_text("");
+        wait_until("the query cleared", || controller.history_count() == 1);
+        assert_eq!(order(), "debcf", "no move while searching");
+
+        // The order is stored: a fresh history over the same directory reads it back.
+        fixture.worker.stop_and_join();
+        let history = coppy_core::store::History::open(
+            fixture._dir.path(),
+            coppy_core::clock::SystemClock,
+            coppy_core::store::HistorySettings {
+                history_size: 100,
+                max_bytes: 1024 * 1_048_576,
+                sort_by: coppy_core::order::SortBy::LastCopiedAt,
+                pin_to: coppy_core::order::PinTo::Top,
+            },
+        )
+        .expect("reopen");
+        assert_eq!(history.pin_order().expect("pin order").concat(), "debcf");
+    });
+}
+
 fn popup_ui_scr02_preview_frames(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let long_text = "Bring the measurements from Tuesday. ".repeat(40);
@@ -3134,6 +3248,7 @@ fn popup_ui_full_suite() {
         popup_ui_preview_keeps_its_width(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
         popup_ui_symbol_and_keyless_pins(application);
+        popup_ui_pins_reorder(application);
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);

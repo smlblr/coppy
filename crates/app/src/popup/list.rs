@@ -257,12 +257,24 @@ pub fn assign_key_hints(history_rows: &[RowObject]) {
 }
 
 pub type RowClickCallback = std::rc::Rc<dyn Fn(&RowObject, coppy_core::select::Modifiers)>;
+
+/// Where a pin dropped on the upper (`after` false) or lower half of the pin at `onto` lands,
+/// as the index `History::move_pin` takes; `None` when it does not move (TASK-2.3.2-R8).
+pub fn drop_index(from: usize, onto: usize, after: bool) -> Option<usize> {
+    let slot = onto + usize::from(after);
+    let to = if slot > from { slot - 1 } else { slot };
+    (to != from).then_some(to)
+}
 pub type RowHoverCallback = std::rc::Rc<dyn Fn(&RowObject)>;
 
 #[derive(Clone)]
 pub struct RowCallbacks {
     pub on_click: RowClickCallback,
     pub on_hover: RowHoverCallback,
+    /// A pinned row (its id) dropped on another pinned row, below its middle when `after`.
+    pub on_pin_drop: std::rc::Rc<dyn Fn(i64, i64, bool)>,
+    /// A pin drag began (`true`) or ended.
+    pub on_pin_drag: std::rc::Rc<dyn Fn(bool)>,
 }
 
 /// The `.desktop` entry's icon for an application id (§15 item 16).
@@ -425,7 +437,8 @@ pub fn create_row_factory(
             let click = gtk4::GestureClick::builder().button(1).build();
             let cb_click = cb.on_click.clone();
             let item_weak = list_item.downgrade();
-            click.connect_pressed(move |gesture, _n, _x, _y| {
+            // On release: a press that becomes a pin drag is no click (TASK-2.3.2-R8).
+            click.connect_released(move |gesture, _n, _x, _y| {
                 let Some(item_obj) = item_weak.upgrade() else {
                     return;
                 };
@@ -445,6 +458,48 @@ pub fn create_row_factory(
                 cb_click(&row, coppy_core::select::Modifiers { ctrl, alt, shift });
             });
             container.add_controller(click);
+
+            // Pins reorder by drag (Maccy `ReorderableContainer`; §5.5 "rewrite on drag").
+            let drag = gtk4::DragSource::builder()
+                .actions(gtk4::gdk::DragAction::MOVE)
+                .build();
+            let item_drag = list_item.downgrade();
+            drag.connect_prepare(move |source, _x, _y| {
+                let row = item_drag
+                    .upgrade()
+                    .and_then(|item| item.item().and_downcast::<RowObject>())
+                    .filter(RowObject::is_pinned)?;
+                if let Some(widget) = source.widget() {
+                    let icon = gtk4::WidgetPaintable::new(Some(&widget));
+                    source.set_icon(Some(&icon), 0, 0);
+                }
+                Some(gtk4::gdk::ContentProvider::for_value(&row.id().to_value()))
+            });
+            let cb_begin = cb.on_pin_drag.clone();
+            drag.connect_drag_begin(move |_, _| cb_begin(true));
+            let cb_end = cb.on_pin_drag.clone();
+            drag.connect_drag_end(move |_, _, _| cb_end(false));
+            container.add_controller(drag);
+
+            let drop = gtk4::DropTarget::new(i64::static_type(), gtk4::gdk::DragAction::MOVE);
+            let cb_drop = cb.on_pin_drop.clone();
+            let item_drop = list_item.downgrade();
+            drop.connect_drop(move |target, value, _x, y| {
+                let Ok(dragged) = value.get::<i64>() else {
+                    return false;
+                };
+                let Some(row) = item_drop
+                    .upgrade()
+                    .and_then(|item| item.item().and_downcast::<RowObject>())
+                    .filter(RowObject::is_pinned)
+                else {
+                    return false;
+                };
+                let height = target.widget().map_or(0, |w| w.height());
+                cb_drop(dragged, row.id(), y > f64::from(height) / 2.0);
+                true
+            });
+            container.add_controller(drop);
 
             let motion = gtk4::EventControllerMotion::new();
             let cb_hover = cb.on_hover.clone();
@@ -708,8 +763,26 @@ pub fn create_row_factory(
 
 #[cfg(test)]
 mod tests {
+
     #![allow(clippy::single_range_in_vec_init)]
     use super::*;
+
+    #[test]
+    fn a_drop_lands_above_or_below_the_target_pin() {
+        use super::drop_index;
+        // b c d e f: `d` (2) on the upper half of `c` (1) → index 1; on its lower half → no move.
+        assert_eq!(drop_index(2, 1, false), Some(1));
+        assert_eq!(drop_index(2, 1, true), None);
+        // `b` (0) below `e` (3) → index 3; above `e` → index 2.
+        assert_eq!(drop_index(0, 3, true), Some(3));
+        assert_eq!(drop_index(0, 3, false), Some(2));
+        // Above the first and below the last.
+        assert_eq!(drop_index(4, 0, false), Some(0));
+        assert_eq!(drop_index(0, 4, true), Some(4));
+        // Onto itself.
+        assert_eq!(drop_index(2, 2, false), None);
+        assert_eq!(drop_index(2, 2, true), None);
+    }
 
     #[test]
     fn test_selection_rule() {

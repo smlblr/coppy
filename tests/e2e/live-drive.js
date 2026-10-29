@@ -3,7 +3,7 @@
 // org.gnome.Mutter.RemoteDesktop, screenshots through org.gnome.Mutter.ScreenCast. One command per
 // stdin line, one "ok ..." / "err ..." line back, so a shell script can drive it as a coprocess.
 // Commands: tap <keysym> | down <keysym> | up <keysym> | combo <Mod+Mod+key> | type <text> |
-// move <x> <y> (monitor pixels) | click | rclick | sleep <ms> | shot <path.png> | rec <dir> <frames> | quit.
+// move <x> <y> (monitor pixels) | click | rclick | mdown | mup (left button, for drags) | sleep <ms> | shot <path.png> | rec <dir> <frames> | quit.
 // `rec` records at 30 fps into <dir>/fNNN.png while later commands run (row-extent.js reads them).
 // The top-bar indicator's stop button ends the session.
 import Gdk from 'gi://Gdk?version=4.0';
@@ -132,6 +132,9 @@ function next() {
                     throw new Error('no ScreenCast stream yet');
                 if (!shot(arg))
                     throw new Error('gst-launch failed');
+                break;
+            case 'mdown': case 'mup':
+                call(RD, rdPath, `${RD}.Session`, 'NotifyPointerButton', new GLib.Variant('(ib)', [272, cmd === 'mdown']));
                 break;
             case 'click': case 'rclick': {
                 const button = cmd === 'click' ? 272 : 273; // BTN_LEFT, BTN_RIGHT

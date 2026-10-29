@@ -33,6 +33,11 @@ pub struct Snapshot {
 pub enum StoreCommand {
     Pin(i64),
     Unpin(i64),
+    /// Moves the pin at display index `from` to `to` (§5.5 "rewrite on drag", TASK-2.3.2-R8).
+    MovePin {
+        from: usize,
+        to: usize,
+    },
     Delete(i64),
     Edit {
         id: i64,
@@ -61,6 +66,7 @@ pub enum StoreCommand {
 pub enum CommandOutcome {
     Pin(PinOutcome),
     Unpin(bool),
+    MovePin(bool),
     Delete(bool),
     Edit(EditOutcome),
     Clear(ClearOutcome),
@@ -106,6 +112,10 @@ pub fn execute_command(
         StoreCommand::Unpin(id) => {
             let changed = history.unpin(id)?;
             Ok(CommandOutcome::Unpin(changed))
+        }
+        StoreCommand::MovePin { from, to } => {
+            let changed = history.move_pin(from, to)?;
+            Ok(CommandOutcome::MovePin(changed))
         }
         StoreCommand::Delete(id) => {
             let changed = history.delete(id)?;
@@ -577,6 +587,23 @@ impl StoreWorkerHandle {
             .map_err(|_| channel_closed())?;
         match reply_rx.recv_blocking().map_err(|_| channel_closed())? {
             Ok(CommandOutcome::Pin(outcome)) => Ok(outcome),
+            Ok(_) => unreachable!(),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub async fn move_pin(&self, from: usize, to: usize) -> Result<bool, StoreError> {
+        let (reply_tx, reply_rx) = async_channel::bounded(1);
+        self.0
+            .tx
+            .send(WorkerRequest::Command {
+                command: StoreCommand::MovePin { from, to },
+                reply: reply_tx,
+            })
+            .await
+            .map_err(|_| channel_closed())?;
+        match reply_rx.recv().await.map_err(|_| channel_closed())? {
+            Ok(CommandOutcome::MovePin(changed)) => Ok(changed),
             Ok(_) => unreachable!(),
             Err(e) => Err(e),
         }
@@ -1147,6 +1174,7 @@ pub fn start_store_worker(
                         let mutated = match &res {
                             Ok(CommandOutcome::Pin(PinOutcome::Pinned(_))) => true,
                             Ok(CommandOutcome::Unpin(true)) => true,
+                            Ok(CommandOutcome::MovePin(true)) => true,
                             Ok(CommandOutcome::RegenerateTitles(count)) => *count > 0,
                             Ok(CommandOutcome::SetOcrTitle(true)) => true,
                             // A deleted or edited item's old bytes leave the database and the WAL

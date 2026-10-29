@@ -153,6 +153,10 @@ struct PopupState {
     /// waits for the close to finish.
     preview_settling: Cell<bool>,
     preview_reopen: Cell<bool>,
+    /// A moved pin keeps the selection once the next results land (TASK-2.3.2-R8).
+    pending_pin_select: Cell<Option<i64>>,
+    /// A pin is being dragged: the drag takes focus, which must not close the popup (R8).
+    pin_dragging: Cell<bool>,
     search_controller: SearchController,
     banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
@@ -411,9 +415,25 @@ impl PopupController {
             }
         });
 
+        let c_drop = ctrl_cell.clone();
+        let on_pin_drop = Rc::new(move |dragged: i64, target: i64, after: bool| {
+            if let Some(ref c) = *c_drop.borrow() {
+                c.drop_pin(dragged, target, after);
+            }
+        });
+
+        let c_drag = ctrl_cell.clone();
+        let on_pin_drag = Rc::new(move |dragging: bool| {
+            if let Some(ref c) = *c_drag.borrow() {
+                c.on_pin_drag(dragging);
+            }
+        });
+
         let row_callbacks = RowCallbacks {
             on_click: on_row_click,
             on_hover: on_row_hover,
+            on_pin_drop,
+            on_pin_drag,
         };
 
         // 3. Pins section
@@ -662,6 +682,8 @@ impl PopupController {
             preview_wide: Cell::new(false),
             preview_settling: Cell::new(false),
             preview_reopen: Cell::new(false),
+            pending_pin_select: Cell::new(None),
+            pin_dragging: Cell::new(false),
             search_controller,
             current_snapshot: None,
             current_settings,
@@ -1052,8 +1074,19 @@ impl PopupController {
         let hit_count = pin_rows.len() + history_rows.len();
 
         // Initial selection according to C-021
-        let initial_sel =
-            decide_initial_selection(is_empty_query, pin_rows.len(), history_rows.len(), s.pin_to);
+        let moved_pin = s
+            .pending_pin_select
+            .take()
+            .and_then(|id| pin_rows.iter().position(|row| row.id() == id));
+        let initial_sel = match moved_pin {
+            Some(index) => SelectionTarget::Pin(index),
+            None => decide_initial_selection(
+                is_empty_query,
+                pin_rows.len(),
+                history_rows.len(),
+                s.pin_to,
+            ),
+        };
         s.selected_target = initial_sel;
 
         drop(s);
@@ -1674,6 +1707,23 @@ impl PopupController {
                 self.delete_selected();
                 glib::Propagation::Stop
             }
+            KeyAction::MovePinUp | KeyAction::MovePinDown => {
+                let selected = match self.0.borrow().selected_target {
+                    SelectionTarget::Pin(index) => Some(index),
+                    _ => None,
+                };
+                if let Some(from) = selected {
+                    let to = if action == KeyAction::MovePinUp {
+                        from.checked_sub(1)
+                    } else {
+                        Some(from + 1)
+                    };
+                    if let Some(to) = to {
+                        self.move_pin(from, to);
+                    }
+                }
+                glib::Propagation::Stop
+            }
             KeyAction::EditItem => {
                 // As the button: no editor for images (SCR-02 → States).
                 if self
@@ -2186,6 +2236,69 @@ impl PopupController {
         }
     }
 
+    /// Moves the pin at `from` to `to` through the store worker, only while no query filters the
+    /// pins (Maccy `History.movePin`); the moved row stays selected (TASK-2.3.2-R8).
+    pub fn move_pin(&self, from: usize, to: usize) {
+        let (worker, id) = {
+            let s = self.0.borrow();
+            let len = s.pins_store.n_items() as usize;
+            if !s.search_entry.text().is_empty() || from >= len || to >= len || from == to {
+                return;
+            }
+            let id = s
+                .pins_store
+                .item(from as u32)
+                .and_downcast::<RowObject>()
+                .map(|row| row.id());
+            (s.worker.clone(), id)
+        };
+        let (Some(worker), Some(id)) = (worker, id) else {
+            return;
+        };
+        self.0.borrow().pending_pin_select.set(Some(id));
+        glib::spawn_future_local(async move {
+            if let Err(error) = worker.move_pin(from, to).await {
+                tracing::warn!(%error, "pin move failed");
+            }
+        });
+    }
+
+    /// A pin drag began or ended; a focus lost meanwhile closes the popup only once it ends.
+    pub fn on_pin_drag(&self, dragging: bool) {
+        tracing::debug!(dragging, "pin drag");
+        self.0.borrow().pin_dragging.set(dragging);
+        if !dragging && !self.window().is_active() {
+            let this = self.clone();
+            // The drop's own focus return lands after the drag's end.
+            glib::timeout_add_local_once(Duration::from_millis(200), move || {
+                if !this.window().is_active() {
+                    this.on_active_changed(false);
+                }
+            });
+        }
+    }
+
+    /// A pinned row dropped on another pinned row (TASK-2.3.2-R8).
+    pub fn drop_pin(&self, dragged: i64, target: i64, after: bool) {
+        let (from, onto) = {
+            let s = self.0.borrow();
+            let index_of = |id: i64| {
+                (0..s.pins_store.n_items()).find(|&i| {
+                    s.pins_store
+                        .item(i)
+                        .and_downcast::<RowObject>()
+                        .is_some_and(|row| row.id() == id)
+                })
+            };
+            (index_of(dragged), index_of(target))
+        };
+        if let (Some(from), Some(onto)) = (from, onto) {
+            if let Some(to) = list::drop_index(from as usize, onto as usize, after) {
+                self.move_pin(from as usize, to);
+            }
+        }
+    }
+
     /// The selected row's summary, when a row (not a footer item) is selected.
     pub fn selected_summary(&self) -> Option<coppy_core::store::Summary> {
         let s = self.0.borrow();
@@ -2389,9 +2502,14 @@ impl PopupController {
             glib::idle_add_local_once(move || this.on_active_changed(active));
             return;
         };
+        tracing::debug!(
+            active,
+            dragging = s.pin_dragging.get(),
+            "popup active changed"
+        );
         if active {
             s.was_active = true;
-        } else if s.was_active && !s.dialog_open {
+        } else if s.was_active && !s.dialog_open && !s.pin_dragging.get() {
             s.was_active = false;
             drop(s);
             self.hide();

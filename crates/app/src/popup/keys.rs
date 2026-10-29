@@ -19,6 +19,9 @@ pub enum KeyAction {
     TogglePreview,
     /// The preview's *Edit*, Alt+E (TASK-2.3.4-R7).
     EditItem,
+    /// Alt+Shift+Up/Down: the selected pin one place up or down (TASK-2.3.2-R8).
+    MovePinUp,
+    MovePinDown,
     /// The preview's *Copy text*, Ctrl+Alt+C (TASK-2.3.4-R7).
     CopyExtractedText,
     Clear,
@@ -156,6 +159,15 @@ pub fn classify_key(
     }
 
     // Navigation keys
+    // Alt+Shift+arrows move a pin; Alt+arrows and Shift+arrows keep their meaning (§5.10).
+    if alt && shift && !ctrl {
+        if keyval == gdk::Key::Up {
+            return KeyAction::MovePinUp;
+        }
+        if keyval == gdk::Key::Down {
+            return KeyAction::MovePinDown;
+        }
+    }
     if keyval == gdk::Key::Down {
         if ctrl || alt {
             return KeyAction::LastItem;
@@ -582,6 +594,21 @@ mod tests {
             select('c', false, true, true)
         );
         assert_eq!(key(gdk::Key::BackSpace, ctrl | alt), KeyAction::Clear);
+    }
+
+    #[test]
+    fn test_alt_shift_arrows_move_a_pin_and_leave_the_other_arrows() {
+        let config = KeyConfig::default();
+        let key = |keyval, mods| classify_key(keyval, mods, &config, false);
+        let alt = gdk::ModifierType::ALT_MASK;
+        let shift = gdk::ModifierType::SHIFT_MASK;
+        let ctrl = gdk::ModifierType::CONTROL_MASK;
+        assert_eq!(key(gdk::Key::Up, alt | shift), KeyAction::MovePinUp);
+        assert_eq!(key(gdk::Key::Down, alt | shift), KeyAction::MovePinDown);
+        assert_eq!(key(gdk::Key::Up, alt), KeyAction::FirstItem);
+        assert_eq!(key(gdk::Key::Down, alt), KeyAction::LastItem);
+        assert_eq!(key(gdk::Key::Up, shift), KeyAction::PreviousItem);
+        assert_eq!(key(gdk::Key::Down, ctrl | alt | shift), KeyAction::LastItem);
     }
 
     #[test]
