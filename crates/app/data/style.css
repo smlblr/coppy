@@ -96,7 +96,6 @@ separator.divider {
 .color-swatch {
     border-radius: 2px;
     border: 1px solid alpha(currentColor, 0.15);
-    margin-right: 5px;
 }
 
 .disabled {

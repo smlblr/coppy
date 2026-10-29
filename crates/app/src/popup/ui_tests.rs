@@ -1476,6 +1476,19 @@ fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
             .filter(|d| d.has_css_class("color-swatch") && d.is_visible())
             .collect();
         assert_eq!(swatches.len(), 1, "exactly the #ff8800 row shows a swatch");
+        // TASK-2.3.2-R7: the 12 × 12 request is the border box (sizes.swatch); the gap after it
+        // stays outside, so the drawn fill is 10 × 10 inside the 1 px border.
+        let swatch = &swatches[0];
+        let bounds = swatch.compute_bounds(&window).expect("swatch bounds");
+        assert_eq!(
+            (bounds.width(), bounds.height()),
+            (12.0, 12.0),
+            "swatch border box"
+        );
+        assert_eq!((swatch.width(), swatch.height()), (10, 10), "swatch fill");
+        // The platform's shadow needs GTK's `csd` class (DESIGN-ELEVATION.md).
+        assert!(window.has_css_class("csd"), "{:?}", window.css_classes());
+        assert!(window.has_css_class("popup-window"));
 
         let style_manager = adw::StyleManager::default();
         style_manager.set_color_scheme(adw::ColorScheme::ForceLight);

@@ -379,6 +379,8 @@ pub fn create_row_factory(
         let swatch_box = gtk4::DrawingArea::builder()
             .width_request(12)
             .height_request(12)
+            // A CSS margin would come out of the 12 px request (TASK-2.3.2-R7).
+            .margin_end(5)
             .valign(gtk4::Align::Center)
             .css_classes(["color-swatch"])
             .overflow(gtk4::Overflow::Hidden)

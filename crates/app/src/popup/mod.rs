@@ -177,11 +177,12 @@ impl PopupController {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title(POPUP_TITLE)
-            .decorated(false)
             .default_width(current_settings.window_size.0.max(MIN_POPUP_WIDTH))
             .default_height(current_settings.window_size.1)
-            .css_classes(["popup-window"])
             .build();
+        // Added, not set: setting the list drops GTK's `csd` class, and with it the platform's
+        // shadow (DESIGN-ELEVATION.md; TASK-2.3.2-R7).
+        window.add_css_class("popup-window");
 
         window.set_accessible_role(gtk4::AccessibleRole::Dialog);
         // AdwApplicationWindow's own minimum is 360×200; the popup's floor is 200 px (SCR-01).
