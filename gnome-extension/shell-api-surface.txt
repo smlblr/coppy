@@ -99,3 +99,24 @@ signal:shown
 signal:size-changed
 signal:unmanaged
 signal:window-created
+
+# TASK-3.2.4-R3: the panel button (left click opens the popup, right click the menu).
+Clutter.ActorAlign.CENTER
+Clutter.BUTTON_MIDDLE
+Clutter.BUTTON_PRIMARY
+Clutter.BUTTON_SECONDARY
+Clutter.ClickGesture
+Main.panel.addToStatusArea
+St.BoxLayout
+St.Icon
+St.Label
+import:gi://St
+import:resource:///org/gnome/shell/ui/panelMenu.js
+import:resource:///org/gnome/shell/ui/popupMenu.js
+method:add_action
+method:add_child
+method:get_height
+method:get_transformed_position
+method:set_recognize_on_press
+signal:activate
+signal:recognize

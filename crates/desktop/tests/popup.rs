@@ -110,6 +110,8 @@ struct FakeState {
     paste_calls: Vec<(u32, String)>,
     slide_calls: Vec<i32>,
     terminal_calls: Vec<u32>,
+    panel: Behavior,
+    panel_calls: Vec<HashMap<String, String>>,
 }
 
 impl FakeState {
@@ -123,6 +125,8 @@ impl FakeState {
             paste_calls: Vec::new(),
             slide_calls: Vec::new(),
             terminal_calls: Vec::new(),
+            panel: Behavior::Answer("ok"),
+            panel_calls: Vec::new(),
         }
     }
 }
@@ -221,6 +225,22 @@ impl FakeBridge {
         };
         answer(&behavior).await
     }
+
+    async fn set_panel_icon(
+        &self,
+        state: HashMap<String, zbus::zvariant::OwnedValue>,
+    ) -> Result<(), BridgeError> {
+        let behavior = {
+            let mut fake = self.state.lock().unwrap();
+            let record = state
+                .iter()
+                .map(|(key, value)| (key.clone(), recorded(value)))
+                .collect();
+            fake.panel_calls.push(record);
+            fake.panel.clone()
+        };
+        answer(&behavior).await.map(|_| ())
+    }
 }
 
 async fn fake_bridge(
@@ -263,6 +283,36 @@ async fn emit_shortcut(
         "io.github.smlblr.Coppy.GnomeBridge1",
         "ShortcutActivated",
         &body,
+    )
+    .await
+    .unwrap();
+}
+
+async fn emit_panel_icon(conn: &zbus::Connection, token: u32, x: i32, y: i32) {
+    conn.emit_signal(
+        None::<&str>,
+        BRIDGE_OBJECT_PATH,
+        "io.github.smlblr.Coppy.GnomeBridge1",
+        "PanelIconActivated",
+        &(
+            token,
+            x,
+            y,
+            "org.gnome.TextEditor".to_string(),
+            "org.gnome.TextEditor".to_string(),
+        ),
+    )
+    .await
+    .unwrap();
+}
+
+async fn emit_panel_menu(conn: &zbus::Connection, action: &str) {
+    conn.emit_signal(
+        None::<&str>,
+        BRIDGE_OBJECT_PATH,
+        "io.github.smlblr.Coppy.GnomeBridge1",
+        "PanelMenuActivated",
+        &(action.to_string(),),
     )
     .await
     .unwrap();
@@ -956,6 +1006,151 @@ fn slide_errors_and_timeout_map_to_failed() {
             let backend = GnomePopup::new(client, unique);
             let outcome = backend.slide(411).await;
             assert_eq!(outcome, SlideOutcome::Failed);
+            drop(server);
+        }
+    });
+}
+
+/// TASK-3.2.4-R3: the panel button's left click arrives with a token, the button's anchor and
+/// the focused window's identity; a signal from any other connection never does.
+#[test]
+fn panel_icon_events_carry_token_anchor_and_identity_from_the_trusted_sender_only() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    let state = Arc::new(Mutex::new(FakeState::new(
+        Behavior::Answer("ok"),
+        Behavior::Answer("pasted"),
+    )));
+    zbus::block_on(async {
+        let (server, trusted) = fake_bridge(Arc::clone(&state)).await;
+        let client = zbus::Connection::session().await.unwrap();
+        let impostor = zbus::Connection::session().await.unwrap();
+        let backend = GnomePopup::new(client, trusted);
+        let mut events = Box::pin(backend.panel_icon_events());
+
+        let mut waiting = Box::pin(events.next());
+        assert!(prime(waiting.as_mut()).await.is_none());
+        emit_panel_icon(&impostor, 9, 1, 1).await;
+        let none = future::or(waiting, async {
+            async_io::Timer::after(Duration::from_millis(500)).await;
+            None
+        })
+        .await;
+        assert!(none.is_none(), "the impostor's signal must not appear");
+
+        emit_panel_icon(&server, 12, 1500, 32).await;
+        let event = next_event(&mut events).await.expect("trusted signal");
+        assert_eq!(event.target.token, FocusToken(12));
+        assert_eq!(event.pointer, (1500, 32), "the button's anchor");
+        assert_eq!(event.target.app_id, "org.gnome.TextEditor");
+        assert_eq!(state.lock().unwrap().terminal_calls, vec![12]);
+        drop(server);
+    });
+}
+
+#[test]
+fn panel_menu_events_map_the_four_actions_and_drop_the_rest() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    let state = Arc::new(Mutex::new(FakeState::new(
+        Behavior::Answer("ok"),
+        Behavior::Answer("pasted"),
+    )));
+    zbus::block_on(async {
+        use coppy_desktop::gnome::popup::PanelAction;
+        let (server, trusted) = fake_bridge(Arc::clone(&state)).await;
+        let client = zbus::Connection::session().await.unwrap();
+        let impostor = zbus::Connection::session().await.unwrap();
+        let backend = GnomePopup::new(client, trusted);
+        let mut events = Box::pin(backend.panel_menu_events());
+
+        let mut waiting = Box::pin(events.next());
+        assert!(prime(waiting.as_mut()).await.is_none());
+        emit_panel_menu(&impostor, "quit").await;
+        emit_panel_menu(&server, "open").await;
+        emit_panel_menu(&server, "bogus").await;
+        let none = future::or(waiting, async {
+            async_io::Timer::after(Duration::from_millis(500)).await;
+            None
+        })
+        .await;
+        assert!(
+            none.is_none(),
+            "an impostor, `open` and an unknown action are dropped"
+        );
+
+        for (wire, expected) in [
+            ("pause", PanelAction::Pause),
+            ("ignore-next", PanelAction::IgnoreNext),
+            ("preferences", PanelAction::Preferences),
+            ("quit", PanelAction::Quit),
+        ] {
+            emit_panel_menu(&server, wire).await;
+            assert_eq!(next_event(&mut events).await, Some(expected), "{wire}");
+        }
+        drop(server);
+    });
+}
+
+#[test]
+fn set_panel_icon_sends_the_typed_state_and_reports_a_refusal() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    zbus::block_on(async {
+        use coppy_desktop::gnome::popup::PanelIconState;
+        let menu = [
+            "Open Coppy",
+            "Pause capture",
+            "Ignore next copy",
+            "Preferences…",
+            "Quit",
+        ]
+        .map(str::to_string);
+        let wanted = PanelIconState {
+            visible: true,
+            icon: "io.github.smlblr.Coppy-panel-symbolic".to_string(),
+            paused: true,
+            label: "copied".to_string(),
+            menu: menu.clone(),
+        };
+        // A value the contract refuses never leaves the app.
+        let state = Arc::new(Mutex::new(FakeState::new(
+            Behavior::Answer("ok"),
+            Behavior::Answer("pasted"),
+        )));
+        let (server, trusted) = fake_bridge(Arc::clone(&state)).await;
+        let client = zbus::Connection::session().await.unwrap();
+        let backend = GnomePopup::new(client, trusted);
+        let bad = PanelIconState {
+            icon: "bad\nicon".to_string(),
+            ..wanted.clone()
+        };
+        assert!(!backend.set_panel_icon(&bad).await);
+        assert!(state.lock().unwrap().panel_calls.is_empty());
+        drop(server);
+
+        for (behavior, expected) in [
+            (Behavior::Answer("ok"), true),
+            (Behavior::AccessDenied, false),
+            (Behavior::InvalidArgument, false),
+            (Behavior::NoReply, false),
+        ] {
+            let state = Arc::new(Mutex::new(FakeState::new(
+                Behavior::Answer("ok"),
+                Behavior::Answer("pasted"),
+            )));
+            state.lock().unwrap().panel = behavior;
+            let (server, trusted) = fake_bridge(Arc::clone(&state)).await;
+            let client = zbus::Connection::session().await.unwrap();
+            let backend = GnomePopup::new(client, trusted);
+            assert_eq!(backend.set_panel_icon(&wanted).await, expected);
+            let calls = state.lock().unwrap().panel_calls.clone();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0]["visible"], "b:?");
+            assert_eq!(calls[0]["paused"], "b:?");
+            assert_eq!(calls[0]["icon"], "s:io.github.smlblr.Coppy-panel-symbolic");
+            assert_eq!(calls[0]["label"], "s:copied");
+            assert_eq!(calls[0]["menu"], "as:?", "five labels as one string array");
             drop(server);
         }
     });

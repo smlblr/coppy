@@ -2,6 +2,7 @@
 # Headless round-trip check for GnomeBridge1's popup members (TASK-2.2.1).
 # Proves ShortcutActivated, PresentPopup and PopupMoved under headless gnome-shell with
 # coppy-test-source: acceptance criteria 5 (a-h) and 6 (zero jump at 2x and 1.25x).
+# Criterion 9 (TASK-3.2.4-R3) proves the panel button: SetPanelIcon, the three clicks, the menu rows.
 # Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS;
 # TASK-3.1.1-R1 adds 8h-8i (any app window refused by pid; the popup by identity while the pid is unknown).
 set -euo pipefail
@@ -1043,6 +1044,115 @@ reclamps_after="$(grep -c 'coppy: placement re-clamp' "$COPPY_SHELL_LOG" || true
 kill_client
 wait_for_no_window coppy-popup
 echo '  Criterion R4: OK'
+
+echo '=== Criterion 9: the panel button (TASK-3.2.4-R3) ==='
+PANEL_CLIENT_JS="$REPO_ROOT/tests/support/panel-client.js"
+PANEL_OUT="$TEST_DIR/panel.out"
+PANEL_CMD="$TEST_DIR/panel.cmd"
+: > "$PANEL_OUT"; : > "$PANEL_CMD"
+panel_state() { ts_str PanelState; }
+panel_field() { printf '%s' "$1" | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n "s/^$2=//p" | head -n1; }
+wait_panel() {  # wait_panel <field> <value>
+    local state
+    for _ in $(seq 1 100); do
+        state="$(panel_state)"
+        [[ "$(panel_field "$state" "$1")" == "$2" ]] && return 0
+        sleep 0.05
+    done
+    fail "panel: $1 never became $2 ($state)"
+}
+panel_cmd() { echo "$1" >> "$PANEL_CMD"; }
+signals_of() { grep -c "^signal $1" "$PANEL_OUT" || true; }
+
+echo '  SetPanelIcon: a foreign caller is refused'
+foreign="$(gjs -m "$PANEL_CLIENT_JS" foreign 2>&1 || true)"
+[[ "$foreign" == *"io.github.smlblr.Coppy.Error.AccessDenied"* ]] || fail "panel foreign caller: $foreign"
+[[ "$(panel_field "$(panel_state)" exists)" == false ]] || fail "panel: a foreign caller made a button"
+
+gjs -m "$PANEL_CLIENT_JS" listen 120 "$PANEL_OUT" "$PANEL_CMD" > "$TEST_DIR/panel.log" 2>&1 &
+PANEL_PID=$!
+wait_panel exists true
+state="$(panel_state)"
+echo "    state: $state"
+[[ "$(panel_field "$state" count)" == 1 ]] || fail "panel: not exactly one button ($state)"
+[[ "$(panel_field "$state" items)" == "Open Coppy|Pause capture|Ignore next copy|Preferences…|Quit" ]] || fail "panel: menu rows ($state)"
+[[ "$(panel_field "$state" icon)" == io.github.smlblr.Coppy-panel-symbolic ]] || fail "panel: icon ($state)"
+
+echo '  a primary click emits PanelIconActivated and opens no menu'
+ts PanelClick 1 >/dev/null
+sleep 0.3
+[[ "$(signals_of PanelIconActivated)" == 1 ]] || fail "panel: left click did not emit once ($(cat "$PANEL_OUT"))"
+line="$(grep '^signal PanelIconActivated' "$PANEL_OUT" | tail -n1)"
+[[ "$line" =~ x=([0-9]+)\ y=([0-9]+) ]] || fail "panel: anchor missing ($line)"
+(( BASH_REMATCH[2] > 0 )) || fail "panel: the anchor is not below the top bar's top edge ($line)"
+[[ "$(panel_field "$(panel_state)" open)" == false ]] || fail "panel: a left click opened the menu"
+[[ "$(signals_of PanelMenuActivated)" == 0 ]] || fail "panel: a left click emitted a menu action"
+
+echo '  a secondary click opens the menu and emits nothing'
+ts PanelClick 3 >/dev/null
+sleep 0.3
+[[ "$(panel_field "$(panel_state)" open)" == true ]] || fail "panel: a right click did not open the menu ($(panel_state))"
+[[ "$(signals_of PanelIconActivated)" == 1 && "$(signals_of PanelMenuActivated)" == 0 ]] || fail "panel: a right click emitted a signal"
+
+echo '  each menu row emits its action; Open Coppy is the left click again'
+ts PanelMenuActivate 1 >/dev/null; sleep 0.2
+ts PanelMenuActivate 2 >/dev/null; sleep 0.2
+ts PanelMenuActivate 3 >/dev/null; sleep 0.2
+ts PanelMenuActivate 4 >/dev/null; sleep 0.2
+for action in pause ignore-next preferences quit; do
+    grep -q "^signal PanelMenuActivated action=$action$" "$PANEL_OUT" || fail "panel: row $action emitted nothing ($(cat "$PANEL_OUT"))"
+done
+ts PanelMenuActivate 0 >/dev/null; sleep 0.2
+[[ "$(signals_of PanelIconActivated)" == 2 ]] || fail "panel: Open Coppy did not emit PanelIconActivated"
+
+echo '  a middle click pauses'
+before="$(grep -c 'action=pause$' "$PANEL_OUT" || true)"
+ts PanelClick 2 >/dev/null; sleep 0.3
+[[ "$(grep -c 'action=pause$' "$PANEL_OUT" || true)" == $((before + 1)) ]] || fail "panel: middle click did not pause"
+
+echo '  the paused flag, icon and label follow SetPanelIcon'
+panel_cmd paused=true
+panel_cmd icon=io.github.smlblr.Coppy-panel-coppy-paused-symbolic
+panel_cmd label=hello
+wait_panel label hello
+state="$(panel_state)"
+[[ "$(panel_field "$state" checked)" == 01000 ]] || fail "panel: Pause capture not checked ($state)"
+[[ "$(panel_field "$state" icon)" == *paused-symbolic ]] || fail "panel: icon did not follow ($state)"
+panel_cmd paused=false
+panel_cmd label=
+wait_panel checked 00000
+
+echo '  a bad value refuses the whole call and leaves the button as it was'
+panel_cmd bad-icon
+panel_cmd bad-menu
+for _ in $(seq 1 60); do grep -q '^result bad-menu' "$PANEL_OUT" && break; sleep 0.05; done
+grep -q '^result bad-icon error:io.github.smlblr.Coppy.Error.InvalidArgument' "$PANEL_OUT" || fail "panel: bad icon ($(cat "$PANEL_OUT"))"
+grep -q '^result bad-menu error:io.github.smlblr.Coppy.Error.InvalidArgument' "$PANEL_OUT" || fail "panel: bad menu"
+[[ "$(panel_field "$(panel_state)" icon)" == *paused-symbolic ]] || fail "panel: a refused call changed the icon"
+
+echo '  visible=false removes the button, visible=true brings it back'
+panel_cmd visible=false
+wait_panel exists false
+[[ "$(panel_field "$(panel_state)" count)" == 0 ]] || fail "panel: hidden but still in the panel"
+panel_cmd visible=true
+wait_panel exists true
+
+echo '  a screen lock (disable, enable) leaves exactly one button once the app asks again'
+gnome-extensions disable coppy@smlblr.github.io
+sleep 0.5
+[[ "$(panel_field "$(panel_state)" exists)" == false ]] || fail "panel: the button survived disable()"
+gnome-extensions enable coppy@smlblr.github.io
+for _ in $(seq 1 100); do gdbus call --session --dest io.github.smlblr.Coppy.GnomeBridge --object-path /io/github/smlblr/Coppy/GnomeBridge --method org.freedesktop.DBus.Properties.Get io.github.smlblr.Coppy.GnomeBridge1 ProtocolVersion >/dev/null 2>&1 && break; sleep 0.1; done
+sleep 0.5
+panel_cmd visible=true
+wait_panel exists true
+[[ "$(panel_field "$(panel_state)" count)" == 1 ]] || fail "panel: not exactly one button after a lock cycle ($(panel_state))"
+
+echo '  the app going away removes the button'
+panel_cmd quit
+wait "$PANEL_PID" 2>/dev/null || true
+wait_panel exists false
+echo '  Criterion 9: OK'
 
 echo "All popup bridge criteria verified successfully."
 INNER

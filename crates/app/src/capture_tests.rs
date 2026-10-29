@@ -1966,6 +1966,115 @@ fn a_changed_pause_state_announces_its_menu_item() {
     .unwrap();
 }
 
+/// TASK-3.2.4-R3: the panel button's state reaches the bridge once per change, with the paused
+/// glyph, the cleaned label and `visible` following `show-in-panel`.
+#[test]
+fn the_panel_sink_gets_each_changed_state_once() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection, tx);
+        let pushed: std::rc::Rc<
+            std::cell::RefCell<Vec<coppy_desktop::gnome::popup::PanelIconState>>,
+        > = Default::default();
+        let sink = pushed.clone();
+        tray.set_panel_sink(Some(std::rc::Rc::new(move |state| {
+            sink.borrow_mut().push(state)
+        })));
+        assert_eq!(
+            pushed.borrow().len(),
+            1,
+            "a new sink gets the state at once"
+        );
+        assert!(
+            !pushed.borrow()[0].visible,
+            "hidden until show-in-panel is served"
+        );
+        assert_eq!(pushed.borrow()[0].menu[1], "Pause capture");
+
+        let settings = memory_settings();
+        tray.update(&settings, None, false);
+        assert_eq!(
+            pushed.borrow().len(),
+            1,
+            "an unchanged state is not pushed again"
+        );
+        tray.update(&settings, None, true);
+        assert_eq!(pushed.borrow().len(), 2);
+        let paused = pushed.borrow()[1].clone();
+        assert!(paused.paused);
+        assert!(paused.icon.ends_with("paused-symbolic"), "{}", paused.icon);
+
+        zbus::block_on(tray.serve());
+        assert!(
+            pushed.borrow().last().unwrap().visible,
+            "serve() shows the button"
+        );
+        zbus::block_on(tray.stop());
+        assert!(!pushed.borrow().last().unwrap().visible, "stop() hides it");
+
+        let count = pushed.borrow().len();
+        tray.set_panel_sink(None);
+        tray.update(&settings, None, false);
+        assert_eq!(pushed.borrow().len(), count, "no sink, no push");
+    })
+    .unwrap();
+}
+
+/// The item leaves the bus while the extension draws the button and comes back when it stops,
+/// registering with the host again (TASK-3.2.4-R3).
+#[test]
+fn the_item_leaves_the_bus_while_the_bridge_button_is_up() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let watcher = zbus::block_on(claim_watcher());
+        let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+        let dbus = zbus::block_on(zbus::fdo::DBusProxy::new(&connection)).unwrap();
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection.clone(), tx);
+        zbus::block_on(tray.serve());
+        assert!(tray.host_available(), "the item did not register");
+        let owned = || {
+            zbus::block_on(
+                dbus.name_has_owner(crate::tray::last_item_name().as_str().try_into().unwrap()),
+            )
+            .unwrap()
+        };
+        assert!(owned());
+
+        zbus::block_on(tray.use_bridge_button(true));
+        assert!(
+            !owned(),
+            "the item still owns its name beside the extension's button"
+        );
+        assert!(!tray.host_available());
+        // A host that restarts or drops items must not bring it back meanwhile.
+        zbus::block_on(tray.serve());
+        assert!(!owned(), "serve() re-registered under a bridge button");
+
+        watcher.items.lock().unwrap().clear();
+        zbus::block_on(tray.use_bridge_button(false));
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), || {
+                owned()
+                    && watcher
+                        .items
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|item| *item == crate::tray::last_item_name())
+            }),
+            "the item did not come back when the bridge button went"
+        );
+        assert!(tray.host_available());
+        zbus::block_on(tray.stop());
+    })
+    .unwrap();
+}
+
 #[test]
 fn the_paused_glyph_follows_every_capture_off_state() {
     let _lock = bus_lock();

@@ -171,20 +171,181 @@ fn decode_moved(message: &zbus::Message, trusted: &str) -> Option<(f64, f64)> {
     Some((rel_x, rel_y))
 }
 
-impl PopupBackend for GnomePopup {
-    fn shortcut_events(&self) -> impl Stream<Item = ShortcutEvent> {
-        let trusted = self.trusted_unique_name.as_str().to_owned();
+/// What the app asks the extension's panel button to show (TASK-3.2.4-R3). `icon` is a theme icon
+/// name, `menu` the five row labels in order: Open, Pause, Ignore next, Preferences, Quit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PanelIconState {
+    pub visible: bool,
+    pub icon: String,
+    pub paused: bool,
+    pub label: String,
+    pub menu: [String; 5],
+}
+
+/// A menu row the extension reports (*Open Coppy* arrives as `PanelIconActivated` again).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelAction {
+    Pause,
+    IgnoreNext,
+    Preferences,
+    Quit,
+}
+
+impl PanelAction {
+    fn from_wire(name: &str) -> Option<Self> {
+        match name {
+            "pause" => Some(Self::Pause),
+            "ignore-next" => Some(Self::IgnoreNext),
+            "preferences" => Some(Self::Preferences),
+            "quit" => Some(Self::Quit),
+            _ => None,
+        }
+    }
+}
+
+fn decode_panel_action(message: &zbus::Message, trusted: &str) -> Option<PanelAction> {
+    if !from_trusted(message, trusted) {
+        return None;
+    }
+    let (name,): (String,) = message.body().deserialize().ok()?;
+    let action = PanelAction::from_wire(&name);
+    if action.is_none() {
+        tracing::warn!(
+            len = name.len(),
+            "PanelMenuActivated carried an unknown action"
+        );
+    }
+    action
+}
+
+fn panel_state_dict(state: &PanelIconState) -> Result<HashMap<String, OwnedValue>, Violation> {
+    boundary::check_id("icon", &state.icon)?;
+    let mut dict: HashMap<String, OwnedValue> = HashMap::new();
+    dict.insert("visible".into(), OwnedValue::from(state.visible));
+    dict.insert("paused".into(), OwnedValue::from(state.paused));
+    dict.insert(
+        "icon".into(),
+        OwnedValue::from(Str::from(state.icon.as_str())),
+    );
+    dict.insert(
+        "label".into(),
+        OwnedValue::from(Str::from(state.label.as_str())),
+    );
+    let menu = zbus::zvariant::Array::from(
+        state
+            .menu
+            .iter()
+            .map(|label| Str::from(label.as_str()))
+            .collect::<Vec<_>>(),
+    );
+    dict.insert(
+        "menu".into(),
+        OwnedValue::try_from(zbus::zvariant::Value::Array(menu))
+            .map_err(|_| Violation::range("menu"))?,
+    );
+    Ok(dict)
+}
+
+impl GnomePopup {
+    /// The extension's panel button: a left click carries a paste target and the button's
+    /// bottom-left corner as `pointer` (§5.9 `panel-icon`).
+    pub fn panel_icon_events(&self) -> impl Stream<Item = ShortcutEvent> {
+        self.shortcut_stream("PanelIconActivated")
+    }
+
+    pub fn panel_menu_events(&self) -> impl Stream<Item = PanelAction> {
         let subscriber = self.clone();
+        stream::once(())
+            .then(move |()| {
+                let subscriber = subscriber.clone();
+                async move { subscriber.subscribe("PanelMenuActivated").await }
+            })
+            .map({
+                let this = self.clone();
+                move |subscription| this.clone().menu_pipeline(subscription)
+            })
+            .flatten()
+    }
+
+    /// Both panel streams, subscribed one after the other. Four match rules added at the same
+    /// moment on the app's connection stalled a method reply for 10 s in one run of three (the
+    /// ignore-next test, TASK-3.2.4-R3); one at a time did not.
+    pub async fn panel_streams(
+        &self,
+    ) -> (
+        impl Stream<Item = ShortcutEvent> + use<>,
+        impl Stream<Item = PanelAction> + use<>,
+    ) {
+        let icons = self.subscribe("PanelIconActivated").await;
+        let menus = self.subscribe("PanelMenuActivated").await;
+        (
+            self.clone().shortcut_pipeline(icons),
+            self.clone().menu_pipeline(menus),
+        )
+    }
+
+    fn menu_pipeline(
+        self,
+        subscription: Option<zbus::MessageStream>,
+    ) -> impl Stream<Item = PanelAction> + use<> {
+        let trusted = self.trusted_unique_name.as_str().to_owned();
+        stream::iter(subscription)
+            .flatten()
+            .filter_map(|message| message.ok())
+            .filter_map(move |message| decode_panel_action(&message, &trusted))
+    }
+
+    /// `SetPanelIcon`, bounded (TASK-3.2.4-R3). `false` is a refusal, a bridge failure or an
+    /// extension without the member: the caller then keeps its own tray item.
+    pub async fn set_panel_icon(&self, state: &PanelIconState) -> bool {
+        let dict = match panel_state_dict(state) {
+            Ok(dict) => dict,
+            Err(violation) => {
+                boundary::warn_rejected("SetPanelIcon", violation);
+                return false;
+            }
+        };
+        let Ok(proxy) = self.proxy().await else {
+            return false;
+        };
+        let call = async { proxy.set_panel_icon(dict).await.is_ok() };
+        let timed = future::or(call, async {
+            async_io::Timer::after(CALL_WRITE).await;
+            false
+        });
+        timed.await
+    }
+}
+
+impl GnomePopup {
+    /// A trusted-sender stream of `member`, a signal carrying `(u i i s s)`: a focus token, two
+    /// coordinates, the window's app id and WM class. `ShortcutActivated` and `PanelIconActivated`
+    /// share it (the second carries the button's anchor where the first has the pointer).
+    fn shortcut_stream(&self, member: &'static str) -> impl Stream<Item = ShortcutEvent> {
+        let subscriber = self.clone();
+        stream::once(())
+            .then(move |()| {
+                let subscriber = subscriber.clone();
+                async move { subscriber.subscribe(member).await }
+            })
+            .map({
+                let this = self.clone();
+                move |subscription| this.clone().shortcut_pipeline(subscription)
+            })
+            .flatten()
+    }
+
+    /// The decoding half of [`Self::shortcut_stream`], over a subscription made earlier.
+    fn shortcut_pipeline(
+        self,
+        subscription: Option<zbus::MessageStream>,
+    ) -> impl Stream<Item = ShortcutEvent> + use<> {
+        let trusted = self.trusted_unique_name.as_str().to_owned();
         let asker = self.clone();
         // The last token's terminal answer: a press that re-sends the stored token (the popup was
         // focused, §5.10) must keep it — asking again would answer false, the popup having focus.
         let last = std::rc::Rc::new(std::cell::Cell::new((0u32, false)));
-        stream::once(())
-            .then(move |()| {
-                let subscriber = subscriber.clone();
-                async move { subscriber.subscribe("ShortcutActivated").await }
-            })
-            .filter_map(|subscription| subscription)
+        stream::iter(subscription)
             .flatten()
             .filter_map(|message| message.ok())
             .filter_map(move |message| decode_shortcut(&message, &trusted))
@@ -213,6 +374,12 @@ impl PopupBackend for GnomePopup {
                 }
             })
     }
+}
+
+impl PopupBackend for GnomePopup {
+    fn shortcut_events(&self) -> impl Stream<Item = ShortcutEvent> {
+        self.shortcut_stream("ShortcutActivated")
+    }
 
     fn moved_events(&self) -> impl Stream<Item = (f64, f64)> {
         let trusted = self.trusted_unique_name.as_str().to_owned();
@@ -227,7 +394,6 @@ impl PopupBackend for GnomePopup {
             .filter_map(|message| message.ok())
             .filter_map(move |message| decode_moved(&message, &trusted))
     }
-
     async fn present(&self, request: &PresentRequest) -> PresentOutcome {
         let dict = match present_dict(request) {
             Ok(dict) => dict,

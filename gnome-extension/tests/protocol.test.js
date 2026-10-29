@@ -31,6 +31,7 @@ import {
     shellVersion,
     validateKeyCombo,
     validatePresentRequest,
+    validatePanelIconState,
     validateSlideExtraWidth,
     validateWriteSelection,
     windowIdentity,
@@ -83,15 +84,24 @@ export default [
         },
     },
     {
-        name: 'INTERFACE_XML exports exactly two properties, three signals and seven methods',
+        name: 'INTERFACE_XML exports exactly two properties, five signals and eight methods',
         fn() {
             const node = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML);
             assertEq(node.interfaces.length, 1, 'interface count');
             const iface = node.lookup_interface(INTERFACE_NAME);
             assert(iface !== null, 'interface GnomeBridge1 not found');
             assertEq(iface.properties.length, 2, 'properties count');
-            assertEq(iface.signals.length, 3, 'signals count');
-            assertEq(iface.methods.length, 7, 'methods count');
+            assertEq(iface.signals.length, 5, 'signals count');
+            assertEq(iface.methods.length, 8, 'methods count');
+
+            // TASK-3.2.4-R3: the panel button's members.
+            const panelIcon = iface.lookup_signal('PanelIconActivated');
+            assertEq(panelIcon.args.map(a => a.signature).join(''), 'uiiss', 'PanelIconActivated signature');
+            const panelMenu = iface.lookup_signal('PanelMenuActivated');
+            assertEq(panelMenu.args.map(a => a.signature).join(''), 's', 'PanelMenuActivated signature');
+            const setPanel = iface.lookup_method('SetPanelIcon');
+            assertEq(setPanel.in_args.map(a => a.signature).join(''), 'a{sv}', 'SetPanelIcon in-args');
+            assertEq(setPanel.out_args.length, 0, 'SetPanelIcon answers nothing');
 
             const protoProp = iface.lookup_property('ProtocolVersion');
             assert(protoProp !== null, 'ProtocolVersion property missing');
@@ -362,6 +372,50 @@ export default [
             assertEq(isTerminal({...live, purpose: 0}), false, 'purpose not terminal');
             // The Clutter value (12) must not match: _purpose holds the IBus one (10) — C-019.
             assertEq(isTerminal({...live, terminalPurpose: 12}), false, 'Clutter value must not match');
+        },
+    },
+    {
+        name: 'validatePanelIconState takes typed keys, ignores unknown ones and refuses a bad value',
+        fn() {
+            const v = (type, value) => new GLib.Variant(type, value);
+            const good = validatePanelIconState({
+                visible: v('b', true),
+                paused: v('b', false),
+                icon: v('s', 'io.github.smlblr.Coppy-panel-symbolic'),
+                label: v('s', 'copied text'),
+                menu: v('as', ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit']),
+                extra: v('s', 'ignored'),
+            });
+            assert(good.ok, 'a full state is accepted');
+            assertEq(good.state.visible, true, 'visible');
+            assertEq(good.state.icon, 'io.github.smlblr.Coppy-panel-symbolic', 'icon');
+            assertEq(good.state.menu.length, 5, 'menu');
+            assert(!('extra' in good.state), 'unknown keys are dropped');
+            assert(validatePanelIconState({}).ok, 'an empty state is a no-op, not an error');
+            assertEq(validatePanelIconState({visible: v('b', false)}).state.visible, false, 'hide');
+
+            for (const [key, value] of [
+                ['visible', v('s', 'yes')],
+                ['icon', v('s', '../etc/passwd')],
+                ['icon', v('s', '/usr/share/x.svg')],
+                ['icon', v('s', '')],
+                ['label', v('s', 'a\nb')],
+                ['label', v('s', 'x'.repeat(201))],
+                ['menu', v('as', ['a', 'b', 'c', 'd'])],
+                ['menu', v('as', ['a', 'b', 'c', 'd', ''])],
+                ['menu', v('s', 'Open')],
+            ]) {
+                const result = validatePanelIconState({[key]: value});
+                assert(!result.ok && result.key === key, `${key} ${value.print(false)} refused`);
+            }
+        },
+    },
+    {
+        name: 'the panel signals and SetPanelIcon are in the exported interface',
+        fn() {
+            for (const member of ['PanelIconActivated', 'PanelMenuActivated', 'SetPanelIcon'])
+                assert(INTERFACE_XML.includes(`name="${member}"`), `${member} exported`);
+            assertEq(PROTOCOL_VERSION, 1, 'additions only: ProtocolVersion stays 1');
         },
     },
     {

@@ -6,12 +6,15 @@
 //! the recent-copy label from `XAyatanaLabel`, and drives the item only from the
 //! `org.kde.StatusNotifierWatcher` owner (ADR-018).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_channel::Sender;
+use coppy_desktop::gnome::popup::PanelIconState;
 use coppy_desktop::store_worker::Snapshot;
 use futures_lite::StreamExt;
 use gtk4::gio;
@@ -107,6 +110,26 @@ pub struct Tray {
     /// `show-in-panel` is on: a watcher that appears later is registered with.
     enabled: Arc<AtomicBool>,
     objects_served: Arc<AtomicBool>,
+    /// The extension draws the panel button (TASK-3.2.4-R3): the item stays off the bus so the
+    /// host shows no second icon. Set only after the bridge accepted `SetPanelIcon`.
+    suppressed: Arc<AtomicBool>,
+    panel_sink: Rc<RefCell<Option<PanelSink>>>,
+    last_panel: Rc<RefCell<Option<PanelIconState>>>,
+}
+
+/// Hands the panel button's state to the bridge (set while the GNOME bridge is Ok).
+pub type PanelSink = Rc<dyn Fn(PanelIconState)>;
+
+/// The panel menu's rows in order — Open, Pause, Ignore next, Preferences, Quit — for the
+/// dbusmenu and for the extension's button alike.
+pub fn menu_labels() -> [String; 5] {
+    [
+        gettextrs::gettext("Open Coppy"),
+        "Pause capture".to_string(),
+        "Ignore next copy".to_string(),
+        "Preferences…".to_string(),
+        "Quit".to_string(),
+    ]
 }
 
 impl Tray {
@@ -128,6 +151,9 @@ impl Tray {
             item_name: item_name().into(),
             enabled: Arc::new(AtomicBool::new(false)),
             objects_served: Arc::new(AtomicBool::new(false)),
+            suppressed: Arc::new(AtomicBool::new(false)),
+            panel_sink: Rc::new(RefCell::new(None)),
+            last_panel: Rc::new(RefCell::new(None)),
         };
         tray.watch_watcher();
         tray
@@ -217,7 +243,10 @@ impl Tray {
                 };
                 let ours = service == *tray.item_name
                     || service.starts_with(&format!("{}/", tray.item_name));
-                if !ours || !tray.enabled.load(Ordering::Relaxed) {
+                if !ours
+                    || !tray.enabled.load(Ordering::Relaxed)
+                    || tray.suppressed.load(Ordering::Relaxed)
+                {
                     continue;
                 }
                 if let Some(at) = last {
@@ -259,7 +288,7 @@ impl Tray {
             self.host_available.store(false, Ordering::Relaxed);
             return;
         }
-        if self.enabled.load(Ordering::Relaxed) {
+        if self.enabled.load(Ordering::Relaxed) && !self.suppressed.load(Ordering::Relaxed) {
             self.register().await;
         }
     }
@@ -268,8 +297,57 @@ impl Tray {
     /// No watcher owner or no registered host means no item at all (§15 item 13).
     pub async fn serve(&self) {
         self.enabled.store(true, Ordering::Relaxed);
+        self.push_panel();
+        if self.suppressed.load(Ordering::Relaxed) {
+            return;
+        }
         self.serve_objects().await;
         self.refresh_watcher().await;
+    }
+
+    /// The extension's button replaces the item while the bridge draws it, and the item returns
+    /// when it stops (TASK-3.2.4-R3); only a change does anything.
+    pub async fn use_bridge_button(&self, on: bool) {
+        if self.suppressed.swap(on, Ordering::Relaxed) == on {
+            return;
+        }
+        if on {
+            self.release().await;
+        } else if self.enabled.load(Ordering::Relaxed) {
+            self.serve_objects().await;
+            self.refresh_watcher().await;
+        }
+    }
+
+    /// `None` stops the pushes (the bridge went away); `Some` pushes the current state at once.
+    pub fn set_panel_sink(&self, sink: Option<PanelSink>) {
+        *self.last_panel.borrow_mut() = None;
+        *self.panel_sink.borrow_mut() = sink;
+        self.push_panel();
+    }
+
+    fn push_panel(&self) {
+        let Some(sink) = self.panel_sink.borrow().clone() else {
+            return;
+        };
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let panel = PanelIconState {
+            visible: self.enabled.load(Ordering::Relaxed),
+            icon: state.icon_name,
+            paused: state.paused,
+            // The extension refuses control characters; a clipboard title can hold them.
+            label: state.label.chars().filter(|c| !c.is_control()).collect(),
+            menu: menu_labels(),
+        };
+        if self.last_panel.borrow().as_ref() == Some(&panel) {
+            return;
+        }
+        *self.last_panel.borrow_mut() = Some(panel.clone());
+        sink(panel);
     }
 
     async fn serve_objects(&self) {
@@ -351,6 +429,12 @@ impl Tray {
 
     pub async fn stop(&self) {
         self.enabled.store(false, Ordering::Relaxed);
+        self.release().await;
+        self.push_panel();
+    }
+
+    /// Off the bus: the item's objects, its name and the host's view of it.
+    async fn release(&self) {
         self.host_available.store(false, Ordering::Relaxed);
         *self
             .host_owner
@@ -405,6 +489,7 @@ impl Tray {
                 state.revision,
             )
         };
+        self.push_panel();
         if !self.host_available.load(Ordering::Relaxed) {
             return;
         }
@@ -576,20 +661,15 @@ fn separator(id: i32) -> MenuNode {
 
 fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     let pause = i32::from(state.paused);
+    let labels = menu_labels();
     let children = vec![
-        menu_item(
-            ID_OPEN,
-            &gettextrs::gettext("Open Coppy"),
-            "standard",
-            true,
-            None,
-        ),
+        menu_item(ID_OPEN, &labels[0], "standard", true, None),
         separator(ID_OPEN_SEPARATOR),
-        menu_item(ID_PAUSE, "Pause capture", "standard", true, Some(pause)),
-        menu_item(ID_IGNORE_NEXT, "Ignore next copy", "standard", true, None),
+        menu_item(ID_PAUSE, &labels[1], "standard", true, Some(pause)),
+        menu_item(ID_IGNORE_NEXT, &labels[2], "standard", true, None),
         separator(ID_SEPARATOR),
-        menu_item(ID_PREFERENCES, "Preferences…", "standard", true, None),
-        menu_item(ID_QUIT, "Quit", "standard", true, None),
+        menu_item(ID_PREFERENCES, &labels[3], "standard", true, None),
+        menu_item(ID_QUIT, &labels[4], "standard", true, None),
     ];
     if parent == 0 {
         let mut props = HashMap::new();

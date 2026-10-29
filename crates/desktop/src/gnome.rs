@@ -97,6 +97,12 @@ pub(crate) trait GnomeBridge1 {
     /// TASK-3.1.1: own the clipboard in the shell without focus, one type ≤ 1 MiB.
     fn write_selection(&self, mime_type: &str, bytes: Vec<u8>) -> zbus::Result<()>;
 
+    /// TASK-3.2.4-R3: the app's request for the extension's panel button.
+    fn set_panel_icon(
+        &self,
+        state: std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+    ) -> zbus::Result<()>;
+
     #[zbus(signal)]
     fn popup_moved(&self, rel_x: f64, rel_y: f64) -> zbus::Result<()>;
 }

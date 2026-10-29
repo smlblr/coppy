@@ -6,6 +6,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import system from 'system';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'io.github.smlblr.CoppyTestSource';
@@ -74,6 +75,16 @@ const INTERFACE_XML = `<node>
     <method name="SimulateInputPurpose">
       <arg name="clutter_purpose" type="u" direction="in"/>
       <arg name="focused" type="b" direction="in"/>
+    </method>
+    <method name="PanelState">
+      <arg name="state" type="s" direction="out"/>
+    </method>
+    <method name="PanelClick">
+      <arg name="button" type="u" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
+    <method name="PanelMenuActivate">
+      <arg name="index" type="i" direction="in"/>
     </method>
     <method name="Collect"/>
     <method name="ForgetAppPid">
@@ -187,6 +198,9 @@ export default class CoppyTestSourceExtension extends Extension {
             Layout: () => {
                 return this._layout();
             },
+            PanelState: () => this._panelState(),
+            PanelClick: button => this._panelClick(button),
+            PanelMenuActivate: index => this._panelMenuActivate(index),
             // The composited screen at the monitor's own scale: what a person would see (M2 gate 11).
             ScreenshotAsync: ([path], invocation) => {
                 const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
@@ -257,6 +271,50 @@ export default class CoppyTestSourceExtension extends Extension {
             this._dbus = null;
         }
         this._impl = null;
+    }
+
+    /// The product's panel button as the check sees it (TASK-3.2.4-R3): how many actors carry its
+    /// accessible name, whether its menu is open, the row labels, the checked row and the icon.
+    _panelState() {
+        const named = actor => (actor.accessible_name === 'Coppy' ? 1 : 0) +
+            actor.get_children().reduce((sum, child) => sum + named(child), 0);
+        const count = named(Main.panel);
+        const button = Main.panel.statusArea['coppy'];
+        if (!button)
+            return `count=${count} ; exists=false`;
+        const rows = button.menu._getMenuItems().filter(item => item.label && item.label.text !== '');
+        const box = button.get_first_child();
+        const icon = box?.get_first_child();
+        const label = box?.get_last_child();
+        return `count=${count} ; exists=true ; open=${button.menu.isOpen} ; ` +
+            `items=${rows.map(item => item.label.text).join('|')} ; ` +
+            `checked=${rows.map(item => item._ornament === PopupMenu.Ornament.CHECK ? 1 : 0).join('')} ; ` +
+            `icon=${icon?.icon_name ?? ''} ; label=${label?.visible ? label.text : ''}`;
+    }
+
+    /// A real press and release at the button's centre; the button is Clutter's number.
+    _panelClick(button) {
+        const target = Main.panel.statusArea['coppy'];
+        if (!target)
+            return 'no-button';
+        const [x, y] = target.get_transformed_position();
+        const cx = Math.round(x + target.get_width() / 2);
+        const cy = Math.round(y + target.get_height() / 2);
+        this._warpPointer(cx, cy);
+        this._flush(60);
+        const device = this._pointerDevice();
+        const time = global.get_current_time();
+        device.notify_button(time, button, Clutter.ButtonState.PRESSED);
+        this._flush(80);
+        device.notify_button(time + 80, button, Clutter.ButtonState.RELEASED);
+        this._flush(200);
+        return `at=${cx},${cy}`;
+    }
+
+    _panelMenuActivate(index) {
+        const rows = Main.panel.statusArea['coppy'].menu._getMenuItems().filter(item => item.label && item.label.text !== '');
+        rows[index].activate(Clutter.get_current_event());
+        this._flush(100);
     }
 
     _pointerDevice() {

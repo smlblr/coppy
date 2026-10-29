@@ -9,7 +9,7 @@ use coppy_core::capture::CaptureOutcome;
 use coppy_core::content::TEXT_PLAIN_STORED;
 use coppy_core::store::{Store, StoreError};
 use coppy_desktop::gnome::capture::subscribe_selection_changed;
-use coppy_desktop::gnome::popup::GnomePopup;
+use coppy_desktop::gnome::popup::{GnomePopup, PanelAction};
 use coppy_desktop::popup::{FocusToken, PopupBackend, PopupPosition, PresentRequest, Target};
 use coppy_desktop::store_worker::{Snapshot, StoreWorkerHandle, start_store_worker};
 use coppy_desktop::{BridgeState, gnome};
@@ -58,6 +58,35 @@ pub(crate) fn tray_opening(event: &TrayEvent) -> Option<(Anchor, bool)> {
         TrayEvent::Menu(MenuAction::Open(shell)) => Some((Anchor::PanelIcon(0, 0), shell)),
         _ => None,
     }
+}
+
+/// What a panel menu row does, from the dbusmenu or from the extension's button (TASK-3.2.4-R3).
+pub(crate) fn apply_menu_action(
+    settings: &gio::Settings,
+    app: &adw::Application,
+    action: MenuAction,
+) {
+    match action {
+        MenuAction::Open(_) => {}
+        MenuAction::PauseCapture => {
+            let next = !settings.boolean("ignore-events");
+            let _ = settings.set_boolean("ignore-events", next);
+        }
+        MenuAction::IgnoreNext => {
+            // The capture path clears this pair after one skip (capture_settings.rs):
+            // the first key alone would skip nothing and leave a stale flag behind.
+            let _ = settings.set_boolean("ignore-only-next-event", true);
+            let _ = settings.set_boolean("ignore-events", true);
+        }
+        MenuAction::Preferences => app.activate_action("show-preferences", None),
+        MenuAction::Quit => app.activate_action("quit", None),
+    }
+}
+
+/// What the extension's panel button reports.
+enum PanelSignal {
+    Icon(coppy_desktop::popup::ShortcutEvent),
+    Menu(PanelAction),
 }
 
 /// A Copied notification is still about a stored item unless a snapshot newer than the one at
@@ -251,21 +280,15 @@ impl CoppyApp {
                             .await;
                         }
                     }
-                    TrayEvent::SecondaryActivate | TrayEvent::Menu(MenuAction::PauseCapture) => {
-                        let next = !settings_for_tray.boolean("ignore-events");
-                        let _ = settings_for_tray.set_boolean("ignore-events", next);
+                    TrayEvent::SecondaryActivate => {
+                        apply_menu_action(
+                            &settings_for_tray,
+                            &app_for_tray,
+                            MenuAction::PauseCapture,
+                        );
                     }
-                    TrayEvent::Menu(MenuAction::IgnoreNext) => {
-                        // The capture path clears this pair after one skip (capture_settings.rs):
-                        // the first key alone would skip nothing and leave a stale flag behind.
-                        let _ = settings_for_tray.set_boolean("ignore-only-next-event", true);
-                        let _ = settings_for_tray.set_boolean("ignore-events", true);
-                    }
-                    TrayEvent::Menu(MenuAction::Preferences) => {
-                        app_for_tray.activate_action("show-preferences", None);
-                    }
-                    TrayEvent::Menu(MenuAction::Quit) => {
-                        app_for_tray.activate_action("quit", None);
+                    TrayEvent::Menu(action) => {
+                        apply_menu_action(&settings_for_tray, &app_for_tray, action);
                     }
                 }
             }
@@ -904,12 +927,32 @@ impl CoppyApp {
                             Rc::new(GnomePopup::new(connection.clone(), unique.clone()));
                         *popup_backend.borrow_mut() = Some(backend.clone());
 
+                        // The shortcut and the panel button both create the popup on first use.
                         let p_for_shortcut = popup_ctrl.clone();
-                        let b_for_shortcut = backend.clone();
                         let s_for_shortcut = gsettings_for_popup.clone();
                         let app_for_shortcut = app_for_tracking.clone();
                         let snap_for_shortcut = snap_for_tracking.clone();
                         let worker_for_shortcut = active_worker.clone();
+                        let ensure_popup = Rc::new(move || {
+                            let mut p_cell = p_for_shortcut.borrow_mut();
+                            if p_cell.is_none() && gtk4::is_initialized() {
+                                let p = PopupController::new(&app_for_shortcut, &s_for_shortcut);
+                                if let Some(ref snap) = *snap_for_shortcut.borrow() {
+                                    p.set_snapshot(snap.clone());
+                                }
+                                if let Some(ref w) = *worker_for_shortcut.borrow() {
+                                    p.set_worker(w.clone());
+                                    p.set_reader(w.reader().clone());
+                                }
+                                *p_cell = Some(p);
+                            }
+                            p_cell.clone()
+                        });
+
+                        let b_for_shortcut = backend.clone();
+                        let s_for_shortcut = gsettings_for_popup.clone();
+                        let snap_for_shortcut = snap_for_tracking.clone();
+                        let ensure_for_shortcut = ensure_popup.clone();
                         let ctx_shortcut = ctx_for_sub.clone();
                         let task = ctx_shortcut.spawn_local(async move {
                             info!("shortcut stream subscribed for {unique}");
@@ -917,24 +960,7 @@ impl CoppyApp {
                             futures_lite::pin!(stream);
                             while let Some(event) = stream.next().await {
                                 info!("shortcut event received: target={:?}", event.target);
-                                let popup = {
-                                    let mut p_cell = p_for_shortcut.borrow_mut();
-                                    if p_cell.is_none() && gtk4::is_initialized() {
-                                        let p = PopupController::new(
-                                            &app_for_shortcut,
-                                            &s_for_shortcut,
-                                        );
-                                        if let Some(ref snap) = *snap_for_shortcut.borrow() {
-                                            p.set_snapshot(snap.clone());
-                                        }
-                                        if let Some(ref w) = *worker_for_shortcut.borrow() {
-                                            p.set_worker(w.clone());
-                                            p.set_reader(w.reader().clone());
-                                        }
-                                        *p_cell = Some(p);
-                                    }
-                                    p_cell.clone()
-                                };
+                                let popup = ensure_for_shortcut();
                                 if let Some(p) = popup {
                                     if p.window().is_visible() {
                                         p.on_shortcut_activated();
@@ -969,12 +995,84 @@ impl CoppyApp {
                             }
                         });
                         subscriptions_for_track.borrow_mut().push(task);
+
+                        // TASK-3.2.4-R3: the extension draws the panel button; its clicks and
+                        // menu rows come back as signals from the trusted bridge only.
+                        let b_for_panel = backend.clone();
+                        let s_for_panel = gsettings_for_popup.clone();
+                        let snap_for_panel = snap_for_tracking.clone();
+                        let ensure_for_panel = ensure_popup.clone();
+                        let app_for_menu = app_for_tracking.clone();
+                        let ctx_panel = ctx_for_sub.clone();
+                        let task = ctx_panel.spawn_local(async move {
+                            // One after the other: see `GnomePopup::panel_streams`.
+                            let (icons, menus) = b_for_panel.panel_streams().await;
+                            futures_lite::pin!(icons);
+                            futures_lite::pin!(menus);
+                            loop {
+                                let next = futures_lite::future::or(
+                                    async { icons.next().await.map(PanelSignal::Icon) },
+                                    async { menus.next().await.map(PanelSignal::Menu) },
+                                )
+                                .await;
+                                match next {
+                                    Some(PanelSignal::Icon(event)) => {
+                                        info!(
+                                            "panel icon event received: target={:?}",
+                                            event.target
+                                        );
+                                        if let Some(popup) = ensure_for_panel() {
+                                            let snapshot = snap_for_panel.borrow().clone();
+                                            toggle_from_panel(
+                                                &popup,
+                                                Some(&b_for_panel),
+                                                &s_for_panel,
+                                                snapshot,
+                                                event,
+                                            )
+                                            .await;
+                                        }
+                                    }
+                                    Some(PanelSignal::Menu(action)) => {
+                                        let action = match action {
+                                            PanelAction::Pause => MenuAction::PauseCapture,
+                                            PanelAction::IgnoreNext => MenuAction::IgnoreNext,
+                                            PanelAction::Preferences => MenuAction::Preferences,
+                                            PanelAction::Quit => MenuAction::Quit,
+                                        };
+                                        apply_menu_action(&s_for_panel, &app_for_menu, action);
+                                    }
+                                    None => break,
+                                }
+                            }
+                        });
+                        subscriptions_for_track.borrow_mut().push(task);
+
+                        // The state goes out now and after every change; the item leaves the bus
+                        // only once the bridge has accepted the button (an older extension
+                        // without `SetPanelIcon` keeps the item).
+                        if let Some(tray) = tray_for_bridge.borrow().clone() {
+                            let b_for_sink = backend.clone();
+                            let tray_for_sink = tray.clone();
+                            tray.set_panel_sink(Some(Rc::new(move |state| {
+                                let backend = b_for_sink.clone();
+                                let tray = tray_for_sink.clone();
+                                glib::MainContext::ref_thread_default().spawn_local(async move {
+                                    let accepted = backend.set_panel_icon(&state).await;
+                                    tray.use_bridge_button(accepted).await;
+                                });
+                            })));
+                        }
                     }
                     _ => {
                         end_subscriptions();
                         *active_unique.borrow_mut() = None;
-                        if let Some(tray) = tray_for_bridge.borrow().as_ref() {
+                        if let Some(tray) = tray_for_bridge.borrow().clone() {
                             tray.set_bridge_owner(None);
+                            tray.set_panel_sink(None);
+                            glib::MainContext::ref_thread_default().spawn_local(async move {
+                                tray.use_bridge_button(false).await;
+                            });
                         }
                         *popup_backend.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
@@ -994,6 +1092,52 @@ impl CoppyApp {
     pub fn run(&self) -> glib::ExitCode {
         self.app.run_with_args::<&str>(&[])
     }
+}
+
+/// The placement a panel click asks for: the icon's coordinates, or the pointer for (0, 0).
+fn request_for(anchor: Anchor, settings: &gio::Settings) -> Option<PresentRequest> {
+    match anchor {
+        Anchor::Default => None,
+        Anchor::PanelIcon(x, y) => {
+            let mut request: PresentRequest =
+                crate::popup::settings::PopupSettings::from_settings(settings).present_request;
+            if (x, y) == (0, 0) {
+                request.position = PopupPosition::Cursor;
+            } else {
+                request.position = PopupPosition::PanelIcon;
+                request.anchor = (x, y);
+            }
+            Some(request)
+        }
+    }
+}
+
+/// A click on the extension's panel button: the extension already minted the paste target, so
+/// nothing is asked of the bridge, and the popup opens under the button (TASK-3.2.4-R3).
+pub(crate) async fn toggle_from_panel(
+    popup: &PopupController,
+    backend: Option<&GnomePopup>,
+    settings: &gio::Settings,
+    snapshot: Option<Arc<Snapshot>>,
+    event: coppy_desktop::popup::ShortcutEvent,
+) {
+    if popup.window().is_visible() {
+        popup.hide();
+        return;
+    }
+    if let Some(snapshot) = snapshot {
+        popup.set_snapshot(snapshot);
+    }
+    let (x, y) = event.pointer;
+    popup
+        .open_with_target_at(
+            backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),
+            event.target,
+            false,
+            settings,
+            request_for(Anchor::PanelIcon(x, y), settings),
+        )
+        .await;
 }
 
 /// A panel click, the menu's *Open Coppy*, `App1.TogglePopup` or a second launch has no shortcut
@@ -1026,20 +1170,7 @@ pub(crate) async fn open_without_shortcut(
             }
         }
     }
-    let request = match anchor {
-        Anchor::Default => None,
-        Anchor::PanelIcon(x, y) => {
-            let mut request: PresentRequest =
-                crate::popup::settings::PopupSettings::from_settings(settings).present_request;
-            if (x, y) == (0, 0) {
-                request.position = PopupPosition::Cursor;
-            } else {
-                request.position = PopupPosition::PanelIcon;
-                request.anchor = (x, y);
-            }
-            Some(request)
-        }
-    };
+    let request = request_for(anchor, settings);
     popup
         .open_with_target_at(
             backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),

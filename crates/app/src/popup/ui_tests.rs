@@ -3011,6 +3011,95 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
             "cursor"
         );
 
+        // The extension's panel button (TASK-3.2.4-R3): the token arrives with the signal, so
+        // the bridge is only asked to place the popup, under the button.
+        {
+            let mut script = fake.script.lock().unwrap();
+            script.events.clear();
+            script.presents.clear();
+            script.pastes.clear();
+            script.terminal_calls.clear();
+        }
+        controller.hide();
+        let event = coppy_desktop::popup::ShortcutEvent {
+            target: Target {
+                token: FocusToken(9),
+                app_id: "org.gnome.TextEditor".to_string(),
+                wm_class: "TextEditor".to_string(),
+                is_terminal: false,
+            },
+            pointer: (1500, 32),
+        };
+        let done = Rc::new(std::cell::Cell::new(false));
+        {
+            let (c, b, g, d) = (
+                controller.clone(),
+                backend.clone(),
+                gsettings.clone(),
+                done.clone(),
+            );
+            glib::MainContext::default().spawn_local(async move {
+                crate::application::toggle_from_panel(&c, Some(&b), &g, None, event).await;
+                d.set(true);
+            });
+        }
+        wait_until("the panel button's opening", || done.get());
+        drain_main_context(5);
+        assert_eq!(
+            snapshot().0,
+            vec!["present"],
+            "no FocusTarget: the signal carried the token"
+        );
+        let request = snapshot().1.last().cloned().expect("one PresentPopup");
+        assert_eq!(
+            String::try_from(request["mode"].clone()).unwrap(),
+            "panel-icon"
+        );
+        assert_eq!(i32::try_from(request["anchor_x"].clone()).unwrap(), 1500);
+        assert_eq!(i32::try_from(request["anchor_y"].clone()).unwrap(), 32);
+        select();
+        let target = Target {
+            token: FocusToken(9),
+            app_id: "org.gnome.TextEditor".to_string(),
+            wm_class: "TextEditor".to_string(),
+            is_terminal: false,
+        };
+        let combo = coppy_desktop::popup::choose_combo(&target, &Default::default());
+        assert_eq!(
+            fake.script.lock().unwrap().pastes,
+            vec![(9, combo.as_wire().to_string())],
+            "the panel button's token did not paste"
+        );
+        // A second click while the popup is open closes it.
+        let done = Rc::new(std::cell::Cell::new(false));
+        controller.window().present();
+        {
+            let (c, b, g, d) = (
+                controller.clone(),
+                backend.clone(),
+                gsettings.clone(),
+                done.clone(),
+            );
+            let again = coppy_desktop::popup::ShortcutEvent {
+                target: Target {
+                    token: FocusToken(0),
+                    app_id: String::new(),
+                    wm_class: String::new(),
+                    is_terminal: false,
+                },
+                pointer: (1500, 32),
+            };
+            glib::MainContext::default().spawn_local(async move {
+                crate::application::toggle_from_panel(&c, Some(&b), &g, None, again).await;
+                d.set(true);
+            });
+        }
+        wait_until("the closing click", || done.get());
+        assert!(
+            !controller.window().is_visible(),
+            "a click on a visible popup closes it"
+        );
+
         gsettings.reset("paste-by-default");
     });
 }

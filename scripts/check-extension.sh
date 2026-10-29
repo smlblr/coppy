@@ -47,8 +47,8 @@ if (!iface) {
     printerr("Interface io.github.smlblr.Coppy.GnomeBridge1 missing from introspection");
     System.exit(1);
 }
-if (iface.properties.length !== 2 || iface.methods.length !== 7 || iface.signals.length !== 3) {
-    printerr(`Expected 2 properties, 7 methods and 3 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
+if (iface.properties.length !== 2 || iface.methods.length !== 8 || iface.signals.length !== 5) {
+    printerr(`Expected 2 properties, 8 methods and 5 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
     System.exit(1);
 }
 const propNames = iface.properties.map(p => p.name);

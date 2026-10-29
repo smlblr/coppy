@@ -128,8 +128,72 @@ export const INTERFACE_XML = `<node>
       <arg name="mime_type" type="s" direction="in"/>
       <arg name="bytes" type="ay" direction="in"/>
     </method>
+    <signal name="PanelIconActivated">
+      <arg name="focus_token" type="u"/>
+      <arg name="anchor_x" type="i"/>
+      <arg name="anchor_y" type="i"/>
+      <arg name="app_id" type="s"/>
+      <arg name="wm_class" type="s"/>
+    </signal>
+    <signal name="PanelMenuActivated">
+      <arg name="action" type="s"/>
+    </signal>
+    <method name="SetPanelIcon">
+      <arg name="state" type="a{sv}" direction="in"/>
+    </method>
   </interface>
 </node>`;
+
+// The panel menu's rows in order; *Open Coppy* is `PanelIconActivated` again, the other four are
+// `PanelMenuActivated` actions (TASK-3.2.4-R3).
+export const PANEL_MENU_LABEL_COUNT = 5;
+export const PANEL_MENU_ACTIONS = Object.freeze(['pause', 'ignore-next', 'preferences', 'quit']);
+const PANEL_TEXT_MAX = 200;
+
+/// Validate a SetPanelIcon `a{sv}` whose values are still GLib.Variants. Unknown keys are
+/// ignored; a known key of the wrong type or shape fails the whole call, so a half-applied state
+/// never reaches the panel. `icon` is a theme icon *name* (never a path); `menu` is the five row
+/// labels, translated by the app. Returns `{ok: true, state}` or `{ok: false, key}`.
+export function validatePanelIconState(dict) {
+    const state = {};
+    const text = value => typeof value === 'string' && value.length <= PANEL_TEXT_MAX &&
+        !/[\u0000-\u001f\u007f]/.test(value);
+    for (const [key, value] of Object.entries(dict ?? {})) {
+        const type = value?.get_type_string?.();
+        switch (key) {
+        case 'visible':
+        case 'paused':
+            if (type !== 'b')
+                return {ok: false, key};
+            state[key] = value.deepUnpack();
+            break;
+        case 'icon':
+            if (type !== 's')
+                return {ok: false, key};
+            state.icon = value.deepUnpack();
+            if (!/^[A-Za-z0-9._-]{1,96}$/.test(state.icon))
+                return {ok: false, key};
+            break;
+        case 'label':
+            if (type !== 's')
+                return {ok: false, key};
+            state.label = value.deepUnpack();
+            if (!text(state.label))
+                return {ok: false, key};
+            break;
+        case 'menu':
+            if (type !== 'as')
+                return {ok: false, key};
+            state.menu = value.deepUnpack();
+            if (state.menu.length !== PANEL_MENU_LABEL_COUNT || !state.menu.every(label => text(label) && label !== ''))
+                return {ok: false, key};
+            break;
+        default:
+            break;
+        }
+    }
+    return {ok: true, state};
+}
 
 export function shellVersion(packageVersion) {
     if (typeof packageVersion !== 'string' || !/^\d+\.[A-Za-z0-9._-]+$/.test(packageVersion))

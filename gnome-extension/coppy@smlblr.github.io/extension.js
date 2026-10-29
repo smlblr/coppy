@@ -5,8 +5,11 @@ import GLib from 'gi://GLib';
 import IBus from 'gi://IBus';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {clampToWorkArea, computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
@@ -19,6 +22,7 @@ import {
     INVALID_ARGUMENT_ERROR,
     KEY_COMBOS,
     OBJECT_PATH,
+    PANEL_MENU_ACTIONS,
     PASTE_SETTLE_MS,
     POPUP_TITLE,
     PRESENT_TIMEOUT_MS,
@@ -37,6 +41,7 @@ import {
     pasteResult,
     shellVersion,
     validateKeyCombo,
+    validatePanelIconState,
     validatePresentRequest,
     validateSlideExtraWidth,
     validateWriteSelection,
@@ -71,6 +76,15 @@ export default class CoppyExtension extends Extension {
         this._present = null;
         this._pasting = null;
         this._lastSlideSide = null;
+        // The panel button exists only while the app asks for it and is running (TASK-3.2.4-R3).
+        this._panel = null;
+        this._panelState = {
+            visible: false,
+            icon: 'io.github.smlblr.Coppy-panel-symbolic',
+            paused: false,
+            label: '',
+            menu: ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit'],
+        };
         // One virtual keyboard for every paste, created once (§2.4; spike S3).
         this._keyboard = Clutter.get_default_backend().get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
@@ -102,6 +116,9 @@ export default class CoppyExtension extends Extension {
             },
             WriteSelectionAsync: (params, invocation) => {
                 this._handleWriteSelectionAsync(params, invocation);
+            },
+            SetPanelIconAsync: (params, invocation) => {
+                this._handleSetPanelIconAsync(params, invocation);
             },
         };
 
@@ -161,6 +178,7 @@ export default class CoppyExtension extends Extension {
             global.display.disconnect(this._grabOpEndId);
             this._grabOpEndId = null;
         }
+        this._destroyPanel();
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
         this._finishPresent('no-window');
         this._unwatchPlacementSize();
@@ -209,6 +227,7 @@ export default class CoppyExtension extends Extension {
             return;
         this._appAlive = alive;
         console.log(`coppy: app ${alive ? 'present' : 'gone'}`);
+        this._syncPanel();
     }
 
     _onOwnerChanged(type, source) {
@@ -833,19 +852,139 @@ export default class CoppyExtension extends Extension {
         }
 
         const focus = global.display.focus_window;
-        // The pid covers every window of the app, not only the popup (TASK-3.1.1); while the
-        // async pid lookup is in flight, the popup's own identity is the fallback (see the task).
-        const isAppWindow = focus != null && (this._appPid !== null
-            ? focus.get_pid() === this._appPid
-            : windowIdentity(focus).appId === APP_BUS_NAME && focus.get_title() === POPUP_TITLE);
         const {token, appId, wmClass} = focusTargetFor({
             focusWindow: focus,
-            isAppWindow,
+            isAppWindow: this._isAppWindow(focus),
             tokens: this._tokens,
         });
         if (token !== 0)
             this._setTarget({token, window: focus, appId, wmClass});
         invocation.return_value(new GLib.Variant('(uss)', [token, appId, wmClass]));
+    }
+
+    /// The pid covers every window of the app, not only the popup (TASK-3.1.1); while the async
+    /// pid lookup is in flight, the popup's own identity is the fallback.
+    _isAppWindow(focus) {
+        return focus != null && (this._appPid !== null
+            ? focus.get_pid() === this._appPid
+            : windowIdentity(focus).appId === APP_BUS_NAME && focus.get_title() === POPUP_TITLE);
+    }
+
+    /// The app's request for its panel button (TASK-3.2.4-R3): only the app may call it, and a bad
+    /// value refuses the whole state.
+    _handleSetPanelIconAsync(params, invocation) {
+        const sender = invocation.get_sender();
+        if (!callerAllowed(sender, this._appOwner)) {
+            console.log('coppy: SetPanelIcon refused (not the app)');
+            invocation.return_dbus_error(
+                ACCESS_DENIED_ERROR,
+                'Caller is not the unique owner of io.github.smlblr.Coppy'
+            );
+            return;
+        }
+        const check = validatePanelIconState(params[0]);
+        if (!check.ok) {
+            console.log(`coppy: SetPanelIcon refused (invalid ${check.key})`);
+            invocation.return_dbus_error(INVALID_ARGUMENT_ERROR, `Invalid argument: ${check.key}`);
+            return;
+        }
+        Object.assign(this._panelState, check.state);
+        this._syncPanel();
+        invocation.return_value(null);
+    }
+
+    _syncPanel() {
+        const state = this._panelState;
+        if (!state || !state.visible || !this._appAlive || !this._dbus) {
+            this._destroyPanel();
+            return;
+        }
+        if (!this._panel)
+            this._createPanel();
+        const panel = this._panel;
+        panel.icon.icon_name = state.icon;
+        panel.label.text = state.label;
+        panel.label.visible = state.label !== '';
+        panel.items.forEach((item, index) => item.label.text = state.menu[index]);
+        panel.items[1].setOrnament(state.paused ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+    }
+
+    /// Left click opens the popup, right click the menu, middle click pauses (user decision
+    /// 2026-10-29): GNOME 50's `PanelMenu.Button` opens its menu from one stock click gesture, so
+    /// that gesture is limited to the secondary button and the other two get their own.
+    _createPanel() {
+        const button = new PanelMenu.Button(0.5, 'Coppy', false);
+        const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
+        const icon = new St.Icon({style_class: 'system-status-icon'});
+        const label = new St.Label({y_align: Clutter.ActorAlign.CENTER, visible: false});
+        box.add_child(icon);
+        box.add_child(label);
+        button.add_child(box);
+
+        button._clickGesture.required_button = Clutter.BUTTON_SECONDARY;
+        const onButton = (required, handler) => {
+            const gesture = new Clutter.ClickGesture({required_button: required});
+            gesture.set_recognize_on_press(true);
+            gesture.connect('recognize', handler);
+            button.add_action(gesture);
+        };
+        onButton(Clutter.BUTTON_PRIMARY, () => this._panelActivate());
+        onButton(Clutter.BUTTON_MIDDLE, () => this._panelMenuAction('pause'));
+
+        const row = (action, onActivate) => {
+            const item = new PopupMenu.PopupMenuItem('');
+            item.connect('activate', onActivate);
+            button.menu.addMenuItem(item);
+            return item;
+        };
+        const open = row('open', () => this._panelActivate());
+        button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const pause = row('pause', () => this._panelMenuAction('pause'));
+        const ignoreNext = row('ignore-next', () => this._panelMenuAction('ignore-next'));
+        button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const preferences = row('preferences', () => this._panelMenuAction('preferences'));
+        const quit = row('quit', () => this._panelMenuAction('quit'));
+
+        Main.panel.addToStatusArea('coppy', button);
+        this._panel = {button, icon, label, items: [open, pause, ignoreNext, preferences, quit]};
+    }
+
+    _destroyPanel() {
+        const panel = this._panel;
+        this._panel = null;
+        panel?.button.destroy();
+    }
+
+    /// A click on the icon: mint a token for the focused window now, as the shortcut does, and
+    /// anchor the popup at the button's bottom-left (§5.9 `panel-icon`).
+    _panelActivate() {
+        if (!this._panel || !this._dbus)
+            return;
+        const focus = global.display.focus_window;
+        const {token, appId, wmClass} = focusTargetFor({
+            focusWindow: focus,
+            isAppWindow: this._isAppWindow(focus),
+            tokens: this._tokens,
+        });
+        if (token !== 0)
+            this._setTarget({token, window: focus, appId, wmClass});
+        const [x, y] = this._panel.button.get_transformed_position();
+        this._dbus.emit_signal(
+            'PanelIconActivated',
+            new GLib.Variant('(uiiss)', [
+                token,
+                Math.round(x),
+                Math.round(y + this._panel.button.get_height()),
+                appId,
+                wmClass,
+            ])
+        );
+    }
+
+    _panelMenuAction(action) {
+        if (!PANEL_MENU_ACTIONS.includes(action) || !this._dbus)
+            return;
+        this._dbus.emit_signal('PanelMenuActivated', new GLib.Variant('(s)', [action]));
     }
 
     /// Own the clipboard in the shell without focus (TASK-3.1.1, spike S2): one MIME type, ≤ 1 MiB.
