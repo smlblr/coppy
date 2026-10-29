@@ -120,6 +120,11 @@ struct StoreFixture {
 
 impl StoreFixture {
     fn new(items: Vec<coppy_core::content::NewItem>) -> Self {
+        Self::with_ocr(items, &[])
+    }
+
+    /// As `new`, then each `(title, text)` image is recognised as `text` (TASK-2.3.4-R7).
+    fn with_ocr(items: Vec<coppy_core::content::NewItem>, ocr: &[(&str, &str)]) -> Self {
         use coppy_core::order::{PinTo, SortBy};
         use coppy_core::store::{History, HistorySettings};
         let settings = HistorySettings {
@@ -134,7 +139,13 @@ impl StoreFixture {
                 History::open(dir.path(), coppy_core::clock::SystemClock, settings.clone())
                     .expect("open history");
             for item in items {
-                history.add(item).expect("seed item");
+                let title = item.title.clone();
+                let added = history.add(item).expect("seed item");
+                if let Some((_, text)) = ocr.iter().find(|(t, _)| *t == title) {
+                    history
+                        .set_ocr_title(added.id, Some((*text).to_string()))
+                        .expect("seed OCR title");
+                }
             }
         }
         let (worker, receivers) =
@@ -1728,6 +1739,220 @@ fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.4-R7: Maccy's shortcut tooltips, Alt+E and Ctrl+Alt+C, the image Size row (Maccy
+/// 2.8.0) and the hex colour block.
+fn popup_ui_preview_tooltips_size_and_swatch(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let png = small_png(64, 32);
+        let png_len = png.len() as u64;
+        let fixture = StoreFixture::with_ocr(
+            vec![
+                new_item(
+                    "Plain",
+                    None,
+                    1_000,
+                    vec![("text/plain;charset=utf-8", b"Plain".to_vec())],
+                ),
+                new_item(
+                    "Pinned",
+                    Some("b"),
+                    2_000,
+                    vec![("text/plain;charset=utf-8", b"Pinned".to_vec())],
+                ),
+                new_item("Image · 64×32", None, 3_000, vec![("image/png", png)]),
+                new_item(
+                    "Image · 32×16",
+                    None,
+                    3_500,
+                    vec![("image/png", small_png(32, 16))],
+                ),
+                new_item(
+                    "a b.txt",
+                    None,
+                    3_700,
+                    vec![("text/uri-list", b"file:///tmp/a%20b.txt".to_vec())],
+                ),
+                new_item(
+                    "#ff8800",
+                    None,
+                    4_000,
+                    vec![("text/plain;charset=utf-8", b"#ff8800".to_vec())],
+                ),
+            ],
+            &[("Image · 32×16", "Recognised words")],
+        );
+        let snapshot = fixture.attach(controller);
+        let id_of = |title: &str| {
+            snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == title)
+                .expect(title)
+                .id
+        };
+        let window = controller.window();
+        let preview = || controller.0.borrow().preview.clone();
+        let tooltip = |widget: &gtk4::Widget| widget.tooltip_text().map(|t| t.to_string());
+
+        select_id(controller, id_of("Plain"));
+        controller.open_preview();
+        wait_until("the pane revealed", || {
+            preview().revealer().is_child_revealed()
+        });
+        drain_main_context(10);
+        let toolbar = preview().toolbar_buttons();
+        assert_eq!(
+            tooltip(&toolbar[0]).as_deref(),
+            Some("Press Ctrl+Alt+C to copy the extracted text.")
+        );
+        assert_eq!(tooltip(&toolbar[1]).as_deref(), Some("Press Alt+P to pin."));
+        assert_eq!(
+            tooltip(&toolbar[2]).as_deref(),
+            Some("Press Alt+E to edit the item.")
+        );
+        assert_eq!(
+            tooltip(&toolbar[3]).as_deref(),
+            Some("Press Alt+Backspace to delete.")
+        );
+        let toggle = controller.0.borrow().preview_toggle.clone();
+        assert_eq!(
+            toggle.tooltip_text().as_deref(),
+            Some("Press Ctrl+Space to hide preview.")
+        );
+        assert!(
+            !preview().size_value_label().is_visible(),
+            "no Size for text"
+        );
+        assert!(
+            !preview().swatch().is_visible(),
+            "no colour block for plain text"
+        );
+
+        select_id(controller, id_of("Pinned"));
+        drain_main_context(10);
+        assert_eq!(
+            tooltip(&toolbar[1]).as_deref(),
+            Some("Press Alt+P to unpin.")
+        );
+
+        // The pin key follows its setting without reopening.
+        let backend = gtk4::gio::memory_settings_backend_new();
+        let settings =
+            gtk4::gio::Settings::new_full(&crate::settings::schema(), Some(&backend), None);
+        settings
+            .set_string("pin-shortcut", "<Alt>k")
+            .expect("pin-shortcut");
+        controller.apply_settings(&settings);
+        drain_main_context(5);
+        assert_eq!(
+            tooltip(&toolbar[1]).as_deref(),
+            Some("Press Alt+K to unpin.")
+        );
+
+        select_id(controller, id_of("Image · 64×32"));
+        wait_until("the image Size", || {
+            preview().size_value_label().text() == gtk4::glib::format_size(png_len).as_str()
+        });
+        assert!(preview().size_label().is_visible());
+        assert_eq!(preview().size_label().text(), "Size:");
+        select_id(controller, id_of("a b.txt"));
+        wait_until("the file body", || {
+            preview().body_label().text() == "/tmp/a b.txt"
+        });
+        assert!(!preview().size_label().is_visible(), "no Size for a file");
+
+        select_id(controller, id_of("#ff8800"));
+        drain_main_context(20);
+        let swatch = preview().swatch().clone();
+        assert!(swatch.is_visible(), "a hex colour shows its block");
+        assert_eq!(swatch.height(), 46, "48 px block inside its 1 px border");
+        let paintable = gtk4::WidgetPaintable::new(Some(&swatch));
+        let snap = gtk4::Snapshot::new();
+        paintable.snapshot(&snap, f64::from(swatch.width()), f64::from(swatch.height()));
+        let node = snap.to_node().expect("swatch node");
+        let renderer = window
+            .native()
+            .and_then(|n| n.renderer())
+            .expect("renderer");
+        let texture = renderer.render_texture(&node, None);
+        let (w, h) = (texture.width() as usize, texture.height() as usize);
+        let mut pixels = vec![0u8; w * h * 4];
+        texture.download(&mut pixels, w * 4);
+        let o = (h / 2 * w + w / 2) * 4;
+        assert_eq!(
+            (pixels[o + 2], pixels[o + 1], pixels[o]),
+            (255, 136, 0),
+            "BGRA centre"
+        );
+        for (mode, name) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            adw::StyleManager::default().set_color_scheme(mode);
+            save_frame(
+                &window,
+                "TASK-2.3.4-R7",
+                &format!("headless-scr-02-hex-{name}.png"),
+            );
+        }
+
+        settings
+            .set_boolean("show-hex-color-swatch", false)
+            .expect("swatch key");
+        controller.apply_settings(&settings);
+        select_id(controller, id_of("Plain"));
+        drain_main_context(5);
+        select_id(controller, id_of("#ff8800"));
+        drain_main_context(10);
+        assert!(
+            !preview().swatch().is_visible(),
+            "off with show-hex-color-swatch"
+        );
+
+        // Alt+E edits a text item and nothing else; Ctrl+Alt+C copies a recognised image's text.
+        select_id(controller, id_of("Plain"));
+        drain_main_context(5);
+        let alt = gtk4::gdk::ModifierType::ALT_MASK;
+        let ctrl = gtk4::gdk::ModifierType::CONTROL_MASK;
+        controller.handle_key_pressed(gtk4::gdk::Key::e, alt);
+        wait_until("the editor", || visible_dialog(controller).is_some());
+        close_any_dialog(controller);
+        // Keys reach the popup again only once the editor's close has been handled.
+        wait_until("the editor's close", || !controller.0.borrow().dialog_open);
+        select_id(controller, id_of("Image · 64×32"));
+        drain_main_context(5);
+        controller.handle_key_pressed(gtk4::gdk::Key::e, alt);
+        // The editor loads its item first, so give a wrong opening time to show.
+        let watch = std::time::Instant::now();
+        while watch.elapsed() < Duration::from_secs(1) {
+            drain_main_context(2);
+            assert!(
+                visible_dialog(controller).is_none(),
+                "no editor for an image"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        select_id(controller, id_of("Recognised words"));
+        drain_main_context(5);
+        controller.handle_key_pressed(gtk4::gdk::Key::c, ctrl | alt);
+        let clipboard = gtk4::gdk::Display::default().expect("display").clipboard();
+        let copied = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let sink = copied.clone();
+        clipboard.read_text_async(None::<&gtk4::gio::Cancellable>, move |text| {
+            *sink.borrow_mut() = Some(text.ok().flatten().map(|t| t.to_string()));
+        });
+        wait_until("the clipboard text", || copied.borrow().is_some());
+        assert_eq!(
+            copied.borrow().clone().flatten().as_deref(),
+            Some("Recognised words")
+        );
+
+        controller.close_preview_now();
+        controller.apply_settings(&crate::settings::settings());
+        fixture.worker.stop_and_join();
+    });
+}
+
 fn popup_ui_scr02_preview_frames(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let long_text = "Bring the measurements from Tuesday. ".repeat(40);
@@ -2863,6 +3088,7 @@ fn popup_ui_full_suite() {
         popup_ui_banner_slot_and_large_font(application);
         popup_ui_scr02_preview_frames(application);
         popup_ui_preview_keeps_its_width(application);
+        popup_ui_preview_tooltips_size_and_swatch(application);
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);

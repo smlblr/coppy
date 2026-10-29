@@ -142,6 +142,8 @@ struct PopupState {
     preview_open: Cell<bool>,
     /// What the window gains while the pane is open: `preview-width` plus the divider.
     preview_extra: Cell<i32>,
+    /// `toggle-preview-shortcut` as GTK labels it, for the header toggle's tooltip.
+    preview_toggle_key: String,
     /// The pane is sliding out and the window is still wide.
     preview_closing: Cell<bool>,
     /// The shell has widened the frame for the pane and not yet narrowed it: the window's own
@@ -204,6 +206,29 @@ fn show_selected_in_preview(s: &PopupState) {
     s.preview
         .update_content(summary.as_ref(), s.reader.as_ref());
     s.preview.reveal(true);
+}
+
+/// Maccy's header help: "Press Ctrl+Space to show/hide preview." (`HeaderView.swift:33`).
+fn update_toggle_tooltip(s: &PopupState) {
+    let template = if s.preview_open.get() {
+        gettext("Press {previewKey} to hide preview.")
+    } else {
+        gettext("Press {previewKey} to show preview.")
+    };
+    s.preview_toggle
+        .set_tooltip_text(Some(&self::preview::shortcut_tooltip(
+            &template,
+            "{previewKey}",
+            &s.preview_toggle_key,
+        )));
+}
+
+/// SCR-02's *Copy text*: plain text on the clipboard while the popup has focus (TASK-3.1.4).
+fn copy_to_clipboard(text: &str) {
+    if let Some(display) = gtk4::gdk::Display::default() {
+        let provider = gtk4::gdk::ContentProvider::for_value(&gtk4::glib::Value::from(text));
+        let _ = display.clipboard().set_content(Some(&provider));
+    }
 }
 
 /// The pane is gone: the list follows the window again (TASK-2.3.4-R6).
@@ -496,13 +521,7 @@ impl PopupController {
 
         // SCR-02's *Copy text*: the recognised title as `text/plain` while the popup has focus,
         // through the same GDK clipboard the write-back uses; the popup stays open (TASK-3.1.4).
-        let on_copy_text = Rc::new(move |title: String| {
-            if let Some(display) = gtk4::gdk::Display::default() {
-                let provider =
-                    gtk4::gdk::ContentProvider::for_value(&gtk4::glib::Value::from(title.as_str()));
-                let _ = display.clipboard().set_content(Some(&provider));
-            }
-        });
+        let on_copy_text = Rc::new(move |title: String| copy_to_clipboard(&title));
         let preview = PreviewWidget::new(on_pin_toggle, on_delete, on_copy_text);
 
         content_box.append(&list_column_box);
@@ -616,6 +635,7 @@ impl PopupController {
             preview_side: Cell::new(PreviewSide::Right),
             preview_open: Cell::new(false),
             preview_extra: Cell::new(0),
+            preview_toggle_key: self::preview::accel_label("<Control>space"),
             preview_closing: Cell::new(false),
             preview_wide: Cell::new(false),
             preview_settling: Cell::new(false),
@@ -749,6 +769,14 @@ impl PopupController {
         let settings = PopupSettings::from_settings(gsettings);
         let mut s = self.0.borrow_mut();
         s.current_settings = settings.clone();
+        s.preview.set_shortcuts(
+            &gsettings.string("pin-shortcut"),
+            &gsettings.string("delete-shortcut"),
+        );
+        s.preview.set_show_swatch(settings.show_hex_color_swatch);
+        s.preview_toggle_key =
+            self::preview::accel_label(&gsettings.string("toggle-preview-shortcut"));
+        update_toggle_tooltip(&s);
         // TASK-3.2.1: the shortcut keys and paste-by-default apply without reopening the popup.
         s.key_config = KeyConfig::new(
             &gsettings.string("pin-shortcut"),
@@ -1371,6 +1399,7 @@ impl PopupController {
             if s.preview_closing.replace(false) {
                 s.preview_divider.set_visible(true);
                 s.preview_toggle.add_css_class("active");
+                update_toggle_tooltip(&s);
                 show_selected_in_preview(&s);
                 return;
             }
@@ -1408,6 +1437,7 @@ impl PopupController {
                 }
                 s.preview_side.set(side);
                 s.preview_toggle.add_css_class("active");
+                update_toggle_tooltip(&s);
                 s.preview.set_transition_side(side);
                 s.content_box.set_halign(match side {
                     PreviewSide::Right => gtk4::Align::Start,
@@ -1458,6 +1488,7 @@ impl PopupController {
             s.preview_divider.set_visible(false);
             s.preview.reveal(false);
             s.preview_toggle.remove_css_class("active");
+            update_toggle_tooltip(&s);
             if by_hand {
                 s.preview.auto_open.borrow_mut().on_hand_close();
             } else {
@@ -1552,6 +1583,7 @@ impl PopupController {
         s.preview.collapse_now();
         release_list_width(&s);
         s.preview_toggle.remove_css_class("active");
+        update_toggle_tooltip(&s);
         s.preview.cancel_auto_open();
         let current_width = s.current_settings.window_size.0;
         s.window
@@ -1618,6 +1650,25 @@ impl PopupController {
             }
             KeyAction::DeleteItem => {
                 self.delete_selected();
+                glib::Propagation::Stop
+            }
+            KeyAction::EditItem => {
+                // As the button: no editor for images (SCR-02 → States).
+                if self
+                    .selected_summary()
+                    .is_some_and(|item| !item.kinds.image)
+                {
+                    self.open_editor();
+                }
+                glib::Propagation::Stop
+            }
+            KeyAction::CopyExtractedText => {
+                if let Some(item) = self
+                    .selected_summary()
+                    .filter(|item| item.kinds.image && item.ocr_text)
+                {
+                    copy_to_clipboard(&item.title);
+                }
                 glib::Propagation::Stop
             }
             KeyAction::TogglePreview => {
@@ -2111,6 +2162,24 @@ impl PopupController {
         } else if let Some(app) = app {
             send_paste_failed_notification(&app);
         }
+    }
+
+    /// The selected row's summary, when a row (not a footer item) is selected.
+    pub fn selected_summary(&self) -> Option<coppy_core::store::Summary> {
+        let s = self.0.borrow();
+        let id = match s.selected_target {
+            SelectionTarget::Pin(idx) => s.pins_store.item(idx as u32),
+            SelectionTarget::History(idx) => s.history_store.item(idx as u32),
+            _ => None,
+        }
+        .and_downcast::<RowObject>()?
+        .id();
+        s.current_snapshot
+            .as_ref()?
+            .rows
+            .iter()
+            .find(|r| r.id == id)
+            .cloned()
     }
 
     pub fn toggle_pin_selected(&self) {

@@ -20,6 +20,25 @@ pub const PREVIEW_DEFAULT_WIDTH: i32 = 400;
 #[allow(dead_code)]
 pub const PREVIEW_MIN_WIDTH: i32 = 200;
 
+/// *Copy text*'s key (TASK-2.3.4-R7): Ctrl+Alt+⟨letter⟩ is no select chord (§5.10).
+pub const COPY_TEXT_KEY_LABEL: &str = "Ctrl+Alt+C";
+
+/// An accelerator string as the footer writes its hints ("<Alt>BackSpace" → "Alt+Backspace");
+/// the string itself when GTK cannot parse it.
+pub fn accel_label(accel: &str) -> String {
+    gtk4::accelerator_parse(accel)
+        .map(|(key, mods)| {
+            let (modifiers, key) = super::footer::accel_parts(key, mods);
+            format!("{modifiers}{key}")
+        })
+        .unwrap_or_else(|| accel.to_string())
+}
+
+/// Maccy's "Press {pinKey} to pin." pattern with the key filled in.
+pub fn shortcut_tooltip(template: &str, placeholder: &str, key: &str) -> String {
+    template.replace(placeholder, key)
+}
+
 /// The side on which the preview pane is placed relative to the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreviewSide {
@@ -414,6 +433,13 @@ pub struct PreviewWidget {
     dim_label: gtk4::Label,
     dim_row: gtk4::Box,
     dim_value_label: gtk4::Label,
+    size_label: gtk4::Label,
+    size_row: gtk4::Box,
+    size_value_label: gtk4::Label,
+    swatch: gtk4::DrawingArea,
+    show_swatch: Rc<std::cell::Cell<bool>>,
+    /// The pin and delete keys as GTK labels ("Alt+P"), for the tooltips (TASK-2.3.4-R7).
+    shortcut_labels: Rc<RefCell<(String, String)>>,
     first_copy_label: gtk4::Label,
     last_copy_label: gtk4::Label,
     copies_label: gtk4::Label,
@@ -488,7 +514,11 @@ impl PreviewWidget {
         let copy_text_button = gtk4::Button::builder()
             .icon_name("scanner-symbolic")
             .css_classes(vec!["header-icon-button".to_string()])
-            .tooltip_text(gettext("Copy text"))
+            .tooltip_text(shortcut_tooltip(
+                &gettext("Press {key} to copy the extracted text."),
+                "{key}",
+                COPY_TEXT_KEY_LABEL,
+            ))
             .width_request(24)
             .height_request(24)
             .focusable(true)
@@ -511,7 +541,11 @@ impl PreviewWidget {
         let edit_button = gtk4::Button::builder()
             .icon_name("document-edit-symbolic")
             .css_classes(vec!["header-icon-button".to_string()])
-            .tooltip_text(gettext("Edit"))
+            .tooltip_text(shortcut_tooltip(
+                &gettext("Press {key} to edit the item."),
+                "{key}",
+                &accel_label(coppy_core::order::EDIT_ITEM_SHORTCUT),
+            ))
             .action_name("win.edit-item")
             .width_request(24)
             .height_request(24)
@@ -522,7 +556,11 @@ impl PreviewWidget {
         let delete_button = gtk4::Button::builder()
             .icon_name("user-trash-symbolic")
             .css_classes(vec!["header-icon-button".to_string()])
-            .tooltip_text(gettext("Delete"))
+            .tooltip_text(shortcut_tooltip(
+                &gettext("Press {deleteKey} to delete."),
+                "{deleteKey}",
+                &accel_label("<Alt>BackSpace"),
+            ))
             .width_request(24)
             .height_request(24)
             .focusable(false)
@@ -548,6 +586,17 @@ impl PreviewWidget {
             .css_classes(vec!["body".to_string(), "preview-body-text".to_string()])
             .visible(false)
             .build();
+        // A hex colour's own colour above its text (user decision 2026-10-29); content, so it is
+        // drawn, as the row's swatch is (DESIGN-RULES; DESIGN-TOKENS `sizes.preview-swatch`).
+        let swatch = gtk4::DrawingArea::builder()
+            .height_request(48)
+            .hexpand(true)
+            .margin_bottom(12)
+            .css_classes(["preview-swatch"])
+            .overflow(gtk4::Overflow::Hidden)
+            .visible(false)
+            .build();
+        body_container.append(&swatch);
         body_container.append(&body_label);
 
         let body_text_view = gtk4::TextView::builder()
@@ -638,6 +687,26 @@ impl PreviewWidget {
         dim_row.append(&dim_value_label);
         meta_grid.attach(&dim_label, 0, row_idx, 1, 1);
         meta_grid.attach(&dim_row, 1, row_idx, 1, 1);
+        row_idx += 1;
+
+        // Row: Size (images only; Maccy 2.8.0, `0790189`)
+        let size_label = gtk4::Label::builder()
+            .label(gettext("Size:"))
+            .halign(gtk4::Align::End)
+            .visible(false)
+            .css_classes(vec!["preview-metadata-label".to_string()])
+            .build();
+        let size_value_label = gtk4::Label::builder()
+            .halign(gtk4::Align::Start)
+            .css_classes(vec!["preview-metadata-value".to_string()])
+            .build();
+        let size_row = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Horizontal)
+            .visible(false)
+            .build();
+        size_row.append(&size_value_label);
+        meta_grid.attach(&size_label, 0, row_idx, 1, 1);
+        meta_grid.attach(&size_row, 1, row_idx, 1, 1);
         row_idx += 1;
 
         // Row: First copy time
@@ -737,6 +806,15 @@ impl PreviewWidget {
             dim_label,
             dim_row,
             dim_value_label,
+            size_label,
+            size_row,
+            size_value_label,
+            swatch,
+            show_swatch: Rc::new(std::cell::Cell::new(true)),
+            shortcut_labels: Rc::new(RefCell::new((
+                accel_label("<Alt>p"),
+                accel_label("<Alt>BackSpace"),
+            ))),
             first_copy_label,
             last_copy_label,
             copies_label,
@@ -749,6 +827,34 @@ impl PreviewWidget {
 
     pub fn revealer(&self) -> &gtk4::Revealer {
         &self.revealer
+    }
+
+    /// The pin and delete keys follow their settings without reopening (TASK-2.3.4-R7).
+    pub fn set_shortcuts(&self, pin_shortcut: &str, delete_shortcut: &str) {
+        *self.shortcut_labels.borrow_mut() =
+            (accel_label(pin_shortcut), accel_label(delete_shortcut));
+        let (_, delete) = self.shortcut_labels.borrow().clone();
+        self.delete_button.set_tooltip_text(Some(&shortcut_tooltip(
+            &gettext("Press {deleteKey} to delete."),
+            "{deleteKey}",
+            &delete,
+        )));
+        self.update_pin_tooltip(self.pin_button.is_active());
+    }
+
+    pub fn set_show_swatch(&self, show: bool) {
+        self.show_swatch.set(show);
+    }
+
+    fn update_pin_tooltip(&self, is_pinned: bool) {
+        let (pin, _) = self.shortcut_labels.borrow().clone();
+        let text = if is_pinned {
+            gettext("Press {pinKey} to unpin.")
+        } else {
+            gettext("Press {pinKey} to pin.")
+        };
+        self.pin_button
+            .set_tooltip_text(Some(&shortcut_tooltip(&text, "{pinKey}", &pin)));
     }
 
     /// The pane's width; nothing it shows can make it wider or narrower.
@@ -804,13 +910,26 @@ impl PreviewWidget {
         // Pin toggle state
         let is_pinned = item.pin.is_some();
         self.pin_button.set_active(is_pinned);
-        self.pin_button.set_tooltip_text(Some(&if is_pinned {
-            gettext("Unpin")
-        } else {
-            gettext("Pin")
-        }));
+        self.update_pin_tooltip(is_pinned);
 
         let body_kind = choose_body_kind(&item.kinds);
+
+        let colour = (self.show_swatch.get() && body_kind == BodyKind::Text)
+            .then(|| super::row::parse_hex_color(&item.title))
+            .flatten();
+        self.swatch.set_visible(colour.is_some());
+        if let Some(rgba) = colour {
+            self.swatch.set_draw_func(move |_, cr, w, h| {
+                cr.set_source_rgba(
+                    rgba.red().into(),
+                    rgba.green().into(),
+                    rgba.blue().into(),
+                    rgba.alpha().into(),
+                );
+                cr.rectangle(0.0, 0.0, f64::from(w), f64::from(h));
+                let _ = cr.fill();
+            });
+        }
 
         // Edit button is absent for images; *Copy text* shows only for a recognised image
         // (SCR-02's "Image | Copy text present", §15 item 12 hides it without OCR).
@@ -855,6 +974,8 @@ impl PreviewWidget {
             BodyKind::Image => {
                 self.dim_label.set_visible(true);
                 self.dim_row.set_visible(true);
+                self.size_label.set_visible(true);
+                self.size_row.set_visible(true);
                 self.body_label.set_visible(false);
                 self.body_scroll.set_visible(false);
                 self.body_picture.set_visible(true);
@@ -863,6 +984,7 @@ impl PreviewWidget {
                     let pic = self.body_picture.clone();
                     let label = self.body_label.clone();
                     let dim_val = self.dim_value_label.clone();
+                    let size_val = self.size_value_label.clone();
                     let item_id = item.id;
                     let item_title = item.title.clone();
                     let reader = reader.clone();
@@ -900,6 +1022,7 @@ impl PreviewWidget {
                         }
 
                         dim_val.set_text("");
+                        size_val.set_text(&glib::format_size(bytes.len() as u64));
                         let decision = decide_image_decode(&bytes);
                         let (width, height) = match decision {
                             ImageDecision::Decode { width, height } => (width, height),
@@ -944,6 +1067,8 @@ impl PreviewWidget {
             BodyKind::FileList => {
                 self.dim_label.set_visible(false);
                 self.dim_row.set_visible(false);
+                self.size_label.set_visible(false);
+                self.size_row.set_visible(false);
                 self.body_picture.set_visible(false);
                 self.body_scroll.set_visible(false);
                 self.body_label.set_visible(true);
@@ -981,6 +1106,8 @@ impl PreviewWidget {
             BodyKind::Text => {
                 self.dim_label.set_visible(false);
                 self.dim_row.set_visible(false);
+                self.size_label.set_visible(false);
+                self.size_row.set_visible(false);
                 self.body_picture.set_visible(false);
 
                 let label = self.body_label.clone();
@@ -1136,6 +1263,35 @@ impl PreviewWidget {
     #[allow(dead_code)]
     pub fn dim_value_label(&self) -> &gtk4::Label {
         &self.dim_value_label
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn toolbar_buttons(&self) -> [gtk4::Widget; 4] {
+        [
+            self.copy_text_button.clone().upcast(),
+            self.pin_button.clone().upcast(),
+            self.edit_button.clone().upcast(),
+            self.delete_button.clone().upcast(),
+        ]
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn size_label(&self) -> &gtk4::Label {
+        &self.size_label
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn size_value_label(&self) -> &gtk4::Label {
+        &self.size_value_label
+    }
+
+    #[doc(hidden)]
+    #[allow(dead_code)]
+    pub fn swatch(&self) -> &gtk4::DrawingArea {
+        &self.swatch
     }
 
     #[doc(hidden)]

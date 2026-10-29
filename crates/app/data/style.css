@@ -98,6 +98,12 @@ separator.divider {
     border: 1px solid alpha(currentColor, 0.15);
 }
 
+/* DESIGN-COMPONENTS → Preview pane: rounded.sm and the divider border; the fill is drawn. */
+.preview-swatch {
+    border-radius: 5px;
+    border: 1px solid alpha(currentColor, 0.15);
+}
+
 .disabled {
     opacity: 0.4;
 }

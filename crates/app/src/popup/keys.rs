@@ -10,16 +10,25 @@ pub enum KeyAction {
     PreviousItem,
     FirstItem,
     LastItem,
-    SelectCurrent { modifiers: Modifiers },
+    SelectCurrent {
+        modifiers: Modifiers,
+    },
     Close,
     DeleteItem,
     PinItem,
     TogglePreview,
+    /// The preview's *Edit*, Alt+E (TASK-2.3.4-R7).
+    EditItem,
+    /// The preview's *Copy text*, Ctrl+Alt+C (TASK-2.3.4-R7).
+    CopyExtractedText,
     Clear,
     ClearAll,
     Preferences,
     Quit,
-    SelectItemKey { key: char, modifiers: Modifiers },
+    SelectItemKey {
+        key: char,
+        modifiers: Modifiers,
+    },
     Proceed,
 }
 
@@ -186,6 +195,11 @@ pub fn classify_key(
         return KeyAction::Clear;
     }
 
+    // Ctrl+Alt+⟨letter⟩ is no select chord, so Copy text takes one (TASK-2.3.4-R7).
+    if ctrl && alt && !shift && (keyval == gdk::Key::c || keyval == gdk::Key::C) {
+        return KeyAction::CopyExtractedText;
+    }
+
     // Preferences (Ctrl+,)
     if ctrl && !alt && !shift && keyval == gdk::Key::comma {
         return KeyAction::Preferences;
@@ -205,6 +219,13 @@ pub fn classify_key(
     }
     if matches_accel(config.toggle_preview_shortcut, keyval, modifiers) {
         return KeyAction::TogglePreview;
+    }
+    if matches_accel(
+        parse_accel(coppy_core::order::EDIT_ITEM_SHORTCUT),
+        keyval,
+        modifiers,
+    ) {
+        return KeyAction::EditItem;
     }
 
     // Item shortcuts: Ctrl+<key>, Alt+<key>, Alt+Shift+<key>, or Ctrl+Shift+<key> (when paste_by_default)
@@ -531,6 +552,33 @@ mod tests {
             classify_key(gdk::Key::Q, gdk::ModifierType::CONTROL_MASK, &config, false),
             KeyAction::Quit
         );
+    }
+
+    #[test]
+    fn test_edit_and_copy_text_keys_leave_the_select_chords_alone() {
+        let config = KeyConfig::default();
+        let key = |keyval, mods| classify_key(keyval, mods, &config, false);
+        let alt = gdk::ModifierType::ALT_MASK;
+        let ctrl = gdk::ModifierType::CONTROL_MASK;
+        let shift = gdk::ModifierType::SHIFT_MASK;
+        let select = |key, ctrl, alt, shift| KeyAction::SelectItemKey {
+            key,
+            modifiers: Modifiers { ctrl, alt, shift },
+        };
+        assert_eq!(key(gdk::Key::e, alt), KeyAction::EditItem);
+        assert_eq!(key(gdk::Key::e, ctrl), select('e', true, false, false));
+        assert_eq!(
+            key(gdk::Key::E, alt | shift),
+            select('e', false, true, true)
+        );
+        assert_eq!(key(gdk::Key::c, ctrl | alt), KeyAction::CopyExtractedText);
+        assert_eq!(key(gdk::Key::c, ctrl), select('c', true, false, false));
+        assert_eq!(key(gdk::Key::c, alt), select('c', false, true, false));
+        assert_eq!(
+            key(gdk::Key::C, alt | shift),
+            select('c', false, true, true)
+        );
+        assert_eq!(key(gdk::Key::BackSpace, ctrl | alt), KeyAction::Clear);
     }
 
     #[test]

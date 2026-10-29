@@ -410,16 +410,17 @@ fn test_3d_snapshots() {
 
 /// Criterion 3(e):
 /// With pin alphabet sent from shortcuts <Alt>b, <Alt>BackSpace, <Control>space:
-/// twenty pins never use the letter 'b' and may use 'p'.
+/// nineteen pins never use 'b' or the Edit key's 'e' (TASK-2.3.4-R7) and may use 'p'.
 #[test]
 fn test_3e_pin_alphabet_excludes_reserved() {
     let temp_dir = TempDir::new().expect("temp dir");
     let alphabet = pin_alphabet(&["<Alt>b", "<Alt>BackSpace", "<Control>space"]);
     assert!(!alphabet.contains(&'b'));
     assert!(alphabet.contains(&'p'));
+    assert!(!alphabet.contains(&'e'));
 
     let mut ids = Vec::new();
-    for i in 0..20 {
+    for i in 0..19 {
         ids.push(add_fixture_item(
             temp_dir.path(),
             &format!("alphabet-item-{i}"),
@@ -435,13 +436,14 @@ fn test_3e_pin_alphabet_excludes_reserved() {
         if let PinOutcome::Pinned(letter) = outcome {
             let ch = letter.chars().next().expect("letter char");
             assert_ne!(ch, 'b', "letter 'b' must never be assigned");
+            assert_ne!(ch, 'e', "letter 'e' belongs to Alt+E");
             assigned_letters.push(ch);
         } else {
             panic!("expected Pinned outcome");
         }
     }
 
-    assert_eq!(assigned_letters.len(), 20);
+    assert_eq!(assigned_letters.len(), 19);
     worker.stop_and_join();
 }
 

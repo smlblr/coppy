@@ -123,6 +123,10 @@ const BASE_PIN_ALPHABET: [char; 21] = [
 
 pub const DEFAULT_RESERVED_SHORTCUTS: [&str; 3] = ["<Alt>p", "<Alt>BackSpace", "<Control>space"];
 
+/// The preview's *Edit* key (TASK-2.3.4-R7, user decision 2026-10-29). Not configurable, so its
+/// letter never becomes a pin key, as the pin shortcut's letter does not (§5.5).
+pub const EDIT_ITEM_SHORTCUT: &str = "<Alt>e";
+
 /// Extracts a single lowercased ASCII base letter after stripping `<…>` modifier groups
 /// without GTK (TASK-2.1.3).
 pub fn base_letter(accelerator: &str) -> Option<char> {
@@ -139,7 +143,11 @@ pub fn base_letter(accelerator: &str) -> Option<char> {
 }
 
 pub fn pin_alphabet(reserved: &[&str]) -> Vec<char> {
-    let removed: Vec<char> = reserved.iter().filter_map(|s| base_letter(s)).collect();
+    let removed: Vec<char> = reserved
+        .iter()
+        .chain(std::iter::once(&EDIT_ITEM_SHORTCUT))
+        .filter_map(|s| base_letter(s))
+        .collect();
     BASE_PIN_ALPHABET
         .into_iter()
         .filter(|c| !removed.contains(c))
@@ -428,16 +436,18 @@ mod tests {
         assert_eq!(base_letter("<Alt"), None);
 
         let default_alpha = pin_alphabet(&DEFAULT_RESERVED_SHORTCUTS);
-        assert_eq!(default_alpha.len(), 20);
+        assert_eq!(default_alpha.len(), 19);
         assert!(!default_alpha.contains(&'p'));
+        assert!(!default_alpha.contains(&'e'), "Alt+E edits (TASK-2.3.4-R7)");
 
         let alt_k_alpha = pin_alphabet(&["<Alt>k", "<Alt>BackSpace", "<Control>space"]);
-        assert_eq!(alt_k_alpha.len(), 20);
+        assert_eq!(alt_k_alpha.len(), 19);
         assert!(alt_k_alpha.contains(&'p'));
         assert!(!alt_k_alpha.contains(&'k'));
+        assert!(!alt_k_alpha.contains(&'e'));
 
         let free = free_letters(&default_alpha, &["b", "c", ""]);
-        assert_eq!(free.len(), 18);
+        assert_eq!(free.len(), 17);
         assert_eq!(free[0], 'd');
 
         let mut picker = random_pick();
