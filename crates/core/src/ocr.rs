@@ -14,88 +14,17 @@ pub const MEMORY_CAP_BYTES: u64 = 1_073_741_824;
 /// One run is killed after this (the worker's watchdog, the only timer it ever adds).
 pub const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Maccy's 43 App Intents locales → Tesseract's traineddata names. Only the codes Tesseract
-/// publishes (`apt-cache search tesseract-ocr-`) — a locale it lacks maps to nothing.
-pub const TESSERACT_CODES: &[(&str, &str)] = &[
-    ("ar", "ara"),
-    ("be", "bel"),
-    ("bn", "ben"),
-    ("bs", "bos"),
-    ("ca", "cat"),
-    ("ckb", "kmr"),
-    ("cs", "ces"),
-    ("de", "deu"),
-    ("el", "ell"),
-    ("en", "eng"),
-    ("eo", "epo"),
-    ("es", "spa"),
-    ("fa", "fas"),
-    ("fi", "fin"),
-    ("fr", "fra"),
-    ("he", "heb"),
-    ("hi", "hin"),
-    ("hr", "hrv"),
-    ("hu", "hun"),
-    ("id", "ind"),
-    ("it", "ita"),
-    ("ja", "jpn"),
-    ("km", "khm"),
-    ("ko", "kor"),
-    ("lt", "lit"),
-    ("lv", "lav"),
-    ("nb", "nor"),
-    ("nl", "nld"),
-    ("pl", "pol"),
-    ("pt", "por"),
-    ("pt-BR", "por"),
-    ("ro", "ron"),
-    ("ru", "rus"),
-    ("sl", "slv"),
-    ("sv", "swe"),
-    ("ta", "tam"),
-    ("th", "tha"),
-    ("tr", "tur"),
-    ("uk", "ukr"),
-    ("uz", "uzb"),
-    ("vi", "vie"),
-    ("zh-Hans", "chi_sim"),
-    ("zh-Hant", "chi_tra"),
-];
-
-/// `eng` plus the system locale's code when that traineddata is installed (§5.3-A): `tr_TR.UTF-8`
-/// → `tr` → `tur`. The result is a `+`-joined Tesseract language list.
-pub fn languages(installed: &[String], locale: &str) -> String {
-    let language = locale_language(locale);
-    let code = match language.as_str() {
-        "zh_CN" | "zh_SG" => "chi_sim",
-        "zh_TW" | "zh_HK" => "chi_tra",
-        _ => TESSERACT_CODES
+/// `eng` first, then every other installed traineddata except `osd` (§5.3-A, TASK-3.1.4-R3):
+/// installing a pack is the user asking for it to be read, whatever the desktop's locale.
+pub fn languages(installed: &[String]) -> String {
+    let mut langs = vec!["eng"];
+    langs.extend(
+        installed
             .iter()
-            .find(|(name, _)| *name == language)
-            .map(|(_, code)| *code)
-            .unwrap_or(""),
-    };
-    let installed_code =
-        !code.is_empty() && code != "eng" && installed.iter().any(|item| item == code);
-    if installed_code {
-        format!("eng+{code}")
-    } else {
-        "eng".to_string()
-    }
-}
-
-/// `tr_TR.UTF-8` → `tr`, `zh_CN.UTF-8` → `zh_CN`, `pt_BR` → `pt-BR`'s table entry.
-fn locale_language(locale: &str) -> String {
-    let locale = locale.split('.').next().unwrap_or(locale);
-    let locale = locale.split('@').next().unwrap_or(locale);
-    match locale.split_once('_') {
-        // Maccy's table spells its regional Chinese and Portuguese entries with a dash.
-        Some((language, "CN")) => format!("{language}_CN"),
-        Some((language, "TW")) => format!("{language}_TW"),
-        Some(("pt", region)) => format!("pt-{region}"),
-        Some((language, _region)) => language.to_string(),
-        None => locale.to_string(),
-    }
+            .map(String::as_str)
+            .filter(|code| !matches!(*code, "eng" | "osd")),
+    );
+    langs.join("+")
 }
 
 /// The PNG's IHDR size (title.rs's parser), exposed for the worker's 25 MP skip.
@@ -157,34 +86,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn languages_adds_the_locale_code_only_when_installed() {
+    fn languages_are_english_then_every_installed_pack_but_osd() {
         let installed = |codes: &[&str]| -> Vec<String> {
             codes.iter().map(|code| (*code).to_string()).collect()
         };
+        assert_eq!(languages(&installed(&["eng", "osd", "tur"])), "eng+tur");
         assert_eq!(
-            languages(&installed(&["eng", "tur", "osd"]), "tr_TR.UTF-8"),
-            "eng+tur"
+            languages(&installed(&["deu", "eng", "osd", "tur"])),
+            "eng+deu+tur"
         );
-        assert_eq!(languages(&installed(&["eng"]), "tr_TR.UTF-8"), "eng");
-        assert_eq!(languages(&installed(&["eng", "deu"]), "en_US.UTF-8"), "eng");
-        assert_eq!(
-            languages(&installed(&["eng", "chi_sim"]), "zh_CN.UTF-8"),
-            "eng+chi_sim"
-        );
-        assert_eq!(
-            languages(&installed(&["eng", "chi_tra"]), "zh_TW.UTF-8"),
-            "eng+chi_tra"
-        );
-        assert_eq!(
-            languages(&installed(&["eng", "por"]), "pt_BR.UTF-8"),
-            "eng+por"
-        );
-        assert_eq!(
-            languages(&installed(&["eng", "nor"]), "nb_NO.UTF-8"),
-            "eng+nor"
-        );
-        assert_eq!(languages(&installed(&["eng", "tur"]), "xx_YY.UTF-8"), "eng");
-        assert_eq!(languages(&installed(&["eng"]), ""), "eng");
+        assert_eq!(languages(&installed(&["eng"])), "eng");
+        assert_eq!(languages(&installed(&["osd"])), "eng");
+        assert_eq!(languages(&installed(&[])), "eng");
     }
 
     #[test]

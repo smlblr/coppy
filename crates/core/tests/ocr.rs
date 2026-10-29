@@ -221,21 +221,24 @@ fn the_queue_skips_aliases_and_the_alias_guard_keeps_the_title() {
     assert!(!history.set_ocr_title(9_999, Some("gone".into())).unwrap());
 }
 
-#[test]
-fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
-    if !std::env::var_os("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("tesseract").is_file()))
-    {
-        eprintln!("skipped: tesseract is not on PATH (MS-02)");
-        return;
-    }
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ocr/coppy-42.png");
+fn find_on_path(name: &str) -> Option<std::path::PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+/// The worker's loop, step by step, on one fixture: queue → read by hash → command → clean →
+/// `set_ocr_title`. Returns the stored title; `None` when Tesseract is missing (MS-02).
+fn recognise_through_the_worker_steps(fixture: &str, installed: &[&str]) -> Option<String> {
+    let tesseract = find_on_path("tesseract")?;
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/ocr")
+        .join(fixture);
     let png = std::fs::read(&fixture).unwrap();
     let temp = tempfile::tempdir().unwrap();
     let mut history = History::open(temp.path(), SystemClock, settings()).unwrap();
     let item = history.add(image_item(png)).unwrap();
 
-    // The worker's loop, step by step: queue → read by hash → command → clean → set_ocr_title.
     let queue = history.store().ocr_queue(8).unwrap();
     let (id, hash) = queue.first().copied().expect("the image waits");
     assert_eq!(id, item.id);
@@ -243,20 +246,15 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
         .store()
         .read_content_by_hash(&hash, "image/png")
         .unwrap();
-    let installed = vec!["eng".to_string()];
-    let langs = coppy_core::ocr::languages(&installed, "en_US.UTF-8");
-    let find = |name: &str| {
-        std::env::split_paths(&std::env::var_os("PATH").unwrap())
-            .map(|dir| dir.join(name))
-            .find(|path| path.is_file())
-            .unwrap_or_else(|| panic!("{name} is not on PATH"))
-    };
+    let installed: Vec<String> = installed.iter().map(|code| (*code).to_string()).collect();
+    let langs = coppy_core::ocr::languages(&installed);
+    let tool = |name: &str| find_on_path(name).unwrap_or_else(|| panic!("{name} is not on PATH"));
     let words = coppy_core::ocr::command(
         &coppy_core::ocr::ToolPaths {
-            prlimit: &find("prlimit"),
-            nice: &find("nice"),
-            ionice: &find("ionice"),
-            tesseract: &find("tesseract"),
+            prlimit: &tool("prlimit"),
+            nice: &tool("nice"),
+            ionice: &tool("ionice"),
+            tesseract: &tesseract,
         },
         &langs,
     );
@@ -273,11 +271,36 @@ fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
         })
         .unwrap();
     let title = coppy_core::ocr::clean(&output.stdout).expect("recognised text");
-    assert!(title.contains("COPPY OCR 42"), "title was {title:?}");
     assert!(history.set_ocr_title(id, Some(title)).unwrap());
-    let item = history.store().load_item(id, false).unwrap().unwrap();
-    assert!(item.title.contains("COPPY OCR 42"));
     assert_eq!(ocr_state(&history, id), 1);
+    Some(history.store().load_item(id, false).unwrap().unwrap().title)
+}
+
+#[test]
+fn the_real_tesseract_reads_the_fixture_through_the_worker_steps() {
+    let Some(title) = recognise_through_the_worker_steps("coppy-42.png", &["eng"]) else {
+        eprintln!("skipped: tesseract is not on PATH (MS-02)");
+        return;
+    };
+    assert!(title.contains("COPPY OCR 42"), "title was {title:?}");
+}
+
+#[test]
+fn an_installed_turkish_pack_reads_turkish_letters() {
+    let installed = find_on_path("tesseract").map(|tesseract| {
+        let output = std::process::Command::new(tesseract)
+            .arg("--list-langs")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    });
+    if !installed.is_some_and(|langs| langs.lines().any(|line| line.trim() == "tur")) {
+        eprintln!("skipped: tesseract-ocr-tur is not installed (MS-02)");
+        return;
+    }
+    let title =
+        recognise_through_the_worker_steps("coppy-tr-42.png", &["eng", "osd", "tur"]).unwrap();
+    assert_eq!(title, "Çağrı ışığı gördü, İğneada şüphe 42");
 }
 
 #[test]

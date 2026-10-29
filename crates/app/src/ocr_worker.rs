@@ -70,35 +70,21 @@ impl OcrTitleStore for StoreWorkerHandle {
 }
 
 /// Starts the thread; `wake` fires once per stored image item (the store worker's `ocr_rx`).
-pub fn spawn(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String) -> std::io::Result<()> {
+pub fn spawn(worker: StoreWorkerHandle, wake: Receiver<()>) -> std::io::Result<()> {
     std::thread::Builder::new()
         .name("coppy-ocr".to_string())
-        .spawn(move || run(worker, wake, locale, Engine::system()))
+        .spawn(move || run(worker, wake, Engine::system()))
         .map(|_| ())
 }
 
-fn run(worker: StoreWorkerHandle, wake: Receiver<()>, locale: String, engine: Engine) {
+fn run(worker: StoreWorkerHandle, wake: Receiver<()>, engine: Engine) {
     let mut installed: Option<Vec<String>> = None;
     // Rows the store refused to close stay skipped until the app restarts (TASK-3.1.4-R2).
     let mut refused = HashSet::new();
     // Start-up: pre-existing waiting images get their turn without a stored copy to wake them.
-    drain(
-        &worker,
-        &worker,
-        &engine,
-        &mut installed,
-        &locale,
-        &mut refused,
-    );
+    drain(&worker, &worker, &engine, &mut installed, &mut refused);
     while wake.recv_blocking().is_ok() {
-        drain(
-            &worker,
-            &worker,
-            &engine,
-            &mut installed,
-            &locale,
-            &mut refused,
-        );
+        drain(&worker, &worker, &engine, &mut installed, &mut refused);
     }
 }
 
@@ -110,7 +96,6 @@ pub(crate) fn drain(
     store: &dyn OcrTitleStore,
     engine: &Engine,
     installed: &mut Option<Vec<String>>,
-    locale: &str,
     refused: &mut HashSet<i64>,
 ) {
     let reader = worker.reader().clone();
@@ -119,10 +104,7 @@ pub(crate) fn drain(
     };
     // `--list-langs` runs once per process: installing a language needs a restart, Tesseract
     // itself does not.
-    let langs = ocr::languages(
-        installed.get_or_insert_with(|| list_langs(&tools.tesseract)),
-        locale,
-    );
+    let langs = ocr::languages(installed.get_or_insert_with(|| list_langs(&tools.tesseract)));
     let words = (engine.command)(&tools, &langs);
     let mut taken = HashSet::new();
     loop {

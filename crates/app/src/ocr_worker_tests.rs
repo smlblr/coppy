@@ -135,14 +135,7 @@ fn worker(fixture: &Fixture) -> StoreWorkerHandle {
 fn drain_once(fixture: &Fixture, engine: &Engine) {
     let worker = worker(fixture);
     let mut refused = HashSet::new();
-    drain(
-        &worker,
-        &worker,
-        engine,
-        &mut None,
-        "en_US.UTF-8",
-        &mut refused,
-    );
+    drain(&worker, &worker, engine, &mut None, &mut refused);
 }
 
 #[test]
@@ -213,14 +206,7 @@ fn tesseract_installed_later_is_found_without_a_restart() {
     let worker = worker(&fixture);
     let mut installed = None;
     let mut refused = HashSet::new();
-    drain(
-        &worker,
-        &worker,
-        &engine,
-        &mut installed,
-        "en_US.UTF-8",
-        &mut refused,
-    );
+    drain(&worker, &worker, &engine, &mut installed, &mut refused);
     assert_eq!(
         fixture.state(ids[0]).0,
         0,
@@ -229,14 +215,7 @@ fn tesseract_installed_later_is_found_without_a_restart() {
     assert_eq!(fixture.state(ids[1]).0, 0);
 
     *path.lock().unwrap() = OsString::from(format!("{}:/usr/bin", fixture.bin_dir.display()));
-    drain(
-        &worker,
-        &worker,
-        &engine,
-        &mut installed,
-        "en_US.UTF-8",
-        &mut refused,
-    );
+    drain(&worker, &worker, &engine, &mut installed, &mut refused);
     assert_eq!(fixture.state(ids[0]).0, 1);
     assert_eq!(fixture.state(ids[1]).0, 1);
 }
@@ -268,7 +247,6 @@ fn a_refusing_store_skips_the_row_on_later_wakes() {
             &RefusingStore,
             &engine(path_of(&fixture.bin_dir)),
             &mut installed,
-            "en_US.UTF-8",
             &mut refused,
         );
     }

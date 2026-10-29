@@ -320,15 +320,11 @@ impl CoppyApp {
                 Ok((worker, receivers)) => {
                     worker.set_pin_alphabet(settings_reader.read_pin_alphabet());
                     // §5.3-A: the OCR thread blocks on the worker's wake; idle it holds no timer.
-                    let locale = glib::language_names()
-                        .first()
-                        .map(|name| name.to_string())
-                        .unwrap_or_else(|| "en".to_string());
                     // App tests drive the OCR worker directly; here it would race their store
                     // reads and depend on the host's Tesseract (TASK-3.1.4-R1).
                     if !cfg!(test) {
                         if let Err(error) =
-                            crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx, locale)
+                            crate::ocr_worker::spawn(worker.clone(), receivers.ocr_rx)
                         {
                             warn!("ocr worker failed to start: {error}");
                         }
