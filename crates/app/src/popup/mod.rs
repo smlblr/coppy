@@ -223,6 +223,28 @@ fn update_toggle_tooltip(s: &PopupState) {
         )));
 }
 
+/// A symbol pin key that needs Shift on this layout (`;` is Shift+, on Turkish Q) is still its
+/// key: the Shift that produced it is no part of the chord (C-051, TASK-2.1.3-R1).
+fn chord_modifiers(
+    controller: &gtk4::EventControllerKey,
+    keyval: gdk::Key,
+    state: gdk::ModifierType,
+) -> gdk::ModifierType {
+    let is_symbol = keyval
+        .to_unicode()
+        .is_some_and(|ch| coppy_core::order::PIN_SYMBOLS.contains(&ch));
+    let consumed = controller
+        .current_event()
+        .and_then(|event| event.downcast::<gdk::KeyEvent>().ok())
+        .map(|event| event.consumed_modifiers())
+        .unwrap_or_else(gdk::ModifierType::empty);
+    if is_symbol {
+        state & !(consumed & gdk::ModifierType::SHIFT_MASK)
+    } else {
+        state
+    }
+}
+
 /// SCR-02's *Copy text*: plain text on the clipboard while the popup has focus (TASK-3.1.4).
 fn copy_to_clipboard(text: &str) {
     if let Some(display) = gtk4::gdk::Display::default() {
@@ -699,11 +721,11 @@ impl PopupController {
         let c_key = controller.clone();
         // The `modifiers` signal carries the state before the key on Wayland, so Shift is followed
         // through its own key events (MC-20, 2026-10-20).
-        key_controller.connect_key_pressed(move |_, keyval, _keycode, state| {
+        key_controller.connect_key_pressed(move |controller, keyval, _keycode, state| {
             if matches!(keyval, gdk::Key::Shift_L | gdk::Key::Shift_R) {
                 c_key.0.borrow_mut().footer.update_shift_state(true);
             }
-            c_key.handle_key_pressed(keyval, state)
+            c_key.handle_key_pressed(keyval, chord_modifiers(controller, keyval, state))
         });
 
         let c_rel = controller.clone();

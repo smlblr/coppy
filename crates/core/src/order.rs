@@ -116,9 +116,13 @@ pub fn repair_pin_order(stored: &[String], held: &[(i64, String)]) -> Vec<String
     repaired
 }
 
-const BASE_PIN_ALPHABET: [char; 21] = [
+/// Maccy 2.8.0's symbol pin keys (`HistoryItem.swift:16-21` at `f0b571e`), in code-point order:
+/// a pin list shows letters first, then these, as `HistoryItem.sortedPins` does.
+pub const PIN_SYMBOLS: [char; 9] = ['\'', '-', '.', '/', ';', '=', '[', '\\', ']'];
+
+const BASE_PIN_ALPHABET: [char; 30] = [
     'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'r', 's', 't', 'u',
-    'x', 'y',
+    'x', 'y', '\'', '-', '.', '/', ';', '=', '[', '\\', ']',
 ];
 
 pub const DEFAULT_RESERVED_SHORTCUTS: [&str; 3] = ["<Alt>p", "<Alt>BackSpace", "<Control>space"];
@@ -138,8 +142,25 @@ pub fn base_letter(accelerator: &str) -> Option<char> {
     let mut chars = rest.chars();
     match (chars.next(), chars.next()) {
         (Some(c), None) if c.is_ascii_alphabetic() => Some(c.to_ascii_lowercase()),
-        _ => None,
+        _ => symbol_from_keysym_name(rest),
     }
+}
+
+/// GTK writes a symbol key by its keysym name in an accelerator (`<Alt>slash`).
+fn symbol_from_keysym_name(name: &str) -> Option<char> {
+    let symbol = match name {
+        "apostrophe" => '\'',
+        "minus" => '-',
+        "period" => '.',
+        "slash" => '/',
+        "semicolon" => ';',
+        "equal" => '=',
+        "bracketleft" => '[',
+        "backslash" => '\\',
+        "bracketright" => ']',
+        _ => return None,
+    };
+    Some(symbol)
 }
 
 pub fn pin_alphabet(reserved: &[&str]) -> Vec<char> {
@@ -436,18 +457,33 @@ mod tests {
         assert_eq!(base_letter("<Alt"), None);
 
         let default_alpha = pin_alphabet(&DEFAULT_RESERVED_SHORTCUTS);
-        assert_eq!(default_alpha.len(), 19);
+        assert_eq!(
+            default_alpha.len(),
+            28,
+            "19 letters and Maccy 2.8.0's 9 symbols"
+        );
         assert!(!default_alpha.contains(&'p'));
         assert!(!default_alpha.contains(&'e'), "Alt+E edits (TASK-2.3.4-R7)");
 
         let alt_k_alpha = pin_alphabet(&["<Alt>k", "<Alt>BackSpace", "<Control>space"]);
-        assert_eq!(alt_k_alpha.len(), 19);
+        assert_eq!(alt_k_alpha.len(), 28);
+        assert_eq!(base_letter("<Alt>slash"), Some('/'));
+        assert_eq!(base_letter("<Control>bracketleft"), Some('['));
+        let alt_slash = pin_alphabet(&["<Alt>slash", "<Alt>BackSpace", "<Control>space"]);
+        assert!(!alt_slash.contains(&'/') && alt_slash.contains(&'p'));
+
+        // Maccy's `testSortedPinsPlacesLettersBeforeSymbols`: the free list keeps that order.
+        let maccy: Vec<char> = free_letters(&default_alpha, &[] as &[&str])
+            .into_iter()
+            .filter(|c| ['/', 'c', '[', 'b', '-', '\\', 'y'].contains(c))
+            .collect();
+        assert_eq!(maccy, vec!['b', 'c', 'y', '-', '/', '[', '\\']);
         assert!(alt_k_alpha.contains(&'p'));
         assert!(!alt_k_alpha.contains(&'k'));
         assert!(!alt_k_alpha.contains(&'e'));
 
         let free = free_letters(&default_alpha, &["b", "c", ""]);
-        assert_eq!(free.len(), 17);
+        assert_eq!(free.len(), 26);
         assert_eq!(free[0], 'd');
 
         let mut picker = random_pick();

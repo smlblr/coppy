@@ -5,7 +5,11 @@ use rusqlite::{Connection, Transaction, TransactionBehavior};
 use super::StoreError;
 
 // Append only: an edited step never re-runs on existing databases (TASK-0.1.3).
-const MIGRATIONS: &[&str] = &[include_str!("schema_v1.sql"), include_str!("schema_v2.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("schema_v1.sql"),
+    include_str!("schema_v2.sql"),
+    include_str!("schema_v3.sql"),
+];
 
 fn user_version(connection: &Connection) -> Result<i64, rusqlite::Error> {
     connection.query_row("PRAGMA user_version", [], |row| row.get(0))
@@ -25,8 +29,33 @@ pub fn ensure_supported(connection: &Connection) -> Result<(), StoreError> {
 }
 
 /// Applies every migration above the current version, each in its own `IMMEDIATE` transaction
-/// so a crash between steps leaves a consistent version.
+/// so a crash between steps leaves a consistent version. Foreign keys are off around the steps
+/// (SQLite's table-rebuild procedure: `schema_v3.sql` drops `items`, which would otherwise
+/// cascade into `contents`) and checked before they are on again.
 pub fn run(connection: &Connection) -> Result<(), StoreError> {
+    let enforced: i64 = connection.query_row("PRAGMA foreign_keys", [], |row| row.get(0))?;
+    connection.pragma_update(None, "foreign_keys", "OFF")?;
+    let applied = apply(connection);
+    let dangling = applied.and_then(|()| {
+        connection
+            .prepare("PRAGMA foreign_key_check")?
+            .query([])?
+            .next()
+            .map(|row| row.is_some())
+            .map_err(StoreError::from)
+    });
+    connection.pragma_update(
+        None,
+        "foreign_keys",
+        if enforced == 1 { "ON" } else { "OFF" },
+    )?;
+    if dangling? {
+        return Err(StoreError::InvalidSchema(user_version(connection)?));
+    }
+    Ok(())
+}
+
+fn apply(connection: &Connection) -> Result<(), StoreError> {
     loop {
         let current = user_version(connection)?;
         if current as usize >= MIGRATIONS.len() {

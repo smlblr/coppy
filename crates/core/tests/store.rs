@@ -91,7 +91,7 @@ fn user_version_is_the_current_schema() {
         .connection()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn reopening_is_a_no_op() {
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
 
-    assert_eq!(version, 2);
+    assert_eq!(version, 3);
     assert_eq!(schema_objects(store.connection()), first_objects);
     let kept: String = store
         .connection()
@@ -201,7 +201,7 @@ fn refuses_a_newer_schema_without_downgrading() {
 
     match Store::open_in(&dir) {
         Err(StoreError::NewerSchema { found, supported }) => {
-            assert_eq!((found, supported), (99, 2));
+            assert_eq!((found, supported), (99, 3));
         }
         Err(other) => panic!("expected NewerSchema, got {other:?}"),
         Ok(_) => panic!("expected NewerSchema, opening succeeded"),

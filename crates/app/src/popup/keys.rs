@@ -236,7 +236,10 @@ pub fn classify_key(
 
     if is_item_mod {
         if let Some(ch) = keyval.to_unicode() {
-            if (ch.is_ascii_digit() && ch != '0') || ch.is_ascii_alphabetic() {
+            if (ch.is_ascii_digit() && ch != '0')
+                || ch.is_ascii_alphabetic()
+                || coppy_core::order::PIN_SYMBOLS.contains(&ch)
+            {
                 return KeyAction::SelectItemKey {
                     key: ch.to_ascii_lowercase(),
                     modifiers: select_mods,
@@ -579,6 +582,35 @@ mod tests {
             select('c', false, true, true)
         );
         assert_eq!(key(gdk::Key::BackSpace, ctrl | alt), KeyAction::Clear);
+    }
+
+    #[test]
+    fn test_symbol_pin_keys_select_like_letters() {
+        let config = KeyConfig::default();
+        let key = |keyval, mods| classify_key(keyval, mods, &config, false);
+        let alt = gdk::ModifierType::ALT_MASK;
+        let ctrl = gdk::ModifierType::CONTROL_MASK;
+        let shift = gdk::ModifierType::SHIFT_MASK;
+        let select = |key, ctrl, alt, shift| KeyAction::SelectItemKey {
+            key,
+            modifiers: Modifiers { ctrl, alt, shift },
+        };
+        assert_eq!(
+            key(gdk::Key::bracketleft, ctrl),
+            select('[', true, false, false)
+        );
+        assert_eq!(key(gdk::Key::slash, alt), select('/', false, true, false));
+        assert_eq!(
+            key(gdk::Key::period, alt | shift),
+            select('.', false, true, true)
+        );
+        assert_eq!(
+            key(gdk::Key::backslash, ctrl),
+            select('\\', true, false, false)
+        );
+        // `,` and `` ` `` stay Maccy's reserved keys: Ctrl+, is Preferences.
+        assert_eq!(key(gdk::Key::comma, ctrl), KeyAction::Preferences);
+        assert_eq!(key(gdk::Key::grave, alt), KeyAction::Proceed);
     }
 
     #[test]

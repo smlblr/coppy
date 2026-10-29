@@ -124,7 +124,7 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
     assert_eq!(states.iter().filter(|(_, state)| *state == 0).count(), 3);
     assert_eq!(states.iter().filter(|(_, state)| *state == 2).count(), 2);
 
-    // Reopening the already-v2 store is a no-op.
+    // Reopening the migrated store is a no-op; it is at the latest version (v3 since TASK-2.1.3-R1).
     drop(history);
     let history = History::open(&dir, SystemClock, settings()).unwrap();
     assert_eq!(
@@ -133,7 +133,7 @@ fn a_populated_v1_store_migrates_to_v2_and_an_already_v2_store_is_unchanged() {
             .connection()
             .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
             .unwrap(),
-        2
+        3
     );
     assert_eq!(history.store().load_items(false).unwrap().len(), 5);
 }

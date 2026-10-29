@@ -66,15 +66,15 @@ fn base_letter_and_pin_alphabet_match_maccy_rules() {
         default_alpha,
         vec![
             'b', 'c', 'd', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'r', 's', 't', 'u',
-            'x', 'y'
+            'x', 'y', '\'', '-', '.', '/', ';', '=', '[', '\\', ']'
         ]
     );
-    assert_eq!(default_alpha.len(), 19);
+    assert_eq!(default_alpha.len(), 28);
     assert!(!default_alpha.contains(&'p'));
     assert!(!default_alpha.contains(&'e'), "Alt+E edits (TASK-2.3.4-R7)");
 
     let alt_k_alpha = pin_alphabet(&["<Alt>k", "<Alt>BackSpace", "<Control>space"]);
-    assert_eq!(alt_k_alpha.len(), 19);
+    assert_eq!(alt_k_alpha.len(), 28);
     assert!(alt_k_alpha.contains(&'p'));
     assert!(!alt_k_alpha.contains(&'k'));
 }
@@ -88,7 +88,7 @@ fn pinning_uses_pick_handles_21_items_and_ignores_already_pinned() {
     assert_eq!(history.pin(999, &mut |_| 0).unwrap(), PinOutcome::NotFound);
 
     let mut ids = Vec::new();
-    for i in 0..21 {
+    for i in 0..29 {
         let out = history
             .add(text_item(&format!("item-{i}"), i, i, 1))
             .unwrap();
@@ -106,7 +106,7 @@ fn pinning_uses_pick_handles_21_items_and_ignores_already_pinned() {
                 n - 1
             })
             .unwrap();
-        if step < 19 {
+        if step < 28 {
             assert_eq!(pick_calls, 1);
             let PinOutcome::Pinned(letter) = outcome else {
                 panic!("expected Pinned at step {step}");
@@ -119,9 +119,9 @@ fn pinning_uses_pick_handles_21_items_and_ignores_already_pinned() {
         }
     }
 
-    assert_eq!(assigned.len(), 19);
-    assert_eq!(assigned[0], "y");
-    assert_eq!(assigned[18], "b");
+    assert_eq!(assigned.len(), 28);
+    assert_eq!(assigned[0], "]", "the last free key is the last symbol");
+    assert_eq!(assigned[27], "b");
     assert_eq!(history.pin_order().unwrap(), assigned);
     assert!(!history.pin_order().unwrap().iter().any(|s| s.is_empty()));
 

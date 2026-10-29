@@ -1953,6 +1953,50 @@ fn popup_ui_preview_tooltips_size_and_swatch(app: &adw::Application) {
     });
 }
 
+/// TASK-2.1.3-R1: a symbol pin key shows and selects like a letter; a pin stored without a key
+/// gets no hint and no chord (Maccy `f0b571e`'s case).
+fn popup_ui_symbol_and_keyless_pins(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(vec![
+            new_item(
+                "Bracket",
+                Some("["),
+                1_000,
+                vec![("text/plain;charset=utf-8", b"Bracket".to_vec())],
+            ),
+            new_item(
+                "Keyless",
+                Some(""),
+                2_000,
+                vec![("text/plain;charset=utf-8", b"Keyless".to_vec())],
+            ),
+            new_item(
+                "Loose",
+                None,
+                3_000,
+                vec![("text/plain;charset=utf-8", b"Loose".to_vec())],
+            ),
+        ]);
+        fixture.attach(controller);
+        drain_main_context(10);
+        let pins: Vec<RowObject> = (0..controller.pins_store().n_items())
+            .filter_map(|i| controller.pins_store().item(i).and_downcast::<RowObject>())
+            .collect();
+        let row = |title: &str| {
+            pins.iter()
+                .find(|r| r.title() == title)
+                .unwrap_or_else(|| panic!("pin {title}"))
+                .clone()
+        };
+        assert_eq!(row("Bracket").pin_char(), Some('['));
+        assert_eq!(row("Keyless").pin_char(), None, "a keyless pin has no key");
+        assert_eq!(row("Keyless").key_hint_digit(), None, "and no hint");
+        let label = super::row::row_accessible_label("Bracket", None, Some('['), true);
+        assert_eq!(label, "Bracket, pinned, Ctrl+[");
+        fixture.worker.stop_and_join();
+    });
+}
+
 fn popup_ui_scr02_preview_frames(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let long_text = "Bring the measurements from Tuesday. ".repeat(40);
@@ -3089,6 +3133,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr02_preview_frames(application);
         popup_ui_preview_keeps_its_width(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
+        popup_ui_symbol_and_keyless_pins(application);
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);
