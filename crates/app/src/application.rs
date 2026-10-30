@@ -677,6 +677,7 @@ impl CoppyApp {
                     popup.search_entry().set_text("");
                 }
             });
+            crate::about::install(&app, hide_popup.clone());
             crate::preferences::install(
                 &app,
                 settings_reader.settings().clone(),

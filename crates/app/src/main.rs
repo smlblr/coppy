@@ -1,3 +1,4 @@
+mod about;
 mod app1_handler;
 mod application;
 mod banner;

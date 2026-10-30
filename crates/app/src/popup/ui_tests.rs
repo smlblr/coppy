@@ -3420,12 +3420,11 @@ fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
         drain_main_context(30);
 
         controller.0.borrow().keyboard_navigating.set(false);
-        let before = controller.selected_target();
         controller.on_footer_hover(2);
         assert_eq!(
             controller.selected_target(),
-            before,
-            "About is disabled until SCR-11"
+            SelectionTarget::Footer(2),
+            "About takes the hover"
         );
         controller.on_footer_hover(1);
         assert_eq!(
@@ -3453,11 +3452,15 @@ fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
             "after the footer the field still has the focus"
         );
 
-        // Keys skip the disabled About: Clear → Preferences → Quit.
+        // Keys visit all four rows: Clear → Preferences → About → Quit.
         controller.move_selection_next();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
         controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(2));
+        controller.move_selection_next();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(3));
+        controller.move_selection_previous();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(2));
         controller.move_selection_previous();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
         controller.move_selection_previous();
@@ -4806,6 +4809,99 @@ fn popup_ui_preferences_advanced(app: &adw::Application) {
     });
 }
 
+/// TASK-3.3.6: the footer's About (click and keys) closes the popup and presents one About
+/// dialog with Coppy's name, version, licence and links, and the application icon resolves.
+fn popup_ui_about(app: &adw::Application) {
+    use crate::about;
+    test_with_controller(app, |_, controller| {
+        let hide: Rc<dyn Fn()> = {
+            let controller = controller.clone();
+            Rc::new(move || controller.hide())
+        };
+        about::install(app, hide);
+        controller.window().present();
+        drain_main_context(5);
+
+        // The footer row: selectable by hover, activation closes the popup and opens the dialog.
+        controller.on_footer_hover(2);
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(2));
+        let activating = controller.clone();
+        glib::MainContext::default().spawn_local(async move {
+            activating
+                .execute_selection(coppy_core::select::Modifiers::default())
+                .await;
+        });
+        wait_until("About from the footer", || about::open_dialog().is_some());
+        assert!(!controller.window().is_visible(), "the popup closes first");
+        let dialog = about::open_dialog().expect("the About dialog");
+        drain_main_context(10);
+
+        assert_eq!(dialog.application_name(), "Coppy");
+        assert_eq!(dialog.version(), env!("CARGO_PKG_VERSION"));
+        assert_eq!(dialog.license_type(), gtk4::License::MitX11);
+        assert_eq!(dialog.website(), "https://github.com/smlblr/coppy");
+        assert_eq!(dialog.issue_url(), "https://github.com/smlblr/coppy/issues");
+        assert_eq!(dialog.developer_name(), "smlblr");
+        let display = gtk4::gdk::Display::default().expect("a display");
+        assert!(
+            gtk4::IconTheme::for_display(&display).has_icon(&dialog.application_icon()),
+            "the application icon resolves in the icon theme"
+        );
+        let window = gtk4::prelude::WidgetExt::root(&dialog)
+            .and_downcast::<gtk4::Window>()
+            .expect("the dialog's window");
+        let style_manager = adw::StyleManager::default();
+        for (scheme, mode) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(scheme);
+            save_window_screenshot(
+                &window,
+                archive_dir("TASK-3.3.6").join(format!("headless-scr-11-main-{mode}.png")),
+            )
+            .expect("about frame");
+        }
+        style_manager.set_color_scheme(adw::ColorScheme::Default);
+
+        // The Legal page: one section per licence file, their texts as the files hold them.
+        let legal_row = crate::preferences::descendant_labels(&dialog)
+            .into_iter()
+            .filter(|label| label.text() == "Legal")
+            .find_map(|label| label.ancestor(adw::ActionRow::static_type()))
+            .and_downcast::<adw::ActionRow>()
+            .expect("the Legal row");
+        legal_row.emit_by_name::<()>("activated", &[]);
+        drain_main_context(20);
+        let texts: Vec<String> = crate::preferences::descendant_labels(&dialog)
+            .iter()
+            .map(|label| label.text().to_string())
+            .collect();
+        for (title, copyright, licence) in about::LEGAL {
+            assert_eq!(
+                texts.iter().filter(|text| text.as_str() == title).count(),
+                1,
+                "one legal section titled {title}"
+            );
+            assert!(
+                texts
+                    .iter()
+                    .any(|text| text.starts_with(copyright) && text.contains(licence.trim_end())),
+                "{title}: the section holds its licence file as it is"
+            );
+        }
+
+        // A second request presents the same dialog.
+        app.activate_action("show-about", None);
+        drain_main_context(10);
+        assert_eq!(about::open_dialog().as_ref(), Some(&dialog), "one dialog");
+
+        // Closing clears the instance (Escape closes it like the close button).
+        dialog.close();
+        wait_until("the dialog to close", || about::open_dialog().is_none());
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -4879,6 +4975,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_appearance(application);
         popup_ui_preferences_ignore(application);
         popup_ui_preferences_advanced(application);
+        popup_ui_about(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

@@ -229,16 +229,6 @@ impl FooterItemWidget {
             self.container.remove_css_class("selected");
         }
     }
-
-    pub fn set_disabled(&self, disabled: bool) {
-        if disabled {
-            self.container.add_css_class("disabled");
-            self.container.set_sensitive(false);
-        } else {
-            self.container.remove_css_class("disabled");
-            self.container.set_sensitive(true);
-        }
-    }
 }
 
 /// The footer container holding the 4 rows (SCR-01).
@@ -262,10 +252,6 @@ impl FooterWidget {
             FooterItemId::Quit,
         ] {
             let item = FooterItemWidget::new(id);
-            if matches!(id, FooterItemId::About) {
-                // About stays disabled until SCR-11 (TASK-3.3.6).
-                item.set_disabled(true);
-            }
             container.append(&item.container);
             items.push(item);
         }

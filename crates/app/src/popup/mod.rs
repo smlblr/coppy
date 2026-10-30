@@ -2390,7 +2390,11 @@ impl PopupController {
                         Some(&"".to_variant()),
                     );
                 }
-                _ => {} // About is disabled until TASK-3.3.6
+                2 => {
+                    let win = self.window();
+                    let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.show-about", None);
+                }
+                _ => {}
             }
             return;
         }
