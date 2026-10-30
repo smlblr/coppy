@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gettextrs::gettext;
+use gtk4::prelude::*;
 use libadwaita as adw;
 
 use crate::banner::{self, Banner, BannerButton, Condition};
@@ -14,6 +15,25 @@ pub struct BannerActions {
     pub enable: Rc<dyn Fn()>,
     pub logout: Rc<dyn Fn()>,
     pub delete: Rc<dyn Fn()>,
+}
+
+/// AdwBanner caps its title label at three lines and cuts the rest with an ellipsis; SCR-01 wants
+/// the text wrapped as far as it needs (TASK-3.4.3: the German "not installed" copy at 200 px).
+fn show_whole_title(banner: &adw::Banner, title: &str) {
+    let mut stack = vec![banner.clone().upcast::<gtk4::Widget>()];
+    while let Some(widget) = stack.pop() {
+        if let Some(label) = widget.downcast_ref::<gtk4::Label>() {
+            if label.text() == title {
+                label.set_lines(-1);
+                label.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+            }
+        }
+        let mut child = widget.first_child();
+        while let Some(next) = child {
+            child = next.next_sibling();
+            stack.push(next);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -43,7 +63,9 @@ impl BannerView {
             *self.current.borrow_mut() = None;
             return;
         };
-        self.banner.set_title(&banner::copy(&next_banner.condition));
+        let title = banner::copy(&next_banner.condition);
+        self.banner.set_title(&title);
+        show_whole_title(&self.banner, &title);
         let label = match next_banner.button {
             Some(BannerButton::Enable) => Some(gettext("Enable")),
             Some(BannerButton::LogOut) => Some(gettext("Log out now")),

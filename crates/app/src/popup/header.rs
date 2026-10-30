@@ -8,8 +8,9 @@ mod imp {
     /// The header's `spacing.sm` between its parts (SCR-01 → Header row).
     const SPACING: i32 = 5;
 
-    /// The search field and the toggle always fit; the title is laid out only while the field
-    /// beside it still shows its whole placeholder (SCR-01 → Longest content, C-034).
+    /// The search field and the toggle fit; the title is laid out only while the field beside it
+    /// still shows its whole placeholder (SCR-01 → Longest content, C-034), and the toggle yields
+    /// too when only its room lets the placeholder show whole (C-057, tr-TR at the 200 px floor).
     #[derive(Default)]
     pub struct HeaderLayout;
 
@@ -37,13 +38,32 @@ mod imp {
         })
     }
 
-    /// The field's minimum plus its placeholder's width: the room that shows the placeholder whole.
+    /// The text widget inside the search entry.
+    fn text_of(field: &gtk4::Widget) -> Option<gtk4::Widget> {
+        let mut stack = vec![field.clone()];
+        while let Some(widget) = stack.pop() {
+            if widget.downcast_ref::<gtk4::Text>().is_some() {
+                return Some(widget);
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                child = next.next_sibling();
+                stack.push(next);
+            }
+        }
+        None
+    }
+
+    /// The entry's chrome (icon and padding) plus its placeholder's width: the room that shows the
+    /// placeholder whole. The entry's own minimum also holds a few characters of text.
     fn field_room(field: &gtk4::Widget, field_min: i32) -> i32 {
         let placeholder = field
             .downcast_ref::<gtk4::SearchEntry>()
             .and_then(|entry| entry.placeholder_text())
             .unwrap_or_default();
-        field_min + field.create_pango_layout(Some(&placeholder)).pixel_size().0
+        let text_min =
+            text_of(field).map_or(0, |text| text.measure(gtk4::Orientation::Horizontal, -1).0);
+        field_min - text_min + field.create_pango_layout(Some(&placeholder)).pixel_size().0
     }
 
     fn gaps(present: usize) -> i32 {
@@ -86,8 +106,13 @@ mod imp {
             let field_needs = field.as_ref().map_or(0, |f| field_room(f, field_min));
             let show_title = title.is_some()
                 && width_px >= title_nat + field_needs + toggle_nat + gaps(core + 1);
+            let show_toggle = toggle.is_some() && width_px >= field_needs + toggle_nat + gaps(core)
+                || width_px < field_needs;
             if let Some(t) = &title {
                 t.set_child_visible(show_title);
+            }
+            if let Some(t) = &toggle {
+                t.set_child_visible(show_toggle);
             }
             let mut x = 0;
             let mut place = |w: &gtk4::Widget, w_px: i32| {
@@ -101,11 +126,14 @@ mod imp {
                 }
             }
             let used = if show_title { title_nat + SPACING } else { 0 };
-            let toggle_room = toggle.as_ref().map_or(0, |_| toggle_nat + SPACING);
+            let toggle_room = toggle
+                .as_ref()
+                .filter(|_| show_toggle)
+                .map_or(0, |_| toggle_nat + SPACING);
             if let Some(f) = &field {
                 place(f, (width_px - used - toggle_room).max(field_min));
             }
-            if let Some(t) = &toggle {
+            if let Some(t) = toggle.as_ref().filter(|_| show_toggle) {
                 place(t, toggle_nat);
             }
         }

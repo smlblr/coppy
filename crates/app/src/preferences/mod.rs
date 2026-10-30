@@ -305,6 +305,9 @@ pub(crate) fn choice_index(values: &[&str], value: &str) -> Option<usize> {
 /// A combo row over a fixed index ↔ value table. Neither direction writes back what it just
 /// mirrored (the value is compared first), and an unknown stored value selects the first entry
 /// without touching the key.
+/// Characters beyond which a combo row shows its value under the title.
+const LONG_CHOICE: usize = 24;
+
 pub(crate) fn choice_row(
     settings: &gio::Settings,
     watch: &Watch,
@@ -318,6 +321,13 @@ pub(crate) fn choice_row(
     let row = adw::ComboRow::builder()
         .title(title)
         .model(&gtk4::StringList::new(&labels))
+        // A value the right-hand slot would cut ("Zeitpunkt des letzten Eintrags") goes under the
+        // title, where it wraps (TASK-3.4.3).
+        .use_subtitle(
+            labels
+                .iter()
+                .any(|label| label.chars().count() > LONG_CHOICE),
+        )
         .build();
     let selected =
         |settings: &gio::Settings| choice_index(values, &settings.string(key)).unwrap_or(0) as u32;

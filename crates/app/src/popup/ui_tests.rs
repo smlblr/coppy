@@ -5306,6 +5306,44 @@ impl Drop for ResetOnDrop {
     }
 }
 
+/// C-057: at the 200 px floor Turkish's placeholder only shows whole once the toggle yields too;
+/// wide enough, both the title and the toggle are there.
+fn popup_ui_header_toggle_yields_to_the_placeholder(_app: &adw::Application) {
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    row.set_layout_manager(Some(super::header::HeaderLayout::default()));
+    let title = gtk4::Label::new(Some("Coppy"));
+    let entry = gtk4::SearchEntry::builder()
+        .placeholder_text(po_msgstr("tr", None, "type to search…"))
+        .build();
+    let toggle = gtk4::Button::from_icon_name("sidebar-show-right-symbolic");
+    for part in [
+        title.upcast_ref::<gtk4::Widget>(),
+        entry.upcast_ref(),
+        toggle.upcast_ref(),
+    ] {
+        row.append(part);
+    }
+    let window = gtk4::Window::builder().child(&row).build();
+    for (width, toggle_shown) in [(450, true), (190, false)] {
+        window.set_default_size(width, 40);
+        window.set_size_request(width, -1);
+        window.present();
+        drain_main_context(10);
+        assert_eq!(row.width(), width, "the header is {width} px wide");
+        assert!(
+            ellipsized_labels(&entry).is_empty(),
+            "{width} px: the placeholder is cut: {:?}",
+            ellipsized_labels(&entry)
+        );
+        assert_eq!(
+            toggle.is_child_visible(),
+            toggle_shown,
+            "{width} px: toggle"
+        );
+    }
+    window.close();
+}
+
 fn popup_ui_preferences_envelope(app: &adw::Application) {
     use crate::{about, preferences};
     test_with_controller(app, |_, _| {
@@ -5468,6 +5506,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_opening_writes_nothing(application);
         popup_ui_preferences_every_key_has_a_row(application);
         popup_ui_preview_close_keeps_the_list_width_at_the_floor(application);
+        popup_ui_header_toggle_yields_to_the_placeholder(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);
@@ -5575,6 +5614,359 @@ fn popup_translations_labels() {
                 );
                 assert_ne!(preferences, "Preferences…", "German was not loaded");
             }
+        });
+    });
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
+    assert!(ran.get(), "activate must have run");
+}
+
+/// Every mapped label of `root` whose text the layout cut with an ellipsis.
+fn ellipsized_labels(root: &impl IsA<gtk4::Widget>) -> Vec<String> {
+    descendants::<gtk4::Label>(root)
+        .iter()
+        .filter(|label| label.is_mapped() && label.layout().is_ellipsized())
+        .map(|label| label.text().to_string())
+        .collect()
+}
+
+/// Saves a frame of `window` in both colour schemes under `<archive>/locale/<name>-<mode>.png`.
+fn shoot_locale(window: &impl IsA<gtk4::Window>, name: &str) {
+    let style_manager = adw::StyleManager::default();
+    for (scheme, mode) in [
+        (adw::ColorScheme::ForceLight, "light"),
+        (adw::ColorScheme::ForceDark, "dark"),
+    ] {
+        style_manager.set_color_scheme(scheme);
+        save_window_screenshot(
+            window,
+            archive_dir("locale").join(format!("{name}-{mode}.png")),
+        )
+        .unwrap_or_else(|e| panic!("{name} {mode}: {e}"));
+    }
+    style_manager.set_color_scheme(adw::ColorScheme::Default);
+}
+
+/// What a screen cut with an ellipsis, for the review of the frames (TASK-3.4.3): printed, and
+/// asserted only where the spec forbids it (SCR-01 footer labels and banner).
+fn report_ellipses(screen: &str, root: &impl IsA<gtk4::Widget>) {
+    for text in ellipsized_labels(root) {
+        eprintln!("FINDING {screen}: label cut with an ellipsis: {text:?}");
+    }
+}
+
+/// SCR-01..11 in the process language: frames for the review by eye, the translated-string
+/// assertion first (an English frame must never pass as German), the spec's no-truncation rules
+/// asserted. `scripts/check-envelope.sh --locale <code>` runs it at each envelope point.
+#[test]
+#[ignore = "needs a display: scripts/check-envelope.sh --locale"]
+fn popup_locale_screens() {
+    use crate::application::PauseKind;
+    use crate::banner::{Banner, BannerButton, Condition};
+    use crate::popup::banner_view::BannerActions;
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
+    crate::init_gettext();
+    let language = std::env::var("LANGUAGE").unwrap_or_default();
+    let code = language.split(':').next().unwrap_or("").to_string();
+    let translated =
+        !code.is_empty() && code != "en" && std::env::var_os("COPPY_LOCALEDIR").is_some();
+    // The `gtk40` catalogue that says a language is right to left is not installed here: say so.
+    if matches!(code.as_str(), "ar" | "fa" | "he" | "ckb") {
+        gtk4::Widget::set_default_direction(gtk4::TextDirection::Rtl);
+    }
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Coppy.LocaleScreens")
+        .resource_base_path("/io/github/smlblr/Coppy")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let ran_in = ran.clone();
+    app.connect_activate(move |application| {
+        ran_in.set(true);
+        // The on-screen assertion, before any frame is trusted.
+        test_with_controller(application, |_, controller| {
+            controller.set_snapshot(create_test_snapshot(30, 3));
+            drain_main_context(10);
+            let window = controller.window();
+            let labels: Vec<String> = descendants::<gtk4::Label>(&window)
+                .iter()
+                .map(|l| l.text().to_string())
+                .collect();
+            let preferences = if translated {
+                po_msgstr(&code, None, "Preferences…")
+            } else {
+                "Preferences…".to_string()
+            };
+            assert!(
+                labels.contains(&preferences),
+                "footer {preferences:?} not in {labels:?}"
+            );
+            if translated {
+                assert_ne!(preferences, "Preferences…", "{code} was not loaded");
+            }
+            // SCR-01: no footer label truncates, at any width (hints drop first, C-034).
+            let footer = controller.0.borrow().footer.container.clone();
+            assert!(
+                ellipsized_labels(&footer).is_empty(),
+                "footer labels: {:?}",
+                ellipsized_labels(&footer)
+            );
+            shoot_locale(&window, "scr-01-default");
+            report_ellipses("SCR-01 default", &window);
+
+            controller.search_entry().set_text("a");
+            drain_main_context(40);
+            shoot_locale(&window, "scr-01-searching");
+            controller.search_entry().set_text("");
+            drain_main_context(20);
+
+            // SCR-01 banners: every condition, the button beside or below the text, inside the window.
+            let actions = BannerActions {
+                enable: Rc::new(|| {}),
+                logout: Rc::new(|| {}),
+                delete: Rc::new(|| {}),
+            };
+            let conditions = [
+                (Condition::NotInstalled, None, "not-installed"),
+                (
+                    Condition::NeedsLogout,
+                    Some(BannerButton::LogOut),
+                    "needs-logout",
+                ),
+                (Condition::Disabled, Some(BannerButton::Enable), "disabled"),
+                (
+                    Condition::CannotRun { out_of_date: true },
+                    None,
+                    "out-of-date",
+                ),
+                (Condition::CannotRun { out_of_date: false }, None, "error"),
+                (Condition::ProtocolSkew, Some(BannerButton::LogOut), "skew"),
+                (
+                    Condition::CannotSave(PauseKind::DiskFull),
+                    None,
+                    "disk-full",
+                ),
+                (
+                    Condition::CannotSave(PauseKind::WriteFailed),
+                    None,
+                    "write-failed",
+                ),
+                (
+                    Condition::SetAside(PathBuf::from("/tmp/history.sqlite3.corrupt-1")),
+                    Some(BannerButton::DeleteSetAside),
+                    "set-aside",
+                ),
+                (Condition::CapturePaused, None, "paused"),
+            ];
+            for (condition, button, slug) in conditions {
+                controller.apply_banner(Some(Banner { condition, button }), actions.clone());
+                drain_main_context(5);
+                let banner = controller.banner();
+                assert!(banner.is_revealed(), "{slug}");
+                let cut = ellipsized_labels(banner.upcast_ref::<gtk4::Widget>());
+                if !cut.is_empty() {
+                    shoot_locale(&window, &format!("scr-01-banner-{slug}-CUT"));
+                }
+                assert!(
+                    cut.is_empty(),
+                    "banner {slug} cut with an ellipsis: {cut:?}"
+                );
+                if let Some(button) = descendants::<gtk4::Button>(&banner)
+                    .into_iter()
+                    .find(|b| b.is_mapped())
+                {
+                    let bounds = button
+                        .compute_bounds(&window)
+                        .unwrap_or_else(|| panic!("{slug}: the button has no bounds"));
+                    assert!(
+                        bounds.x() >= 0.0
+                            && bounds.x() + bounds.width() <= window.width() as f32 + 0.5,
+                        "banner {slug}: the button leaves the window: {bounds:?} in {}",
+                        window.width()
+                    );
+                    for label in descendants::<gtk4::Label>(&banner)
+                        .iter()
+                        .filter(|l| l.is_mapped() && !l.is_ancestor(&button))
+                    {
+                        if let Some(text) = label.compute_bounds(&window) {
+                            assert!(
+                                text.intersection(&bounds).is_none(),
+                                "banner {slug}: the button overlaps its text ({:?} / {text:?})",
+                                bounds
+                            );
+                        }
+                    }
+                }
+                shoot_locale(&window, &format!("scr-01-banner-{slug}"));
+            }
+            controller.apply_banner(None, actions);
+            drain_main_context(5);
+        });
+
+        // SCR-02 (text and image preview), SCR-03 (editor), SCR-04 (clear alert).
+        test_with_controller(application, |_, controller| {
+            let fixture = StoreFixture::new(vec![
+                new_item(
+                    "Standup notes",
+                    Some("b"),
+                    1_000,
+                    vec![(
+                        "text/plain;charset=utf-8",
+                        b"Standup notes for the whole team".to_vec(),
+                    )],
+                ),
+                new_item(
+                    "Image · 64×32",
+                    None,
+                    2_000,
+                    vec![("image/png", small_png(64, 32))],
+                ),
+            ]);
+            let snapshot = fixture.attach(controller);
+            let window = controller.window();
+            for (title, name) in [
+                ("Standup notes", "scr-02-text"),
+                ("Image · 64×32", "scr-02-image"),
+            ] {
+                let id = snapshot
+                    .rows
+                    .iter()
+                    .find(|r| r.title == title)
+                    .expect(title)
+                    .id;
+                select_id(controller, id);
+                controller.open_preview();
+                wait_until("the pane revealed", || {
+                    controller.0.borrow().preview.revealer().is_child_revealed()
+                });
+                drain_main_context(30);
+                report_ellipses(name, &window);
+                shoot_locale(&window, name);
+                controller.close_preview_now();
+                drain_main_context(10);
+            }
+            let id = snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == "Standup notes")
+                .expect("row")
+                .id;
+            select_id(controller, id);
+            let _ = gtk4::prelude::WidgetExt::activate_action(&window, "win.edit-item", None);
+            wait_until("the editor", || visible_dialog(controller).is_some());
+            drain_main_context(10);
+            let editor = visible_dialog(controller).expect("editor");
+            report_ellipses("SCR-03 editor", &editor);
+            shoot_locale(&window, "scr-03-editor");
+            editor.force_close();
+            wait_until("the editor to close", || {
+                visible_dialog(controller).is_none()
+            });
+
+            let gsettings = crate::settings::settings();
+            gsettings
+                .set_boolean("suppress-clear-alert", false)
+                .unwrap();
+            controller.apply_settings(&gsettings);
+            let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear", None);
+            wait_until("the clear alert", || visible_dialog(controller).is_some());
+            drain_main_context(10);
+            let alert = visible_dialog(controller).expect("alert");
+            report_ellipses("SCR-04 clear alert", &alert);
+            shoot_locale(&window, "scr-04-clear");
+            alert.force_close();
+            wait_until("the alert to close", || {
+                visible_dialog(controller).is_none()
+            });
+            fixture.worker.stop_and_join();
+        });
+
+        // Headless `text-scaling-factor` does not reach the dialogs and windows beside the popup:
+        // give them the point's scale the way the English envelope does.
+        let scale =
+            gtk4::gio::Settings::new("org.gnome.desktop.interface").double("text-scaling-factor");
+        let _text = (scale > 1.4).then(TextScaleGuard::large);
+        drain_main_context(10);
+
+        // SCR-05 Welcome in each state it draws.
+        {
+            let settings = welcome_test_settings();
+            let actions = crate::welcome::WelcomeActions {
+                enable: Rc::new(|| {}),
+                logout: Rc::new(|| {}),
+            };
+            let welcome = crate::welcome::Welcome::new(
+                application,
+                settings,
+                actions,
+                no_shortcut_writes(),
+                Some(welcome_scan()),
+            );
+            welcome.present();
+            drain_main_context(10);
+            report_ellipses("SCR-05 Welcome", welcome.window());
+            shoot_locale(welcome.window(), "scr-05-welcome");
+            for (view, slug) in [
+                (crate::banner::BridgeView::Disabled, "disabled"),
+                (crate::banner::BridgeView::NeedsLogout, "needs-logout"),
+            ] {
+                welcome.set_bridge_view(view);
+                drain_main_context(10);
+                shoot_locale(welcome.window(), &format!("scr-05-welcome-{slug}"));
+            }
+            welcome.window().close();
+            drain_main_context(5);
+        }
+
+        // SCR-06..10 Preferences, SCR-11 About.
+        test_with_controller(application, |_, _| {
+            let PreferencesFixture {
+                settings,
+                environment,
+                apps,
+                ..
+            } = preferences_fixture();
+            apps.borrow_mut().push(crate::preferences::AppEntry {
+                id: "org.example.TestEditor".to_string(),
+                name: "Test Editor".to_string(),
+                icon: None,
+            });
+            settings
+                .set_strv("ignored-apps", ["org.example.TestEditor"])
+                .expect("a listed application");
+            settings
+                .set_strv("ignore-regexp", ["^[a-zA-Z0-9]{50}$"])
+                .expect("a pattern");
+            for (page, screen) in [
+                ("general", "scr-06"),
+                ("storage", "scr-07"),
+                ("appearance", "scr-08"),
+                ("ignore", "scr-09"),
+                ("advanced", "scr-10"),
+            ] {
+                let dialog = crate::preferences::show(&settings, &environment, page);
+                drain_main_context(20);
+                report_ellipses(screen, &dialog);
+                let window = gtk4::prelude::WidgetExt::root(&dialog)
+                    .and_downcast::<gtk4::Window>()
+                    .expect("the dialog's window");
+                shoot_locale(&window, &format!("{screen}-{page}"));
+            }
+            crate::preferences::close_open();
+            drain_main_context(10);
+            let about = crate::about::show();
+            drain_main_context(20);
+            report_ellipses("SCR-11 About", &about);
+            let window = gtk4::prelude::WidgetExt::root(&about)
+                .and_downcast::<gtk4::Window>()
+                .expect("the about window");
+            shoot_locale(&window, "scr-11-about");
+            about.force_close();
+            drain_main_context(10);
         });
     });
     let empty_args: [&str; 0] = [];

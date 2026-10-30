@@ -2,15 +2,35 @@
 # The UI envelope (AGENTS.md, M2 exit gate item 11): the SCR-01..04 display suite once per
 # envelope point, each in its own isolated headless shell, frames at the monitor's scale in
 # verification-archive/<date>_M2/envelope/<point>/. Prints one result line per point.
-#   check-envelope.sh [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
+#   check-envelope.sh [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
+# `--locale de|tr|ar|…` runs `popup_locale_screens` (SCR-01..11 in that language, TASK-3.4.3) instead of
+# the English suite, with LANG/LC_ALL on a generated UTF-8 locale (gettext ignores LANGUAGE under C),
+# LANGUAGE=CODE and the built catalogues; frames go to <date>_TASK-3.4.3/envelope/<code>/<point>/.
 set -euo pipefail
+
+LOCALE_CODE=""
+POINT_ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --locale) LOCALE_CODE="${2:?--locale needs a code}"; shift 2 ;;
+        *) POINT_ARGS+=("$1"); shift ;;
+    esac
+done
+set -- ${POINT_ARGS[@]+"${POINT_ARGS[@]}"}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
 EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_M2/envelope"
+FILTER=popup_ui
+LOCALE_DIR=""
+if [[ -n "$LOCALE_CODE" ]]; then
+    EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_TASK-3.4.3/envelope/$LOCALE_CODE"
+    FILTER=popup_locale_screens
+fi
 
 cd "$REPO_ROOT"
+[[ -z "$LOCALE_CODE" ]] || LOCALE_DIR="$("$SCRIPT_DIR/i18n/build.sh" | tail -n 1)"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 TEST_BIN="$(cargo test -p coppy --bin coppy --no-run --message-format=json | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
@@ -25,8 +45,11 @@ trap 'rm -f "$INNER"' EXIT
 cat >"$INNER" <<'INNER_EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-TEST_BIN="$1" SCALE="$3" TEXT="$4" SIZE="$5" OUT="$6" SCALE_JS="$7"
+TEST_BIN="$1" SCALE="$3" TEXT="$4" SIZE="$5" OUT="$6" SCALE_JS="$7" FILTER="$8" LOCALE_CODE="$9" LOCALE_DIR="${10}"
 export GSETTINGS_SCHEMA_DIR="$2"
+if [[ -n "$LOCALE_CODE" ]]; then
+    export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE="$LOCALE_CODE" COPPY_LOCALEDIR="$LOCALE_DIR"
+fi
 if [[ "$SCALE" != 1 ]]; then
     gjs -m "$SCALE_JS" 0 "$SCALE" >/dev/null
     sleep 1
@@ -36,7 +59,7 @@ gsettings set org.gnome.desktop.interface text-scaling-factor "$TEXT"
 # A pointer left over the new window selects the row under it (hover selection, §5.10).
 gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource \
     --method io.github.smlblr.CoppyTestSource1.WarpPointer 1 1 >/dev/null
-COPPY_UI_ARCHIVE="$OUT" "$TEST_BIN" --ignored popup_ui --test-threads=1
+COPPY_UI_ARCHIVE="$OUT" "$TEST_BIN" --ignored "$FILTER" --test-threads=1 ${LOCALE_CODE:+--nocapture}
 INNER_EOF
 chmod +x "$INNER"
 
@@ -56,6 +79,7 @@ for point in "${POINTS[@]}"; do
     code=0
     "$SCRIPT_DIR/headless-shell.sh" --extension coppy-test-source@smlblr.github.io --virtual-monitor "$monitor" -- \
         "$INNER" "$TEST_BIN" "$SCHEMA_DIR" "$scale" "$text" "$size" "$out" "$REPO_ROOT/tests/support/monitor-scale.js" \
+        "$FILTER" "$LOCALE_CODE" "$LOCALE_DIR" \
         >"$out/suite.log" 2>&1 || code=$?
     frames="$(find "$out" -name '*.png' | wc -l)"
     echo "envelope $point: monitor $monitor scale $scale text $text${size:+ window-size $size}: exit $code, $frames frames → $out"
