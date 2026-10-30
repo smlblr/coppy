@@ -2788,6 +2788,11 @@ impl PopupController {
     }
 
     #[allow(dead_code)]
+    /// The bridge has answered `Degraded` since start-up (§15 item 21, DR-09).
+    pub fn placement_degraded(&self) -> bool {
+        self.0.borrow().placement_degraded
+    }
+
     pub fn hide(&self) {
         self.close_preview_now();
         {

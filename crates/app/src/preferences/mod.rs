@@ -28,7 +28,16 @@ pub const PAGE_NAMES: [&str; 5] = ["general", "storage", "appearance", "ignore",
 /// What the panes read from the running app; the later panes add to it.
 pub struct Environment {
     pub shortcuts: ShortcutActions,
+    pub monitors: appearance::Monitors,
+    /// A panel icon can be drawn: the extension's button, or a tray host (§15 item 13).
+    pub panel_available: Rc<dyn Fn() -> bool>,
+    /// The popup has reported degraded placement since start-up (§15 item 21, DR-09).
+    pub placement_degraded: Rc<dyn Fn() -> bool>,
 }
+
+#[cfg(test)]
+pub use appearance::MonitorInfo;
+pub use appearance::Monitors;
 
 /// Every page's keys, for the schema-walk test.
 #[cfg(test)]
@@ -81,7 +90,7 @@ pub fn show(
     let dialog = adw::PreferencesDialog::new();
     dialog.add(&general::page(settings, environment, &watch));
     dialog.add(&storage::page(settings, &watch));
-    dialog.add(&appearance::page(settings, &watch));
+    dialog.add(&appearance::page(settings, environment, &watch));
     dialog.add(&ignore::page(settings, &watch));
     dialog.add(&advanced::page(settings, &watch));
     dialog.set_visible_page_name(page);
@@ -133,6 +142,22 @@ impl Watch {
         for cleanup in self.cleanups.borrow_mut().drain(..) {
             cleanup();
         }
+    }
+}
+
+/// The development build is not installed, so the theme does not know Coppy's own glyphs: its
+/// `data/icons` joins the search path once (the shipped package installs them).
+pub(crate) fn ensure_dev_icons() {
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::Once;
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| {
+            if let Some(display) = gtk4::gdk::Display::default() {
+                gtk4::IconTheme::for_display(&display)
+                    .add_search_path(concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons"));
+            }
+        });
     }
 }
 

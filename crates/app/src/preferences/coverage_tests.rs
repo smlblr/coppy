@@ -24,24 +24,6 @@ const EXCEPTIONS: &[&str] = &[
 /// Keys whose pane has not been built yet; each pane's task removes its own, and it is empty
 /// after TASK-3.3.5.
 const PENDING: &[&str] = &[
-    // Appearance (TASK-3.3.3)
-    "popup-position",
-    "popup-screen",
-    "pin-to",
-    "image-max-height",
-    "open-preview-automatically",
-    "preview-delay",
-    "highlight-match",
-    "show-special-symbols",
-    "show-in-panel",
-    "menu-icon",
-    "show-recent-copy-in-panel",
-    "show-search",
-    "search-visibility",
-    "show-title",
-    "show-application-icons",
-    "show-hex-color-swatch",
-    "show-footer",
     // Ignore (TASK-3.3.4)
     "ignored-apps",
     "ignore-all-apps-except-listed",

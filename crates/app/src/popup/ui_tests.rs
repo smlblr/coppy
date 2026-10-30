@@ -3579,6 +3579,9 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         let taken = Rc::new(std::cell::Cell::new(0));
         let environment = Rc::new(preferences::Environment {
             shortcuts: fake_shortcuts(scan.clone(), written.clone(), taken.clone()),
+            monitors: preferences::Monitors::default(),
+            panel_available: Rc::new(|| true),
+            placement_degraded: Rc::new(|| false),
         });
         let hide: Rc<dyn Fn()> = {
             let controller = controller.clone();
@@ -3815,20 +3818,47 @@ fn popup_ui_preferences_general(app: &adw::Application) {
     });
 }
 
-/// Preferences against a memory backend and a desktop stand-in with the extension present.
-fn preferences_fixture() -> (gtk4::gio::Settings, Rc<crate::preferences::Environment>) {
+/// Preferences against a memory backend and stand-ins for the desktop: the extension is present,
+/// two monitors can be set, a panel icon can be drawn, placement is not degraded.
+struct PreferencesFixture {
+    settings: gtk4::gio::Settings,
+    environment: Rc<crate::preferences::Environment>,
+    monitors: crate::preferences::Monitors,
+    panel: Rc<std::cell::Cell<bool>>,
+    degraded: Rc<std::cell::Cell<bool>>,
+}
+
+fn preferences_fixture() -> PreferencesFixture {
     let scan = Rc::new(RefCell::new(crate::shortcuts::Scan {
         popup_shortcut: Some("<Alt>v".to_string()),
         holders: Vec::new(),
     }));
+    let monitors = crate::preferences::Monitors::default();
+    let panel = Rc::new(std::cell::Cell::new(true));
+    let degraded = Rc::new(std::cell::Cell::new(false));
     let environment = Rc::new(crate::preferences::Environment {
         shortcuts: fake_shortcuts(
             scan,
             Rc::new(RefCell::new(Vec::new())),
             Rc::new(std::cell::Cell::new(0)),
         ),
+        monitors: monitors.clone(),
+        panel_available: {
+            let panel = panel.clone();
+            Rc::new(move || panel.get())
+        },
+        placement_degraded: {
+            let degraded = degraded.clone();
+            Rc::new(move || degraded.get())
+        },
     });
-    (welcome_test_settings(), environment)
+    PreferencesFixture {
+        settings: welcome_test_settings(),
+        environment,
+        monitors,
+        panel,
+        degraded,
+    }
 }
 
 fn spin_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::SpinRow {
@@ -3861,7 +3891,11 @@ fn count_changes(
 fn popup_ui_preferences_storage(app: &adw::Application) {
     use crate::preferences;
     test_with_controller(app, |_, _| {
-        let (settings, environment) = preferences_fixture();
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
         let dialog = preferences::show(&settings, &environment, "storage");
         drain_main_context(10);
         assert_eq!(dialog.visible_page_name().as_deref(), Some("storage"));
@@ -3982,6 +4016,213 @@ fn popup_ui_preferences_storage(app: &adw::Application) {
     });
 }
 
+/// The Appearance page's scroll position: top, or the bottom for the Panel and footer states.
+fn scroll_preferences(dialog: &adw::PreferencesDialog, bottom: bool) {
+    for scrolled in descendants::<gtk4::ScrolledWindow>(dialog) {
+        if scrolled.is_mapped() {
+            let adjustment = scrolled.vadjustment();
+            adjustment.set_value(if bottom { adjustment.upper() } else { 0.0 });
+        }
+    }
+    drain_main_context(10);
+}
+
+/// TASK-3.3.3: every row writes its key and mirrors an external change; dependants dim instead
+/// of hiding; *Screen* follows the monitors; the tray, placement and footer notes appear.
+fn popup_ui_preferences_appearance(app: &adw::Application) {
+    use crate::preferences::{self, MonitorInfo};
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            monitors,
+            panel,
+            degraded,
+        } = preferences_fixture();
+        let dialog = preferences::show(&settings, &environment, "appearance");
+        drain_main_context(10);
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("appearance"));
+        let info = |connector: &str, model: &str| MonitorInfo {
+            connector: connector.to_string(),
+            model: model.to_string(),
+        };
+
+        // One monitor: no Screen row.
+        monitors.set(vec![info("Meta-0", "Virtual")]);
+        let screen = combo_titled(&dialog, "Screen");
+        assert!(!screen.is_visible(), "one monitor, no Screen row");
+        save_preferences(&dialog, "TASK-3.3.3", "scr-08", "default");
+
+        // Switch rows write once and mirror without an echo.
+        for (title, key) in [
+            ("Open Preview automatically", "open-preview-automatically"),
+            ("Show special symbols", "show-special-symbols"),
+            ("Show panel icon", "show-in-panel"),
+            (
+                "Show recent copy next to panel icon",
+                "show-recent-copy-in-panel",
+            ),
+            ("Show search field", "show-search"),
+            ("Show title before search field", "show-title"),
+            ("Show application icons", "show-application-icons"),
+            ("Show hex color swatch", "show-hex-color-swatch"),
+            ("Show footer", "show-footer"),
+        ] {
+            let row = switch_titled(&dialog, title);
+            let (changes, id) = count_changes(&settings, key);
+            let before = settings.boolean(key);
+            assert_eq!(row.is_active(), before, "{title} shows its key");
+            row.set_active(!before);
+            assert_eq!(settings.boolean(key), !before, "{title} writes its key");
+            settings.set_boolean(key, before).expect("external");
+            assert_eq!(row.is_active(), before, "{title} follows the key");
+            assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
+            settings.disconnect(id);
+        }
+
+        // Combo rows: the last entry of each table, then an external change back.
+        for (title, key, index, value, back) in [
+            ("Popup at", "popup-position", 2, "window", "cursor"),
+            ("Pin to", "pin-to", 1, "bottom", "top"),
+            ("Highlight matches", "highlight-match", 0, "color", "bold"),
+            (
+                "Visibility",
+                "search-visibility",
+                1,
+                "during-search",
+                "always",
+            ),
+            ("Icon", "menu-icon", 2, "scissors", "coppy"),
+        ] {
+            let row = combo_titled(&dialog, title);
+            let (changes, id) = count_changes(&settings, key);
+            row.set_selected(index);
+            assert_eq!(settings.string(key), value, "{title} writes {value}");
+            settings.set_string(key, back).expect("external");
+            assert_ne!(row.selected(), index, "{title} follows the key");
+            assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
+            settings.disconnect(id);
+        }
+
+        // Spin rows clamp.
+        for (title, key, low, high) in [
+            ("Image height", "image-max-height", 1, 200),
+            ("Preview delay", "preview-delay", 200, 100_000),
+        ] {
+            let row = spin_titled(&dialog, title);
+            row.set_value(f64::from(low) - 1.0);
+            assert_eq!(settings.int(key), low, "{title} clamps at {low}");
+            row.set_value(f64::from(high) + 1.0);
+            assert_eq!(settings.int(key), high, "{title} clamps at {high}");
+            settings.reset(key);
+        }
+
+        // Dependants dim with their parent and stay in the list.
+        for (parent, dependant) in [
+            ("open-preview-automatically", "Preview delay"),
+            ("show-search", "Visibility"),
+            ("show-in-panel", "Icon"),
+            ("show-in-panel", "Show recent copy next to panel icon"),
+        ] {
+            let row = row_titled(&dialog, dependant);
+            settings.set_boolean(parent, true).expect("on");
+            assert!(row.is_sensitive(), "{dependant} is usable with {parent} on");
+            settings.set_boolean(parent, false).expect("off");
+            assert!(!row.is_sensitive(), "{dependant} dims with {parent} off");
+            assert!(row.is_visible(), "{dependant} stays in the list");
+            settings.set_boolean(parent, true).expect("on");
+        }
+
+        // Several monitors: the row appears, labelled; a stored index with no monitor shows
+        // "Active screen" and is not rewritten.
+        monitors.set(vec![info("DP-1", "DELL U2723QE"), info("HDMI-1", "")]);
+        assert!(screen.is_visible(), "two monitors, a Screen row");
+        let model = screen.model().expect("the Screen model");
+        let labels: Vec<String> = (0..model.n_items())
+            .filter_map(|i| model.item(i).and_downcast::<gtk4::StringObject>())
+            .map(|s| s.string().to_string())
+            .collect();
+        assert_eq!(labels, ["Active screen", "DP-1 — DELL U2723QE", "HDMI-1"]);
+        let (changes, id) = count_changes(&settings, "popup-screen");
+        screen.set_selected(2);
+        assert_eq!(settings.int("popup-screen"), 2);
+        settings
+            .set_int("popup-screen", 5)
+            .expect("a monitor that is gone");
+        assert_eq!(screen.selected(), 0, "Active screen is shown");
+        assert_eq!(settings.int("popup-screen"), 5, "the key is left alone");
+        assert_eq!(changes.get(), 2, "one write by the row, one external");
+        settings.disconnect(id);
+        save_preferences(&dialog, "TASK-3.3.3", "scr-08", "several-monitors");
+        settings.reset("popup-screen");
+        monitors.set(vec![info("Meta-0", "Virtual")]);
+        assert!(
+            !screen.is_visible(),
+            "the row leaves with the second monitor"
+        );
+
+        // Reset position.
+        let reset = row_titled(&dialog, "Reset position");
+        assert!(!reset.is_sensitive(), "already at the default");
+        settings
+            .set_value("window-position", &(0.3_f64, 0.4_f64).to_variant())
+            .expect("moved");
+        assert!(reset.is_sensitive());
+        descendants::<gtk4::Button>(&reset).remove(0).emit_clicked();
+        assert_eq!(
+            settings.value("window-position"),
+            settings.default_value("window-position").expect("default")
+        );
+        assert!(!reset.is_sensitive());
+
+        // No tray host: the row says so and its dependants dim, the key is kept.
+        let show_panel = row_titled(&dialog, "Show panel icon");
+        let icon = row_titled(&dialog, "Icon");
+        panel.set(false);
+        wait_until("the no-tray note", || {
+            subtitle_of(&show_panel) == "No panel tray available"
+        });
+        assert!(!show_panel.is_sensitive() && !icon.is_sensitive());
+        assert!(settings.boolean("show-in-panel"), "the key keeps its value");
+        scroll_preferences(&dialog, true);
+        save_preferences(&dialog, "TASK-3.3.3", "scr-08", "no-tray");
+        panel.set(true);
+        wait_until("the tray note to go", || {
+            subtitle_of(&show_panel).is_empty()
+        });
+        assert!(show_panel.is_sensitive() && icon.is_sensitive());
+
+        // Placement degraded.
+        scroll_preferences(&dialog, false);
+        let popup_at = row_titled(&dialog, "Popup at");
+        assert!(subtitle_of(&popup_at).is_empty());
+        degraded.set(true);
+        wait_until("the degraded note", || {
+            subtitle_of(&popup_at).contains("open at the screen centre")
+        });
+        save_preferences(&dialog, "TASK-3.3.3", "scr-08", "degraded");
+        degraded.set(false);
+        wait_until("the degraded note to go", || {
+            subtitle_of(&popup_at).is_empty()
+        });
+
+        // Footer off: the Ctrl+, note.
+        let footer = row_titled(&dialog, "Show footer");
+        assert!(subtitle_of(&footer).is_empty());
+        settings.set_boolean("show-footer", false).expect("off");
+        assert_eq!(subtitle_of(&footer), "Press Ctrl+, to open Preferences");
+        scroll_preferences(&dialog, true);
+        save_preferences(&dialog, "TASK-3.3.3", "scr-08", "footer-off");
+        settings.set_boolean("show-footer", true).expect("on");
+        assert!(subtitle_of(&footer).is_empty());
+
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -4052,6 +4293,7 @@ fn popup_ui_full_suite() {
         popup_ui_footer_hint_says_backspace(application);
         popup_ui_preferences_general(application);
         popup_ui_preferences_storage(application);
+        popup_ui_preferences_appearance(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

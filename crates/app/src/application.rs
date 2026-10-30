@@ -682,6 +682,28 @@ impl CoppyApp {
                 settings_reader.settings().clone(),
                 Rc::new(crate::preferences::Environment {
                     shortcuts: crate::shortcut_row::ShortcutActions::system(),
+                    monitors: if gtk4::is_initialized() {
+                        crate::preferences::Monitors::from_display()
+                    } else {
+                        crate::preferences::Monitors::default()
+                    },
+                    panel_available: {
+                        let tray = tray.clone();
+                        Rc::new(move || {
+                            tray.borrow()
+                                .as_ref()
+                                .is_some_and(|tray| tray.panel_available())
+                        })
+                    },
+                    placement_degraded: {
+                        let popup = popup_controller.clone();
+                        Rc::new(move || {
+                            popup
+                                .borrow()
+                                .as_ref()
+                                .is_some_and(|popup| popup.placement_degraded())
+                        })
+                    },
                 }),
                 hide_popup,
             );

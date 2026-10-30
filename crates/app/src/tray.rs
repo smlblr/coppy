@@ -163,6 +163,12 @@ impl Tray {
         self.host_available.load(Ordering::Relaxed)
     }
 
+    /// Some panel icon can show: a tray host holds the item, or the bridge draws the button
+    /// instead of it (ADR-021). Preferences dims *Show panel icon* when neither is true.
+    pub fn panel_available(&self) -> bool {
+        self.host_available() || self.suppressed.load(Ordering::Relaxed)
+    }
+
     /// The GnomeBridge1 owner (gnome-shell): only a host on that same connection may hand the
     /// popup a paste target (ADR-018 as amended 2026-10-28).
     pub fn set_bridge_owner(&self, owner: Option<UniqueName<'static>>) {
