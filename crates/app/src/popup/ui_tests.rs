@@ -4902,6 +4902,111 @@ fn popup_ui_about(app: &adw::Application) {
     });
 }
 
+/// Gives the text back its size, even when the test fails partway.
+struct TextScaleGuard;
+
+impl TextScaleGuard {
+    /// 1.5× text, as the large-font frames do (`gtk-xft-dpi`).
+    fn large() -> Self {
+        if let Some(settings) = gtk4::Settings::default() {
+            settings.set_gtk_xft_dpi(147_456);
+        }
+        Self
+    }
+}
+
+impl Drop for TextScaleGuard {
+    fn drop(&mut self) {
+        if let Some(settings) = gtk4::Settings::default() {
+            settings.set_gtk_xft_dpi(-1);
+        }
+    }
+}
+
+/// TASK-3.3.1..6, the UI envelope: each Preferences page and About at the layout floor with 1.5×
+/// text and at the default width with 1.5× text — nothing pushed off to the side, frames filed.
+fn popup_ui_preferences_envelope(app: &adw::Application) {
+    use crate::{about, preferences};
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            apps,
+            ..
+        } = preferences_fixture();
+        apps.borrow_mut().push(crate::preferences::AppEntry {
+            id: "org.example.TestEditor".to_string(),
+            name: "Test Editor".to_string(),
+            icon: None,
+        });
+        settings
+            .set_strv("ignored-apps", ["org.example.TestEditor"])
+            .expect("a listed application");
+        let _text = TextScaleGuard::large();
+        drain_main_context(10);
+        let overflow = |root: &gtk4::Window, what: &str| {
+            for scrolled in descendants::<gtk4::ScrolledWindow>(root) {
+                // The Ignore tabs scroll sideways on purpose.
+                if scrolled.is_mapped() && descendants::<gtk4::StackSwitcher>(&scrolled).is_empty()
+                {
+                    let adjustment = scrolled.hadjustment();
+                    assert!(
+                        adjustment.upper() <= adjustment.page_size() + 1.0,
+                        "{what}: content wider than its window ({} > {})",
+                        adjustment.upper(),
+                        adjustment.page_size()
+                    );
+                }
+            }
+        };
+        for (page, screen) in [
+            ("general", "scr-06"),
+            ("storage", "scr-07"),
+            ("appearance", "scr-08"),
+            ("ignore", "scr-09"),
+            ("advanced", "scr-10"),
+        ] {
+            let dialog = preferences::show(&settings, &environment, page);
+            drain_main_context(10);
+            let window = gtk4::prelude::WidgetExt::root(&dialog)
+                .and_downcast::<gtk4::Window>()
+                .expect("the dialog's window");
+            for (width, height, state) in [(360, 700, "floor-text-1.5"), (640, 800, "text-1.5")] {
+                window.set_default_size(width, height);
+                drain_main_context(30);
+                overflow(&window, &format!("{page} at {width}"));
+                save_preferences(&dialog, "TASK-3.3-envelope", screen, state);
+            }
+            preferences::close_open();
+            wait_until("the dialog to close", || {
+                preferences::open_dialog().is_none()
+            });
+        }
+        let dialog = about::show();
+        drain_main_context(10);
+        let window = gtk4::prelude::WidgetExt::root(&dialog)
+            .and_downcast::<gtk4::Window>()
+            .expect("the About window");
+        overflow(&window, "About");
+        let style_manager = adw::StyleManager::default();
+        for (scheme, mode) in [
+            (adw::ColorScheme::ForceLight, "light"),
+            (adw::ColorScheme::ForceDark, "dark"),
+        ] {
+            style_manager.set_color_scheme(scheme);
+            save_window_screenshot(
+                &window,
+                archive_dir("TASK-3.3-envelope")
+                    .join(format!("headless-scr-11-text-1.5-{mode}.png")),
+            )
+            .expect("about frame");
+        }
+        style_manager.set_color_scheme(adw::ColorScheme::Default);
+        dialog.close();
+        wait_until("About to close", || about::open_dialog().is_none());
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -4976,6 +5081,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_ignore(application);
         popup_ui_preferences_advanced(application);
         popup_ui_about(application);
+        popup_ui_preferences_envelope(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

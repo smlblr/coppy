@@ -76,8 +76,16 @@ pub fn page(
         .stack(&stack)
         .halign(gtk4::Align::Center)
         .build();
+    // Scrolls sideways when the labels outgrow the dialog (large text): left alone, the tabs set
+    // the minimum width of every page at once.
+    let scrolled = gtk4::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk4::PolicyType::Automatic)
+        .vscrollbar_policy(gtk4::PolicyType::Never)
+        .propagate_natural_height(true)
+        .child(&switcher)
+        .build();
     let tabs = adw::PreferencesGroup::new();
-    tabs.add(&switcher);
+    tabs.add(&scrolled);
     page.add(&tabs);
 
     stack.add_titled(
