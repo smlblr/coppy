@@ -2425,6 +2425,14 @@ fn popup_ui_preview_toolbar_glyphs(app: &adw::Application) {
                 "{name} glyph"
             );
         }
+        // *Copy text* is hidden for a plain item, so its glyph is checked by name (C-055).
+        let copy_text = "io.github.smlblr.Coppy-preview-copy-text-symbolic";
+        assert!(
+            theme.has_icon(copy_text),
+            "{copy_text} is not on the icon path"
+        );
+        let image: gtk4::Image = descendants(&toolbar[0]).pop().expect("the glyph");
+        assert_eq!(image.icon_name().as_deref(), Some(copy_text));
         let style_manager = adw::StyleManager::default();
         for (mode, scheme) in [
             ("light", adw::ColorScheme::ForceLight),
@@ -4615,6 +4623,15 @@ fn popup_ui_preferences_ignore(app: &adw::Application) {
                     .icon_name()
                     .is_some_and(|n| n == "application-x-executable-symbolic")),
             "the generic icon"
+        );
+        let remove = descendants::<gtk4::Button>(&unknown)
+            .into_iter()
+            .last()
+            .expect("remove");
+        assert_eq!(
+            remove.icon_name().as_deref(),
+            Some("io.github.smlblr.Coppy-preview-delete-symbolic"),
+            "the remove button is Coppy's filled trash, not the theme's outline"
         );
         save_preferences(&dialog, "TASK-3.3.4", "scr-09", "applications-populated");
 

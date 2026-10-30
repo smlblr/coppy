@@ -183,6 +183,9 @@ impl Watch {
     }
 }
 
+/// The lists' remove button: Coppy's filled trash, the preview toolbar's delete glyph (C-055).
+pub(crate) const REMOVE_ICON: &str = "io.github.smlblr.Coppy-preview-delete-symbolic";
+
 /// The development build is not installed, so the theme does not know Coppy's own glyphs: its
 /// `data/icons` joins the search path once (the shipped package installs them).
 pub(crate) fn ensure_dev_icons() {

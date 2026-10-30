@@ -218,7 +218,7 @@ fn paste_keys(
                     });
                 }
                 let remove = gtk4::Button::builder()
-                    .icon_name("user-trash-symbolic")
+                    .icon_name(crate::preferences::REMOVE_ICON)
                     .valign(gtk4::Align::Center)
                     .css_classes(["flat"])
                     .tooltip_text(gettext("Remove"))

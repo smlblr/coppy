@@ -68,6 +68,7 @@ pub fn page(
     environment: &Rc<Environment>,
     watch: &Watch,
 ) -> adw::PreferencesPage {
+    super::ensure_dev_icons();
     let page = page_named("ignore", &gettext("Ignore"), "action-unavailable-symbolic");
     // libadwaita 1.5 is the floor (CONSTITUTION §7): the inline view switcher is 1.7's, so the
     // tabs are a stock `GtkStackSwitcher` over a `GtkStack` (DR-35).
@@ -148,7 +149,7 @@ fn remove_button(
     label: &str,
 ) -> gtk4::Button {
     let button = gtk4::Button::builder()
-        .icon_name("user-trash-symbolic")
+        .icon_name(crate::preferences::REMOVE_ICON)
         .valign(gtk4::Align::Center)
         .css_classes(["flat"])
         .tooltip_text(gettext("Remove"))

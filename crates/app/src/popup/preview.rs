@@ -542,7 +542,7 @@ impl PreviewWidget {
 
         // ■ SCR-02's toolbar: *Copy text* first, for an image whose text was recognised.
         let copy_text_button = gtk4::Button::builder()
-            .icon_name("scanner-symbolic")
+            .icon_name("io.github.smlblr.Coppy-preview-copy-text-symbolic")
             .css_classes(vec![
                 "header-icon-button".to_string(),
                 "preview-toolbar-button".to_string(),
