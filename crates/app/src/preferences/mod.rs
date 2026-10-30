@@ -67,6 +67,26 @@ pub const PAGE_KEYS: [(&str, &[&str]); 5] = [
     ("advanced", advanced::KEYS),
 ];
 
+#[cfg(test)]
+thread_local! {
+    static BOUND: RefCell<std::collections::BTreeSet<String>> = const { RefCell::new(std::collections::BTreeSet::new()) };
+}
+
+/// Records that a row now shows `key`, so a test can prove deleting a row is noticed (DR-36).
+#[cfg(test)]
+pub(crate) fn note_bound(key: &str) {
+    BOUND.with(|bound| bound.borrow_mut().insert(key.to_string()));
+}
+
+#[cfg(not(test))]
+pub(crate) fn note_bound(_key: &str) {}
+
+/// The keys every row built since the last `forget_bound` showed.
+#[cfg(test)]
+pub(crate) fn take_bound() -> std::collections::BTreeSet<String> {
+    BOUND.with(|bound| std::mem::take(&mut *bound.borrow_mut()))
+}
+
 thread_local! {
     static OPEN: RefCell<Option<adw::PreferencesDialog>> = const { RefCell::new(None) };
 }
@@ -83,6 +103,11 @@ pub fn install(
     action.connect_activate(move |_, parameter| {
         let page = parameter.and_then(|value| value.str()).unwrap_or("");
         hide_popup();
+        // A window already mapped behind another application cannot be raised without an
+        // activation the popup no longer has; a new one maps as the first opening does (DR-36).
+        if let Some(open) = OPEN.with(|open| open.borrow_mut().take()) {
+            open.force_close();
+        }
         show(&settings, &environment, page);
     });
     app.add_action(&action);
@@ -112,9 +137,15 @@ pub fn show(
     dialog.add(&ignore::page(settings, environment, &watch));
     dialog.add(&advanced::page(settings, environment, &watch));
     dialog.set_visible_page_name(page);
-    dialog.connect_closed(move |_| {
+    dialog.connect_closed(move |closed| {
         watch.clear();
-        OPEN.with(|open| *open.borrow_mut() = None);
+        // Only this dialog's own registration: a newer one may already stand in its place.
+        OPEN.with(|open| {
+            let mut open = open.borrow_mut();
+            if open.as_ref() == Some(closed) {
+                *open = None;
+            }
+        });
     });
     OPEN.with(|open| *open.borrow_mut() = Some(dialog.clone()));
     dialog.present(None::<&gtk4::Widget>);
@@ -145,6 +176,7 @@ pub(crate) struct Watch {
 impl Watch {
     /// Runs `f` when `key` changes, whoever changed it.
     pub fn on(&self, settings: &gio::Settings, key: &str, f: impl Fn(&gio::Settings) + 'static) {
+        note_bound(key);
         let id = settings.connect_changed(Some(key), move |settings, _| f(settings));
         self.handlers.borrow_mut().push((settings.clone(), id));
     }
@@ -260,6 +292,7 @@ pub(crate) fn switch_row(
     if let Some(subtitle) = subtitle {
         row.set_subtitle(subtitle);
     }
+    note_bound(key);
     settings.bind(key, &row, "active").build();
     row
 }
@@ -280,6 +313,7 @@ pub(crate) fn choice_row(
     labels: &[String],
     values: &'static [&'static str],
 ) -> adw::ComboRow {
+    note_bound(key);
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let row = adw::ComboRow::builder()
         .title(title)

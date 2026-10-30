@@ -90,6 +90,7 @@
     </key>
     <key name="preview-width" type="i">
       <default>400</default>
+      <range min="200" max="4096"/>
       <summary>Preview popover width in logical pixels</summary>
     </key>
     <key name="highlight-match" type="s">

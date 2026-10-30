@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 
 use crate::content::{
     ChosenType, Content, Group, HTML, RTF_NAMES, SECRET_HINT, TEXT_PLAIN_STORED, choose_types,
@@ -89,6 +89,12 @@ pub struct RegexReport {
     pub invalid: Vec<InvalidPattern>,
 }
 
+/// A pattern longer than this (in characters) is reported invalid, and a compiled one may use at
+/// most `PATTERN_SIZE_LIMIT` bytes: the Preferences window recompiles every pattern on the GTK
+/// thread after each edit (DR-36).
+pub const MAX_PATTERN_CHARS: usize = 1_000;
+const PATTERN_SIZE_LIMIT: usize = 1 << 20;
+
 impl IgnoreRegexps {
     /// Compiles each pattern case-sensitively and unanchored; an invalid one is left out and
     /// recorded, and the patterns after it still compile and still apply (D5) — look-around and
@@ -98,12 +104,23 @@ impl IgnoreRegexps {
         let mut compiled = Vec::new();
         let mut report = RegexReport::default();
         for (index, pattern) in patterns.iter().enumerate() {
-            match Regex::new(pattern) {
+            let result = if pattern.chars().count() > MAX_PATTERN_CHARS {
+                Err(format!(
+                    "the pattern is longer than {MAX_PATTERN_CHARS} characters"
+                ))
+            } else {
+                RegexBuilder::new(pattern)
+                    .size_limit(PATTERN_SIZE_LIMIT)
+                    .dfa_size_limit(PATTERN_SIZE_LIMIT)
+                    .build()
+                    .map_err(|error| error.to_string())
+            };
+            match result {
                 Ok(regex) => compiled.push(regex),
                 Err(error) => report.invalid.push(InvalidPattern {
                     index,
                     pattern: pattern.clone(),
-                    error: error.to_string(),
+                    error,
                 }),
             }
         }
@@ -462,6 +479,31 @@ mod tests {
         assert_eq!(
             check_regexps(&[content("text/plain;charset=utf-8", b"x")], &regexps),
             Ok(())
+        );
+    }
+
+    #[test]
+    fn a_pattern_that_compiles_too_large_or_is_too_long_is_invalid() {
+        let patterns = [
+            "\\pL{2000}".to_string(),
+            // Compiles under the regex crate's default 10 MiB limit, not under ours.
+            "\\pL{100}".to_string(),
+            "a".repeat(super::MAX_PATTERN_CHARS + 1),
+            "a".repeat(super::MAX_PATTERN_CHARS),
+            "^secret".to_string(),
+        ];
+        let (regexps, report) = IgnoreRegexps::compile(&patterns);
+        let invalid: Vec<usize> = report.invalid.iter().map(|p| p.index).collect();
+        assert_eq!(invalid, [0, 1, 2]);
+        assert!(
+            report.invalid[1].error.contains("size limit"),
+            "{}",
+            report.invalid[1].error
+        );
+        assert_eq!(
+            check_regexps(&[content("text/plain;charset=utf-8", b"secret")], &regexps),
+            Err(SkipReason::IgnoredByRegexp),
+            "the patterns after a refused one still apply"
         );
     }
 

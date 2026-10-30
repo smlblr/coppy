@@ -6,6 +6,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
+use gettextrs::gettext;
 use gtk4::gdk;
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -82,7 +83,7 @@ fn accelerator_label(accelerator: &str) -> String {
 impl ShortcutRow {
     /// Welcome's row: the popup shortcut, `Alt+V` by default.
     pub fn new(accelerator: &str) -> Self {
-        Self::with_title("Open", "<Alt>v", accelerator)
+        Self::with_title(&gettext("Open"), "<Alt>v", accelerator)
     }
 
     /// `default` is what BackSpace while recording puts back.
@@ -93,7 +94,7 @@ impl ShortcutRow {
         row.set_use_markup(false);
         let button = gtk4::Button::new();
         button.set_valign(gtk4::Align::Center);
-        button.set_tooltip_text(Some("Record a shortcut"));
+        button.set_tooltip_text(Some(&gettext("Record a shortcut")));
         let label = gtk4::ShortcutLabel::new(accelerator);
         button.set_child(Some(&label));
         row.add_suffix(&button);
@@ -229,7 +230,7 @@ pub struct OpenShortcut {
     row: ShortcutRow,
     offer: gtk4::FlowBox,
     actions: ShortcutActions,
-    missing_text: &'static str,
+    missing_text: String,
     dim_when_missing: bool,
     generation: Rc<Cell<u64>>,
 }
@@ -238,7 +239,7 @@ impl OpenShortcut {
     pub fn new(
         row: ShortcutRow,
         actions: ShortcutActions,
-        missing_text: &'static str,
+        missing_text: String,
         dim_when_missing: bool,
     ) -> Self {
         // The offer sits on its own line under the row; as row suffixes it squeezed the title to
@@ -292,8 +293,11 @@ impl OpenShortcut {
             self.offer.remove(&child);
         }
         if scan.holders.is_empty() {
-            self.row
-                .set_subtitle(scan.popup_shortcut.is_none().then_some(self.missing_text));
+            self.row.set_subtitle(
+                scan.popup_shortcut
+                    .is_none()
+                    .then_some(self.missing_text.as_str()),
+            );
             self.offer.set_visible(false);
             return;
         }
@@ -302,9 +306,10 @@ impl OpenShortcut {
             .iter()
             .map(|holder| format!("“{}”", holder.name))
             .collect();
-        self.row
-            .set_subtitle(Some(&format!("Used by {}", names.join(", "))));
-        let use_offered = offer_button("Use Alt+Shift+V");
+        self.row.set_subtitle(Some(
+            &gettext("Used by {}").replace("{}", &names.join(", ")),
+        ));
+        let use_offered = offer_button(&gettext("Use Alt+Shift+V"));
         let this = self.clone();
         use_offered.connect_clicked(move |_| {
             if (this.actions.use_offered)(shortcuts::OFFERED_SHORTCUT) {
@@ -316,7 +321,7 @@ impl OpenShortcut {
         });
         self.offer.append(&use_offered);
         for holder in scan.holders {
-            let take = offer_button(&format!("Take it from “{}”", holder.name));
+            let take = offer_button(&gettext("Take it from “{}”").replace("{}", &holder.name));
             let this = self.clone();
             take.connect_clicked(move |_| {
                 if (this.actions.take)(&holder) {

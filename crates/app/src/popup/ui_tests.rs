@@ -1774,6 +1774,21 @@ fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
 /// TASK-2.3.4-R9: while the shell has not yet narrowed the window, the closed pane's list must
 /// not fill the wide frame and shrink back.
 fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
+    list_keeps_its_width_while_the_preview_closes(app);
+}
+
+/// DR-36 item 8: at the 200 px floor the list's natural width (315) beats its allocation, so it
+/// grew while the pane slid out — in the default width nothing shows it.
+fn popup_ui_preview_close_keeps_the_list_width_at_the_floor(app: &adw::Application) {
+    let gsettings = crate::settings::settings();
+    let _reset = ResetOnDrop(gsettings.clone(), "window-size");
+    gsettings
+        .set_value("window-size", &(200i32, 800i32).to_variant())
+        .expect("the floor");
+    list_keeps_its_width_while_the_preview_closes(app);
+}
+
+fn list_keeps_its_width_while_the_preview_closes(app: &adw::Application) {
     use coppy_desktop::popup::SlideOutcome;
     test_with_controller(app, |_, controller| {
         let fixture = StoreFixture::new(vec![new_item(
@@ -1818,11 +1833,14 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
         // its natural width (the 200 px floor) it already grows while the pane slides out.
         let gone = Rc::new(std::cell::Cell::new(None::<i32>));
         let widest_after = Rc::new(std::cell::Cell::new(0));
+        let widest_ever = Rc::new(std::cell::Cell::new(0));
         let sampler = {
             let (gone, widest_after) = (gone.clone(), widest_after.clone());
+            let widest_ever = widest_ever.clone();
             let controller = controller.clone();
             glib::timeout_add_local(Duration::from_millis(8), move || {
                 let s = controller.0.borrow();
+                widest_ever.set(widest_ever.get().max(s.list_column_box.width()));
                 if !s.preview_open.get() && !s.preview.revealer().is_child_revealed() {
                     let width = s.list_column_box.width();
                     gone.set(Some(gone.get().unwrap_or(width)));
@@ -1840,6 +1858,11 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
         sampler.remove();
         assert!(window.width() <= closed_width + 24, "the window narrowed");
         assert_eq!(list_width(), before, "the list is back at its width");
+        assert!(
+            widest_ever.get() <= before,
+            "the list was {} px wide while the pane closed, {before} when it opened",
+            widest_ever.get()
+        );
         let gone = gone.get().expect("the pane went");
         assert!(
             widest_after.get() <= gone,
@@ -1872,6 +1895,7 @@ fn popup_ui_preview_resize(app: &adw::Application) {
             backend
         };
         let gsettings = controller.0.borrow().gsettings.clone();
+        let _reset = ResetOnDrop(gsettings.clone(), "preview-width");
         let writes = Rc::new(std::cell::Cell::new(0));
         let watch = {
             let writes = writes.clone();
@@ -1962,9 +1986,27 @@ fn popup_ui_preview_resize(app: &adw::Application) {
         controller.end_preview_resize();
         assert_eq!(writes.get(), 1, "an ended drag writes nothing more");
 
+        // DR-36: a drag far past the work area stops at what it leaves beside the list and divider.
+        assert!(controller.begin_preview_resize());
+        controller.drag_preview_by(5000);
+        let monitor = window
+            .surface()
+            .and_then(|surface| {
+                gtk4::prelude::WidgetExt::display(&window).monitor_at_surface(&surface)
+            })
+            .map(|monitor| monitor.geometry().width())
+            .expect("the window is on a monitor");
+        let list_width = controller.0.borrow().current_settings.window_size.0;
+        assert_eq!(
+            asked(),
+            monitor - list_width - divider_width(),
+            "the maximum holds"
+        );
+        controller.end_preview_resize();
+
         // A drag past the minimum stops at it; the next opening uses the saved width.
         assert!(controller.begin_preview_resize());
-        controller.drag_preview_by(-1000);
+        controller.drag_preview_by(-10_000);
         assert_eq!(asked(), 200, "the minimum holds");
         controller.end_preview_resize();
         controller.close_preview_now();
@@ -2001,17 +2043,29 @@ fn popup_ui_preview_resize(app: &adw::Application) {
         let extra = controller.0.borrow().preview_extra.get();
         // The pane decides what the close gives back, not the setting.
         controller.0.borrow_mut().current_settings.preview_width = 999;
+        // A window the stand-in never narrows: the shell's part of the close is missing.
+        window.set_size_request(closed_width + extra, 200);
+        drain_main_context(10);
         controller.close_preview(true);
+        wait_until("the slide", || !slides.borrow().is_empty());
+        let slid = std::time::Instant::now();
         wait_until("the close", || {
-            !slides.borrow().is_empty() && !controller.0.borrow().preview_settling.get()
+            !controller.0.borrow().preview_settling.get()
         });
+        // DR-36: no shell narrows this window, so the list is released by the 300 ms cap, not
+        // before it and not much after.
+        let waited = slid.elapsed();
+        assert!(
+            waited >= Duration::from_millis(250) && waited < Duration::from_millis(1500),
+            "released after {waited:?}"
+        );
+        window.set_size_request(super::MIN_POPUP_WIDTH, 200);
         assert_eq!(
             slides.borrow()[0],
             -extra,
             "the close narrows by the current width"
         );
         gsettings.disconnect(watch);
-        gsettings.reset("preview-width");
         fixture.worker.stop_and_join();
     });
 }
@@ -3772,13 +3826,11 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         assert!(!controller.window().is_visible(), "the popup closes first");
         let dialog = preferences::open_dialog().expect("the dialog is open");
         assert_eq!(dialog.visible_page_name().as_deref(), Some("general"));
+        // From the popup the window is made anew (DR-36 item 9): the old one is closed, one is open.
         open_page("ignore");
-        assert_eq!(
-            preferences::open_dialog().as_ref(),
-            Some(&dialog),
-            "one dialog"
-        );
-        assert_eq!(dialog.visible_page_name().as_deref(), Some("ignore"));
+        let fresh = preferences::open_dialog().expect("one dialog is open");
+        assert_ne!(fresh, dialog, "the dialog behind another window is not reused");
+        assert_eq!(fresh.visible_page_name().as_deref(), Some("ignore"));
         open_page("general");
 
         // Ctrl+, from the open popup does the same.
@@ -4323,25 +4375,33 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
         }
 
         // Combo rows: the last entry of each table, then an external change back.
-        for (title, key, index, value, back) in [
-            ("Popup at", "popup-position", 2, "window", "cursor"),
-            ("Pin to", "pin-to", 1, "bottom", "top"),
-            ("Highlight matches", "highlight-match", 0, "color", "bold"),
+        for (title, key, index, value, back, back_index) in [
+            ("Popup at", "popup-position", 2, "window", "cursor", 0),
+            ("Pin to", "pin-to", 1, "bottom", "top", 0),
+            (
+                "Highlight matches",
+                "highlight-match",
+                0,
+                "color",
+                "bold",
+                1,
+            ),
             (
                 "Visibility",
                 "search-visibility",
                 1,
                 "during-search",
                 "always",
+                0,
             ),
-            ("Icon", "menu-icon", 2, "scissors", "coppy"),
+            ("Icon", "menu-icon", 2, "scissors", "coppy", 0),
         ] {
             let row = combo_titled(&dialog, title);
             let (changes, id) = count_changes(&settings, key);
             row.set_selected(index);
             assert_eq!(settings.string(key), value, "{title} writes {value}");
             settings.set_string(key, back).expect("external");
-            assert_ne!(row.selected(), index, "{title} follows the key");
+            assert_eq!(row.selected(), back_index, "{title} follows the key");
             assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
             settings.disconnect(id);
         }
@@ -4718,6 +4778,32 @@ fn popup_ui_preferences_ignore(app: &adw::Application) {
         assert_eq!(strv("ignore-regexp"), ["(?<=a)b", "^[a-zA-Z0-9]{50}$"]);
         assert!(entry_row_with_text(&dialog, "(?<=a)b").has_css_class("error"));
         assert!(!entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$").has_css_class("error"));
+        // DR-36: applying one row rebuilds the list; text typed in another row and its focus stay.
+        let second = entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$");
+        second.set_text("typed, not applied");
+        second.grab_focus();
+        drain_main_context(5);
+        let first = entry_row_with_text(&dialog, "(?<=a)b");
+        first.set_text("(?<=a)bb");
+        first.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["(?<=a)bb", "^[a-zA-Z0-9]{50}$"]);
+        let kept = entry_row_with_text(&dialog, "typed, not applied");
+        assert!(
+            kept.is_mapped(),
+            "unapplied text survives another row's apply"
+        );
+        let focused = kept.root().and_then(|root| root.focus());
+        assert!(
+            focused.is_some_and(|w| w.is_ancestor(&kept)),
+            "the focus stays in the row it was in"
+        );
+        kept.set_text("^[a-zA-Z0-9]{50}$");
+        let first = entry_row_with_text(&dialog, "(?<=a)bb");
+        first.set_text("(?<=a)b");
+        first.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["(?<=a)b", "^[a-zA-Z0-9]{50}$"]);
         let messages: Vec<_> = crate::preferences::descendant_labels(&dialog)
             .into_iter()
             .filter(|label| label.has_css_class("error") && label.is_mapped())
@@ -4870,6 +4956,24 @@ fn popup_ui_preferences_advanced(app: &adw::Application) {
         assert_eq!(combo_titled(&dialog, "Test Editor").selected(), 4);
         assert_eq!(changes.get(), 1, "the mirror wrote nothing back");
         settings.disconnect(id);
+        // DR-36: choosing another key moves the combo in place, so the focus it holds stays.
+        let combo = combo_titled(&dialog, "Test Editor");
+        combo.grab_focus();
+        drain_main_context(5);
+        combo.set_selected(2);
+        drain_main_context(10);
+        assert_eq!(paste_overrides(&settings), expected("ctrl-v"));
+        assert!(
+            combo_titled(&dialog, "Test Editor") == combo,
+            "the row was not rebuilt"
+        );
+        assert!(
+            combo
+                .root()
+                .and_then(|root| root.focus())
+                .is_some_and(|focus| focus.is_ancestor(&combo) || focus == combo),
+            "the focus stays on the combo"
+        );
         descendants::<gtk4::Button>(&combo_titled(&dialog, "Test Editor"))
             .into_iter()
             .last()
@@ -5160,6 +5264,45 @@ fn popup_ui_preferences_opening_writes_nothing(app: &adw::Application) {
     });
 }
 
+/// DR-36: the keys the rows show are recorded where rows bind, so deleting a row fails here
+/// instead of passing on a hand-kept list.
+fn popup_ui_preferences_every_key_has_a_row(app: &adw::Application) {
+    use crate::preferences;
+    use std::collections::BTreeSet;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
+        preferences::take_bound();
+        preferences::show(&settings, &environment, "general");
+        drain_main_context(20);
+        preferences::close_open();
+        drain_main_context(10);
+        let shown = preferences::take_bound();
+        // Appearance's *Reset position* row watches `window-position`, which no page lists.
+        let listed: BTreeSet<String> = preferences::PAGE_KEYS
+            .iter()
+            .flat_map(|(_, keys)| keys.iter().map(|key| key.to_string()))
+            .chain(["window-position".to_string()])
+            .collect();
+        assert_eq!(
+            shown, listed,
+            "rows built differ from the pages' KEYS lists (left: shown, right: listed)"
+        );
+    });
+}
+
+/// Puts a key back to its default when dropped, so a failing assertion leaves no value behind.
+struct ResetOnDrop(gtk4::gio::Settings, &'static str);
+
+impl Drop for ResetOnDrop {
+    fn drop(&mut self) {
+        self.0.reset(self.1);
+    }
+}
+
 fn popup_ui_preferences_envelope(app: &adw::Application) {
     use crate::{about, preferences};
     test_with_controller(app, |_, _| {
@@ -5320,6 +5463,8 @@ fn popup_ui_full_suite() {
         popup_ui_about(application);
         popup_ui_preferences_envelope(application);
         popup_ui_preferences_opening_writes_nothing(application);
+        popup_ui_preferences_every_key_has_a_row(application);
+        popup_ui_preview_close_keeps_the_list_width_at_the_floor(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

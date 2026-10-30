@@ -253,8 +253,27 @@ fn paste_keys(
     rebuild();
     {
         let weak = list.downgrade();
-        watch.on(settings, "paste-key-overrides", move |_| {
-            if weak.upgrade().is_some() {
+        let rows = rows.clone();
+        watch.on(settings, "paste-key-overrides", move |settings| {
+            if weak.upgrade().is_none() {
+                return;
+            }
+            // A changed key alone moves the combo; rebuilding would drop the focus it holds (DR-36).
+            let overrides = read_overrides(settings);
+            let same_applications = {
+                let rows = rows.borrow();
+                !rows.is_empty()
+                    && rows.len() == overrides.len()
+                    && rows.iter().all(|(app, _)| overrides.contains_key(app))
+            };
+            if same_applications {
+                for (app, row) in rows.borrow().iter() {
+                    let wanted = paste_key_index(&overrides[app]).unwrap_or(0) as u32;
+                    if row.selected() != wanted {
+                        row.set_selected(wanted);
+                    }
+                }
+            } else {
                 rebuild();
             }
         });

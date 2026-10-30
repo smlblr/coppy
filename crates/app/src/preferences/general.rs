@@ -162,7 +162,7 @@ fn shortcut_group(
     let open = OpenShortcut::new(
         ShortcutRow::with_title(&maccy_label("Open:"), "<Alt>v", "<Alt>v"),
         environment.shortcuts.clone(),
-        "The GNOME extension is not installed",
+        gettext("The GNOME extension is not installed"),
         true,
     );
     open.row().widget().set_tooltip_text(Some(&gettext(

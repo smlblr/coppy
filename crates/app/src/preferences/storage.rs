@@ -104,6 +104,7 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
     items.set_tooltip_text(Some(&gettext(
         "Number of history items to keep.\nDefault: 200.",
     )));
+    super::note_bound("history-size");
     settings.bind("history-size", &items, "value").build();
     size.add(&items);
     let megabytes = adw::SpinRow::with_range(64.0, 4096.0, 64.0);
@@ -111,6 +112,7 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
     megabytes.set_subtitle(&gettext(
         "Megabytes the history may use; the oldest unpinned items go first",
     ));
+    super::note_bound("history-max-megabytes");
     settings
         .bind("history-max-megabytes", &megabytes, "value")
         .build();

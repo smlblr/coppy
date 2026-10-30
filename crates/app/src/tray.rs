@@ -125,10 +125,10 @@ pub type PanelSink = Rc<dyn Fn(PanelIconState)>;
 pub fn menu_labels() -> [String; 5] {
     [
         gettextrs::gettext("Open Coppy"),
-        "Pause capture".to_string(),
-        "Ignore next copy".to_string(),
-        "Preferences…".to_string(),
-        "Quit".to_string(),
+        gettextrs::gettext("Pause capture"),
+        gettextrs::gettext("Ignore next copy"),
+        gettextrs::gettext("Preferences…"),
+        gettextrs::gettext("Quit"),
     ]
 }
 
@@ -137,8 +137,8 @@ impl Tray {
         let tray = Self {
             state: Arc::new(Mutex::new(TrayState {
                 icon_name: "io.github.smlblr.Coppy-panel-symbolic".to_string(),
-                title: "Coppy — clipboard history".to_string(),
-                tooltip: "Coppy — clipboard history".to_string(),
+                title: gettextrs::gettext("Coppy — clipboard history"),
+                tooltip: gettextrs::gettext("Coppy — clipboard history"),
                 label: String::new(),
                 paused: false,
                 revision: 1,
@@ -458,9 +458,9 @@ impl Tray {
     pub fn update(&self, settings: &gio::Settings, snapshot: Option<&Snapshot>, paused: bool) {
         let icon = icon_name(settings.string("menu-icon").as_str(), paused);
         let title = if paused {
-            "Coppy — clipboard history — paused".to_string()
+            gettextrs::gettext("Coppy — clipboard history — paused")
         } else {
-            "Coppy — clipboard history".to_string()
+            gettextrs::gettext("Coppy — clipboard history")
         };
         let label = if settings.boolean("show-recent-copy-in-panel") {
             snapshot

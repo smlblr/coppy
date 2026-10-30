@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
+use gettextrs::gettext;
 use gtk4::gio;
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -80,7 +81,7 @@ impl Welcome {
     ) -> Self {
         let window = adw::Window::builder()
             .application(app)
-            .title("Welcome to Coppy")
+            .title(gettext("Welcome to Coppy"))
             .default_width(480)
             .default_height(600)
             .build();
@@ -110,24 +111,26 @@ impl Welcome {
         icon.set_halign(gtk4::Align::Center);
         body.append(&icon);
 
-        let title = gtk4::Label::new(Some("Welcome to Coppy"));
+        let title = gtk4::Label::new(Some(&gettext("Welcome to Coppy")));
         title.add_css_class("title-1");
         title.set_justify(gtk4::Justification::Center);
         title.set_halign(gtk4::Align::Center);
         body.append(&title);
 
-        let description = gtk4::Label::new(Some(
+        let description = gtk4::Label::new(Some(&gettext(
             "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped.",
-        ));
+        )));
         description.set_wrap(true);
         description.set_justify(gtk4::Justification::Center);
         description.set_halign(gtk4::Align::Center);
         body.append(&description);
 
         let capture_group = adw::PreferencesGroup::builder()
-            .title("Clipboard capture")
+            .title(gettext("Clipboard capture"))
             .build();
-        let status_row = adw::ActionRow::builder().title("Capture is on").build();
+        let status_row = adw::ActionRow::builder()
+            .title(gettext("Capture is on"))
+            .build();
         let status_icon = gtk4::Image::from_icon_name("object-select-symbolic");
         status_icon.set_accessible_role(gtk4::AccessibleRole::Presentation);
         let status = Rc::new(RefCell::new(Status {
@@ -143,11 +146,13 @@ impl Welcome {
         body.append(&capture_group);
         status.borrow_mut().apply(&BridgeView::Ok);
 
-        let shortcut_group = adw::PreferencesGroup::builder().title("Shortcut").build();
+        let shortcut_group = adw::PreferencesGroup::builder()
+            .title(gettext("Shortcut"))
+            .build();
         let open = OpenShortcut::new(
             ShortcutRow::new("<Alt>v"),
             shortcut_actions,
-            "The GNOME extension is needed for this shortcut",
+            gettext("The GNOME extension is needed for this shortcut"),
             false,
         );
         shortcut_group.add(open.row().widget());
@@ -158,7 +163,7 @@ impl Welcome {
         close_box.set_halign(gtk4::Align::Center);
         close_box.set_margin_top(6);
         close_box.set_margin_bottom(12);
-        let close = gtk4::Button::with_label("Close");
+        let close = gtk4::Button::with_label(&gettext("Close"));
         close.add_css_class("pill");
         close.add_css_class("suggested-action");
         close.set_size_request(170, 34);
@@ -264,7 +269,7 @@ impl Status {
         match view {
             BridgeView::Ok | BridgeView::Transient | BridgeView::NotGnome => {
                 self.icon.set_icon_name(Some("object-select-symbolic"));
-                self.row.set_title("Capture is on");
+                self.row.set_title(&gettext("Capture is on"));
             }
             _ => {
                 let inputs = BannerInputs {
@@ -275,26 +280,26 @@ impl Status {
                 };
                 let Some(banner) = banner::banner_for(&inputs) else {
                     self.icon.set_icon_name(Some("object-select-symbolic"));
-                    self.row.set_title("Capture is on");
+                    self.row.set_title(&gettext("Capture is on"));
                     return;
                 };
                 self.icon.set_icon_name(Some("dialog-warning-symbolic"));
                 match &banner.condition {
                     banner::Condition::Disabled => {
-                        self.row.set_title("Enable the GNOME extension");
-                        self.row.set_subtitle(
+                        self.row.set_title(&gettext("Enable the GNOME extension"));
+                        self.row.set_subtitle(&gettext(
                             "Clipboard capture is off — the Coppy GNOME extension is turned off",
-                        );
+                        ));
                     }
                     banner::Condition::NeedsLogout => {
                         self.row
-                            .set_title("Log out and back in once to finish setup");
+                            .set_title(&gettext("Log out and back in once to finish setup"));
                     }
                     _ => self.row.set_title(&banner::copy(&banner.condition)),
                 }
                 match banner.button {
                     Some(BannerButton::Enable) => {
-                        let button = gtk4::Button::with_label("Enable");
+                        let button = gtk4::Button::with_label(&gettext("Enable"));
                         button.set_valign(gtk4::Align::Center);
                         let actions = self.actions.clone();
                         button.connect_clicked(move |_| (actions.enable)());
@@ -302,7 +307,7 @@ impl Status {
                         self.buttons.push(button);
                     }
                     Some(BannerButton::LogOut) => {
-                        let logout = gtk4::Button::with_label("Log out now");
+                        let logout = gtk4::Button::with_label(&gettext("Log out now"));
                         logout.set_valign(gtk4::Align::Center);
                         let actions = self.actions.clone();
                         logout.connect_clicked(move |_| (actions.logout)());
@@ -310,7 +315,7 @@ impl Status {
                         self.buttons.push(logout.clone());
 
                         if matches!(banner.condition, banner::Condition::NeedsLogout) {
-                            let later = gtk4::Button::with_label("Later");
+                            let later = gtk4::Button::with_label(&gettext("Later"));
                             later.set_valign(gtk4::Align::Center);
                             let logout_for_later = logout.clone();
                             let later_for_later = later.clone();

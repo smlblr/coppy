@@ -1,7 +1,7 @@
 //! SCR-09 Ignore: the applications, content types and regular expressions Coppy never records
 //! (PROJECT-PLAN §5.11). Each list is its key: rows are rebuilt from it and never kept apart.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use coppy_core::rules::IgnoreRegexps;
@@ -362,11 +362,32 @@ fn regexps_tab(settings: &gio::Settings, watch: &Watch) -> gtk4::Box {
     let list = boxed_list();
     // The row to focus once the next rebuild has made it (a pattern was just added).
     let focus = Rc::new(Cell::new(None::<usize>));
+    // The patterns the rows were built from, to tell text typed since from text applied.
+    let built = Rc::new(RefCell::new(Vec::<String>::new()));
     let rebuild = {
         let (list, settings, focus) = (list.clone(), settings.clone(), focus.clone());
+        let built = built.clone();
         move || {
-            clear(&list);
             let patterns = read(&settings, "ignore-regexp");
+            // A write rebuilds every row: text typed in another row and the focus survive it
+            // (DR-36). Only an in-place change keeps the rows' meaning, so only then.
+            let before = entry_rows(&list);
+            let in_place = before.len() == patterns.len() && built.borrow().len() == patterns.len();
+            let mut typed = vec![None::<String>; patterns.len()];
+            let mut held = None;
+            if in_place {
+                let built = built.borrow();
+                for (at, row) in before.iter().enumerate() {
+                    if built[at] == patterns[at] && row.text() != built[at] {
+                        typed[at] = Some(row.text().to_string());
+                    }
+                    if holds_focus(row) {
+                        held = Some((at, row.position()));
+                    }
+                }
+            }
+            *built.borrow_mut() = patterns.clone();
+            clear(&list);
             let invalid = invalid_patterns(&patterns);
             for (index, pattern) in patterns.iter().enumerate() {
                 let row = adw::EntryRow::builder()
@@ -383,10 +404,16 @@ fn regexps_tab(settings: &gio::Settings, watch: &Watch) -> gtk4::Box {
                     let settings = settings.clone();
                     row.connect_apply(move |row| apply_pattern(&settings, index, &row.text()));
                 }
+                if let Some(Some(text)) = typed.get(index) {
+                    row.set_text(text);
+                }
                 list.append(&row);
                 if focus.get() == Some(index) {
                     focus.set(None);
                     row.grab_focus();
+                } else if let Some((_, position)) = held.filter(|(at, _)| *at == index) {
+                    row.grab_focus();
+                    row.set_position(position);
                 }
                 if let Some((_, message)) = problem {
                     // Colour is not the only carrier: the parser's message sits under the row.
@@ -435,6 +462,25 @@ fn regexps_tab(settings: &gio::Settings, watch: &Watch) -> gtk4::Box {
     }
     tab.append(&add);
     tab
+}
+
+/// The pattern rows of `list`, in order (the error notes between them are not rows of it).
+fn entry_rows(list: &gtk4::ListBox) -> Vec<adw::EntryRow> {
+    let mut rows = Vec::new();
+    let mut child = list.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if let Ok(row) = widget.downcast::<adw::EntryRow>() {
+            rows.push(row);
+        }
+    }
+    rows
+}
+
+fn holds_focus(row: &adw::EntryRow) -> bool {
+    row.root()
+        .and_then(|root| root.focus())
+        .is_some_and(|focus| focus == *row.upcast_ref::<gtk4::Widget>() || focus.is_ancestor(row))
 }
 
 /// An applied row replaces its pattern; an emptied one is removed, since an empty expression

@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
@@ -454,31 +455,39 @@ pub fn refusal(accelerator: &str, others: &[(&str, &str)]) -> Option<String> {
     let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
     let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
     let fixed = match name.as_str() {
-        "Return" | "KP_Enter" | "ISO_Enter" => Some("Select"),
-        "Escape" => Some("Close"),
+        "Return" | "KP_Enter" | "ISO_Enter" => Some(gettext("Select")),
+        "Escape" => Some(gettext("Close")),
         "Up" | "Down" | "Page_Up" | "Page_Down" | "KP_Up" | "KP_Down" | "KP_Page_Up"
-        | "KP_Page_Down" => Some("Move selection"),
-        "Home" | "End" if ctrl => Some("Move selection"),
-        "BackSpace" if ctrl && alt => Some("Clear"),
-        "comma" if ctrl => Some("Preferences"),
-        "q" if ctrl => Some("Quit"),
-        "e" if alt && !ctrl && !shift => Some("Edit item"),
-        "c" if ctrl && alt && !shift => Some("Copy text"),
+        | "KP_Page_Down" => Some(gettext("Move selection")),
+        "Home" | "End" if ctrl => Some(gettext("Move selection")),
+        "BackSpace" if ctrl && alt => Some(pgettext("clear", "Clear")),
+        "comma" if ctrl => Some(gettext("Preferences")),
+        "q" if ctrl => Some(gettext("Quit")),
+        "e" if alt && !ctrl && !shift => Some(gettext("Edit item")),
+        "c" if ctrl && alt && !shift => Some(gettext("Copy text")),
+        // The search field's own editing keys win over a shortcut (DR-36, item 5).
+        "a" | "c" | "v" | "x" if ctrl && !alt => Some(gettext("Search field")),
+        "Left" | "Right" | "Home" | "End" | "Delete" | "Insert" | "Tab" | "ISO_Left_Tab"
+            if shift && !ctrl && !alt =>
+        {
+            Some(gettext("Search field"))
+        }
         _ => None,
     };
+    let used_by = |holder: &str| gettext("Used by “{}”").replace("{}", holder);
     if let Some(holder) = fixed {
-        return Some(format!("Used by “{holder}”"));
+        return Some(used_by(&holder));
     }
     let wanted = normalize(accelerator);
     if let Some((holder, _)) = others
         .iter()
         .find(|(_, other)| !other.is_empty() && normalize(other) == wanted)
     {
-        return Some(format!("Used by “{holder}”"));
+        return Some(used_by(holder));
     }
     let printable = key.to_unicode().is_some_and(|c| !c.is_control());
     (printable && !ctrl && !alt)
-        .then(|| "Add Ctrl or Alt: a plain key goes to the search field".to_string())
+        .then(|| gettext("Add Ctrl or Alt: a plain key goes to the search field"))
 }
 
 /// The offer: write the alternate accelerator to the extension's own key. Only the button
@@ -556,6 +565,15 @@ mod tests {
             ("<Control><Alt>c", "Copy text"),
             ("<Alt>BackSpace", "Delete"),
             ("<Control>space", "Preview"),
+            // The search field's editing keys (DR-36 item 5).
+            ("<Control>a", "Search field"),
+            ("<Control>c", "Search field"),
+            ("<Control>v", "Search field"),
+            ("<Control>x", "Search field"),
+            ("<Shift>Left", "Search field"),
+            ("<Shift>Home", "Search field"),
+            ("<Shift>Delete", "Search field"),
+            ("<Shift>Tab", "Search field"),
         ] {
             assert_eq!(
                 refusal(accelerator, &others),
