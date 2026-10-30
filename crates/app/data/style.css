@@ -46,6 +46,16 @@ window.popup-window {
     color: @coppy_on_surface;
 }
 
+/* The lists sit on the popup surface: GtkListView's own view background drew a second, darker (light: lighter) panel behind the rows. */
+window.popup-window listview {
+    background-color: transparent;
+}
+
+/* A scroller's minimum height is its scrollbar's; a single pin must not take two rows (TASK-3.2.4-R8). */
+.pins-section scrollbar.vertical slider {
+    min-height: 8px;
+}
+
 separator.divider {
     background-color: alpha(currentColor, 0.15);
     min-height: 1px;

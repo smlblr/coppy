@@ -386,13 +386,17 @@ export default class CoppyExtension extends Extension {
             request,
             windowCreatedId: 0,
             shownHandlers: [],
+            hiddenEarly: [],
             timeoutId: 0,
         };
         const watch = window => {
             const shownId = window.connect('shown', () => {
                 window.disconnect(shownId);
                 state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
-                if (this._present !== state || !this._isPopup(window))
+                const popup = this._present === state && this._isPopup(window);
+                if (!popup && state.hiddenEarly.includes(window))
+                    window.show_in_window_list();
+                if (!popup)
                     return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 window.hide_from_window_list();
@@ -409,6 +413,12 @@ export default class CoppyExtension extends Extension {
         state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
             if (this._present !== state || window.is_override_redirect())
                 return;
+            // Before the window maps, so the dash never gets an entry to remove again; `shown`
+            // undoes it for a window that turns out not to be the popup (TASK-2.2.1-R6).
+            if (this._appPid !== null && window.get_pid() === this._appPid) {
+                window.hide_from_window_list();
+                state.hiddenEarly.push(window);
+            }
             watch(window);
         });
         if (pendingWindow)
@@ -441,6 +451,13 @@ export default class CoppyExtension extends Extension {
         for (const [window, id] of state.shownHandlers)
             window.disconnect(id);
         state.shownHandlers = [];
+        for (const window of state.hiddenEarly) {
+            try {
+                if (!this._isPopup(window))
+                    window.show_in_window_list();
+            } catch (_) {}
+        }
+        state.hiddenEarly = [];
         if (state.timeoutId) {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;
@@ -932,7 +949,10 @@ export default class CoppyExtension extends Extension {
         onButton(Clutter.BUTTON_MIDDLE, () => this._panelMenuAction('pause'));
 
         const row = (action, onActivate) => {
+            // NONE reserves the check mark's column on every row: only the checked row would
+            // otherwise sit 16 px right of the others (TASK-3.2.4-R3, user report 2026-10-30).
             const item = new PopupMenu.PopupMenuItem('');
+            item.setOrnament(PopupMenu.Ornament.NONE);
             item.connect('activate', onActivate);
             button.menu.addMenuItem(item);
             return item;

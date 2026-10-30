@@ -225,6 +225,10 @@ run_present_case() {
     [[ "$first_frame" == "$later" ]] || fail "$label: zero jump broken (first_frame=$first_frame later=$later)"
     # TASK-2.2.1-R5: the popup is no dock or Alt+Tab entry.
     [[ "$later_report" == *"skip_taskbar=true"* ]] || fail "$label: popup is in the window list ($later_report)"
+    # TASK-2.2.1-R6: the tracker lists the window at creation (a RUNNING then a STOPPED event); both
+    # must land before the window maps, or the dash draws an entry for a frame and removes it.
+    [[ "$later_report" == *"app_states="* && "$later_report" != *"shown=1"* ]] ||
+        fail "$label: the popup left the shell's app list only after it mapped ($later_report)"
     echo "    $label: result=$result first_frame=$first_frame later=$later identity=$identity"
 
     if [[ "$expect_xy" != none ]]; then
@@ -1117,6 +1121,8 @@ panel_cmd label=hello
 wait_panel label hello
 state="$(panel_state)"
 [[ "$(panel_field "$state" checked)" == 01000 ]] || fail "panel: Pause capture not checked ($state)"
+# Every row reserves the check mark's column, so the checked row's text is not the only one shifted.
+[[ "$(panel_field "$state" aligned)" == 1 ]] || fail "panel: a row has no ornament column ($state)"
 [[ "$(panel_field "$state" icon)" == *paused-symbolic ]] || fail "panel: icon did not follow ($state)"
 panel_cmd paused=false
 panel_cmd label=

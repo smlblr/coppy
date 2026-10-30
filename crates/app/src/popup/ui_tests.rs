@@ -1428,6 +1428,24 @@ fn popup_ui_criterion_4i_window_height_scales(app: &adw::Application) {
     });
 }
 
+/// TASK-3.2.4-R8: the pin section is as tall as its rows, whatever their count.
+fn popup_ui_pins_height_follows_pin_count(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let mut heights = Vec::new();
+        for pins in 1..=3usize {
+            controller.set_snapshot(create_test_snapshot(10, pins));
+            drain_main_context(15);
+            heights.push(controller.pins_box().height());
+        }
+        let row = heights[1] - heights[0];
+        assert!(row >= 20, "a pin row is at least 20 px tall ({heights:?})");
+        assert!(
+            (heights[2] - heights[1] - row).abs() <= 2 && heights[0] <= row + 2,
+            "one pin takes one row, not more ({heights:?})"
+        );
+    });
+}
+
 fn popup_ui_criterion_4j_search_field_focus(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         controller.window().present();
@@ -3327,6 +3345,7 @@ fn popup_ui_full_suite() {
         popup_ui_criterion_4g_pins_at_bottom(application);
         popup_ui_criterion_4h_hidden_footer_and_title(application);
         popup_ui_criterion_4i_window_height_scales(application);
+        popup_ui_pins_height_follows_pin_count(application);
         popup_ui_criterion_4j_search_field_focus(application);
         popup_ui_criterion_4k_thumbnail_and_swatch(application);
         popup_ui_criterion_4l_accessible_labels(application);

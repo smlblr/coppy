@@ -711,6 +711,22 @@ impl PopupController {
         let controller = Self(state);
         *ctrl_cell.borrow_mut() = Some(controller.clone());
 
+        // A ListView estimates its height until its rows are realized; the window asked for the
+        // estimate when it opened and must ask again once the pins are measured (R8).
+        let pins_scroller = controller
+            .0
+            .borrow()
+            .pins_box
+            .first_child()
+            .and_downcast::<gtk4::ScrolledWindow>();
+        if let Some(scroller) = pins_scroller {
+            let c_pins = controller.clone();
+            scroller.vadjustment().connect_upper_notify(move |_| {
+                let c_pins = c_pins.clone();
+                glib::idle_add_local_once(move || c_pins.update_window_height());
+            });
+        }
+
         // Connect focus-loss hide
         let c_active = controller.clone();
         window.connect_is_active_notify(move |win| {

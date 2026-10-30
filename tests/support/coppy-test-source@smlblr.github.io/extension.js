@@ -110,6 +110,7 @@ export default class CoppyTestSourceExtension extends Extension {
         this._pointer = null;
         this._observe = null;
         this._observeCreatedId = 0;
+        this._observeAppStateId = 0;
 
         this._impl = {
             SetText: (mime, text) => {
@@ -289,6 +290,7 @@ export default class CoppyTestSourceExtension extends Extension {
         return `count=${count} ; exists=true ; open=${button.menu.isOpen} ; ` +
             `items=${rows.map(item => item.label.text).join('|')} ; ` +
             `checked=${rows.map(item => item._ornament === PopupMenu.Ornament.CHECK ? 1 : 0).join('')} ; ` +
+            `aligned=${rows.every(item => item._ornament !== PopupMenu.Ornament.HIDDEN) ? 1 : 0} ; ` +
             `icon=${icon?.icon_name ?? ''} ; label=${label?.visible ? label.text : ''}`;
     }
 
@@ -340,7 +342,14 @@ export default class CoppyTestSourceExtension extends Extension {
     /// Watch the next created window until its actor's first frame — the zero-jump evidence.
     _armPopupObserver() {
         this._stopPopupObserver();
-        this._observe = {firstFrame: null, firstFrameUs: 0, identity: '', window: null};
+        this._observe = {firstFrame: null, firstFrameUs: 0, identity: '', window: null, appEvents: 0, appStates: [], shown: false};
+        // TASK-2.2.1-R6: an app entering the shell's app list is what the dash draws and then removes.
+        this._observeAppStateId = Shell.AppSystem.get_default().connect('app-state-changed', (_system, app) => {
+            if (this._observe) {
+                this._observe.appEvents++;
+                this._observe.appStates.push(`${app.get_id()}:${app.state}:${app.get_windows().length}:shown=${this._observe.shown ? 1 : 0}`);
+            }
+        });
         this._observeCreatedId = global.display.connect('window-created', (_display, window) => {
             if (!this._observe || this._observe.window || window.is_override_redirect())
                 return;
@@ -348,6 +357,10 @@ export default class CoppyTestSourceExtension extends Extension {
             if (!actor)
                 return;
             this._observe.window = window;
+            window.connect('shown', () => {
+                if (this._observe)
+                    this._observe.shown = true;
+            });
             const frameId = actor.connect('first-frame', () => {
                 actor.disconnect(frameId);
                 if (!this._observe)
@@ -363,6 +376,10 @@ export default class CoppyTestSourceExtension extends Extension {
     }
 
     _stopPopupObserver() {
+        if (this._observeAppStateId) {
+            Shell.AppSystem.get_default().disconnect(this._observeAppStateId);
+            this._observeAppStateId = 0;
+        }
         if (this._observeCreatedId) {
             global.display.disconnect(this._observeCreatedId);
             this._observeCreatedId = 0;
@@ -378,6 +395,7 @@ export default class CoppyTestSourceExtension extends Extension {
             `first_frame_us=${this._observe.firstFrameUs} window_id=${this._observe.window.get_id()} ` +
             `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
             `skip_taskbar=${this._observe.window.is_skip_taskbar()} ` +
+            `app_events=${this._observe.appEvents} app_states=${this._observe.appStates.join(',') || '-'} ` +
             `identity=${this._observe.identity}`;
     }
 
