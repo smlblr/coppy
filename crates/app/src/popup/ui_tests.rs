@@ -3421,14 +3421,18 @@ fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
 
         controller.0.borrow().keyboard_navigating.set(false);
         let before = controller.selected_target();
-        for disabled in [1, 2] {
-            controller.on_footer_hover(disabled);
-            assert_eq!(
-                controller.selected_target(),
-                before,
-                "footer row {disabled} is disabled"
-            );
-        }
+        controller.on_footer_hover(2);
+        assert_eq!(
+            controller.selected_target(),
+            before,
+            "About is disabled until SCR-11"
+        );
+        controller.on_footer_hover(1);
+        assert_eq!(
+            controller.selected_target(),
+            SelectionTarget::Footer(1),
+            "Preferences takes the hover"
+        );
         controller.on_footer_hover(0);
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
         wait_until("the preview to close", || {
@@ -3449,16 +3453,365 @@ fn popup_ui_footer_disabled_rows_and_focus(app: &adw::Application) {
             "after the footer the field still has the focus"
         );
 
-        // Keys skip the disabled rows: Clear ↔ Quit.
+        // Keys skip the disabled About: Clear → Preferences → Quit.
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
         controller.move_selection_next();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(3));
+        controller.move_selection_previous();
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
         controller.move_selection_previous();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
         controller.select_last_item();
         controller.move_selection_next();
         assert_eq!(controller.selected_target(), SelectionTarget::Footer(0));
         controller.move_selection_next();
-        assert_eq!(controller.selected_target(), SelectionTarget::Footer(3));
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
+    });
+}
+
+/// A shortcut backend that records what the buttons write and answers scans from `scan`.
+fn fake_shortcuts(
+    scan: Rc<RefCell<crate::shortcuts::Scan>>,
+    written: Rc<RefCell<Vec<String>>>,
+    taken: Rc<std::cell::Cell<u32>>,
+) -> crate::shortcut_row::ShortcutActions {
+    crate::shortcut_row::ShortcutActions {
+        use_offered: {
+            let (scan, written) = (scan.clone(), written.clone());
+            Rc::new(move |accelerator| {
+                written.borrow_mut().push(accelerator.to_string());
+                scan.borrow_mut().popup_shortcut = Some(accelerator.to_string());
+                true
+            })
+        },
+        take: Rc::new(move |_| {
+            taken.set(taken.get() + 1);
+            true
+        }),
+        rescan: Rc::new(move || {
+            let scan = scan.borrow().clone();
+            Box::pin(async move { scan })
+        }),
+    }
+}
+
+fn subtitle_of(row: &adw::ActionRow) -> String {
+    row.subtitle()
+        .map(|text| text.to_string())
+        .unwrap_or_default()
+}
+
+fn description_of(group: &adw::PreferencesGroup) -> String {
+    group
+        .description()
+        .map(|text| text.to_string())
+        .unwrap_or_default()
+}
+
+fn row_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::ActionRow {
+    descendants::<adw::ActionRow>(dialog)
+        .into_iter()
+        .find(|row| row.title() == title)
+        .unwrap_or_else(|| panic!("no row titled {title}"))
+}
+
+fn switch_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::SwitchRow {
+    descendants::<adw::SwitchRow>(dialog)
+        .into_iter()
+        .find(|row| row.title() == title)
+        .unwrap_or_else(|| panic!("no switch titled {title}"))
+}
+
+/// Presses `key` on the recorder row titled `title`, as the user would after clicking it.
+fn record_on(
+    dialog: &adw::PreferencesDialog,
+    title: &str,
+    key: gtk4::gdk::Key,
+    modifiers: gtk4::gdk::ModifierType,
+) -> bool {
+    use gtk4::glib::translate::IntoGlib;
+    let row = row_titled(dialog, title);
+    let button = descendants::<gtk4::Button>(&row).remove(0);
+    button.emit_clicked();
+    let controllers = button.observe_controllers();
+    let controller = (0..controllers.n_items())
+        .filter_map(|i| {
+            controllers
+                .item(i)
+                .and_downcast::<gtk4::EventControllerKey>()
+        })
+        .next()
+        .expect("the recorder's key controller");
+    controller.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0u32, &modifiers])
+}
+
+fn save_preferences(dialog: &adw::PreferencesDialog, task: &str, screen: &str, state: &str) {
+    let window = gtk4::prelude::WidgetExt::root(dialog)
+        .and_downcast::<gtk4::Window>()
+        .expect("the dialog's window");
+    let style_manager = adw::StyleManager::default();
+    for (scheme, mode) in [
+        (adw::ColorScheme::ForceLight, "light"),
+        (adw::ColorScheme::ForceDark, "dark"),
+    ] {
+        style_manager.set_color_scheme(scheme);
+        save_window_screenshot(
+            &window,
+            archive_dir(task).join(format!("headless-{screen}-{state}-{mode}.png")),
+        )
+        .expect("preferences frame");
+    }
+    style_manager.set_color_scheme(adw::ColorScheme::Default);
+}
+
+/// TASK-3.3.1: `app.show-preferences` opens one dialog on General and closes the popup; the rows
+/// write their keys and mirror external changes without writing back; the recorders refuse what
+/// §5.10 reserves; the Open row names the holder and writes only on the offer's button.
+fn popup_ui_preferences_general(app: &adw::Application) {
+    use crate::preferences;
+    use gtk4::gdk;
+    use gtk4::glib::prelude::ToVariant;
+    test_with_controller(app, |_, controller| {
+        let settings = welcome_test_settings();
+        let scan = Rc::new(RefCell::new(crate::shortcuts::Scan::default()));
+        let written = Rc::new(RefCell::new(Vec::new()));
+        let taken = Rc::new(std::cell::Cell::new(0));
+        let environment = Rc::new(preferences::Environment {
+            shortcuts: fake_shortcuts(scan.clone(), written.clone(), taken.clone()),
+        });
+        let hide: Rc<dyn Fn()> = {
+            let controller = controller.clone();
+            Rc::new(move || controller.hide())
+        };
+        preferences::install(app, settings.clone(), environment, hide);
+        let open_page = |page: &str| {
+            app.activate_action("show-preferences", Some(&page.to_variant()));
+            drain_main_context(10);
+        };
+
+        // The action closes the popup and shows General; a second one switches page.
+        controller.window().present();
+        drain_main_context(5);
+        assert!(controller.window().is_visible());
+        open_page("");
+        assert!(!controller.window().is_visible(), "the popup closes first");
+        let dialog = preferences::open_dialog().expect("the dialog is open");
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("general"));
+        open_page("ignore");
+        assert_eq!(
+            preferences::open_dialog().as_ref(),
+            Some(&dialog),
+            "one dialog"
+        );
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("ignore"));
+        open_page("general");
+
+        // Ctrl+, from the open popup does the same.
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+        assert!(
+            preferences::open_dialog().is_none(),
+            "closing clears the instance"
+        );
+        controller.window().present();
+        drain_main_context(5);
+        controller.handle_key_pressed(gdk::Key::comma, gdk::ModifierType::CONTROL_MASK);
+        drain_main_context(10);
+        assert!(!controller.window().is_visible());
+        let dialog = preferences::open_dialog().expect("Ctrl+, opens Preferences");
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("general"));
+
+        // The footer's Preferences row: selectable, and its activation opens the dialog.
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+        controller.window().present();
+        drain_main_context(5);
+        controller.on_footer_hover(1);
+        assert_eq!(controller.selected_target(), SelectionTarget::Footer(1));
+        let activating = controller.clone();
+        glib::MainContext::default().spawn_local(async move {
+            activating
+                .execute_selection(coppy_core::select::Modifiers::default())
+                .await;
+        });
+        wait_until("Preferences from the footer", || {
+            preferences::open_dialog().is_some()
+        });
+        assert!(
+            !controller.window().is_visible(),
+            "the footer row closes the popup"
+        );
+        let dialog = preferences::open_dialog().expect("opened from the footer");
+
+        // Switch rows: a toggle writes once, an external change moves the row, nothing echoes.
+        for (title, key) in [
+            ("Launch at login", "launch-at-login"),
+            ("Paste automatically", "paste-by-default"),
+            ("Paste without formatting", "remove-formatting-by-default"),
+            ("Notifications", "notifications"),
+        ] {
+            let row = switch_titled(&dialog, title);
+            let changes = Rc::new(std::cell::Cell::new(0));
+            let counter = changes.clone();
+            let id =
+                settings.connect_changed(Some(key), move |_, _| counter.set(counter.get() + 1));
+            let before = settings.boolean(key);
+            assert_eq!(row.is_active(), before, "{title} shows its key");
+            row.set_active(!before);
+            assert_eq!(settings.boolean(key), !before, "{title} writes its key");
+            assert_eq!(changes.get(), 1, "{title}: one write");
+            settings.set_boolean(key, before).expect("external change");
+            assert_eq!(row.is_active(), before, "{title} follows the key");
+            assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
+            settings.disconnect(id);
+        }
+
+        // The footnote names the chords for the current paste mode.
+        let behavior = descendants::<adw::PreferencesGroup>(&dialog)
+            .into_iter()
+            .find(|group| group.title() == "Behavior")
+            .expect("the Behavior group");
+        assert!(description_of(&behavior).contains("Select with Return pressed to copy item."));
+        settings
+            .set_boolean("paste-by-default", true)
+            .expect("paste");
+        assert!(
+            description_of(&behavior)
+                .contains("Select with Return pressed to copy and paste item."),
+            "the footnote follows paste-by-default"
+        );
+        settings.reset("paste-by-default");
+
+        // The search combo writes "regexp" for "Regular expressions" and mirrors the key.
+        let search = descendants::<adw::ComboRow>(&dialog)
+            .into_iter()
+            .find(|row| row.title() == "Search")
+            .expect("the Search row");
+        let changes = Rc::new(std::cell::Cell::new(0));
+        let counter = changes.clone();
+        let id = settings.connect_changed(Some("search-mode"), move |_, _| {
+            counter.set(counter.get() + 1)
+        });
+        assert_eq!(search.selected(), 0);
+        search.set_selected(2);
+        assert_eq!(settings.string("search-mode"), "regexp");
+        settings
+            .set_string("search-mode", "fuzzy")
+            .expect("external");
+        assert_eq!(search.selected(), 1);
+        assert_eq!(changes.get(), 2, "the combo wrote nothing back");
+        settings.disconnect(id);
+        settings.reset("search-mode");
+
+        // Recording: Alt+K lands, Escape cancels without closing, a fixed key is refused.
+        let no_keys = gdk::ModifierType::empty();
+        assert!(record_on(
+            &dialog,
+            "Pin",
+            gdk::Key::k,
+            gdk::ModifierType::ALT_MASK
+        ));
+        assert_eq!(settings.string("pin-shortcut"), "<Alt>k");
+        assert!(
+            record_on(&dialog, "Pin", gdk::Key::Escape, no_keys),
+            "Escape is taken by the row"
+        );
+        assert_eq!(settings.string("pin-shortcut"), "<Alt>k", "Escape cancels");
+        assert!(
+            preferences::open_dialog().is_some(),
+            "the dialog stays open"
+        );
+        assert!(record_on(
+            &dialog,
+            "Pin",
+            gdk::Key::q,
+            gdk::ModifierType::CONTROL_MASK
+        ));
+        assert_eq!(
+            settings.string("pin-shortcut"),
+            "<Alt>k",
+            "Ctrl+Q is refused"
+        );
+        assert_eq!(
+            subtitle_of(&row_titled(&dialog, "Pin")),
+            "Used by “Quit”",
+            "the holder is named"
+        );
+        record_on(&dialog, "Delete", gdk::Key::k, gdk::ModifierType::ALT_MASK);
+        assert_eq!(
+            settings.string("delete-shortcut"),
+            "<Alt>BackSpace",
+            "another shortcut's accelerator is refused"
+        );
+        assert_eq!(subtitle_of(&row_titled(&dialog, "Delete")), "Used by “Pin”");
+        record_on(&dialog, "Pin", gdk::Key::BackSpace, no_keys);
+        assert_eq!(
+            settings.string("pin-shortcut"),
+            "<Alt>p",
+            "BackSpace restores the default"
+        );
+        assert!(
+            written.borrow().is_empty(),
+            "no recorder touched the desktop"
+        );
+
+        // Open: without the extension the row is insensitive and says why.
+        let open = row_titled(&dialog, "Open");
+        assert!(!open.is_sensitive());
+        assert_eq!(subtitle_of(&open), "The GNOME extension is not installed");
+
+        // Open with a holder: named, offered, and nothing written until the button.
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+        *scan.borrow_mut() = crate::shortcuts::Scan {
+            popup_shortcut: Some("<Alt>v".to_string()),
+            holders: vec![crate::shortcuts::Holder {
+                schema_id: "org.test.keys".to_string(),
+                key: "binding".to_string(),
+                name: "Test binding".to_string(),
+                accelerators: vec!["<Alt>v".to_string()],
+                path: None,
+                schema_dir: None,
+            }],
+        };
+        open_page("");
+        let dialog = preferences::open_dialog().expect("reopened");
+        let open = row_titled(&dialog, "Open");
+        assert!(open.is_sensitive());
+        assert_eq!(subtitle_of(&open), "Used by “Test binding”");
+        assert!(written.borrow().is_empty(), "the scan wrote nothing");
+        save_preferences(&dialog, "TASK-3.3.1", "scr-06", "shortcut-taken");
+        let offer = descendants::<gtk4::Button>(&dialog)
+            .into_iter()
+            .find(|button| offer_text(button) == "Use Alt+Shift+V")
+            .expect("the Alt+Shift+V offer");
+        offer.emit_clicked();
+        assert_eq!(*written.borrow(), vec!["<Alt><Shift>v".to_string()]);
+
+        // The default frame, with the extension present and nothing in the way.
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+        *scan.borrow_mut() = crate::shortcuts::Scan {
+            popup_shortcut: Some("<Alt>v".to_string()),
+            holders: Vec::new(),
+        };
+        open_page("");
+        let dialog = preferences::open_dialog().expect("reopened");
+        save_preferences(&dialog, "TASK-3.3.1", "scr-06", "default");
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+        controller.window().set_visible(false);
     });
 }
 
@@ -3530,6 +3883,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr03_item_editor_frames(application);
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);
+        popup_ui_preferences_general(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

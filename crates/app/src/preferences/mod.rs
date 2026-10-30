@@ -1,0 +1,230 @@
+//! The Preferences window (TASK-3.3.1): one `AdwPreferencesDialog` with the five panes
+//! SCR-06…SCR-10, every row bound to its key so the change applies through the live handlers of
+//! `settings.rs` (nothing here applies a setting itself).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gettextrs::gettext;
+use gtk4::gio;
+use gtk4::glib;
+use gtk4::prelude::*;
+use libadwaita as adw;
+use libadwaita::prelude::*;
+
+use crate::shortcut_row::ShortcutActions;
+
+mod advanced;
+mod appearance;
+mod general;
+mod ignore;
+mod storage;
+
+#[cfg(test)]
+mod coverage_tests;
+
+pub const PAGE_NAMES: [&str; 5] = ["general", "storage", "appearance", "ignore", "advanced"];
+
+/// What the panes read from the running app; the later panes add to it.
+pub struct Environment {
+    pub shortcuts: ShortcutActions,
+}
+
+/// Every page's keys, for the schema-walk test.
+#[cfg(test)]
+pub const PAGE_KEYS: [(&str, &[&str]); 5] = [
+    ("general", general::KEYS),
+    ("storage", storage::KEYS),
+    ("appearance", appearance::KEYS),
+    ("ignore", ignore::KEYS),
+    ("advanced", advanced::KEYS),
+];
+
+thread_local! {
+    static OPEN: RefCell<Option<adw::PreferencesDialog>> = const { RefCell::new(None) };
+}
+
+/// Registers `app.show-preferences(page)`; `""` opens General. The popup closes first
+/// (SCR-NavigationMap), so `hide_popup` runs before the dialog is presented.
+pub fn install(
+    app: &adw::Application,
+    settings: gio::Settings,
+    environment: Rc<Environment>,
+    hide_popup: Rc<dyn Fn()>,
+) {
+    let action = gio::SimpleAction::new("show-preferences", Some(glib::VariantTy::STRING));
+    action.connect_activate(move |_, parameter| {
+        let page = parameter.and_then(|value| value.str()).unwrap_or("");
+        hide_popup();
+        show(&settings, &environment, page);
+    });
+    app.add_action(&action);
+}
+
+/// Opens Preferences on `page`, or switches the open one to it: there is only ever one.
+pub fn show(
+    settings: &gio::Settings,
+    environment: &Rc<Environment>,
+    page: &str,
+) -> adw::PreferencesDialog {
+    let page = if PAGE_NAMES.contains(&page) {
+        page
+    } else {
+        PAGE_NAMES[0]
+    };
+    if let Some(open) = OPEN.with(|open| open.borrow().clone()) {
+        open.set_visible_page_name(page);
+        open.present(None::<&gtk4::Widget>);
+        return open;
+    }
+    let watch = Watch::default();
+    let dialog = adw::PreferencesDialog::new();
+    dialog.add(&general::page(settings, environment, &watch));
+    dialog.add(&storage::page(settings, &watch));
+    dialog.add(&appearance::page(settings, &watch));
+    dialog.add(&ignore::page(settings, &watch));
+    dialog.add(&advanced::page(settings, &watch));
+    dialog.set_visible_page_name(page);
+    dialog.connect_closed(move |_| {
+        watch.clear();
+        OPEN.with(|open| *open.borrow_mut() = None);
+    });
+    OPEN.with(|open| *open.borrow_mut() = Some(dialog.clone()));
+    dialog.present(None::<&gtk4::Widget>);
+    dialog
+}
+
+/// The open dialog and a way to close it (tests).
+#[cfg(test)]
+pub fn open_dialog() -> Option<adw::PreferencesDialog> {
+    OPEN.with(|open| open.borrow().clone())
+}
+
+#[cfg(test)]
+pub fn close_open() {
+    if let Some(open) = open_dialog() {
+        open.close();
+    }
+}
+
+/// The signal handlers and callbacks a dialog installed on longer-lived objects; removed when it
+/// closes, so each opening leaves nothing behind.
+#[derive(Default)]
+pub(crate) struct Watch {
+    handlers: RefCell<Vec<(gio::Settings, glib::SignalHandlerId)>>,
+    cleanups: RefCell<Vec<Box<dyn FnOnce()>>>,
+}
+
+impl Watch {
+    /// Runs `f` when `key` changes, whoever changed it.
+    pub fn on(&self, settings: &gio::Settings, key: &str, f: impl Fn(&gio::Settings) + 'static) {
+        let id = settings.connect_changed(Some(key), move |settings, _| f(settings));
+        self.handlers.borrow_mut().push((settings.clone(), id));
+    }
+
+    pub fn defer(&self, cleanup: impl FnOnce() + 'static) {
+        self.cleanups.borrow_mut().push(Box::new(cleanup));
+    }
+
+    fn clear(&self) {
+        for (settings, id) in self.handlers.borrow_mut().drain(..) {
+            settings.disconnect(id);
+        }
+        for cleanup in self.cleanups.borrow_mut().drain(..) {
+            cleanup();
+        }
+    }
+}
+
+/// Maccy's labels carry its colon (`"Size:"`); the row shows the label without it, whatever the
+/// translation's colon is (`:`, `：`, French ` :`) — the msgid keeps Maccy's translations (ADR-016).
+pub(crate) fn maccy_label(msgid: &str) -> String {
+    gettext(msgid)
+        .trim_end()
+        .trim_end_matches([':', '：'])
+        .trim_end()
+        .to_string()
+}
+
+pub(crate) fn page_named(name: &str, title: &str, icon: &str) -> adw::PreferencesPage {
+    adw::PreferencesPage::builder()
+        .name(name)
+        .title(title)
+        .icon_name(icon)
+        .build()
+}
+
+pub(crate) fn switch_row(
+    settings: &gio::Settings,
+    key: &str,
+    title: &str,
+    subtitle: Option<&str>,
+) -> adw::SwitchRow {
+    let row = adw::SwitchRow::builder().title(title).build();
+    if let Some(subtitle) = subtitle {
+        row.set_subtitle(subtitle);
+    }
+    settings.bind(key, &row, "active").build();
+    row
+}
+
+/// The position of `value` among a key's fixed values.
+pub(crate) fn choice_index(values: &[&str], value: &str) -> Option<usize> {
+    values.iter().position(|candidate| *candidate == value)
+}
+
+/// A combo row over a fixed index ↔ value table. Neither direction writes back what it just
+/// mirrored (the value is compared first), and an unknown stored value selects the first entry
+/// without touching the key.
+pub(crate) fn choice_row(
+    settings: &gio::Settings,
+    watch: &Watch,
+    key: &'static str,
+    title: &str,
+    labels: &[String],
+    values: &'static [&'static str],
+) -> adw::ComboRow {
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let row = adw::ComboRow::builder()
+        .title(title)
+        .model(&gtk4::StringList::new(&labels))
+        .build();
+    let selected =
+        |settings: &gio::Settings| choice_index(values, &settings.string(key)).unwrap_or(0) as u32;
+    row.set_selected(selected(settings));
+    {
+        let settings = settings.clone();
+        row.connect_selected_notify(move |row| {
+            let Some(value) = values.get(row.selected() as usize) else {
+                return;
+            };
+            if settings.string(key) != *value {
+                let _ = settings.set_string(key, value);
+            }
+        });
+    }
+    let weak = row.downgrade();
+    watch.on(settings, key, move |settings| {
+        if let Some(row) = weak.upgrade() {
+            let wanted = selected(settings);
+            if row.selected() != wanted {
+                row.set_selected(wanted);
+            }
+        }
+    });
+    row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choice_index;
+
+    #[test]
+    fn a_choice_table_finds_each_value_and_only_those() {
+        let values = ["exact", "fuzzy", "regexp", "mixed"];
+        for (index, value) in values.iter().enumerate() {
+            assert_eq!(choice_index(&values, value), Some(index));
+        }
+        assert_eq!(choice_index(&values, "regex"), None);
+    }
+}

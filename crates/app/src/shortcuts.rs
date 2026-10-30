@@ -55,6 +55,11 @@ pub struct Scan {
 }
 
 pub fn normalize(accelerator: &str) -> Option<(i32, u32)> {
+    let (key, modifiers) = parse(accelerator)?;
+    Some((key.to_lower().into_glib() as i32, modifiers.bits()))
+}
+
+fn parse(accelerator: &str) -> Option<(gdk::Key, gdk::ModifierType)> {
     // GTK's parser needs `gtk::init()`, which a non-display unit test must not do. Parse the
     // restricted accelerator syntax the keybinding schemas use instead.
     let mut rest = accelerator;
@@ -73,8 +78,7 @@ pub fn normalize(accelerator: &str) -> Option<(i32, u32)> {
         };
         rest = &stripped[end + 1..];
     }
-    let key = gdk::Key::from_name(rest)?;
-    Some((key.to_lower().into_glib() as i32, modifiers.bits()))
+    Some((gdk::Key::from_name(rest)?, modifiers))
 }
 
 /// Reads the popup shortcut and every holder of the same normalized accelerator. `backend` is
@@ -440,6 +444,43 @@ pub fn take_from_system(holder: &Holder) -> bool {
     take_from(holder, &source, None)
 }
 
+/// What a recorded in-popup shortcut may not take: the fixed keys of §5.10, the other two
+/// recorded shortcuts and a plain printable key (it would go to the search field). The reason is
+/// the row subtitle, naming the holder (TASK-3.3.1).
+pub fn refusal(accelerator: &str, others: &[(&str, &str)]) -> Option<String> {
+    let (key, modifiers) = parse(accelerator)?;
+    let name = key.name()?.to_string();
+    let ctrl = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
+    let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
+    let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+    let fixed = match name.as_str() {
+        "Return" | "KP_Enter" | "ISO_Enter" => Some("Select"),
+        "Escape" => Some("Close"),
+        "Up" | "Down" | "Page_Up" | "Page_Down" | "KP_Up" | "KP_Down" | "KP_Page_Up"
+        | "KP_Page_Down" => Some("Move selection"),
+        "Home" | "End" if ctrl => Some("Move selection"),
+        "BackSpace" if ctrl && alt => Some("Clear"),
+        "comma" if ctrl => Some("Preferences"),
+        "q" if ctrl => Some("Quit"),
+        "e" if alt && !ctrl && !shift => Some("Edit item"),
+        "c" if ctrl && alt && !shift => Some("Copy text"),
+        _ => None,
+    };
+    if let Some(holder) = fixed {
+        return Some(format!("Used by “{holder}”"));
+    }
+    let wanted = normalize(accelerator);
+    if let Some((holder, _)) = others
+        .iter()
+        .find(|(_, other)| !other.is_empty() && normalize(other) == wanted)
+    {
+        return Some(format!("Used by “{holder}”"));
+    }
+    let printable = key.to_unicode().is_some_and(|c| !c.is_control());
+    (printable && !ctrl && !alt)
+        .then(|| "Add Ctrl or Alt: a plain key goes to the search field".to_string())
+}
+
 /// The offer: write the alternate accelerator to the extension's own key. Only the button
 /// naming this action calls it.
 pub fn use_offered(
@@ -497,6 +538,41 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
+
+    #[test]
+    fn a_recording_may_not_take_a_fixed_key_a_duplicate_or_a_plain_key() {
+        let others = [("Delete", "<Alt>BackSpace"), ("Preview", "<Control>space")];
+        for (accelerator, holder) in [
+            ("<Alt>Return", "Select"),
+            ("<Shift>KP_Enter", "Select"),
+            ("<Control>Escape", "Close"),
+            ("<Alt>Down", "Move selection"),
+            ("<Control>Home", "Move selection"),
+            ("<Control><Alt>BackSpace", "Clear"),
+            ("<Control><Alt><Shift>BackSpace", "Clear"),
+            ("<Control>comma", "Preferences"),
+            ("<Control>q", "Quit"),
+            ("<Alt>e", "Edit item"),
+            ("<Control><Alt>c", "Copy text"),
+            ("<Alt>BackSpace", "Delete"),
+            ("<Control>space", "Preview"),
+        ] {
+            assert_eq!(
+                refusal(accelerator, &others),
+                Some(format!("Used by “{holder}”")),
+                "{accelerator}"
+            );
+        }
+        assert!(
+            refusal("<Shift>a", &others)
+                .is_some_and(|reason| reason.starts_with("Add Ctrl or Alt")),
+            "a shifted letter still goes to the search field"
+        );
+        for accepted in ["<Alt>k", "<Control>p", "<Alt>p", "<Control><Shift>F5"] {
+            assert!(normalize(accepted).is_some(), "{accepted} parses");
+            assert_eq!(refusal(accepted, &others), None, "{accepted}");
+        }
+    }
     use std::process::Command;
 
     fn compiled(dir: &std::path::Path, xml: &str) -> gio::SettingsSchemaSource {

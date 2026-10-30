@@ -2020,8 +2020,11 @@ impl PopupController {
             }
             KeyAction::Preferences => {
                 let win = self.window();
-                let _ =
-                    gtk4::prelude::WidgetExt::activate_action(&win, "app.show-preferences", None);
+                let _ = gtk4::prelude::WidgetExt::activate_action(
+                    &win,
+                    "app.show-preferences",
+                    Some(&"".to_variant()),
+                );
                 glib::Propagation::Stop
             }
             KeyAction::Quit => {
@@ -2379,7 +2382,15 @@ impl PopupController {
                     let win = self.window();
                     let _ = gtk4::prelude::WidgetExt::activate_action(&win, "app.quit", None);
                 }
-                _ => {} // Preferences and About are disabled in M2
+                1 => {
+                    let win = self.window();
+                    let _ = gtk4::prelude::WidgetExt::activate_action(
+                        &win,
+                        "app.show-preferences",
+                        Some(&"".to_variant()),
+                    );
+                }
+                _ => {} // About is disabled until TASK-3.3.6
             }
             return;
         }

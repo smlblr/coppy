@@ -2,6 +2,8 @@
 //! TASK-3.3.1). It is a stock `AdwActionRow`; nothing here is app-styled.
 
 use std::cell::{Cell, RefCell};
+use std::future::Future;
+use std::pin::Pin;
 use std::rc::Rc;
 
 use gtk4::gdk;
@@ -9,8 +11,29 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-type Recorded = Rc<dyn Fn(String)>;
+use crate::shortcuts;
+
+type Recorded = Rc<dyn Fn(&ShortcutRow, String)>;
 type RecordedSlot = Rc<RefCell<Option<Recorded>>>;
+
+/// What the offer's buttons write, and the scan that redraws the row afterwards; injected so a
+/// test can press *Use* or *Take* without touching the desktop (TASK-3.2.2-R2).
+#[derive(Clone)]
+pub struct ShortcutActions {
+    pub use_offered: Rc<dyn Fn(&str) -> bool>,
+    pub take: Rc<dyn Fn(&shortcuts::Holder) -> bool>,
+    pub rescan: Rc<dyn Fn() -> Pin<Box<dyn Future<Output = shortcuts::Scan>>>>,
+}
+
+impl ShortcutActions {
+    pub fn system() -> Self {
+        Self {
+            use_offered: Rc::new(shortcuts::use_offered_system),
+            take: Rc::new(shortcuts::take_from_system),
+            rescan: Rc::new(|| Box::pin(shortcuts::system_async())),
+        }
+    }
+}
 
 #[allow(dead_code)] // display tests and SCR-06 (TASK-3.3.1) read these
 #[derive(Clone)]
@@ -18,23 +41,36 @@ pub struct ShortcutRow {
     row: adw::ActionRow,
     button: gtk4::Button,
     label: gtk4::ShortcutLabel,
+    title: String,
+    /// What the label shows when recording ends without a new shortcut.
+    shown: Rc<RefCell<String>>,
     recording: Rc<Cell<bool>>,
     on_recorded: RecordedSlot,
 }
 
+/// How GTK labels an accelerator ("<Alt>v" → "Alt+V"); the string itself when it cannot parse it.
+fn accelerator_label(accelerator: &str) -> String {
+    gtk4::accelerator_parse(accelerator)
+        .map(|(key, modifiers)| gtk4::accelerator_get_label(key, modifiers).to_string())
+        .unwrap_or_else(|| accelerator.to_string())
+}
+
 #[allow(dead_code)]
 impl ShortcutRow {
+    /// Welcome's row: the popup shortcut, `Alt+V` by default.
     pub fn new(accelerator: &str) -> Self {
+        Self::with_title("Open", "<Alt>v", accelerator)
+    }
+
+    /// `default` is what BackSpace while recording puts back.
+    pub fn with_title(title: &str, default: &str, accelerator: &str) -> Self {
         // A holder's name is plain text: a name carrying `&` or `<b>` must show as typed
         // (TASK-3.2.2-R1).
-        let row = adw::ActionRow::builder().title("Open").build();
+        let row = adw::ActionRow::builder().title(title).build();
         row.set_use_markup(false);
         let button = gtk4::Button::new();
         button.set_valign(gtk4::Align::Center);
         button.set_tooltip_text(Some("Record a shortcut"));
-        button.update_property(&[gtk4::accessible::Property::Label(&format!(
-            "Open the popup, {accelerator}"
-        ))]);
         let label = gtk4::ShortcutLabel::new(accelerator);
         button.set_child(Some(&label));
         row.add_suffix(&button);
@@ -42,39 +78,52 @@ impl ShortcutRow {
 
         let recording = Rc::new(Cell::new(false));
         let on_recorded: RecordedSlot = Rc::new(RefCell::new(None));
+        let shown = Rc::new(RefCell::new(accelerator.to_string()));
+        let this = Self {
+            row,
+            button: button.clone(),
+            label: label.clone(),
+            title: title.to_string(),
+            shown,
+            recording: recording.clone(),
+            on_recorded: on_recorded.clone(),
+        };
+        this.name_button(accelerator);
 
         {
-            let recording = recording.clone();
-            let label = label.clone();
-            let button_for_focus = button.clone();
-            button.connect_clicked(move |_| {
-                recording.set(true);
-                label.set_accelerator("Press a key…");
-                button_for_focus.grab_focus();
+            let this = this.clone();
+            button.connect_clicked(move |button| {
+                this.recording.set(true);
+                // The button's label change is what announces the state (§13 item 1).
+                this.label.set_accelerator("");
+                this.button
+                    .update_property(&[gtk4::accessible::Property::Label(&format!(
+                        "{}: New shortcut…",
+                        this.title
+                    ))]);
+                button.grab_focus();
             });
         }
 
         let controller = gtk4::EventControllerKey::new();
         controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
         {
-            let recording = recording.clone();
-            let label = label.clone();
-            let on_recorded = on_recorded.clone();
+            let this = this.clone();
+            let default = default.to_string();
             controller.connect_key_pressed(move |_, key, _, modifiers| {
-                if !recording.get() {
+                if !this.recording.get() {
                     return gtk4::glib::Propagation::Proceed;
                 }
+                // Escape only cancels: it must not also close the dialog the row sits in.
                 if key == gdk::Key::Escape {
-                    recording.set(false);
-                    label.set_accelerator("Click to record");
+                    this.recording.set(false);
+                    let shown = this.shown.borrow().clone();
+                    this.set_accelerator(&shown);
                     return gtk4::glib::Propagation::Stop;
                 }
                 if key == gdk::Key::BackSpace {
-                    recording.set(false);
-                    label.set_accelerator("");
-                    if let Some(callback) = on_recorded.borrow().as_ref() {
-                        callback(String::new());
-                    }
+                    this.recording.set(false);
+                    this.record(default.clone());
                     return gtk4::glib::Propagation::Stop;
                 }
                 let modifiers = modifiers
@@ -86,23 +135,32 @@ impl ShortcutRow {
                     return gtk4::glib::Propagation::Proceed;
                 }
                 let accelerator = gtk4::accelerator_name(key, modifiers);
-                recording.set(false);
-                label.set_accelerator(&accelerator);
-                if let Some(callback) = on_recorded.borrow().as_ref() {
-                    callback(accelerator.to_string());
-                }
+                this.recording.set(false);
+                this.record(accelerator.to_string());
                 gtk4::glib::Propagation::Stop
             });
         }
         button.add_controller(controller);
+        this
+    }
 
-        Self {
-            row,
-            button,
-            label,
-            recording,
-            on_recorded,
+    /// Shows `accelerator`, hands it to the owner, and leaves it to the owner to refuse it by
+    /// calling `set_accelerator` with what is stored.
+    fn record(&self, accelerator: String) {
+        self.set_accelerator(&accelerator);
+        let callback = self.on_recorded.borrow().clone();
+        if let Some(callback) = callback {
+            callback(self, accelerator);
         }
+    }
+
+    fn name_button(&self, accelerator: &str) {
+        self.button
+            .update_property(&[gtk4::accessible::Property::Label(&format!(
+                "{}: {}",
+                self.title,
+                accelerator_label(accelerator)
+            ))]);
     }
 
     pub fn widget(&self) -> &adw::ActionRow {
@@ -114,15 +172,18 @@ impl ShortcutRow {
     }
 
     pub fn set_accelerator(&self, accelerator: &str) {
+        *self.shown.borrow_mut() = accelerator.to_string();
         self.label.set_accelerator(accelerator);
-        self.button
-            .update_property(&[gtk4::accessible::Property::Label(&format!(
-                "Open the popup, {accelerator}"
-            ))]);
+        self.name_button(accelerator);
     }
 
-    pub fn connect_recorded(&self, callback: Recorded) {
+    /// The callback gets the row itself, so it need not keep one (the row owns the callback).
+    pub fn connect_recorded_in(&self, callback: Recorded) {
         *self.on_recorded.borrow_mut() = Some(callback);
+    }
+
+    pub fn clear_recorded(&self) {
+        *self.on_recorded.borrow_mut() = None;
     }
 
     pub fn set_subtitle(&self, text: Option<&str>) {
@@ -134,4 +195,140 @@ impl ShortcutRow {
     pub fn is_recording(&self) -> bool {
         self.recording.get()
     }
+}
+
+/// The desktop-owned popup shortcut's row with its offer line (C-047): who holds the
+/// accelerator, one button to move away and one *Take* per holder (§15 item 8, §16.4 item 3).
+/// Welcome and Preferences draw it the same way.
+#[derive(Clone)]
+pub struct OpenShortcut {
+    row: ShortcutRow,
+    offer: gtk4::FlowBox,
+    actions: ShortcutActions,
+    missing_text: &'static str,
+    dim_when_missing: bool,
+    generation: Rc<Cell<u64>>,
+}
+
+impl OpenShortcut {
+    pub fn new(
+        row: ShortcutRow,
+        actions: ShortcutActions,
+        missing_text: &'static str,
+        dim_when_missing: bool,
+    ) -> Self {
+        // The offer sits on its own line under the row; as row suffixes it squeezed the title to
+        // one character per line.
+        let offer = gtk4::FlowBox::builder()
+            .selection_mode(gtk4::SelectionMode::None)
+            .column_spacing(6)
+            .row_spacing(6)
+            .margin_top(6)
+            .visible(false)
+            .build();
+        Self {
+            row,
+            offer,
+            actions,
+            missing_text,
+            dim_when_missing,
+            generation: Rc::new(Cell::new(0)),
+        }
+    }
+
+    pub fn row(&self) -> &ShortcutRow {
+        &self.row
+    }
+
+    pub fn offer(&self) -> &gtk4::FlowBox {
+        &self.offer
+    }
+
+    /// A recording on the row is the user's own choice: it is written as the popup shortcut and
+    /// the row is redrawn from a fresh scan, which names any holder (§15 item 8).
+    pub fn write_recordings(&self) {
+        let this = self.clone();
+        self.row.connect_recorded_in(Rc::new(move |_, accelerator| {
+            if !(this.actions.use_offered)(&accelerator) {
+                tracing::warn!("the recorded popup shortcut could not be written");
+            }
+            this.rescan();
+        }));
+    }
+
+    /// Draws the row from a scan; no holder, no offer.
+    pub fn set_scan(&self, scan: shortcuts::Scan) {
+        if let Some(accelerator) = scan.popup_shortcut.as_deref() {
+            self.row.set_accelerator(accelerator);
+        }
+        self.row
+            .widget()
+            .set_sensitive(!(self.dim_when_missing && scan.popup_shortcut.is_none()));
+        while let Some(child) = self.offer.first_child() {
+            self.offer.remove(&child);
+        }
+        if scan.holders.is_empty() {
+            self.row
+                .set_subtitle(scan.popup_shortcut.is_none().then_some(self.missing_text));
+            self.offer.set_visible(false);
+            return;
+        }
+        let names: Vec<String> = scan
+            .holders
+            .iter()
+            .map(|holder| format!("“{}”", holder.name))
+            .collect();
+        self.row
+            .set_subtitle(Some(&format!("Used by {}", names.join(", "))));
+        let use_offered = offer_button("Use Alt+Shift+V");
+        let this = self.clone();
+        use_offered.connect_clicked(move |_| {
+            if (this.actions.use_offered)(shortcuts::OFFERED_SHORTCUT) {
+                this.row.set_accelerator(shortcuts::OFFERED_SHORTCUT);
+                this.rescan();
+            } else {
+                tracing::warn!("the offered popup shortcut was refused");
+            }
+        });
+        self.offer.append(&use_offered);
+        for holder in scan.holders {
+            let take = offer_button(&format!("Take it from “{}”", holder.name));
+            let this = self.clone();
+            take.connect_clicked(move |_| {
+                if (this.actions.take)(&holder) {
+                    this.rescan();
+                } else {
+                    tracing::warn!("taking the popup shortcut was refused");
+                }
+            });
+            self.offer.append(&take);
+        }
+        self.offer.set_visible(true);
+    }
+
+    /// Two quick presses start two scans that may finish in either order; only the newest draws.
+    pub fn rescan(&self) {
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        let this = self.clone();
+        gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
+            let scan = (this.actions.rescan)().await;
+            if this.generation.get() == generation {
+                this.set_scan(scan);
+            }
+        });
+    }
+}
+
+/// A holder's name can outgrow the 400 px column at text scale 1.5; the label wraps rather than
+/// being cut (TASK-3.2.2-R2, measured in `check-envelope.sh text-1.5`).
+fn offer_button(text: &str) -> gtk4::Button {
+    let label = gtk4::Label::builder()
+        .label(text)
+        .use_markup(false)
+        .wrap(true)
+        .wrap_mode(gtk4::pango::WrapMode::WordChar)
+        .justify(gtk4::Justification::Center)
+        .build();
+    gtk4::Button::builder().child(&label).build()
 }

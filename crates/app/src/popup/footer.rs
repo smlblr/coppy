@@ -262,8 +262,8 @@ impl FooterWidget {
             FooterItemId::Quit,
         ] {
             let item = FooterItemWidget::new(id);
-            if matches!(id, FooterItemId::Preferences | FooterItemId::About) {
-                // In M2 Preferences and About are disabled (SCR-OVERVIEW -> Disabled; SCR-06, SCR-11 in M3)
+            if matches!(id, FooterItemId::About) {
+                // About stays disabled until SCR-11 (TASK-3.3.6).
                 item.set_disabled(true);
             }
             container.append(&item.container);

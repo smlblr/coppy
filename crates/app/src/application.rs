@@ -78,7 +78,7 @@ pub(crate) fn apply_menu_action(
             let _ = settings.set_boolean("ignore-only-next-event", true);
             let _ = settings.set_boolean("ignore-events", true);
         }
-        MenuAction::Preferences => app.activate_action("show-preferences", None),
+        MenuAction::Preferences => app.activate_action("show-preferences", Some(&"".to_variant())),
         MenuAction::Quit => app.activate_action("quit", None),
     }
 }
@@ -668,6 +668,24 @@ impl CoppyApp {
             popup_backend.clone(),
             bridge_state.clone(),
         );
+
+        {
+            let popup = popup_controller.clone();
+            let hide_popup: Rc<dyn Fn()> = Rc::new(move || {
+                if let Some(popup) = popup.borrow().as_ref() {
+                    popup.hide();
+                    popup.search_entry().set_text("");
+                }
+            });
+            crate::preferences::install(
+                &app,
+                settings_reader.settings().clone(),
+                Rc::new(crate::preferences::Environment {
+                    shortcuts: crate::shortcut_row::ShortcutActions::system(),
+                }),
+                hide_popup,
+            );
+        }
 
         let coppy_app = Self {
             app,

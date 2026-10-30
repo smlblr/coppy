@@ -8,6 +8,7 @@ mod capture_tests;
 mod notify;
 mod ocr_worker;
 mod popup;
+mod preferences;
 mod session_end;
 mod settings;
 mod shortcut_row;
