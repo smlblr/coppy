@@ -72,6 +72,10 @@ const INTERFACE_XML = `<node>
     <method name="FocusWindow">
       <arg name="title" type="s" direction="in"/>
     </method>
+    <method name="WindowListed">
+      <arg name="title" type="s" direction="in"/>
+      <arg name="listed" type="b" direction="out"/>
+    </method>
     <method name="SimulateInputPurpose">
       <arg name="clutter_purpose" type="u" direction="in"/>
       <arg name="focused" type="b" direction="in"/>
@@ -221,6 +225,14 @@ export default class CoppyTestSourceExtension extends Extension {
                 if (!window)
                     throw new Error(`no window titled ${title}`);
                 window.move_frame(true, x, y);
+            },
+            // TASK-2.2.1-R6: a window of the app that is not the popup stays in the window lists.
+            WindowListed: (title) => {
+                const window = global.display.list_all_windows()
+                    .find(win => win.get_title() === title);
+                if (!window)
+                    throw new Error(`no window titled ${title}`);
+                return !window.is_skip_taskbar();
             },
             FocusWindow: (title) => {
                 // Sloppy-focus hover is unreliable in a headless shell; focus the window directly

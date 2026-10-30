@@ -170,6 +170,25 @@ export default class CoppyExtension extends Extension {
             'grab-op-end',
             (_display, window, op) => this._onGrabOpEnd(window, op)
         );
+        this._windowCreatedId = global.display.connect(
+            'window-created',
+            (_display, window) => this._hideAppWindowUntilShown(window)
+        );
+    }
+
+    /// The window tracker lists a window at creation, so the dash draws an entry for every popup
+    /// that is hidden only once it maps. The popup's identity is empty until `shown`: every window
+    /// of the app is hidden from the lists at creation and the ones that are not the popup come
+    /// back there (TASK-2.2.1-R6).
+    _hideAppWindowUntilShown(window) {
+        if (this._appPid === null || window.is_override_redirect() || window.get_pid() !== this._appPid)
+            return;
+        window.hide_from_window_list();
+        const id = window.connect('shown', () => {
+            window.disconnect(id);
+            if (!this._isPopup(window))
+                window.show_in_window_list();
+        });
     }
 
     disable() {
@@ -177,6 +196,10 @@ export default class CoppyExtension extends Extension {
         if (this._grabOpEndId) {
             global.display.disconnect(this._grabOpEndId);
             this._grabOpEndId = null;
+        }
+        if (this._windowCreatedId) {
+            global.display.disconnect(this._windowCreatedId);
+            this._windowCreatedId = null;
         }
         this._destroyPanel();
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
@@ -386,17 +409,13 @@ export default class CoppyExtension extends Extension {
             request,
             windowCreatedId: 0,
             shownHandlers: [],
-            hiddenEarly: [],
             timeoutId: 0,
         };
         const watch = window => {
             const shownId = window.connect('shown', () => {
                 window.disconnect(shownId);
                 state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
-                const popup = this._present === state && this._isPopup(window);
-                if (!popup && state.hiddenEarly.includes(window))
-                    window.show_in_window_list();
-                if (!popup)
+                if (this._present !== state || !this._isPopup(window))
                     return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 window.hide_from_window_list();
@@ -413,12 +432,6 @@ export default class CoppyExtension extends Extension {
         state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
             if (this._present !== state || window.is_override_redirect())
                 return;
-            // Before the window maps, so the dash never gets an entry to remove again; `shown`
-            // undoes it for a window that turns out not to be the popup (TASK-2.2.1-R6).
-            if (this._appPid !== null && window.get_pid() === this._appPid) {
-                window.hide_from_window_list();
-                state.hiddenEarly.push(window);
-            }
             watch(window);
         });
         if (pendingWindow)
@@ -451,13 +464,6 @@ export default class CoppyExtension extends Extension {
         for (const [window, id] of state.shownHandlers)
             window.disconnect(id);
         state.shownHandlers = [];
-        for (const window of state.hiddenEarly) {
-            try {
-                if (!this._isPopup(window))
-                    window.show_in_window_list();
-            } catch (_) {}
-        }
-        state.hiddenEarly = [];
         if (state.timeoutId) {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;

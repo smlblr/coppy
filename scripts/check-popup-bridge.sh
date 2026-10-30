@@ -871,6 +871,10 @@ app_window_focus_target() {
     wait_for_window_sized "$title"
     ts FocusWindow "$title" >/dev/null
     wait_for_focus "$title"
+    # TASK-2.2.1-R6: hidden from the lists at creation, a window that is not the popup comes back.
+    if [[ "$title" != coppy-popup ]]; then
+        [[ "$(ts WindowListed "$title")" == "(true,)" ]] || fail "$label: $title is hidden from the window lists"
+    fi
     if [[ -n "$forget" ]]; then
         [[ "$(ts ForgetAppPid)" == "(true,)" ]] || fail "$label: the app's pid was not known before"
     fi
