@@ -44,6 +44,10 @@ msgstr ""
 msgid "Add Content Type"
 msgstr ""
 
+#: crates/app/src/shortcuts.rs
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr ""
+
 #: crates/app/src/preferences/ignore.rs
 msgid "Add Regular Expression"
 msgstr ""
@@ -108,6 +112,10 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
+#: crates/app/src/welcome.rs
+msgid "Capture is on"
+msgstr ""
+
 #: crates/app/src/banner.rs
 msgid "Capture is paused"
 msgstr ""
@@ -152,6 +160,10 @@ msgstr ""
 msgid "Clipboard"
 msgstr ""
 
+#: crates/app/src/welcome.rs
+msgid "Clipboard capture"
+msgstr ""
+
 #: crates/app/src/banner.rs
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr ""
@@ -160,12 +172,16 @@ msgstr ""
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
 msgstr ""
 
-#: crates/app/src/banner.rs
+#: crates/app/src/banner.rs crates/app/src/welcome.rs
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
 msgstr ""
 
 #: crates/app/src/banner.rs
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+#: crates/app/src/shortcuts.rs crates/app/src/welcome.rs
+msgid "Close"
 msgstr ""
 
 #: crates/app/src/preferences/appearance.rs
@@ -208,11 +224,23 @@ msgstr ""
 msgid "Coppy is not running and could not be started"
 msgstr ""
 
+#: crates/app/src/welcome.rs
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr ""
+
 #: crates/app/src/preferences/advanced.rs
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
 msgstr ""
 
-#: crates/app/src/popup/preview.rs
+#: crates/app/src/tray.rs
+msgid "Coppy — clipboard history"
+msgstr ""
+
+#: crates/app/src/tray.rs
+msgid "Coppy — clipboard history — paused"
+msgstr ""
+
+#: crates/app/src/popup/preview.rs crates/app/src/shortcuts.rs
 msgid "Copy text"
 msgstr ""
 
@@ -230,6 +258,10 @@ msgstr ""
 
 #: crates/app/src/preferences/appearance.rs
 msgid "Cursor"
+msgstr ""
+
+#: crates/app/src/preferences/appearance.rs
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
 msgstr ""
 
 #: crates/app/src/preferences/general.rs
@@ -261,7 +293,7 @@ msgstr ""
 msgid "During search"
 msgstr ""
 
-#: crates/app/src/popup/editor.rs
+#: crates/app/src/popup/editor.rs crates/app/src/shortcuts.rs
 msgid "Edit item"
 msgstr ""
 
@@ -269,8 +301,12 @@ msgstr ""
 msgid "Editing will discard all formatting."
 msgstr ""
 
-#: crates/app/src/popup/banner_view.rs crates/app/src/preferences/advanced.rs
+#: crates/app/src/popup/banner_view.rs crates/app/src/preferences/advanced.rs crates/app/src/welcome.rs
 msgid "Enable"
+msgstr ""
+
+#: crates/app/src/welcome.rs
+msgid "Enable the GNOME extension"
 msgstr ""
 
 #: crates/app/src/preferences/ignore.rs
@@ -334,6 +370,10 @@ msgstr ""
 msgid "Ignore all applications except listed"
 msgstr ""
 
+#: crates/app/src/tray.rs
+msgid "Ignore next copy"
+msgstr ""
+
 #: crates/app/src/capture_settings.rs
 msgid "Image"
 msgstr ""
@@ -378,6 +418,10 @@ msgstr ""
 msgid "Last position"
 msgstr ""
 
+#: crates/app/src/welcome.rs
+msgid "Later"
+msgstr ""
+
 #: crates/app/src/preferences/general.rs
 msgid "Launch at login"
 msgstr ""
@@ -386,11 +430,11 @@ msgstr ""
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr ""
 
-#: crates/app/src/banner.rs
+#: crates/app/src/banner.rs crates/app/src/welcome.rs
 msgid "Log out and back in once to finish setup"
 msgstr ""
 
-#: crates/app/src/popup/banner_view.rs crates/app/src/preferences/advanced.rs
+#: crates/app/src/popup/banner_view.rs crates/app/src/preferences/advanced.rs crates/app/src/welcome.rs
 msgid "Log out now"
 msgstr ""
 
@@ -414,12 +458,20 @@ msgstr ""
 msgid "Mixed"
 msgstr ""
 
+#: crates/app/src/shortcuts.rs
+msgid "Move selection"
+msgstr ""
+
 #: crates/app/src/preferences/advanced.rs crates/app/src/preferences/ignore.rs
 msgid "No applications"
 msgstr ""
 
 #: crates/app/src/preferences/ignore.rs
 msgid "No content types"
+msgstr ""
+
+#: crates/app/src/preferences/appearance.rs
+msgid "No panel tray available"
 msgstr ""
 
 #: crates/app/src/preferences/ignore.rs
@@ -466,6 +518,10 @@ msgstr ""
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
 msgstr ""
 
+#: crates/app/src/shortcut_row.rs
+msgid "Open"
+msgstr ""
+
 #: crates/app/src/tray.rs
 msgid "Open Coppy"
 msgstr ""
@@ -506,6 +562,10 @@ msgstr ""
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
 msgstr ""
 
+#: crates/app/src/tray.rs
+msgid "Pause capture"
+msgstr ""
+
 #: crates/app/src/popup/preview.rs
 msgid "Pin"
 msgstr ""
@@ -522,7 +582,11 @@ msgstr ""
 msgid "Popup at:"
 msgstr ""
 
-#: crates/app/src/popup/footer.rs
+#: crates/app/src/shortcuts.rs
+msgid "Preferences"
+msgstr ""
+
+#: crates/app/src/popup/footer.rs crates/app/src/tray.rs
 msgid "Preferences…"
 msgstr ""
 
@@ -570,8 +634,12 @@ msgstr ""
 msgid "Protocol"
 msgstr ""
 
-#: crates/app/src/popup/footer.rs
+#: crates/app/src/popup/footer.rs crates/app/src/shortcuts.rs crates/app/src/tray.rs
 msgid "Quit"
+msgstr ""
+
+#: crates/app/src/shortcut_row.rs
+msgid "Record a shortcut"
 msgstr ""
 
 #: crates/app/src/preferences/ignore.rs
@@ -614,12 +682,24 @@ msgstr ""
 msgid "Search applications"
 msgstr ""
 
+#: crates/app/src/shortcuts.rs
+msgid "Search field"
+msgstr ""
+
 #: crates/app/src/preferences/general.rs
 msgid "Search:"
 msgstr ""
 
+#: crates/app/src/shortcuts.rs
+msgid "Select"
+msgstr ""
+
 #: crates/app/src/preferences/advanced.rs
 msgid "Shift+Insert"
+msgstr ""
+
+#: crates/app/src/welcome.rs
+msgid "Shortcut"
 msgstr ""
 
 #: crates/app/src/preferences/general.rs
@@ -690,6 +770,10 @@ msgstr ""
 msgid "Storage limit"
 msgstr ""
 
+#: crates/app/src/shortcut_row.rs
+msgid "Take it from “{}”"
+msgstr ""
+
 #: crates/app/src/preferences/advanced.rs
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
 msgstr ""
@@ -713,6 +797,14 @@ msgstr ""
 
 #: crates/cli/src/client.rs
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+#: crates/app/src/welcome.rs
+msgid "The GNOME extension is needed for this shortcut"
+msgstr ""
+
+#: crates/app/src/preferences/general.rs
+msgid "The GNOME extension is not installed"
 msgstr ""
 
 #: crates/cli/src/lib.rs
@@ -771,8 +863,24 @@ msgstr ""
 msgid "Unknown monitor"
 msgstr ""
 
+#: crates/app/src/shortcut_row.rs
+msgid "Use Alt+Shift+V"
+msgstr ""
+
+#: crates/app/src/shortcut_row.rs
+msgid "Used by {}"
+msgstr ""
+
+#: crates/app/src/shortcuts.rs
+msgid "Used by “{}”"
+msgstr ""
+
 #: crates/app/src/preferences/appearance.rs
 msgid "Visibility"
+msgstr ""
+
+#: crates/app/src/welcome.rs
+msgid "Welcome to Coppy"
 msgstr ""
 
 #: crates/app/src/preferences/advanced.rs
@@ -825,7 +933,7 @@ msgctxt "StorageSettings/Size"
 msgid "Size:"
 msgstr ""
 
-#: crates/app/src/popup/footer.rs
+#: crates/app/src/popup/footer.rs crates/app/src/shortcuts.rs
 msgctxt "clear"
 msgid "Clear"
 msgstr ""

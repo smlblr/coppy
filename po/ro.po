@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Un port pentru Linux al managerului de clipboard Maccy."
 
 msgid "About"
 msgstr "Despre"
@@ -28,29 +31,40 @@ msgstr "Despre"
 msgid "Active screen"
 msgstr "Ecranul activ"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Adaugă"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Adaugă aplicație"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Adaugă aplicație…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Adaugă tip de conținut"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Adaugă Ctrl sau Alt: o tastă simplă ajunge în câmpul de căutare"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Adaugă expresie regulată"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Adaugă tip…"
 
 msgid "Advanced"
 msgstr "Avansat"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Permite coppy select --paste"
 
 msgid "Always"
 msgstr "Întotdeauna"
@@ -70,8 +84,9 @@ msgstr "Ești sigur că dorești să ștergi istoricul?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Elimină automat toate elementele nefixate înainte de a închide aplicația."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Comportament:"
@@ -82,14 +97,20 @@ msgstr "Aldin (bold)"
 msgid "Bottom"
 msgstr "Jos"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Construit pe"
 
 msgid "Cancel"
 msgstr "Anulează"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Captura este activă"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Captura este în pauză"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Schimbă stilul de evidențiere pentru potrivirile din căutare.\nImplicit: Aldin (bold)."
@@ -103,8 +124,9 @@ msgstr "Schimba unde apare popup-ul.\nImplicit: Cursor."
 msgid "Change what types of copied content should be stored."
 msgstr "Modifică ce tip de conținut copiat ar trebui să fie stocat."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Se verifică…"
 
 msgid "Clear all"
 msgstr "Șterge tot"
@@ -115,71 +137,114 @@ msgstr "Șterge istoricul la închiderea aplicației"
 msgid "Clear the system clipboard too"
 msgstr "Șterge și clipboard-ul sistemului"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Ștergerea necesită --yes (sau „Nu mai întreba” în dialogul Șterge)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Clipboard"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Captura clipboardului"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Captura clipboardului este oprită — extensia GNOME Coppy nu acceptă această versiune de GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Captura clipboardului este oprită — extensia GNOME Coppy nu este instalată. Reinstaleaz-o cu: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Captura clipboardului este oprită — extensia GNOME Coppy este dezactivată"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Captura clipboardului este oprită — extensia GNOME Coppy s-a oprit cu o eroare"
+
+# machine-translated
+msgid "Close"
+msgstr "Închide"
 
 msgid "Color"
 msgstr "Culoare"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Linie de comandă"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Conectat"
 
 msgid "Content"
 msgstr "Conținut"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Tip de conținut"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Tipuri de conținut"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Copiat — apasă Ctrl+V pentru a lipi"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy nu a putut fi pornit"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy nu rulează și nu a putut fi pornit"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy păstrează tot ce copiezi într-un istoric pe acest calculator. Copiile pe care managerele de parole le marchează ca secrete sunt omise."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy lipește cu Shift+Insert și, în terminale, cu Ctrl+Shift+Insert. Alege altă tastă pentru o aplicație care are nevoie de ea."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — istoricul clipboardului"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — istoricul clipboardului — în pauză"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Copiază textul"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Cursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Cursorul, Centrul ferestrei și Ultima locație se deschid în centrul ecranului pe acest desktop"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Șterge:"
 msgid "Dimensions:"
 msgstr "Dimensiuni:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Nu mai întreba"
 
 msgid "During search"
 msgstr "În timpul căutării"
@@ -209,11 +275,17 @@ msgstr "Editează elementul"
 msgid "Editing will discard all formatting."
 msgstr "Editarea va șterge formatarea existentă."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Activează"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Activează extensia GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Introdu un tip MIME de ignorat, de exemplu text/html."
 
 msgid "Exact"
 msgstr "Exactă"
@@ -227,36 +299,46 @@ msgstr "Data primei copii:"
 msgid "Fuzzy"
 msgstr "Aproximativă"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Punte GNOME"
 
 msgid "General"
 msgstr "General"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Scurtătură de tastatură globală pentru deschiderea aplicației.\nApăsarea repetată a tastei principale în timp ce ții apăsate tastele modificatoare va selecta următorul element din listă. În acest mod, eliberarea tastelor modificatoare va confirma selecția și va închide fereastra popup.\nImplicit: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Evidențiere potriviri:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Istoricul nu poate fi salvat — disc plin"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Istoricul nu poate fi salvat — fișierul de istoric nu poate fi scris"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Istoricul a fost deteriorat, așa că a fost început unul nou. Istoricul anterior este încă păstrat în %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Pictogramă"
 
 msgid "Ignore"
 msgstr "Ignoră"
 
 msgid "Ignore all applications except listed"
 msgstr "Ignoră toate aplicațiile cu excepția celor din listă"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignoră următoarea copie"
 
 msgid "Image"
 msgstr "Imagine"
@@ -267,17 +349,20 @@ msgstr "Înălțimea imaginii:"
 msgid "Images"
 msgstr "Imagini"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Instalează pachetul tesseract-ocr pentru a căuta în imaginile copiate după textul lor"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Este posibil să ignori anumite tipuri de conținut pentru a nu fi reținute.\nImplicit nu există niciunul. Adaugă tipurile MIME pe care vrei să le sari, de exemplu text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Este posibil să ignori anumite copii pentru a nu le reține, pe baza expresiilor regulate definite."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Este posibil să ignori copiile provenite din anumite aplicații.\nReține că metoda nu este infailibilă, așa că este mai bine să folosești tipuri de conținut când este posibil."
 
 msgid "Italic"
 msgstr "Italic"
@@ -291,56 +376,81 @@ msgstr "Data ultimei copii:"
 msgid "Last position"
 msgstr "Ultima locatie"
 
+# machine-translated
+msgid "Later"
+msgstr "Mai târziu"
+
 msgid "Launch at login"
 msgstr "Deschide la login"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Permite scripturilor să lipească în fereastra focalizată. Dezactivat, ele doar copiază."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Deconectează-te și conectează-te din nou o dată pentru a finaliza configurarea"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Deconectează-te acum"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Deconectează-te pentru a finaliza actualizarea"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Înălțime maximă pentru previzualizarea imaginii.\nImplicit: 40.\nSugestie: Setează la 16 pentru a semăna cu elementele de tip text."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megaocteții pe care îi poate folosi istoricul; cele mai vechi elemente nefixate sunt eliminate primele"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisecunde"
 
 msgid "Mixed"
 msgstr "Mixt"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Mută selecția"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Nicio aplicație"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Niciun tip de conținut"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Nicio zonă de notificare din panou nu este disponibilă"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Nicio expresie regulată"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Element inexistent"
 
 msgid "Non-editable content (image or file)"
 msgstr "Conținut needitabil (imagine sau fișier)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Niciunul"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Nimic nu va fi înregistrat cât timp Fișierele, Imaginile și Textul sunt toate dezactivate."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Notificări"
 
 msgid "Number of copies"
 msgstr "Numărul de copii"
@@ -351,14 +461,21 @@ msgstr "Numărul de copii:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Numărul de elemente din istoric de păstrat.\nImplicit: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Sunt înregistrate doar copiile din aplicațiile de mai jos."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Sunt înregistrate doar copiile din aplicațiile de mai jos. Lista este goală, deci nimic nu este înregistrat."
 
+# machine-translated
+msgid "Open"
+msgstr "Deschide"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Deschide Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Deschide automat previzualizarea"
@@ -366,26 +483,35 @@ msgstr "Deschide automat previzualizarea"
 msgid "Open:"
 msgstr "Deschide:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Sau introdu un id de aplicație"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Pictograma din panou"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Agrafă"
 
 msgid "Paste automatically"
 msgstr "Lipește automat"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Tasta de lipire pentru fiecare aplicație"
 
 msgid "Paste without formatting"
 msgstr "Lipește fără formatare"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Lipirea din linia de comandă este dezactivată — activeaz-o în Configurări → Avansat."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Pune captura în pauză"
 
 msgid "Pin"
 msgstr "Fixează"
@@ -399,20 +525,27 @@ msgstr "Fixează:"
 msgid "Popup at:"
 msgstr "Popup-ul apare:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Configurări"
+
 msgid "Preferences…"
 msgstr "Configurări…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Apasă Ctrl+, pentru a deschide Configurările"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Apasă {deleteKey} pentru a șterge."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Apasă {key} pentru a copia textul extras."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Apasă {key} pentru a edita elementul."
 
 msgid "Press {pinKey} to pin."
 msgstr "Apasă {pinKey} pentru a fixa."
@@ -432,17 +565,24 @@ msgstr "Temporizare previzualizare:"
 msgid "Preview:"
 msgstr "Previzualizare:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protocol"
 
 msgid "Quit"
 msgstr "Închide"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Înregistrează o scurtătură"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Expresie regulată"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Elimină"
 
 msgid "Reset"
 msgstr "Resetează"
@@ -450,38 +590,58 @@ msgstr "Resetează"
 msgid "Reset position"
 msgstr "Reseteaza locatia"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Salvează"
 
 msgid "Save:"
 msgstr "Salvează:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Foarfece"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ecran"
 
 msgid "Screen center"
 msgstr "Centrul ecranului"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Caută aplicații"
+
+# machine-translated
+msgid "Search field"
+msgstr "Câmpul de căutare"
 
 msgid "Search:"
 msgstr "Căutare:"
 
+# machine-translated
+msgid "Select"
+msgstr "Selectează"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Scurtătură"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Scurtătură de tastatură pentru ștergerea unui element din istoric.\nImplicit: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Scurtătură de tastatură pentru fixarea unui element din istoric.\nImplicit: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Afișează o notificare când se copiază ceva"
 
 msgid "Show application icons"
 msgstr "Afișează iconițele aplicațiilor"
@@ -498,14 +658,17 @@ msgstr "Afișare mostră de culoare hexazecimală"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Afișează caractere speciale pentru linie nouă, tabulator, spațiile de la început și de la sfârșit."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Afișează pictograma din panou"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Afișează previzualizarea cu informații suplimentare.\nImplicit: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Afișează ultima copie lângă pictograma din panou"
 
 msgid "Show search field"
 msgstr "Afișează câmpul de căutare"
@@ -522,11 +685,17 @@ msgstr "Sortare după:"
 msgid "Storage"
 msgstr "Stocare"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Limită de stocare"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Preia-o de la „{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Ignoră temporar toate copiile noi. Un clic cu butonul din mijloc pe pictograma din panou face același lucru; meniul ei poate ignora doar următoarea copie."
 
 msgid "Text"
 msgstr "Text"
@@ -534,27 +703,42 @@ msgstr "Text"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Textul conține paragrafe prea lungi pentru a fi editate."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Textul din imaginile copiate este recunoscut cu Tesseract %s (limbi: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Recunoașterea textului"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Puntea GNOME nu este disponibilă — vezi Configurări → Avansat"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Extensia GNOME este necesară pentru această scurtătură"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Extensia GNOME nu este instalată"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Aplicația a dat un răspuns neașteptat"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Aplicația a refuzat cererea (argument invalid)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Elementul nu are un astfel de tip"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Acest element este prea mare pentru a fi setat fără focalizare (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Data primei copii"
@@ -565,17 +749,20 @@ msgstr "Data ultimei copii"
 msgid "Title"
 msgstr "Titlu"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Comută previzualizarea"
 
 msgid "Top"
 msgstr "Sus"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Traduceri"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Traduceri de la traducătorii Maccy; celelalte texte sunt traduse automat"
 
 msgid "Turn off"
 msgstr "Oprește"
@@ -583,11 +770,29 @@ msgstr "Oprește"
 msgid "Underline"
 msgstr "Subliniat"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Monitor necunoscut"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Folosește Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Folosită de {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Folosită de „{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Vizibilitate"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Bun venit la Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Când este activat, ștergerea istoricului va șterge și clipboard-ul actual al sistemului."
@@ -598,19 +803,23 @@ msgstr "Centrul ferestrei"
 msgid "You can't undo this action."
 msgstr "Nu poți anula această acțiune."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "imagine"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "fixat"
 
 msgid "type to search…"
 msgstr "tastează pentru a căuta…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} rezultat"
+msgstr[1] "{} rezultate"
+msgstr[2] "{} de rezultate"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

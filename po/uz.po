@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Maccy buferlar menejerining Linux uchun varianti."
 
 msgid "About"
 msgstr "Ilova haqida"
@@ -28,29 +31,40 @@ msgstr "Ilova haqida"
 msgid "Active screen"
 msgstr "Faol ekran"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Qo'shish"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Ilova qo'shish"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Ilova qo'shish…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Kontent turini qo'shish"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl yoki Alt qo'shing: oddiy tugma qidiruv maydoniga tushadi"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Muntazam ifoda qo'shish"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Tur qo'shish…"
 
 msgid "Advanced"
 msgstr "Qo'shimchalar"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "coppy select --paste'ga ruxsat berish"
 
 msgid "Always"
 msgstr "Har doim"
@@ -70,8 +84,9 @@ msgstr "Haqiqatan ham tarixni tozalamoqchimisiz?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Ilovani yopishdan oldin barcha qo'shilmagan yozuvlarni avtomatik ravishda o'chirish."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Xatti-harakat:"
@@ -82,14 +97,20 @@ msgstr "Qalin"
 msgid "Bottom"
 msgstr "Pastda"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Asosida yaratilgan"
 
 msgid "Cancel"
 msgstr "Bekor qilish"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Yozib olish yoqilgan"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Yozib olish to'xtatilgan"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Qidiruv mosliklari uchun ta'kidlash uslubini o'zgartiring.\nStandart: Qalin."
@@ -103,8 +124,9 @@ msgstr "Qalqib chiquvchi oyna paydo bo'ladigan joyni o'zgartiring. \nStandart: k
 msgid "Change what types of copied content should be stored."
 msgstr "Qaysi turdagi nusxalangan kontentni saqlash kerakligini o'zgartiring."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Tekshirilmoqda…"
 
 msgid "Clear all"
 msgstr "Hammasini tozalash"
@@ -115,71 +137,114 @@ msgstr "Dastur yopilganda tarixni tozalash"
 msgid "Clear the system clipboard too"
 msgstr "Operatsion tizim buferini ham tozalang"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Tozalash uchun --yes kerak (yoki Tozalash oynasidagi \"Boshqa so'ralmasin\")"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Bufer"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Buferni yozib olish"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Bufer yozib olinmayapti — Coppy GNOME kengaytmasi GNOME'ning bu versiyasini qo'llab-quvvatlamaydi"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Bufer yozib olinmayapti — Coppy GNOME kengaytmasi o'rnatilmagan. Uni qayta o'rnating: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Bufer yozib olinmayapti — Coppy GNOME kengaytmasi o'chirilgan"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Bufer yozib olinmayapti — Coppy GNOME kengaytmasi xato bilan to'xtadi"
+
+# machine-translated
+msgid "Close"
+msgstr "Yopish"
 
 msgid "Color"
 msgstr "Ran"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Buyruq qatori"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Ulangan"
 
 msgid "Content"
 msgstr "Kontent"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Kontent turi"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Kontent turlari"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Nusxalandi — joylashtirish uchun Ctrl+V bosing"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy'ni ishga tushirib bo'lmadi"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy ishlamayapti va uni ishga tushirib bo'lmadi"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy nusxa olgan barcha narsangizni shu kompyuterdagi tarixda saqlaydi. Parol menejerlari maxfiy deb belgilagan nusxalar o'tkazib yuboriladi."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy Shift+Insert bilan, terminallarda esa Ctrl+Shift+Insert bilan joylashtiradi. Boshqa tugma kerak bo'lgan ilova uchun boshqa tugmani tanlang."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — bufer tarixi"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — bufer tarixi — to'xtatilgan"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Matnni nusxalash"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Kursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Kursor, Oynaning markazi va Oxirgi pozitsiya shu ish stolida ekran markazida ochiladi"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "O'chirish:"
 msgid "Dimensions:"
 msgstr "O'lchamlar:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Boshqa so'ralmasin"
 
 msgid "During search"
 msgstr "Qidiruv paytida"
@@ -209,11 +275,17 @@ msgstr "Elementni tahrirlash"
 msgid "Editing will discard all formatting."
 msgstr "Tahrirlash barcha formatlashni bekor qiladi."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Yoqish"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME kengaytmasini yoqish"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "E'tiborsiz qoldiriladigan MIME turini kiriting, masalan, text/html."
 
 msgid "Exact"
 msgstr "Aniq"
@@ -227,36 +299,46 @@ msgstr "Nusxalangan vaqti:"
 msgid "Fuzzy"
 msgstr "Noaniq"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME ko'prigi"
 
 msgid "General"
 msgstr "Asosiy"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Ilovani ochish uchun global tezkor tugmalar.\nModifikator tugmalar bosib turilganda asosiy tugmani qayta bosish ro'yxatdagi keyingi elementni tanlaydi. Bu rejimda modifikator tugmalarni qo'yib yuborish tanlovni tasdiqlaydi va qalqib chiquvchi oynani yopadi.\nStandart: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Ko'rsatish turi:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Tarixni saqlab bo'lmadi — disk to'lgan"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Tarixni saqlab bo'lmadi — tarix fayliga yozib bo'lmaydi"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Tarix buzilgan edi, shuning uchun yangisi boshlandi. Avvalgi tarix hamon %s ichida saqlanmoqda"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Piktogramma"
 
 msgid "Ignore"
 msgstr "E'tibor bermaslik"
 
 msgid "Ignore all applications except listed"
 msgstr "Ro'yxatdagilardan tashqari barcha ilovalarga e'tibor bermang"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Keyingi nusxani e'tiborsiz qoldirish"
 
 msgid "Image"
 msgstr "Rasm"
@@ -267,17 +349,20 @@ msgstr "Rasm bo'yi:"
 msgid "Images"
 msgstr "Rasmlar"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Nusxalangan rasmlarni matni bo'yicha qidirish uchun tesseract-ocr paketini o'rnating"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Ba'zi kontent turlarini eslab qolishdan e'tiborsiz qoldirish mumkin.\nStandart holatda hech qaysisi yo'q. O'tkazib yuboriladigan MIME turlarini qo'shing, masalan, text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Belgilangan muntazam iboralar asosida eslab qolishdan ba'zi nusxalarni e'tiborsiz qoldirish mumkin."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Ba'zi ilovalardan olingan nusxalarni e'tiborsiz qoldirish mumkin.\nShuni unutmangki, bu usul mukammal ishlamaydi, shuning uchun imkon bo'lsa, kontent turlaridan foydalanish ma'qul."
 
 msgid "Italic"
 msgstr "Yotiq"
@@ -291,56 +376,81 @@ msgstr "Oxirgi nusxa olingan vaqti:"
 msgid "Last position"
 msgstr "Oxirgi pozitsiya"
 
+# machine-translated
+msgid "Later"
+msgstr "Keyinroq"
+
 msgid "Launch at login"
 msgstr "Kirish paytida ishga tushirish"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Skriptlarga fokusdagi oynaga joylashtirishga ruxsat beradi. O'chiq bo'lsa, ular faqat nusxalaydi."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Sozlashni tugatish uchun bir marta tizimdan chiqib, qayta kiring"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Hozir chiqish"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Yangilanishni tugatish uchun tizimdan chiqing"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Tasvirni oldindan ko'rishning maksimal balandligi.\nStandart: 40. \nMaslahat: Matn elementlariga o'xshash bo'lish uchun 16 ga o'rnating."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Tarix egallashi mumkin bo'lgan megabaytlar; avval eng eski biriktirilmagan elementlar o'chiriladi"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Millisekundlar"
 
 msgid "Mixed"
 msgstr "Aralash"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Tanlovni ko'chirish"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Ilovalar yo'q"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Kontent turlari yo'q"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Panelda tizim treyi mavjud emas"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Muntazam ifodalar yo'q"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Bunday element yo'q"
 
 msgid "Non-editable content (image or file)"
 msgstr "Tahrirlanmaydigan kontent (rasm yoki fayl)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Yo'q"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Fayllar, Rasmlar va Matn hammasi o'chiq bo'lsa, hech narsa yozib olinmaydi."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Bildirishnomalar"
 
 msgid "Number of copies"
 msgstr "Nusxalar soni"
@@ -351,14 +461,21 @@ msgstr "Nusxalar jami soni:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Saqlanishi kerak bo'lgan tarix elementlari soni.\nStandart: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Faqat quyidagi ilovalardan olingan nusxalar yozib olinadi."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Faqat quyidagi ilovalardan olingan nusxalar yozib olinadi. Ro'yxat bo'sh, shuning uchun hech narsa yozib olinmaydi."
 
+# machine-translated
+msgid "Open"
+msgstr "Ochish"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Coppy'ni ochish"
 
 msgid "Open Preview automatically"
 msgstr "Oldindan ko'rishni avtomatik ochish"
@@ -366,26 +483,35 @@ msgstr "Oldindan ko'rishni avtomatik ochish"
 msgid "Open:"
 msgstr "Ochish:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Yoki ilova identifikatorini kiriting"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Panel piktogrammasi"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Skrepka"
 
 msgid "Paste automatically"
 msgstr "Avtomatik joylashtirish"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Har bir ilova uchun joylashtirish tugmasi"
 
 msgid "Paste without formatting"
 msgstr "Formatlashsiz joylashtirish"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Buyruq qatoridan joylashtirish o'chiq — uni Moslashtirish → Qo'shimchalar bo'limida yoqing."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Yozib olishni to'xtatib turish"
 
 msgid "Pin"
 msgstr "Biriktirish"
@@ -399,20 +525,27 @@ msgstr "Mustahkamlash:"
 msgid "Popup at:"
 msgstr "Qalqib chiquvchi oyna:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Moslashtirish"
+
 msgid "Preferences…"
 msgstr "Moslashtirish…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Moslashtirishni ochish uchun Ctrl+, bosing"
 
 msgid "Press {deleteKey} to delete."
 msgstr "O‘chirish uchun {deleteKey} tugmasini bosing."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Ajratib olingan matnni nusxalash uchun {key} bosing."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Elementni tahrirlash uchun {key} bosing."
 
 msgid "Press {pinKey} to pin."
 msgstr "Biriktirish uchun {pinKey} tugmasini bosing."
@@ -432,17 +565,24 @@ msgstr "Ko‘rish kechikishi:"
 msgid "Preview:"
 msgstr "Ko'rib chiqish:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokol"
 
 msgid "Quit"
 msgstr "Chiqish"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Tezkor tugmani yozib olish"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Muntazam ifoda"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Olib tashlash"
 
 msgid "Reset"
 msgstr "Tiklash"
@@ -450,38 +590,58 @@ msgstr "Tiklash"
 msgid "Reset position"
 msgstr "Asil holatiga qaytarish"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Saqlash"
 
 msgid "Save:"
 msgstr "Saqlash:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Qaychi"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ekran"
 
 msgid "Screen center"
 msgstr "Ekran markazi"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Ilovalarni qidirish"
+
+# machine-translated
+msgid "Search field"
+msgstr "Qidiruv maydoni"
 
 msgid "Search:"
 msgstr "Qidirish:"
 
+# machine-translated
+msgid "Select"
+msgstr "Tanlash"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Tezkor tugma"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Tarix elementini o'chirish uchun tezkor tugma.\nStandart: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Tarix elementini biriktirish uchun tezkor tugma.\nStandart: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Biror narsa nusxalanganda bildirishnoma ko'rsatish"
 
 msgid "Show application icons"
 msgstr "Ilova piktogrammalarini ko'rsatish"
@@ -498,14 +658,17 @@ msgstr "Hex rang namunasini koʻrsatish"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Yangi qatorlarni, yorliqlarni, bosh va keyingi bo'shliqlarni maxsus belgilar orqali ko'rsatish."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Panel piktogrammasini ko'rsatish"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Qo'shimcha ma'lumotli oldindan ko'rishni ko'rsatish.\nStandart: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "So'nggi nusxani panel piktogrammasi yonida ko'rsatish"
 
 msgid "Show search field"
 msgstr "Qidiruv maydonini ko'rsatish"
@@ -522,11 +685,17 @@ msgstr "Saralash turi:"
 msgid "Storage"
 msgstr "Hotira"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Xotira chegarasi"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "“{}” dan olish"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Barcha yangi nusxalarni vaqtincha e'tiborsiz qoldirish. Buning uchun panel piktogrammasini o'rta tugma bilan bosing; uning menyusi faqat keyingi nusxani e'tiborsiz qoldira oladi."
 
 msgid "Text"
 msgstr "Matn"
@@ -534,27 +703,42 @@ msgstr "Matn"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Matnda tahrirlash uchun juda uzun paragraflar bor."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Nusxalangan rasmlardagi matn Tesseract %s bilan taniladi (tillar: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Matnni tanish"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "GNOME ko'prigi mavjud emas — Moslashtirish → Qo'shimchalar bo'limiga qarang"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Bu tezkor tugma uchun GNOME kengaytmasi kerak"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME kengaytmasi o'rnatilmagan"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Ilova kutilmagan javob qaytardi"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Ilova so'rovni rad etdi (noto'g'ri argument)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Elementda bunday tur yo'q"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Bu element fokussiz o'rnatish uchun juda katta (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Birinchi nusxaning vaqti"
@@ -565,17 +749,20 @@ msgstr "Oxirgi nusxa vaqti"
 msgid "Title"
 msgstr "Sarlavha"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Oldindan ko'rishni almashtirish"
 
 msgid "Top"
 msgstr "Yuqorida"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Tarjimalar"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Tarjimalar Maccy tarjimonlaridan; qolgan satrlar mashina tarjimasi"
 
 msgid "Turn off"
 msgstr "O'chirib qo'yish"
@@ -583,11 +770,29 @@ msgstr "O'chirib qo'yish"
 msgid "Underline"
 msgstr "Tagchiziq"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Noma'lum monitor"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V dan foydalanish"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{} foydalanmoqda"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "“{}” foydalanmoqda"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Ko'rinish"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy'ga xush kelibsiz"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Yoqilgan bo'lsa, tarixni tozalash joriy tizim buferini ham tozalaydi."
@@ -598,19 +803,22 @@ msgstr "Markazga joylashtirish"
 msgid "You can't undo this action."
 msgstr "Bu amalni bekor qila olmaysiz."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "rasm"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "biriktirilgan"
 
 msgid "type to search…"
 msgstr "qidirish uchun yozing…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} natija"
+msgstr[1] "{} natija"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

@@ -68,7 +68,9 @@ class AgainstTheCheckout(unittest.TestCase):
 
     def test_a_refused_text_is_not_kept_as_a_machine_translation(self):
         entry = next(e for e in self.pot if e.msgid.startswith("Customize the behavior"))
-        self.assertEqual(self.po("ta")[entry.key].msgstr, [""])
+        kept = self.po("ta")[entry.key]
+        self.assertIn(m.MARKER, kept.translator_comments, "Maccy's garbled Tamil text was not used")
+        self.assertEqual(m.placeholders(kept.msgstr[0]), m.placeholders(entry.msgid))
 
     def test_rerunning_changes_nothing(self):
         self.assertEqual(m.main(["--check"]), 0)

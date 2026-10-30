@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Партаванне мэнэджара буфера абмену Maccy на Linux."
 
 msgid "About"
 msgstr "Аб дадатку"
@@ -28,29 +31,40 @@ msgstr "Аб дадатку"
 msgid "Active screen"
 msgstr "Актыўны экран"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Дадаць"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Дадаць дадатак"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Дадаць дадатак…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Дадаць тып кантэнту"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Дадайце Ctrl або Alt: звычайная клавіша ідзе ў поле пошуку"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Дадаць рэгулярны выраз"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Дадаць тып…"
 
 msgid "Advanced"
 msgstr "Прасунутыя"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Дазволіць coppy select --paste"
 
 msgid "Always"
 msgstr "Заўсёды"
@@ -70,8 +84,9 @@ msgstr "Вы сапраўды хочаце ачысціць гісторыю?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Аўтаматычна падаляць усе незамацаваныя запісы перад зачыненнем дадатку."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Паводзіны:"
@@ -82,14 +97,20 @@ msgstr "Тоўсты"
 msgid "Bottom"
 msgstr "Нізу"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Пабудавана на"
 
 msgid "Cancel"
 msgstr "Адмяніць"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Захоп уключаны"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Захоп прыпынены"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Змяніце стыль вылучэння для супадзенняў пры пошуку.\nПадставова: Тоўсты."
@@ -103,8 +124,9 @@ msgstr "Змяніць месца для з'яўлення ўсплыўнога 
 msgid "Change what types of copied content should be stored."
 msgstr "Змяніць тыпы элементаў, якія павінны захоўвацца."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Праверка…"
 
 msgid "Clear all"
 msgstr "Ачысціць усё"
@@ -115,71 +137,114 @@ msgstr "Ачысціць гісторыю пры зачыненні"
 msgid "Clear the system clipboard too"
 msgstr "Таксама ачысціць сістэмны буфер абмену"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Для ачысткі патрабуецца --yes (або «Больш не пытаць» у дыялогу «Ачысціць»)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Буфер абмену"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Захоп буфера абмену"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Захоп буфера абмену выключаны — пашырэнне Coppy для GNOME не падтрымлівае гэтую версію GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Захоп буфера абмену выключаны — пашырэнне Coppy для GNOME не ўсталявана. Пераўсталюйце яго камандай: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Захоп буфера абмену выключаны — пашырэнне Coppy для GNOME выключана"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Захоп буфера абмену выключаны — пашырэнне Coppy для GNOME спынілася з памылкай"
+
+# machine-translated
+msgid "Close"
+msgstr "Закрыць"
 
 msgid "Color"
 msgstr "Колер"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Камандны радок"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Злучана"
 
 msgid "Content"
 msgstr "Кантэнт"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Тып кантэнту"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Тыпы кантэнту"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Скапіявана — націсніце Ctrl+V, каб уставіць"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Не ўдалося запусціць Coppy"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy не запушчаны, і яго не ўдалося запусціць"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy захоўвае ўсё, што вы капіруеце, у гісторыі на гэтым камп’ютары. Копіі, якія менеджары пароляў пазначаюць як сакрэтныя, прапускаюцца."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy ўстаўляе праз Shift+Insert, а ў тэрміналах — праз Ctrl+Shift+Insert. Для дадатку, якому патрэбна іншая камбінацыя, выберыце іншую клавішу."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — гісторыя буфера абмену"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — гісторыя буфера абмену — прыпынена"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Скапіяваць тэкст"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Курсору"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "На гэтым працоўным стале варыянты «Курсор», «Цэнтр акна» і «Апошняя пазіцыя» адкрываюць акно ў цэнтры экрана"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Выдаліць:"
 msgid "Dimensions:"
 msgstr "Памеры:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Больш не пытаць"
 
 msgid "During search"
 msgstr "Падчас пошуку"
@@ -209,11 +275,17 @@ msgstr "Рэдагаваць элемент"
 msgid "Editing will discard all formatting."
 msgstr "Рэдагаванне адменіць усё фарматаванне."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Уключыць"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Уключыць пашырэнне GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Увядзіце MIME-тып, які трэба ігнараваць, напрыклад text/html."
 
 msgid "Exact"
 msgstr "Дакладны"
@@ -227,36 +299,46 @@ msgstr "Час першага капіявання:"
 msgid "Fuzzy"
 msgstr "Недакладны"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Мост GNOME"
 
 msgid "General"
 msgstr "Асноўныя"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Глабальнае спалучэнне клавіш для адкрыцця дадатку.\nПаўторнае націсканне асноўнай клавішы пры ўтрыманні клавіш-мадыфікатараў выбярэ наступны элемент спісу. У гэтым рэжыме адпусканне клавіш-мадыфікатараў пацвердзіць выбар і закрые ўсплыўное акно.\nПадставова: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Вылучыць супадзенні:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Не ўдаецца захаваць гісторыю — дыск запоўнены"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Не ўдаецца захаваць гісторыю — немагчыма запісаць файл гісторыі"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Гісторыя была пашкоджана, таму пачата новая. Папярэдняя гісторыя па-ранейшаму захоўваецца ў %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Значок"
 
 msgid "Ignore"
 msgstr "Ігнараванне"
 
 msgid "Ignore all applications except listed"
 msgstr "Ігнараваць усе дадаткі, апроч пералічаных"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ігнараваць наступнае капіраванне"
 
 msgid "Image"
 msgstr "Выява"
@@ -267,17 +349,20 @@ msgstr "Вышыня выяў:"
 msgid "Images"
 msgstr "Выявы"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Усталюйце пакет tesseract-ocr, каб шукаць скапіяваныя выявы па тэксце на іх"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Пэўныя тыпы кантэнту можна ігнараваць і не запамінаць.\nПадставова такіх няма. Дадайце MIME-тыпы, якія трэба прапускаць, напрыклад text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Капіяванні, якія адпавядаюць некаторым рэгулярным выразам, можна ігнараваць."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Капіяванні з пэўных дадаткаў можна ігнараваць.\nЗвярніце ўвагу, што гэты спосаб не з'яўляецца абсалютна надзейным, таму па магчымасці лепш выкарыстоўваць тыпы кантэнту."
 
 msgid "Italic"
 msgstr "Курсіў"
@@ -291,56 +376,81 @@ msgstr "Час апошняга капіявання:"
 msgid "Last position"
 msgstr "Апошняй пазіцыіі"
 
+# machine-translated
+msgid "Later"
+msgstr "Пазней"
+
 msgid "Launch at login"
 msgstr "Запускаць пры логіне"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Дазваляе скрыптам уставляць у акно, якое ў фокусе. Калі выключана, скрыпты толькі капіююць."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Выйдзіце з сістэмы і ўвайдзіце зноў, каб завяршыць налады"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Выйсці зараз"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Выйдзіце з сістэмы, каб завяршыць абнаўленне"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Максімальная вышыня прадпрагляду выяў.\nПадставова: 40.\nПадказка: Пастаўце 16 для падабенства з тэкставымі запісамі."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Колькасць мегабайтаў, якую можа выкарыстоўваць гісторыя; найперш выдаляюцца найстарэйшыя незамацаваныя запісы"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Мілісекунды"
 
 msgid "Mixed"
 msgstr "Змяшаны"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Перасоўванне вылучэння"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Няма дадаткаў"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Няма тыпаў кантэнту"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Панэль са значкамі недаступная"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Няма рэгулярных выразаў"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Няма такога элемента"
 
 msgid "Non-editable content (image or file)"
 msgstr "Нерэдагавальны кантэнт (малюнак або файл)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Няма"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Нічога не будзе запісвацца, пакуль Файлы, Выявы і Тэкст выключаны."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Апавяшчэнні"
 
 msgid "Number of copies"
 msgstr "Колькасць копій"
@@ -351,14 +461,21 @@ msgstr "Колькасць капіяванняў:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Колькасць элементаў, якія будуць захоўвацца.\nПадставова: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Запісваюцца толькі капіяванні з дадаткаў, пералічаных ніжэй."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Запісваюцца толькі капіяванні з дадаткаў, пералічаных ніжэй. Спіс пусты, таму нічога не запісваецца."
 
+# machine-translated
+msgid "Open"
+msgstr "Адчыніць"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Адкрыць Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Аўтаматычна адкрываць прадпрагляд"
@@ -366,26 +483,35 @@ msgstr "Аўтаматычна адкрываць прадпрагляд"
 msgid "Open:"
 msgstr "Адчыніць:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Або ўвядзіце ідэнтыфікатар дадатку"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Значок на панэлі"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Сашчэпка"
 
 msgid "Paste automatically"
 msgstr "Аўтаматычна ўстаўляць"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Клавіша ўстаўкі для кожнага дадатку"
 
 msgid "Paste without formatting"
 msgstr "Устаўляць без фарматавання"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Устаўка з каманднага радка выключана — уключыце яе ў Налады → Прасунутыя."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Прыпыніць захоп"
 
 msgid "Pin"
 msgstr "Замацаваць"
@@ -399,20 +525,27 @@ msgstr "Замацаваць:"
 msgid "Popup at:"
 msgstr "Усплываць каля:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Налады"
+
 msgid "Preferences…"
 msgstr "Налады…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Націсніце Ctrl+, каб адкрыць налады"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Націсніце {deleteKey}, каб выдаліць."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Націсніце {key}, каб скапіяваць вынуты тэкст."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Націсніце {key}, каб рэдагаваць элемент."
 
 msgid "Press {pinKey} to pin."
 msgstr "Націсніце {pinKey}, каб замацаваць."
@@ -432,17 +565,24 @@ msgstr "Затрымка прадпрагляду:"
 msgid "Preview:"
 msgstr "Перадпрагляд:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Пратакол"
 
 msgid "Quit"
 msgstr "Зачыніць дадатак"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Запісаць спалучэнне клавіш"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Рэгулярны выраз"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Выдаліць"
 
 msgid "Reset"
 msgstr "Скід"
@@ -450,38 +590,58 @@ msgstr "Скід"
 msgid "Reset position"
 msgstr "Скінуць пазіцыю"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Захаваць"
 
 msgid "Save:"
 msgstr "Захоўваць:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Нажніцы"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Экран"
 
 msgid "Screen center"
 msgstr "Цэнтра экрану"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Пошук дадаткаў"
+
+# machine-translated
+msgid "Search field"
+msgstr "Поле пошуку"
 
 msgid "Search:"
 msgstr "Пошук:"
 
+# machine-translated
+msgid "Select"
+msgstr "Выбар"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Спалучэнне клавіш"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Спалучэнне клавіш для выдалення запісу гісторыі.\nПадставова: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Спалучэнне клавіш для замацавання запісу гісторыі.\nПадставова: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Паказваць апавяшчэнне пры капіяванні"
 
 msgid "Show application icons"
 msgstr "Паказаць значкі прыкладанняў"
@@ -498,14 +658,17 @@ msgstr "Паказваць узор шаснаццатковага колеру"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Паказваць знакі новага радка, табуляцыі, пачатковыя і канчатковыя прабелы з дапамогай адмысловых знакаў."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Паказваць значок на панэлі"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Паказаць перадпрагляд з дадатковай інфармацыяй.\nПадставова: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Паказваць апошняе капіяванне побач са значком на панэлі"
 
 msgid "Show search field"
 msgstr "Паказваць поле пошуку"
@@ -522,11 +685,17 @@ msgstr "Сартаваць па:"
 msgid "Storage"
 msgstr "Захоўванне"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Ліміт захоўвання"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Забраць у «{}»"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Часова ігнараваць усе новыя капіяванні. Пстрыкніце сярэдняй кнопкай мышы па значку на панэлі, каб зрабіць тое ж; праз яго меню можна ігнараваць толькі наступнае капіяванне."
 
 msgid "Text"
 msgstr "Тэкст"
@@ -534,27 +703,42 @@ msgstr "Тэкст"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Тэкст змяшчае абзацы, занадта доўгія для рэдагавання."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Тэкст у скапіяваных выявах распазнаецца з дапамогай Tesseract %s (мовы: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Распазнаванне тэксту"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Мост GNOME недаступны — гл. Налады → Прасунутыя"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Для гэтага спалучэння клавіш патрэбна пашырэнне GNOME"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Пашырэнне GNOME не ўсталявана"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Дадатак даў нечаканы адказ"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Дадатак адхіліў запыт (няслушны аргумент)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "У элемента няма такога тыпу"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Гэты элемент занадта вялікі, каб задаць яго без фокусу (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Час першага капіявання"
@@ -565,17 +749,20 @@ msgstr "Час апошняга капіявання"
 msgid "Title"
 msgstr "Назва"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Пераключыць перадпрагляд"
 
 msgid "Top"
 msgstr "Верху"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Пераклады"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Пераклады ад перакладчыкаў Maccy; астатнія радкі перакладзены машынна"
 
 msgid "Turn off"
 msgstr "Выключыць"
@@ -583,11 +770,29 @@ msgstr "Выключыць"
 msgid "Underline"
 msgstr "Падкрэслены"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Невядомы манітор"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Выкарыстаць Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Выкарыстоўваецца: {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Выкарыстоўваецца ў «{}»"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Бачнасць"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Вітаем у Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Калі гэты параметр улучаны, ачыстка гісторыі таксама ачысціць бягучы сістэмны буфер абмену."
@@ -598,19 +803,23 @@ msgstr "Цэнтра акна"
 msgid "You can't undo this action."
 msgstr "Вы не можаце адмяніць гэта дзеянне."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "выява"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "замацавана"
 
 msgid "type to search…"
 msgstr "пачніце пісаць для пошуку…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} вынік"
+msgstr[1] "{} вынікі"
+msgstr[2] "{} вынікаў"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

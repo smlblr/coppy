@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Linuksa portaĵo de la tondujo-administrilo Maccy."
 
 msgid "About"
 msgstr "Pri"
@@ -28,29 +31,40 @@ msgstr "Pri"
 msgid "Active screen"
 msgstr "Aktiva ekrano"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Aldoni"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Aldoni aplikaĵon"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Aldoni aplikaĵon…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Aldoni enhavospecon"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Aldonu Ctrl aŭ Alt: simpla klavo iras al la serĉujo"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Aldoni regulan esprimon"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Aldoni specon…"
 
 msgid "Advanced"
 msgstr "Altnivelaj agordoj"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Permesi coppy select --paste"
 
 msgid "Always"
 msgstr "Ĉiam"
@@ -70,8 +84,9 @@ msgstr "Ĉu vi certas, ke vi volas forigi la historion?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Aŭtomate forigi ĉiujn nefiksitajn erojn antaŭ ol forlasi la aplikaĵon."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Konduto:"
@@ -82,17 +97,24 @@ msgstr "Grasa"
 msgid "Bottom"
 msgstr "Malsupro"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Konstruita sur"
 
 msgid "Cancel"
 msgstr "Nuligi"
 
-msgid "Capture is paused"
-msgstr ""
+# machine-translated
+msgid "Capture is on"
+msgstr "Kaptado estas ŝaltita"
 
+# machine-translated
+msgid "Capture is paused"
+msgstr "Kaptado estas paŭzigita"
+
+# machine-translated
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
-msgstr ""
+msgstr "Ŝanĝi la elstarigan stilon de serĉaj kongruoj.\nDefaŭlta: Grasa."
 
 msgid "Change the location of pinned items.\nDefault: Top."
 msgstr "Ŝanĝi la lokon de la fiksitaj eroj.\nDefaŭlta: Supro."
@@ -103,8 +125,9 @@ msgstr "Ŝanĝi la aperlokon de la ŝprucfenestro.\nDefaŭlta: Musmontrilo."
 msgid "Change what types of copied content should be stored."
 msgstr "Ŝanĝi la specojn de kopiita enhavo, kiuj estu konservitaj."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Kontrolante…"
 
 msgid "Clear all"
 msgstr "Forigi ĉion"
@@ -115,75 +138,119 @@ msgstr "Forigi la historion dum forlaso"
 msgid "Clear the system clipboard too"
 msgstr "Forigi ankaŭ la sisteman tondujon"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Forigo postulas --yes (aŭ „Ne demandi denove“ en la dialogo Forigi)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Tondujo"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Kaptado de la tondujo"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy ne subtenas ĉi tiun version de GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy ne estas instalita. Reinstalu ĝin per: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy estas malŝaltita"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy haltis pro eraro"
+
+# machine-translated
+msgid "Close"
+msgstr "Fermi"
 
 msgid "Color"
 msgstr "Koloro"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Komandlinio"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Konektita"
 
 msgid "Content"
 msgstr "Enhavo"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Enhavospeco"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Enhavospecoj"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Kopiita — premu Ctrl+V por alglui"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy ne povis esti lanĉita"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy ne funkcias kaj ne povis esti lanĉita"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy konservas ĉion, kion vi kopias, en historio en ĉi tiu komputilo. Kopioj, kiujn pasvortaj administriloj markas kiel sekretajn, estas preterlasataj."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy algluas per Shift+Insert, kaj per Ctrl+Shift+Insert en terminaloj. Elektu alian klavon por aplikaĵo, kiu bezonas tian."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — historio de la tondujo"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — historio de la tondujo — paŭzigita"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Kopii tekston"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Musmontrilo"
 
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Musmontrilo, Centro de la fenestro kaj Lasta pozicio malfermiĝas en la centro de la ekrano en ĉi tiu labortablo"
+
+# machine-translated
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
-msgstr ""
+msgstr "Adaptu la konduton dum elekto de ero:\n• Elektu kun premita %s por kopii la eron.\n• Elektu kun premita %s por kopii kaj alglui la eron.\n• Elektu kun premita %s por kopii, forigi tekstaranĝon kaj alglui la eron."
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Prokrasto en milisekundoj ĝis la antaŭrigarda ŝprucfenestro montriĝas.\nDefaŭlto: 1500."
@@ -197,8 +264,9 @@ msgstr "Forigi:"
 msgid "Dimensions:"
 msgstr "Dimensioj:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Ne demandi denove"
 
 msgid "During search"
 msgstr "Dum la serĉado"
@@ -209,11 +277,17 @@ msgstr "Redakti eron"
 msgid "Editing will discard all formatting."
 msgstr "Redaktado forigos ĉian tekstaranĝon."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Ŝalti"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Ŝalti la etendaĵon de GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Enigu MIME-specon por ignori, ekzemple text/html."
 
 msgid "Exact"
 msgstr "Ekzakta"
@@ -227,36 +301,47 @@ msgstr "Unue kopiita:"
 msgid "Fuzzy"
 msgstr "Proksimuma"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME-ponto"
 
 msgid "General"
 msgstr "Ĝenerale"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Tutsistema fulmklavo por malfermi la aplikaĵon.\nRepreso de la ĉefa klavo dum tenado de modifiloj elektos la sekvan eron en la listo. En ĉi tiu reĝimo, liberigo de la modifiloj konfirmos la elekton kaj fermos la ŝprucfenestron.\nDefaŭlto: Alt+V."
 
+# machine-translated
 msgid "Highlight matches:"
-msgstr ""
+msgstr "Elstarigi kongruojn:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Ne eblas konservi la historion — la disko estas plena"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Ne eblas konservi la historion — oni ne povas skribi en la historian dosieron"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "La historio estis difektita, do nova historio estis komencita. La antaŭa historio ankoraŭ restas en %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Bildsimbolo"
 
 msgid "Ignore"
 msgstr "Ignori"
 
 msgid "Ignore all applications except listed"
 msgstr "Ignori ĉiujn aplikaĵojn krom la listigitajn"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignori la sekvan kopion"
 
 msgid "Image"
 msgstr "Bildo"
@@ -267,17 +352,20 @@ msgstr "Bilda alto:"
 msgid "Images"
 msgstr "Bildoj"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Instalu la pakaĵon tesseract-ocr por serĉi kopiitajn bildojn laŭ ilia teksto"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Eblas ignori certajn enhavospecojn, por ke ili ne estu memorataj.\nPer defaŭlto estas neniu. Aldonu la MIME-specojn, kiujn vi volas preterlasi, ekzemple text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Eblas ignori iujn kopiojn de la memoro surbaze de difinitaj regulaj esprimoj."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Eblas ignori kopiojn venantajn de certaj aplikaĵoj.\nBonvolu noti, ke tio ne estas tute fidinda, do pli bone uzu enhavospecojn, kiam eblas."
 
 msgid "Italic"
 msgstr "Kursiva"
@@ -291,56 +379,82 @@ msgstr "Laste kopiita:"
 msgid "Last position"
 msgstr "Lasta pozicio"
 
+# machine-translated
+msgid "Later"
+msgstr "Poste"
+
 msgid "Launch at login"
 msgstr "Lanĉi dum ensaluto"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Ebligas al skriptoj alglui en la fokusitan fenestron. Se malŝaltita, ili nur kopias."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Elsalutu kaj resalutu unufoje por fini la agordon"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Elsaluti nun"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Elsalutu por fini la ĝisdatigon"
 
+# machine-translated
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
-msgstr ""
+msgstr "Maksimuma alto de bilda antaŭrigardo.\nDefaŭlto: 40.\nSugesto: Agordu al 16 por aspekti kiel tekstaj eroj."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabajtoj, kiujn la historio rajtas uzi; la plej malnovaj nefiksitaj eroj foriĝas unue"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisekundoj"
 
 msgid "Mixed"
 msgstr "Miksita"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Movi la elekton"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Neniu aplikaĵo"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Neniu enhavospeco"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Neniu panela sistemtraso disponeblas"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Neniuj regulaj esprimoj"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Tia ero ne ekzistas"
 
 msgid "Non-editable content (image or file)"
 msgstr "Ne-redaktebla enhavo (bildo aŭ dosiero)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Neniu"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Nenio estos registrita dum Dosieroj, Bildoj kaj Teksto estas ĉiuj malŝaltitaj."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Sciigoj"
 
 msgid "Number of copies"
 msgstr "Nombro de kopioj"
@@ -351,14 +465,21 @@ msgstr "Nombro de kopioj:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Nombro de historiaj eroj konservotaj.\nDefaŭlta: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Nur kopioj el la subaj aplikaĵoj estas registrataj."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Nur kopioj el la subaj aplikaĵoj estas registrataj. La listo estas malplena, do nenio estas registrata."
 
+# machine-translated
+msgid "Open"
+msgstr "Malfermi"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Malfermi Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Malfermi antaŭrigardon aŭtomate"
@@ -366,26 +487,35 @@ msgstr "Malfermi antaŭrigardon aŭtomate"
 msgid "Open:"
 msgstr "Malfermi:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Aŭ tajpu aplikaĵan identigilon"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Panela bildsimbolo"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Paperklipo"
 
 msgid "Paste automatically"
 msgstr "Alglui aŭtomate"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Alglua klavo laŭ aplikaĵo"
 
 msgid "Paste without formatting"
 msgstr "Alglui sen tekstaranĝo"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Algluado el la komandlinio estas malŝaltita — ŝaltu ĝin en Agordoj → Altnivelaj agordoj."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Paŭzigi kaptadon"
 
 msgid "Pin"
 msgstr "Fiksi"
@@ -399,20 +529,27 @@ msgstr "Fiksi:"
 msgid "Popup at:"
 msgstr "Loko de la ŝprucfenestro:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Agordoj"
+
 msgid "Preferences…"
 msgstr "Agordoj…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Premu Ctrl+, por malfermi la agordojn"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Premu {deleteKey} por forigi."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Premu {key} por kopii la ĉerpitan tekston."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Premu {key} por redakti la eron."
 
 msgid "Press {pinKey} to pin."
 msgstr "Premu {pinKey} por fiksi."
@@ -432,17 +569,24 @@ msgstr "Antaŭrigarda prokrasto:"
 msgid "Preview:"
 msgstr "Antaŭrigardo:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokolo"
 
 msgid "Quit"
 msgstr "Forlasi"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Registri ŝparvojon"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Regula esprimo"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Forigi"
 
 msgid "Reset"
 msgstr "Restarigi"
@@ -450,38 +594,58 @@ msgstr "Restarigi"
 msgid "Reset position"
 msgstr "Restarigi la pozicion"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Konservi"
 
 msgid "Save:"
 msgstr "Konservi:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Tondilo"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ekrano"
 
 msgid "Screen center"
 msgstr "Centro de la ekrano"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Serĉi aplikaĵojn"
+
+# machine-translated
+msgid "Search field"
+msgstr "Serĉujo"
 
 msgid "Search:"
 msgstr "Serĉi:"
 
+# machine-translated
+msgid "Select"
+msgstr "Elekti"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Ŝparvojo"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Fulmklavo por forigi historian eron.\nDefaŭlto: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Fulmklavo por fiksi historian eron.\nDefaŭlto: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Montri sciigon kiam io estas kopiita"
 
 msgid "Show application icons"
 msgstr "Montri bildsimbolojn de aplikaĵoj"
@@ -489,23 +653,28 @@ msgstr "Montri bildsimbolojn de aplikaĵoj"
 msgid "Show color swatch next to hex color codes."
 msgstr "Montri kolorspecimenon apud deksesumaj kolorkodoj."
 
+# machine-translated
 msgid "Show footer"
-msgstr ""
+msgstr "Montri la piedaĵon"
 
 msgid "Show hex color swatch"
 msgstr "Montri kolorspecimenon de deksesuma koloro"
 
+# machine-translated
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
-msgstr ""
+msgstr "Montri novliniojn, tabojn, antaŭajn kaj sekvajn spacojn per specialaj simboloj."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Montri panelan bildsimbolon"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Montri antaŭrigardon kun pliaj informoj.\nDefaŭlto: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Montri la lastan kopion apud la panela bildsimbolo"
 
 msgid "Show search field"
 msgstr "Montri la serĉujon"
@@ -522,11 +691,17 @@ msgstr "Ordigi laŭ:"
 msgid "Storage"
 msgstr "Konservado"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Konserva limo"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Preni ĝin de “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Provizore ignori ĉiujn novajn kopiojn. Meza klako sur la panela bildsimbolo faras same; ĝia menuo povas ignori nur la sekvan kopion."
 
 msgid "Text"
 msgstr "Teksto"
@@ -534,27 +709,42 @@ msgstr "Teksto"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "La teksto enhavas alineojn tro longajn por redakti."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Teksto en kopiitaj bildoj estas rekonata per Tesseract %s (lingvoj: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Teksta rekono"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "La GNOME-ponto ne disponeblas — vidu Agordoj → Altnivelaj agordoj"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "La etendaĵo de GNOME necesas por ĉi tiu ŝparvojo"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "La etendaĵo de GNOME ne estas instalita"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "La aplikaĵo respondis neatendite"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "La aplikaĵo rifuzis la peton (nevalida argumento)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "La ero ne havas tian specon"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Ĉi tiu ero estas tro granda por esti metita sen fokuso (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Momento de unua kopio"
@@ -565,17 +755,20 @@ msgstr "Momento de lasta kopio"
 msgid "Title"
 msgstr "Titolo"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Baskuli antaŭrigardon"
 
 msgid "Top"
 msgstr "Supro"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Tradukoj"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Tradukoj de la tradukistoj de Maccy; aliaj tekstoj maŝine tradukitaj"
 
 msgid "Turn off"
 msgstr "Malŝalti"
@@ -583,11 +776,29 @@ msgstr "Malŝalti"
 msgid "Underline"
 msgstr "Substrekita"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Nekonata monitoro"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Uzi Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Uzata de {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Uzata de “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Videblo"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Bonvenon al Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Kiam ŝaltita, forigo de la historio ankaŭ forigus la nunan sisteman tondujon."
@@ -598,19 +809,22 @@ msgstr "Centro de la fenestro"
 msgid "You can't undo this action."
 msgstr "Vi ne povas malfari ĉi tiun agon."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "bildo"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "fiksita"
 
 msgid "type to search…"
 msgstr "tajpu por serĉi…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} rezulto"
+msgstr[1] "{} rezultoj"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

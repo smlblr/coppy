@@ -12,413 +12,608 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d.%-m.%Y klo %-H.%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Linux-versio Maccy-leikepöytähallinnasta."
 
+# machine-translated
 msgid "About"
-msgstr ""
+msgstr "Tietoja"
 
+# machine-translated
 msgid "Active screen"
-msgstr ""
+msgstr "Aktiivinen näyttö"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Lisää"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Lisää sovellus"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Lisää sovellus…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Lisää sisältötyyppi"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Lisää Ctrl tai Alt: pelkkä näppäin menee hakukenttään"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Lisää säännöllinen lauseke"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Lisää tyyppi…"
 
+# machine-translated
 msgid "Advanced"
-msgstr ""
+msgstr "Lisäasetukset"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Salli coppy select --paste"
 
+# machine-translated
 msgid "Always"
-msgstr ""
+msgstr "Aina"
 
+# machine-translated
 msgid "Appearance"
-msgstr ""
+msgstr "Ulkoasu"
 
+# machine-translated
 msgid "Application:"
-msgstr ""
+msgstr "Sovellus:"
 
+# machine-translated
 msgid "Applications"
-msgstr ""
+msgstr "Sovellukset"
 
+# machine-translated
 msgid "Are you sure you want to clear the history?"
-msgstr ""
+msgstr "Haluatko varmasti tyhjentää historian?"
 
+# machine-translated
 msgid "Automatically remove all unpinned items before quitting the application."
-msgstr ""
+msgstr "Poista kaikki kiinnittämättömät kohteet automaattisesti ennen sovelluksen sulkemista."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
+# machine-translated
 msgid "Behavior:"
-msgstr ""
+msgstr "Toiminta:"
 
+# machine-translated
 msgid "Bold"
-msgstr ""
+msgstr "Lihavoitu"
 
+# machine-translated
 msgid "Bottom"
-msgstr ""
+msgstr "Alhaalla"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Rakennettu käyttäen"
 
+# machine-translated
 msgid "Cancel"
-msgstr ""
+msgstr "Peruuta"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Tallennus on päällä"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Tallennus on keskeytetty"
 
+# machine-translated
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
-msgstr ""
+msgstr "Vaihda hakuosumien korostustyyliä.\nOletus: Lihavoitu."
 
+# machine-translated
 msgid "Change the location of pinned items.\nDefault: Top."
-msgstr ""
+msgstr "Vaihda kiinnitettyjen kohteiden sijaintia.\nOletus: Ylhäällä."
 
+# machine-translated
 msgid "Change the location where popup appears.\nDefault: Cursor."
-msgstr ""
+msgstr "Vaihda paikkaa, jossa ponnahdusikkuna avautuu.\nOletus: Osoitin."
 
+# machine-translated
 msgid "Change what types of copied content should be stored."
-msgstr ""
+msgstr "Valitse, minkä tyyppinen kopioitu sisältö tallennetaan."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Tarkistetaan…"
 
+# machine-translated
 msgid "Clear all"
-msgstr ""
+msgstr "Tyhjennä kaikki"
 
+# machine-translated
 msgid "Clear history on quit"
-msgstr ""
+msgstr "Tyhjennä historia suljettaessa"
 
+# machine-translated
 msgid "Clear the system clipboard too"
-msgstr ""
+msgstr "Tyhjennä myös järjestelmän leikepöytä"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Tyhjennys vaatii --yes (tai ”Älä kysy uudelleen” Tyhjennä-valintaikkunassa)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Leikepöytä"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Leikepöydän tallennus"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennus ei tue tätä GNOME-versiota"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennusta ei ole asennettu. Asenna se uudelleen komennolla: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennus on poistettu käytöstä"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennus pysähtyi virheeseen"
 
+# machine-translated
+msgid "Close"
+msgstr "Sulje"
+
+# machine-translated
 msgid "Color"
-msgstr ""
+msgstr "Väri"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Komentorivi"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Yhdistetty"
 
+# machine-translated
 msgid "Content"
-msgstr ""
+msgstr "Sisältö"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Sisältötyyppi"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Sisältötyypit"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Kopioitu — liitä painamalla Ctrl+V"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppya ei voitu käynnistää"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy ei ole käynnissä, eikä sitä voitu käynnistää"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy säilyttää kaiken kopioimasi historiassa tällä tietokoneella. Kopiot, jotka salasanahallinnat merkitsevät salaisiksi, ohitetaan."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy liittää näppäinyhdistelmällä Shift+Insert ja päätteissä näppäinyhdistelmällä Ctrl+Shift+Insert. Valitse toinen näppäinyhdistelmä sovellukselle, joka sitä tarvitsee."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — leikepöydän historia"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — leikepöydän historia — keskeytetty"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Kopioi teksti"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
+# machine-translated
 msgid "Cursor"
-msgstr ""
+msgstr "Osoitin"
 
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Osoitin, Ikkunan keskikohta ja Viimeisin sijainti avautuvat näytön keskelle tällä työpöydällä"
+
+# machine-translated
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
-msgstr ""
+msgstr "Mukauta toimintaa kohdetta valittaessa:\n• Valitse %s painettuna kopioidaksesi kohteen.\n• Valitse %s painettuna kopioidaksesi ja liittääksesi kohteen.\n• Valitse %s painettuna kopioidaksesi, tyhjentääksesi muotoilun ja liittääksesi kohteen."
 
+# machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
-msgstr ""
+msgstr "Viive millisekunteina ennen kuin esikatseluikkuna näytetään.\nOletus: 1500."
 
 msgid "Delete"
 msgstr "Poista"
 
+# machine-translated
 msgid "Delete:"
-msgstr ""
+msgstr "Poista:"
 
+# machine-translated
 msgid "Dimensions:"
-msgstr ""
+msgstr "Mitat:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Älä kysy uudelleen"
 
+# machine-translated
 msgid "During search"
-msgstr ""
+msgstr "Haun aikana"
 
 msgid "Edit item"
 msgstr "Muokkaa kohdetta"
 
+# machine-translated
 msgid "Editing will discard all formatting."
-msgstr ""
+msgstr "Muokkaaminen hylkää kaiken muotoilun."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Ota käyttöön"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Ota GNOME-laajennus käyttöön"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Anna ohitettava MIME-tyyppi, esimerkiksi text/html."
 
+# machine-translated
 msgid "Exact"
-msgstr ""
+msgstr "Tarkka"
 
+# machine-translated
 msgid "Files"
-msgstr ""
+msgstr "Tiedostot"
 
+# machine-translated
 msgid "First copy time:"
-msgstr ""
+msgstr "Ensimmäinen kopiointi:"
 
+# machine-translated
 msgid "Fuzzy"
-msgstr ""
+msgstr "Sumea"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME-silta"
 
+# machine-translated
 msgid "General"
-msgstr ""
+msgstr "Yleiset"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Yleinen pikanäppäin sovelluksen avaamiseen.\nPäänäppäimen toistuva painaminen muuntonäppäimiä painettuna pitäen valitsee luettelon seuraavan kohteen. Tässä tilassa muuntonäppäinten vapauttaminen vahvistaa valinnan ja sulkee ponnahdusikkunan.\nOletus: Alt+V."
 
+# machine-translated
 msgid "Highlight matches:"
-msgstr ""
+msgstr "Korosta osumat:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Historiaa ei voi tallentaa — levy on täynnä"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Historiaa ei voi tallentaa — historiatiedostoon ei voi kirjoittaa"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Historia vioittui, joten aloitettiin uusi. Aiempi historia on edelleen tallessa kohteessa %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Kuvake"
 
+# machine-translated
 msgid "Ignore"
-msgstr ""
+msgstr "Ohita"
 
+# machine-translated
 msgid "Ignore all applications except listed"
-msgstr ""
+msgstr "Ohita kaikki sovellukset paitsi luetellut"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ohita seuraava kopio"
 
 msgid "Image"
 msgstr "Kuva"
 
+# machine-translated
 msgid "Image height:"
-msgstr ""
+msgstr "Kuvan korkeus:"
 
+# machine-translated
 msgid "Images"
-msgstr ""
+msgstr "Kuvat"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Asenna tesseract-ocr-paketti, jotta voit hakea kopioituja kuvia niiden tekstin perusteella"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Tietyt sisältötyypit voidaan jättää muistamatta.\nOletuksena niitä ei ole. Lisää ohitettavat MIME-tyypit, esimerkiksi text/html."
 
+# machine-translated
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
-msgstr ""
+msgstr "Tietyt kopiot voidaan jättää muistamatta määriteltyjen säännöllisten lausekkeiden perusteella."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Tietyistä sovelluksista tulevat kopiot voidaan ohittaa.\nHuomaa, että tämä tapa ei ole täysin luotettava, joten käytä mieluummin sisältötyyppejä, kun mahdollista."
 
+# machine-translated
 msgid "Italic"
-msgstr ""
+msgstr "Kursivoitu"
 
+# machine-translated
 msgid "Key"
-msgstr ""
+msgstr "Näppäin"
 
+# machine-translated
 msgid "Last copy time:"
-msgstr ""
+msgstr "Viimeisin kopiointi:"
 
+# machine-translated
 msgid "Last position"
-msgstr ""
+msgstr "Viimeisin sijainti"
 
+# machine-translated
+msgid "Later"
+msgstr "Myöhemmin"
+
+# machine-translated
 msgid "Launch at login"
-msgstr ""
+msgstr "Käynnistä kirjautuessa"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Antaa komentosarjojen liittää aktiiviseen ikkunaan. Kun asetus on pois päältä, ne vain kopioivat."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Kirjaudu ulos ja takaisin sisään kerran viimeistelläksesi asennuksen"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Kirjaudu ulos nyt"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Kirjaudu ulos viimeistelläksesi päivityksen"
 
+# machine-translated
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
-msgstr ""
+msgstr "Kuvan esikatselun enimmäiskorkeus.\nOletus: 40.\nVihje: Aseta arvoon 16, jolloin kuvat näyttävät tekstikohteilta."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Historian käyttämä enimmäistila megatavuina; vanhimmat kiinnittämättömät kohteet poistetaan ensin"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Millisekuntia"
 
+# machine-translated
 msgid "Mixed"
-msgstr ""
+msgstr "Sekoitettu"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Siirrä valintaa"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Ei sovelluksia"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Ei sisältötyyppejä"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Paneelin ilmaisinaluetta ei ole saatavilla"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Ei säännöllisiä lausekkeita"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Kohdetta ei löydy"
 
+# machine-translated
 msgid "Non-editable content (image or file)"
-msgstr ""
+msgstr "Sisältöä ei voi muokata (kuva tai tiedosto)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Ei mitään"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Mitään ei tallenneta, kun Tiedostot, Kuvat ja Teksti ovat kaikki pois käytöstä."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Ilmoitukset"
 
+# machine-translated
 msgid "Number of copies"
-msgstr ""
+msgstr "Kopioiden määrä"
 
+# machine-translated
 msgid "Number of copies:"
-msgstr ""
+msgstr "Kopioiden määrä:"
 
+# machine-translated
 msgid "Number of history items to keep.\nDefault: 200."
-msgstr ""
+msgstr "Säilytettävien historiakohteiden määrä.\nOletus: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Vain alla lueteltujen sovellusten kopiot tallennetaan."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Vain alla lueteltujen sovellusten kopiot tallennetaan. Luettelo on tyhjä, joten mitään ei tallenneta."
 
+# machine-translated
+msgid "Open"
+msgstr "Avaa"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Avaa Coppy"
 
+# machine-translated
 msgid "Open Preview automatically"
-msgstr ""
+msgstr "Avaa esikatselu automaattisesti"
 
+# machine-translated
 msgid "Open:"
-msgstr ""
+msgstr "Avaa:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Tai kirjoita sovelluksen tunniste"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Paneelin kuvake"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Paperiliitin"
 
+# machine-translated
 msgid "Paste automatically"
-msgstr ""
+msgstr "Liitä automaattisesti"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Liitosnäppäin sovelluskohtaisesti"
 
+# machine-translated
 msgid "Paste without formatting"
-msgstr ""
+msgstr "Liitä ilman muotoilua"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Liittäminen komentoriviltä on pois käytöstä — ota se käyttöön kohdassa Asetukset → Lisäasetukset."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Keskeytä tallennus"
 
 msgid "Pin"
 msgstr "Kiinnitä"
 
+# machine-translated
 msgid "Pin to:"
-msgstr ""
+msgstr "Kiinnitä paikkaan:"
 
+# machine-translated
 msgid "Pin:"
-msgstr ""
+msgstr "Kiinnitä:"
 
+# machine-translated
 msgid "Popup at:"
-msgstr ""
+msgstr "Ponnahdusikkuna:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Asetukset"
+
+# machine-translated
 msgid "Preferences…"
-msgstr ""
+msgstr "Asetukset…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Avaa asetukset painamalla Ctrl+,"
 
+# machine-translated
 msgid "Press {deleteKey} to delete."
-msgstr ""
+msgstr "Paina {deleteKey} poistaaksesi."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Paina {key} kopioidaksesi tunnistetun tekstin."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Paina {key} muokataksesi kohdetta."
 
+# machine-translated
 msgid "Press {pinKey} to pin."
-msgstr ""
+msgstr "Paina {pinKey} kiinnittääksesi."
 
+# machine-translated
 msgid "Press {pinKey} to unpin."
-msgstr ""
+msgstr "Paina {pinKey} irrottaaksesi."
 
 msgid "Press {previewKey} to hide preview."
 msgstr "Paina {previewKey} piilottaaksesi esikatselun."
@@ -426,212 +621,321 @@ msgstr "Paina {previewKey} piilottaaksesi esikatselun."
 msgid "Press {previewKey} to show preview."
 msgstr "Paina {previewKey} näyttääksesi esikatselun."
 
+# machine-translated
 msgid "Preview delay:"
-msgstr ""
+msgstr "Esikatselun viive:"
 
+# machine-translated
 msgid "Preview:"
-msgstr ""
+msgstr "Esikatselu:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokolla"
 
+# machine-translated
 msgid "Quit"
-msgstr ""
+msgstr "Lopeta"
 
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Tallenna pikanäppäin"
+
+# machine-translated
 msgid "Regular expression"
-msgstr ""
+msgstr "Säännöllinen lauseke"
 
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Poista"
 
+# machine-translated
 msgid "Reset"
-msgstr ""
+msgstr "Palauta"
 
+# machine-translated
 msgid "Reset position"
-msgstr ""
+msgstr "Palauta sijainti"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Tallenna"
 
+# machine-translated
 msgid "Save:"
-msgstr ""
+msgstr "Tallenna:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Sakset"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Näyttö"
 
+# machine-translated
 msgid "Screen center"
-msgstr ""
+msgstr "Näytön keskikohta"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Hae sovelluksia"
 
+# machine-translated
+msgid "Search field"
+msgstr "Hakukenttä"
+
+# machine-translated
 msgid "Search:"
-msgstr ""
+msgstr "Haku:"
 
+# machine-translated
+msgid "Select"
+msgstr "Valitse"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Pikanäppäin"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Pikanäppäin historiakohteen poistamiseen.\nOletus: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Pikanäppäin historiakohteen kiinnittämiseen.\nOletus: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Näytä ilmoitus, kun jotain kopioidaan"
 
+# machine-translated
 msgid "Show application icons"
-msgstr ""
+msgstr "Näytä sovelluskuvakkeet"
 
+# machine-translated
 msgid "Show color swatch next to hex color codes."
-msgstr ""
+msgstr "Näytä värimalli heksadesimaalisten värikoodien vieressä."
 
+# machine-translated
 msgid "Show footer"
-msgstr ""
+msgstr "Näytä alatunniste"
 
+# machine-translated
 msgid "Show hex color swatch"
-msgstr ""
+msgstr "Näytä heksadesimaalivärin värimalli"
 
+# machine-translated
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
-msgstr ""
+msgstr "Näytä rivinvaihdot, sarkaimet sekä alku- ja loppuvälilyönnit erikoismerkeillä."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Näytä paneelin kuvake"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Näytä esikatselu lisätiedoilla.\nOletus: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Näytä viimeisin kopio paneelin kuvakkeen vieressä"
 
+# machine-translated
 msgid "Show search field"
-msgstr ""
+msgstr "Näytä hakukenttä"
 
+# machine-translated
 msgid "Show special symbols"
-msgstr ""
+msgstr "Näytä erikoismerkit"
 
+# machine-translated
 msgid "Show title before search field"
-msgstr ""
+msgstr "Näytä otsikko ennen hakukenttää"
 
+# machine-translated
 msgid "Sort by:"
-msgstr ""
+msgstr "Lajitteluperuste:"
 
+# machine-translated
 msgid "Storage"
-msgstr ""
+msgstr "Tallennus"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Tallennustilan raja"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Ota se käyttöösi kohteelta “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Ohita tilapäisesti kaikki uudet kopiot. Keskipainikkeella napsauttaminen paneelin kuvakkeesta tekee saman; sen valikosta voi ohittaa vain seuraavan kopion."
 
+# machine-translated
 msgid "Text"
-msgstr ""
+msgstr "Teksti"
 
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Teksti sisältää kappaleita, jotka ovat liian pitkiä muokattaviksi."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Kopioitujen kuvien teksti tunnistetaan Tesseractilla %s (kielet: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Tekstintunnistus"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "GNOME-silta ei ole käytettävissä — katso Asetukset → Lisäasetukset"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "GNOME-laajennus tarvitaan tähän pikanäppäimeen"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME-laajennusta ei ole asennettu"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Sovellus antoi odottamattoman vastauksen"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Sovellus hylkäsi pyynnön (virheellinen argumentti)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Kohteella ei ole tällaista tyyppiä"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Tämä kohde on liian suuri asetettavaksi ilman kohdistusta (1 MiB)"
 
+# machine-translated
 msgid "Time of first copy"
-msgstr ""
+msgstr "Ensimmäisen kopioinnin aika"
 
+# machine-translated
 msgid "Time of last copy"
-msgstr ""
+msgstr "Viimeisimmän kopioinnin aika"
 
+# machine-translated
 msgid "Title"
-msgstr ""
+msgstr "Otsikko"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Näytä tai piilota esikatselu"
 
+# machine-translated
 msgid "Top"
-msgstr ""
+msgstr "Ylhäällä"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Käännökset"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Käännökset Maccyn kääntäjiltä; muut merkkijonot on käännetty koneellisesti"
 
+# machine-translated
 msgid "Turn off"
-msgstr ""
+msgstr "Poista käytöstä"
 
+# machine-translated
 msgid "Underline"
-msgstr ""
+msgstr "Alleviivattu"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Tuntematon näyttö"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Käytä Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Käyttäjä: {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Käyttäjä: “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Näkyvyys"
 
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Tervetuloa Coppyn käyttäjäksi"
+
+# machine-translated
 msgid "When enabled, clearing the history would also clear the current system clipboard."
-msgstr ""
+msgstr "Kun tämä on käytössä, historian tyhjentäminen tyhjentää myös järjestelmän nykyisen leikepöydän."
 
+# machine-translated
 msgid "Window center"
-msgstr ""
+msgstr "Ikkunan keskikohta"
 
+# machine-translated
 msgid "You can't undo this action."
-msgstr ""
+msgstr "Tätä toimintoa ei voi kumota."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "kuva"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "kiinnitetty"
 
+# machine-translated
 msgid "type to search…"
-msgstr ""
+msgstr "kirjoita hakeaksesi…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} tulos"
+msgstr[1] "{} tulosta"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"
 msgstr "Koko:"
 
+# machine-translated
 msgctxt "Regex"
 msgid "Regular expressions"
-msgstr ""
+msgstr "Säännölliset lausekkeet"
 
+# machine-translated
 msgctxt "RegexpTab"
 msgid "Regular expressions"
-msgstr ""
+msgstr "Säännölliset lausekkeet"
 
+# machine-translated
 msgctxt "StorageSettings/Size"
 msgid "Size:"
-msgstr ""
+msgstr "Koko:"
 
+# machine-translated
 msgctxt "clear"
 msgid "Clear"
-msgstr ""
+msgstr "Tyhjennä"
 
+# machine-translated
 msgctxt "clear_alert_confirm"
 msgid "Clear"
-msgstr ""
+msgstr "Tyhjennä"

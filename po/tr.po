@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Maccy pano yöneticisinin Linux uyarlaması."
 
 msgid "About"
 msgstr "Hakkında"
@@ -28,29 +31,40 @@ msgstr "Hakkında"
 msgid "Active screen"
 msgstr "Aktif ekran"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Ekle"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Uygulama ekle"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Uygulama ekle…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "İçerik türü ekle"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl veya Alt ekleyin: düz bir tuş arama alanına gider"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Düzenli ifade ekle"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Tür ekle…"
 
 msgid "Advanced"
 msgstr "Gelişmiş"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "coppy select --paste komutuna izin ver"
 
 msgid "Always"
 msgstr "Her zaman"
@@ -70,8 +84,9 @@ msgstr "Geçmişi temizlemek istediğinize emin misiniz?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Uygulamadan çıkmadan önce tüm iğnesi çıkarılmış ögeleri kendiliğinden kaldır."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Davranış:"
@@ -82,14 +97,20 @@ msgstr "Kalın"
 msgid "Bottom"
 msgstr "Alt"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Şunun üzerine inşa edildi"
 
 msgid "Cancel"
 msgstr "İptal"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Yakalama açık"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Yakalama duraklatıldı"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Arama eşleşmeleri için vurgulama stilini değiştirin.\nSaptanmış: Kalın."
@@ -103,8 +124,9 @@ msgstr "Açılır pencerenin göründüğü konumu değiştirin.\nSaptanmış: �
 msgid "Change what types of copied content should be stored."
 msgstr "Ne tür kopyalanmış içerik türlerinin depolanacağını değiştirin."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Denetleniyor…"
 
 msgid "Clear all"
 msgstr "Hepsini temizle"
@@ -115,71 +137,114 @@ msgstr "Çıkışta geçmişi temizle"
 msgid "Clear the system clipboard too"
 msgstr "Sistem panosunu da temizle"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Temizlemek için --yes gerekir (veya Temizle iletişim kutusunda \"Bir daha sorma\")"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Pano"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Pano yakalama"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı bu GNOME sürümünü desteklemiyor"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı yüklü değil. Şu komutla yeniden yükleyin: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı kapalı"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı bir hatayla durdu"
+
+# machine-translated
+msgid "Close"
+msgstr "Kapat"
 
 msgid "Color"
 msgstr "Renk"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Komut satırı"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Bağlı"
 
 msgid "Content"
 msgstr "İçerik"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "İçerik türü"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "İçerik türleri"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Kopyalandı — yapıştırmak için Ctrl+V tuşuna basın"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy başlatılamadı"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy çalışmıyor ve başlatılamadı"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy, kopyaladığınız her şeyi bu bilgisayarda bir geçmişte tutar. Parola yöneticilerinin gizli olarak işaretlediği kopyalar atlanır."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy, Shift+Insert ile yapıştırır; uçbirimlerde ise Ctrl+Shift+Insert ile. Başka bir tuşa ihtiyaç duyan uygulama için başka bir tuş seçin."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — pano geçmişi"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — pano geçmişi — duraklatıldı"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Metni kopyala"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "İmleç"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Bu masaüstünde İmleç, Pencere merkezi ve Son pozisyon ekranın ortasında açılır"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Silmek:"
 msgid "Dimensions:"
 msgstr "Boyutlar:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Bir daha sorma"
 
 msgid "During search"
 msgstr "Arama sırasında"
@@ -209,11 +275,17 @@ msgstr "Öğeyi düzenle"
 msgid "Editing will discard all formatting."
 msgstr "Düzenleme tüm biçimlendirmeyi atacaktır."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Etkinleştir"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME uzantısını etkinleştir"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Yok sayılacak bir MIME türü girin, örneğin text/html."
 
 msgid "Exact"
 msgstr "Kesin"
@@ -227,36 +299,46 @@ msgstr "İlk kopyalama zamanı:"
 msgid "Fuzzy"
 msgstr "Bulanık"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME köprüsü"
 
 msgid "General"
 msgstr "Genel"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Uygulamayı açmak için genel kısayol tuşu.\nDeğiştirici tuşlar basılıyken ana tuşa art arda basmak listedeki sonraki ögeyi seçer. Bu kipte, değiştirici tuşları bırakmak seçimi onaylar ve açılır pencereyi kapatır.\nSaptanmış: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Maçları vurgula:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Geçmiş kaydedilemiyor — disk dolu"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Geçmiş kaydedilemiyor — geçmiş dosyasına yazılamıyor"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Geçmiş hasar gördüğü için yenisi başlatıldı. Önceki geçmiş hâlâ %s konumunda duruyor"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Simge"
 
 msgid "Ignore"
 msgstr "Yok Say"
 
 msgid "Ignore all applications except listed"
 msgstr "Listelenenler dışındaki tüm uygulamaları yoksay"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Sonraki kopyayı yok say"
 
 msgid "Image"
 msgstr "Görüntü"
@@ -267,17 +349,20 @@ msgstr "Görsel boyu:"
 msgid "Images"
 msgstr "Görseller"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Kopyalanan görselleri metinlerine göre aramak için tesseract-ocr paketini yükleyin"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Belirli içerik türlerinin hatırlanmasını yok saymak mümkündür.\nSaptanmış olarak hiçbiri yoktur. Atlamak istediğiniz MIME türlerini ekleyin, örneğin text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Tanımlanmış düzenli ifadelere dayalı olarak belirli kopyaların hatırlanmasını göz ardı etmek mümkündür."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Belirli uygulamalardan gelen kopyaları yok saymak mümkündür.\nBu yöntemin kusursuz olmadığını unutmayın; bu yüzden mümkün olduğunda içerik türlerini kullanmak daha iyidir."
 
 msgid "Italic"
 msgstr "Italik"
@@ -291,56 +376,81 @@ msgstr "Son kopyalama zamanı:"
 msgid "Last position"
 msgstr "Son pozisyon"
 
+# machine-translated
+msgid "Later"
+msgstr "Daha sonra"
+
 msgid "Launch at login"
 msgstr "Girişte başlat"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Betiklerin odaktaki pencereye yapıştırmasına izin verir. Kapalıyken yalnızca kopyalarlar."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Kurulumu bitirmek için bir kez oturumu kapatıp yeniden açın"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Şimdi oturumu kapat"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Güncellemeyi bitirmek için oturumu kapatın"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "En yüksek görsel önizlemesi boyu.\nSaptanmış: 40.\nİpucu: Metin ögeleri gibi görünmeleri için 16 olarak ayarlayın."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Geçmişin kullanabileceği megabayt miktarı; önce iğnelenmemiş en eski ögeler gider"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisaniye"
 
 msgid "Mixed"
 msgstr "Karışık"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Seçimi taşı"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Uygulama yok"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "İçerik türü yok"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Kullanılabilir panel tepsisi yok"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Düzenli ifade yok"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Böyle bir öge yok"
 
 msgid "Non-editable content (image or file)"
 msgstr "Düzenlenemeyen içerik (resim veya dosya)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Yok"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Dosyalar, Görseller ve Metin hep kapalıyken hiçbir şey kaydedilmez."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Bildirimler"
 
 msgid "Number of copies"
 msgstr "Kopya sayısı"
@@ -351,14 +461,21 @@ msgstr "Kopya sayısı:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Tutulacak geçmiş ögesi sayısı.\nSaptanmış: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Yalnızca aşağıdaki uygulamalardan gelen kopyalar kaydedilir."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Yalnızca aşağıdaki uygulamalardan gelen kopyalar kaydedilir. Liste boş olduğundan hiçbir şey kaydedilmez."
 
+# machine-translated
+msgid "Open"
+msgstr "Aç"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Coppy'yi aç"
 
 msgid "Open Preview automatically"
 msgstr "Önizlemeyi otomatik olarak aç"
@@ -366,26 +483,35 @@ msgstr "Önizlemeyi otomatik olarak aç"
 msgid "Open:"
 msgstr "Açmak:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Ya da bir uygulama kimliği yazın"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Panel simgesi"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Ataç"
 
 msgid "Paste automatically"
 msgstr "Otomatik olarak yapıştır"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Uygulama başına yapıştırma tuşu"
 
 msgid "Paste without formatting"
 msgstr "Biçimlendirme olmadan yapıştır"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Komut satırından yapıştırma kapalı — Tercihler → Gelişmiş bölümünden açın."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Yakalamayı duraklat"
 
 msgid "Pin"
 msgstr "İğnele"
@@ -399,20 +525,27 @@ msgstr "İğnelemek:"
 msgid "Popup at:"
 msgstr "Açılır pencereyi şurada aç:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Tercihler"
+
 msgid "Preferences…"
 msgstr "Tercihler…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Tercihleri açmak için Ctrl+, tuşlarına basın"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Silmek için {deleteKey}'a basın."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Çıkarılan metni kopyalamak için {key} tuşuna basın."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Ögeyi düzenlemek için {key} tuşuna basın."
 
 msgid "Press {pinKey} to pin."
 msgstr "İğnelemek için {pinKey}'a basın."
@@ -432,17 +565,24 @@ msgstr "Önizleme gecikmesi:"
 msgid "Preview:"
 msgstr "Önizleme:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokol"
 
 msgid "Quit"
 msgstr "Çık"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Kısayol kaydet"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Düzenli ifade"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Kaldır"
 
 msgid "Reset"
 msgstr "Sıfırla"
@@ -450,38 +590,58 @@ msgstr "Sıfırla"
 msgid "Reset position"
 msgstr "Pozisyonu sıfırla"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Kaydet"
 
 msgid "Save:"
 msgstr "Kaydet:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Makas"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ekran"
 
 msgid "Screen center"
 msgstr "Ekran merkezi"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Uygulama ara"
+
+# machine-translated
+msgid "Search field"
+msgstr "Arama alanı"
 
 msgid "Search:"
 msgstr "Arama:"
 
+# machine-translated
+msgid "Select"
+msgstr "Seç"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Kısayol"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Geçmiş ögesini silme kısayol tuşu.\nSaptanmış: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Geçmiş ögesini iğneleme kısayol tuşu.\nSaptanmış: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Bir şey kopyalandığında bildirim göster"
 
 msgid "Show application icons"
 msgstr "Uygulama simgelerini göster"
@@ -498,14 +658,17 @@ msgstr "Hex renk örneğini göster"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Yeni satırları, sekmeleri, baştaki ve sondaki boşlukları özel sembollerle gösterin."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Panel simgesini göster"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Ek bilgilerle birlikte önizleme göster.\nSaptanmış: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Son kopyayı panel simgesinin yanında göster"
 
 msgid "Show search field"
 msgstr "Arama alanını göster"
@@ -522,11 +685,17 @@ msgstr "Şuna göre sırala:"
 msgid "Storage"
 msgstr "Depolama"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Depolama sınırı"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "“{}” üzerinden al"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Tüm yeni kopyaları geçici olarak yok sayın. Aynısını yapmak için panel simgesine orta tıklayın; menüsü yalnızca bir sonraki kopyayı yok sayabilir."
 
 msgid "Text"
 msgstr "Metin"
@@ -534,27 +703,42 @@ msgstr "Metin"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Metin, düzenlenemeyecek kadar uzun paragraflar içeriyor."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Kopyalanan görsellerdeki metin Tesseract %s ile tanınıyor (diller: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Metin tanıma"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "GNOME köprüsü kullanılamıyor — Tercihler → Gelişmiş bölümüne bakın"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Bu kısayol için GNOME uzantısı gerekli"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME uzantısı yüklü değil"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Uygulama beklenmeyen bir yanıt verdi"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Uygulama isteği reddetti (geçersiz bağımsız değişken)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Ögenin böyle bir türü yok"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Bu öge odaksız ayarlanamayacak kadar büyük (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "İlk kopyanın zamanı"
@@ -565,17 +749,20 @@ msgstr "Son kopyanın zamanı"
 msgid "Title"
 msgstr "Başlık"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Önizlemeyi aç/kapat"
 
 msgid "Top"
 msgstr "Üst"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Çeviriler"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Çeviriler Maccy çevirmenlerinden; diğer dizgiler makine çevirisi"
 
 msgid "Turn off"
 msgstr "Kapat"
@@ -583,11 +770,29 @@ msgstr "Kapat"
 msgid "Underline"
 msgstr "Altını çizmek"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Bilinmeyen monitör"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V kullan"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{} tarafından kullanılıyor"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "“{}” tarafından kullanılıyor"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Görünürlük"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy'ye hoş geldiniz"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Etkinleştirildiğinde, geçmişin temizlenmesi mevcut sistem panosunu da temizler."
@@ -598,19 +803,22 @@ msgstr "Pencere merkezi"
 msgid "You can't undo this action."
 msgstr "Bu işlemi geri alamazsınız."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "görsel"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "iğnelendi"
 
 msgid "type to search…"
 msgstr "aramak için yazın…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} sonuç"
+msgstr[1] "{} sonuç"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

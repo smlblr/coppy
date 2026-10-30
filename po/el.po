@@ -12,54 +12,73 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Μια έκδοση για Linux του διαχειριστή προχείρου Maccy."
 
 msgid "About"
 msgstr "Σχετικά"
 
+# machine-translated
 msgid "Active screen"
-msgstr ""
+msgstr "Ενεργή οθόνη"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Προσθήκη"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Προσθήκη εφαρμογής"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Προσθήκη εφαρμογής…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Προσθήκη τύπου περιεχομένου"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Πρόσθεσε Ctrl ή Alt: ένα απλό πλήκτρο πηγαίνει στο πεδίο αναζήτησης"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Προσθήκη τυπικής έκφρασης"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Προσθήκη τύπου…"
 
+# machine-translated
 msgid "Advanced"
-msgstr ""
+msgstr "Για προχωρημένους"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Να επιτρέπεται το coppy select --paste"
 
+# machine-translated
 msgid "Always"
-msgstr ""
+msgstr "Πάντα"
 
+# machine-translated
 msgid "Appearance"
-msgstr ""
+msgstr "Εμφάνιση"
 
+# machine-translated
 msgid "Application:"
-msgstr ""
+msgstr "Εφαρμογή:"
 
 msgid "Applications"
 msgstr "Εφαρμογές"
@@ -67,190 +86,278 @@ msgstr "Εφαρμογές"
 msgid "Are you sure you want to clear the history?"
 msgstr "Είσαι σίγουρος πως θέλεις να καθαρίσεις το ιστορικό;"
 
+# machine-translated
 msgid "Automatically remove all unpinned items before quitting the application."
-msgstr ""
+msgstr "Αυτόματη αφαίρεση όλων των μη καρφιτσωμένων στοιχείων πριν από την έξοδο από την εφαρμογή."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
+# machine-translated
 msgid "Behavior:"
-msgstr ""
+msgstr "Συμπεριφορά:"
 
+# machine-translated
 msgid "Bold"
-msgstr ""
+msgstr "Έντονα"
 
+# machine-translated
 msgid "Bottom"
-msgstr ""
+msgstr "Κάτω"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Βασίζεται στο"
 
 msgid "Cancel"
 msgstr "Άκυρο"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Η καταγραφή είναι ενεργή"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Η καταγραφή είναι σε παύση"
 
+# machine-translated
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
-msgstr ""
+msgstr "Αλλάξτε το στυλ επισήμανσης για τα αποτελέσματα αναζήτησης.\nΠροεπιλογή: Έντονα."
 
+# machine-translated
 msgid "Change the location of pinned items.\nDefault: Top."
-msgstr ""
+msgstr "Αλλάξτε τη θέση των καρφιτσωμένων στοιχείων.\nΠροεπιλογή: Επάνω."
 
+# machine-translated
 msgid "Change the location where popup appears.\nDefault: Cursor."
-msgstr ""
+msgstr "Αλλάξτε τη θέση εμφάνισης του αναδυόμενου παραθύρου.\nΠροεπιλογή: Δρομέας."
 
+# machine-translated
 msgid "Change what types of copied content should be stored."
-msgstr ""
+msgstr "Αλλάξτε ποιοι τύποι αντιγραμμένου περιεχομένου θα αποθηκεύονται."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Έλεγχος…"
 
 msgid "Clear all"
 msgstr "Καθαρισμός όλων"
 
+# machine-translated
 msgid "Clear history on quit"
-msgstr ""
+msgstr "Καθαρισμός ιστορικού κατά την έξοδο"
 
+# machine-translated
 msgid "Clear the system clipboard too"
-msgstr ""
+msgstr "Καθαρισμός και του προχείρου του συστήματος"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Ο καθαρισμός απαιτεί --yes (ή «Να μην ερωτηθώ ξανά» στο παράθυρο διαλόγου Καθαρισμού)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Πρόχειρο"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Καταγραφή προχείρου"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy δεν υποστηρίζει αυτήν την έκδοση του GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy δεν είναι εγκατεστημένη. Εγκαταστήστε την ξανά με: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy είναι απενεργοποιημένη"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy σταμάτησε λόγω σφάλματος"
 
+# machine-translated
+msgid "Close"
+msgstr "Κλείσιμο"
+
+# machine-translated
 msgid "Color"
-msgstr ""
+msgstr "Χρώμα"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Γραμμή εντολών"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Συνδεδεμένο"
 
+# machine-translated
 msgid "Content"
-msgstr ""
+msgstr "Περιεχόμενο"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Τύπος περιεχομένου"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Τύποι περιεχομένου"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Αντιγράφηκε — πατήστε Ctrl+V για επικόλληση"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Δεν ήταν δυνατή η εκκίνηση του Coppy"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Το Coppy δεν εκτελείται και δεν ήταν δυνατή η εκκίνησή του"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Το Coppy διατηρεί ό,τι αντιγράφεις σε ένα ιστορικό σε αυτόν τον υπολογιστή. Οι αντιγραφές που οι διαχειριστές κωδικών επισημαίνουν ως μυστικές παραλείπονται."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Το Coppy επικολλά με Shift+Insert και, στα τερματικά, με Ctrl+Shift+Insert. Επιλέξτε άλλο πλήκτρο για μια εφαρμογή που το χρειάζεται."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — ιστορικό προχείρου"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — ιστορικό προχείρου — σε παύση"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Αντιγραφή κειμένου"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
+# machine-translated
 msgid "Cursor"
-msgstr ""
+msgstr "Δρομέας"
 
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Ο δρομέας, το κέντρο παραθύρου και η τελευταία θέση ανοίγουν στο κέντρο της οθόνης σε αυτήν την επιφάνεια εργασίας"
+
+# machine-translated
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
-msgstr ""
+msgstr "Προσαρμόστε τη συμπεριφορά κατά την επιλογή στοιχείου:\n• Επιλογή με πατημένο το %s για αντιγραφή του στοιχείου.\n• Επιλογή με πατημένο το %s για αντιγραφή και επικόλληση του στοιχείου.\n• Επιλογή με πατημένο το %s για αντιγραφή, καθαρισμό της μορφοποίησης και επικόλληση του στοιχείου."
 
+# machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
-msgstr ""
+msgstr "Καθυστέρηση σε χιλιοστά του δευτερολέπτου μέχρι να εμφανιστεί το αναδυόμενο παράθυρο προεπισκόπησης.\nΠροεπιλογή: 1500."
 
 msgid "Delete"
 msgstr "Διαγραφή"
 
+# machine-translated
 msgid "Delete:"
-msgstr ""
+msgstr "Διαγραφή:"
 
 msgid "Dimensions:"
 msgstr "Διαστάσεις:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Να μην ερωτηθώ ξανά"
 
+# machine-translated
 msgid "During search"
-msgstr ""
+msgstr "Κατά την αναζήτηση"
 
 msgid "Edit item"
 msgstr "Επεξεργασία στοιχείου"
 
+# machine-translated
 msgid "Editing will discard all formatting."
-msgstr ""
+msgstr "Η επεξεργασία θα απορρίψει όλη τη μορφοποίηση."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Ενεργοποίηση"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Ενεργοποίηση της επέκτασης GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Εισαγάγετε έναν τύπο MIME για αγνόηση, όπως text/html."
 
+# machine-translated
 msgid "Exact"
-msgstr ""
+msgstr "Ακριβές"
 
+# machine-translated
 msgid "Files"
-msgstr ""
+msgstr "Αρχεία"
 
+# machine-translated
 msgid "First copy time:"
-msgstr ""
+msgstr "Ώρα πρώτης αντιγραφής:"
 
+# machine-translated
 msgid "Fuzzy"
-msgstr ""
+msgstr "Ασαφές"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Γέφυρα GNOME"
 
+# machine-translated
 msgid "General"
-msgstr ""
+msgstr "Γενικά"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Καθολική συντόμευση πληκτρολογίου για το άνοιγμα της εφαρμογής.\nΗ επαναλαμβανόμενη πίεση του κύριου πλήκτρου ενώ κρατάτε πατημένα τα πλήκτρα τροποποίησης θα επιλέγει το επόμενο στοιχείο της λίστας. Σε αυτήν τη λειτουργία, η απελευθέρωση των πλήκτρων τροποποίησης επιβεβαιώνει την επιλογή και κλείνει το αναδυόμενο παράθυρο.\nΠροεπιλογή: Alt+V."
 
+# machine-translated
 msgid "Highlight matches:"
-msgstr ""
+msgstr "Επισήμανση αποτελεσμάτων:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Το ιστορικό δεν μπορεί να αποθηκευτεί — ο δίσκος είναι γεμάτος"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Το ιστορικό δεν μπορεί να αποθηκευτεί — δεν είναι δυνατή η εγγραφή στο αρχείο ιστορικού"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Το ιστορικό ήταν κατεστραμμένο, γι' αυτό ξεκίνησε ένα νέο. Το προηγούμενο ιστορικό διατηρείται ακόμα στο %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Εικονίδιο"
 
 msgid "Ignore"
 msgstr "Αγνόηση"
@@ -258,167 +365,245 @@ msgstr "Αγνόηση"
 msgid "Ignore all applications except listed"
 msgstr "Αγνόησε όλες τις εφαρμογές εκτός από την λίστα"
 
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Αγνόηση της επόμενης αντιγραφής"
+
 msgid "Image"
 msgstr "Εικόνα"
 
+# machine-translated
 msgid "Image height:"
-msgstr ""
+msgstr "Ύψος εικόνας:"
 
+# machine-translated
 msgid "Images"
-msgstr ""
+msgstr "Εικόνες"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Εγκαταστήστε το πακέτο tesseract-ocr για να αναζητάτε αντιγραμμένες εικόνες με βάση το κείμενό τους"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Είναι δυνατό να αγνοούνται ορισμένοι τύποι περιεχομένου, ώστε να μην αποθηκεύονται στο ιστορικό.\nΔεν υπάρχει κανένας από προεπιλογή. Προσθέστε τους τύπους MIME που θέλετε να παραλείπονται, όπως text/html."
 
+# machine-translated
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
-msgstr ""
+msgstr "Είναι δυνατό να αγνοούνται ορισμένες αντιγραφές, ώστε να μην αποθηκεύονται, με βάση ορισμένες τυπικές εκφράσεις."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Είναι δυνατό να αγνοούνται αντιγραφές που προέρχονται από ορισμένες εφαρμογές.\nΣημειώστε ότι ο τρόπος λειτουργίας δεν είναι αλάνθαστος, επομένως είναι καλύτερο να χρησιμοποιούνται τύποι περιεχομένου όποτε είναι δυνατό."
 
+# machine-translated
 msgid "Italic"
-msgstr ""
+msgstr "Πλάγια"
 
+# machine-translated
 msgid "Key"
-msgstr ""
+msgstr "Πλήκτρο"
 
+# machine-translated
 msgid "Last copy time:"
-msgstr ""
+msgstr "Ώρα τελευταίας αντιγραφής:"
 
+# machine-translated
 msgid "Last position"
-msgstr ""
+msgstr "Τελευταία θέση"
 
+# machine-translated
+msgid "Later"
+msgstr "Αργότερα"
+
+# machine-translated
 msgid "Launch at login"
-msgstr ""
+msgstr "Εκκίνηση κατά τη σύνδεση"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Επιτρέπει στα σενάρια να επικολλούν στο παράθυρο που έχει εστίαση. Όταν είναι απενεργοποιημένο, απλώς αντιγράφουν."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Αποσυνδεθείτε και συνδεθείτε ξανά μία φορά για να ολοκληρωθεί η ρύθμιση"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Αποσύνδεση τώρα"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Αποσυνδεθείτε για να ολοκληρωθεί η ενημέρωση"
 
+# machine-translated
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
-msgstr ""
+msgstr "Μέγιστο ύψος προεπισκόπησης εικόνας.\nΠροεπιλογή: 40.\nΥπόδειξη: Ορίστε το σε 16 για να μοιάζει με στοιχεία κειμένου."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Τα megabyte που μπορεί να χρησιμοποιήσει το ιστορικό· τα παλαιότερα μη καρφιτσωμένα στοιχεία αφαιρούνται πρώτα"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Χιλιοστά του δευτερολέπτου"
 
+# machine-translated
 msgid "Mixed"
-msgstr ""
+msgstr "Μικτό"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Μετακίνηση επιλογής"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Καμία εφαρμογή"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Κανένας τύπος περιεχομένου"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Δεν υπάρχει διαθέσιμη περιοχή ειδοποιήσεων στο πάνελ"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Καμία τυπική έκφραση"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Δεν υπάρχει τέτοιο στοιχείο"
 
+# machine-translated
 msgid "Non-editable content (image or file)"
-msgstr ""
+msgstr "Μη επεξεργάσιμο περιεχόμενο (εικόνα ή αρχείο)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Κανένα"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Τίποτα δεν θα καταγράφεται όσο τα Αρχεία, οι Εικόνες και το Κείμενο είναι όλα απενεργοποιημένα."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Ειδοποιήσεις"
 
+# machine-translated
 msgid "Number of copies"
-msgstr ""
+msgstr "Αριθμός αντιγραφών"
 
+# machine-translated
 msgid "Number of copies:"
-msgstr ""
+msgstr "Αριθμός αντιγραφών:"
 
+# machine-translated
 msgid "Number of history items to keep.\nDefault: 200."
-msgstr ""
+msgstr "Αριθμός στοιχείων ιστορικού που διατηρούνται.\nΠροεπιλογή: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Καταγράφονται μόνο οι αντιγραφές από τις παρακάτω εφαρμογές."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Καταγράφονται μόνο οι αντιγραφές από τις παρακάτω εφαρμογές. Η λίστα είναι κενή, επομένως τίποτα δεν καταγράφεται."
 
+# machine-translated
+msgid "Open"
+msgstr "Άνοιγμα"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Άνοιγμα του Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Άνοιγμα προεπισκόπησης αυτόματα"
 
+# machine-translated
 msgid "Open:"
-msgstr ""
+msgstr "Άνοιγμα:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Ή πληκτρολογήστε το αναγνωριστικό μιας εφαρμογής"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Εικονίδιο πάνελ"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Συνδετήρας"
 
+# machine-translated
 msgid "Paste automatically"
-msgstr ""
+msgstr "Αυτόματη επικόλληση"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Πλήκτρο επικόλλησης ανά εφαρμογή"
 
+# machine-translated
 msgid "Paste without formatting"
-msgstr ""
+msgstr "Επικόλληση χωρίς μορφοποίηση"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Η επικόλληση από τη γραμμή εντολών είναι απενεργοποιημένη — ενεργοποιήστε την στις Ρυθμίσεις → Για προχωρημένους."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Παύση καταγραφής"
 
 msgid "Pin"
 msgstr "Καρφίτσωμα"
 
+# machine-translated
 msgid "Pin to:"
-msgstr ""
+msgstr "Καρφίτσωμα σε:"
 
+# machine-translated
 msgid "Pin:"
-msgstr ""
+msgstr "Καρφίτσωμα:"
 
+# machine-translated
 msgid "Popup at:"
-msgstr ""
+msgstr "Αναδυόμενο παράθυρο σε:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "Ρυθμίσεις"
 
 msgid "Preferences…"
 msgstr "Ρυθμίσεις…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Πατήστε Ctrl+, για άνοιγμα των Ρυθμίσεων"
 
+# machine-translated
 msgid "Press {deleteKey} to delete."
-msgstr ""
+msgstr "Πατήστε {deleteKey} για διαγραφή."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Πατήστε {key} για αντιγραφή του εξαγμένου κειμένου."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Πατήστε {key} για επεξεργασία του στοιχείου."
 
+# machine-translated
 msgid "Press {pinKey} to pin."
-msgstr ""
+msgstr "Πατήστε {pinKey} για καρφίτσωμα."
 
+# machine-translated
 msgid "Press {pinKey} to unpin."
-msgstr ""
+msgstr "Πατήστε {pinKey} για ξεκαρφίτσωμα."
 
 msgid "Press {previewKey} to hide preview."
 msgstr "Πατήστε {previewKey} για απόκρυψη της προεπισκόπησης."
@@ -426,207 +611,307 @@ msgstr "Πατήστε {previewKey} για απόκρυψη της προεπι�
 msgid "Press {previewKey} to show preview."
 msgstr "Πατήστε {previewKey} για εμφάνιση της προεπισκόπησης."
 
+# machine-translated
 msgid "Preview delay:"
-msgstr ""
+msgstr "Καθυστέρηση προεπισκόπησης:"
 
+# machine-translated
 msgid "Preview:"
-msgstr ""
+msgstr "Προεπισκόπηση:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Πρωτόκολλο"
 
 msgid "Quit"
 msgstr "Έξοδος"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Εγγραφή συντόμευσης"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Τυπική έκφραση"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Αφαίρεση"
 
 msgid "Reset"
 msgstr "Επαναφορά"
 
+# machine-translated
 msgid "Reset position"
-msgstr ""
+msgstr "Επαναφορά θέσης"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Αποθήκευση"
 
+# machine-translated
 msgid "Save:"
-msgstr ""
+msgstr "Αποθήκευση:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Ψαλίδι"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Οθόνη"
 
+# machine-translated
 msgid "Screen center"
-msgstr ""
+msgstr "Κέντρο οθόνης"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Αναζήτηση εφαρμογών"
 
+# machine-translated
+msgid "Search field"
+msgstr "Πεδίο αναζήτησης"
+
+# machine-translated
 msgid "Search:"
-msgstr ""
+msgstr "Αναζήτηση:"
 
+# machine-translated
+msgid "Select"
+msgstr "Επιλογή"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Συντόμευση"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Συντόμευση πληκτρολογίου για διαγραφή στοιχείου ιστορικού.\nΠροεπιλογή: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Συντόμευση πληκτρολογίου για καρφίτσωμα στοιχείου ιστορικού.\nΠροεπιλογή: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Εμφάνιση ειδοποίησης όταν αντιγράφεται κάτι"
 
+# machine-translated
 msgid "Show application icons"
-msgstr ""
+msgstr "Εμφάνιση εικονιδίων εφαρμογών"
 
 msgid "Show color swatch next to hex color codes."
 msgstr "Εμφάνιση δείγματος χρώματος δίπλα σε δεκαεξαδικούς κωδικούς χρωμάτων."
 
+# machine-translated
 msgid "Show footer"
-msgstr ""
+msgstr "Εμφάνιση υποσέλιδου"
 
 msgid "Show hex color swatch"
 msgstr "Εμφάνιση δείγματος δεκαεξαδικού χρώματος"
 
+# machine-translated
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
-msgstr ""
+msgstr "Εμφάνιση νέων γραμμών, tab, αρχικών και τελικών κενών μέσω ειδικών συμβόλων."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Εμφάνιση εικονιδίου πάνελ"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Εμφάνιση προεπισκόπησης με πρόσθετες πληροφορίες.\nΠροεπιλογή: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Εμφάνιση της πιο πρόσφατης αντιγραφής δίπλα στο εικονίδιο πάνελ"
 
+# machine-translated
 msgid "Show search field"
-msgstr ""
+msgstr "Εμφάνιση πεδίου αναζήτησης"
 
+# machine-translated
 msgid "Show special symbols"
-msgstr ""
+msgstr "Εμφάνιση ειδικών συμβόλων"
 
+# machine-translated
 msgid "Show title before search field"
-msgstr ""
+msgstr "Εμφάνιση τίτλου πριν από το πεδίο αναζήτησης"
 
+# machine-translated
 msgid "Sort by:"
-msgstr ""
+msgstr "Ταξινόμηση κατά:"
 
+# machine-translated
 msgid "Storage"
-msgstr ""
+msgstr "Αποθηκευτικός χώρος"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Όριο αποθηκευτικού χώρου"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Πάρε την από το «{}»"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Προσωρινή αγνόηση όλων των νέων αντιγραφών. Κάντε μεσαίο κλικ στο εικονίδιο πάνελ για το ίδιο αποτέλεσμα· το μενού του μπορεί να αγνοήσει μόνο την επόμενη αντιγραφή."
 
+# machine-translated
 msgid "Text"
-msgstr ""
+msgstr "Κείμενο"
 
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Το κείμενο περιέχει παραγράφους που είναι πολύ μεγάλες για επεξεργασία."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Το κείμενο στις αντιγραμμένες εικόνες αναγνωρίζεται με το Tesseract %s (γλώσσες: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Αναγνώριση κειμένου"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Η γέφυρα GNOME δεν είναι διαθέσιμη — δείτε Ρυθμίσεις → Για προχωρημένους"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Η επέκταση GNOME χρειάζεται για αυτή τη συντόμευση"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Η επέκταση GNOME δεν είναι εγκατεστημένη"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Η εφαρμογή απάντησε με μη αναμενόμενο τρόπο"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Η εφαρμογή απέρριψε το αίτημα (μη έγκυρο όρισμα)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Το στοιχείο δεν έχει τέτοιον τύπο"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Αυτό το στοιχείο είναι πολύ μεγάλο για να οριστεί χωρίς εστίαση (1 MiB)"
 
+# machine-translated
 msgid "Time of first copy"
-msgstr ""
+msgstr "Ώρα πρώτης αντιγραφής"
 
+# machine-translated
 msgid "Time of last copy"
-msgstr ""
+msgstr "Ώρα τελευταίας αντιγραφής"
 
+# machine-translated
 msgid "Title"
-msgstr ""
+msgstr "Τίτλος"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Εναλλαγή προεπισκόπησης"
 
+# machine-translated
 msgid "Top"
-msgstr ""
+msgstr "Επάνω"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Μεταφράσεις"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Μεταφράσεις από τους μεταφραστές του Maccy· οι υπόλοιπες συμβολοσειρές έχουν μεταφραστεί αυτόματα"
 
+# machine-translated
 msgid "Turn off"
-msgstr ""
+msgstr "Απενεργοποίηση"
 
+# machine-translated
 msgid "Underline"
-msgstr ""
+msgstr "Υπογράμμιση"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Άγνωστη οθόνη"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Χρήση Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Χρησιμοποιείται από {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Χρησιμοποιείται από «{}»"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Ορατότητα"
 
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Καλώς ήρθες στο Coppy"
+
+# machine-translated
 msgid "When enabled, clearing the history would also clear the current system clipboard."
-msgstr ""
+msgstr "Όταν είναι ενεργοποιημένο, ο καθαρισμός του ιστορικού θα καθαρίζει και το τρέχον πρόχειρο του συστήματος."
 
+# machine-translated
 msgid "Window center"
-msgstr ""
+msgstr "Κέντρο παραθύρου"
 
 msgid "You can't undo this action."
 msgstr "Δεν θα μπορέσεις να αναιρέσεις αυτήν την ενέργεια."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "εικόνα"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "καρφιτσωμένο"
 
 msgid "type to search…"
 msgstr "πληκτρολόγησε για αναζήτηση…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} αποτέλεσμα"
+msgstr[1] "{} αποτελέσματα"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"
 msgstr "Μέγεθος:"
 
+# machine-translated
 msgctxt "Regex"
 msgid "Regular expressions"
-msgstr ""
+msgstr "Τυπικές εκφράσεις"
 
 msgctxt "RegexpTab"
 msgid "Regular expressions"
 msgstr "Τυπικές εκφράσεις"
 
+# machine-translated
 msgctxt "StorageSettings/Size"
 msgid "Size:"
-msgstr ""
+msgstr "Μέγεθος:"
 
 msgctxt "clear"
 msgid "Clear"

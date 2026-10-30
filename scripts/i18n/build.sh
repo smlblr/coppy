@@ -9,4 +9,9 @@ while read -r code; do
     mkdir -p "$out/$code/LC_MESSAGES"
     msgfmt --check -o "$out/$code/LC_MESSAGES/coppy.mo" "po/$code.po"
 done <po/LINGUAS
+# The entry's Comment, GenericName and Keywords are translatable, its Name (a product name) is not;
+# M4's packaged entry gains a Comment and this step then translates it.
+mkdir -p "$out/applications"
+msgfmt --desktop --template=crates/app/data/io.github.smlblr.Coppy.desktop -d po \
+    -k -kComment -kGenericName -kKeywords -o "$out/applications/io.github.smlblr.Coppy.desktop"
 echo "$out"

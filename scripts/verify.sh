@@ -21,4 +21,5 @@ gjs -m gnome-extension/tests/run.js
 
 echo "== i18n scripts and catalogues"
 python3 -m unittest discover -s scripts/i18n/tests
+scripts/i18n/check.sh
 scripts/i18n/build.sh >/dev/null

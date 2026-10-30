@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d. %-m. %Y. %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Linux port upravitelja međuspremnika Maccy."
 
 msgid "About"
 msgstr "Informacije"
@@ -28,29 +31,40 @@ msgstr "Informacije"
 msgid "Active screen"
 msgstr "Aktivni ekran"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Dodaj"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Dodaj program"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Dodaj program …"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Dodaj vrstu sadržaja"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Dodajte Ctrl ili Alt: obična tipka ide u polje za pretraživanje"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Dodaj regularni izraz"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Dodaj vrstu …"
 
 msgid "Advanced"
 msgstr "Napredno"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Dopusti coppy select --paste"
 
 msgid "Always"
 msgstr "Uvijek"
@@ -70,8 +84,9 @@ msgstr "Stvarno želiš izbrisati povijest?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Automatski ukloni sve otkvačene elemente prije zatvaranja programa."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Ponašanje:"
@@ -82,14 +97,20 @@ msgstr "Podebljano"
 msgid "Bottom"
 msgstr "Dolje"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Izgrađeno na"
 
 msgid "Cancel"
 msgstr "Odustani"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Hvatanje je uključeno"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Hvatanje je pauzirano"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Promijenite stil isticanja za podudaranja pretraživanja.\nStandardno: Podebljano."
@@ -103,8 +124,9 @@ msgstr "Promijeni mjesto gdje će se skočni prozor pojaviti.\nStandardno: Kurso
 msgid "Change what types of copied content should be stored."
 msgstr "Promijeni vrstu kopiranog sadržaja koji će se spremati."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Provjera …"
 
 msgid "Clear all"
 msgstr "Izbriši sve"
@@ -115,71 +137,114 @@ msgstr "Izbriši povijest prilikom zatvaranja programa"
 msgid "Clear the system clipboard too"
 msgstr "Očistite i međuspremnik sustava"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Za brisanje treba --yes (ili \"Ne pitaj ponovno\" u dijaloškom okviru Izbriši)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Međuspremnik"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Hvatanje međuspremnika"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Hvatanje međuspremnika je isključeno — GNOME proširenje Coppy ne podržava ovu verziju GNOME-a"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Hvatanje međuspremnika je isključeno — GNOME proširenje Coppy nije instalirano. Ponovno ga instalirajte naredbom: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Hvatanje međuspremnika je isključeno — GNOME proširenje Coppy je isključeno"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Hvatanje međuspremnika je isključeno — GNOME proširenje Coppy zaustavilo se zbog pogreške"
+
+# machine-translated
+msgid "Close"
+msgstr "Zatvori"
 
 msgid "Color"
 msgstr "Boja"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Naredbeni redak"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Povezano"
 
 msgid "Content"
 msgstr "Sadržaj"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Vrsta sadržaja"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Vrste sadržaja"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Kopirano — pritisnite Ctrl+V za umetanje"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy se nije mogao pokrenuti"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy nije pokrenut i nije se mogao pokrenuti"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy sprema sve što kopirate u povijest na ovom računalu. Kopije koje upravitelji lozinki označe kao tajne preskaču se."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy umeće pomoću Shift+Insert, a u terminalima pomoću Ctrl+Shift+Insert. Za program kojem treba druga tipka odaberite drugu tipku."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — povijest međuspremnika"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — povijest međuspremnika — pauzirano"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Kopiraj tekst"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Kursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Kursor, Središte prozora i Zadnja pozicija otvaraju se u središtu zaslona na ovoj radnoj površini"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Izbrisati:"
 msgid "Dimensions:"
 msgstr "Dimenzije:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Ne pitaj ponovno"
 
 msgid "During search"
 msgstr "Tijekom pretrage"
@@ -209,11 +275,17 @@ msgstr "Uredi stavku"
 msgid "Editing will discard all formatting."
 msgstr "Uređivanjem će se odbaciti svo formatiranje."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Omogući"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Omogući GNOME proširenje"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Unesite MIME vrstu koju treba zanemariti, npr. text/html."
 
 msgid "Exact"
 msgstr "Točno"
@@ -227,36 +299,46 @@ msgstr "Vrijeme prve kopije:"
 msgid "Fuzzy"
 msgstr "Netočno"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME most"
 
 msgid "General"
 msgstr "Opće"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Globalna tipka prečaca za otvaranje programa.\nPonovljeno pritiskanje glavne tipke uz držanje modifikatora odabrat će sljedeći element na popisu. U tom načinu rada otpuštanje modifikatorskih tipki potvrđuje odabir i zatvara skočni prozor.\nStandardno: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Označite podudaranja:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Povijest se ne može spremiti — disk je pun"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Povijest se ne može spremiti — u datoteku povijesti nije moguće pisati"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Povijest je oštećena pa je pokrenuta nova. Prethodna povijest i dalje je sačuvana u %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Ikona"
 
 msgid "Ignore"
 msgstr "Zanemari"
 
 msgid "Ignore all applications except listed"
 msgstr "Zanemarite sve aplikacije osim navedenih"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Zanemari sljedeće kopiranje"
 
 msgid "Image"
 msgstr "Slika"
@@ -267,17 +349,20 @@ msgstr "Visina slike:"
 msgid "Images"
 msgstr "Slike"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Instalirajte paket tesseract-ocr kako biste mogli pretraživati kopirane slike prema njihovu tekstu"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Moguće je zanemariti određene vrste sadržaja da se ne pamte.\nPo zadanim postavkama nema nijedne. Dodajte MIME vrste koje želite preskočiti, npr. text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Moguće je ignorirati određene kopije iz pamćenja na temelju definiranih regularnih izraza."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Moguće je zanemariti kopije koje dolaze iz određenih programa.\nImajte na umu da to ne radi savršeno pa je, kad je moguće, bolje koristiti vrste sadržaja."
 
 msgid "Italic"
 msgstr "Kurziv"
@@ -291,56 +376,81 @@ msgstr "Vrijeme zadnje kopije:"
 msgid "Last position"
 msgstr "Zadnja pozicija"
 
+# machine-translated
+msgid "Later"
+msgstr "Kasnije"
+
 msgid "Launch at login"
 msgstr "Pokreni nakon prijave"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Omogućuje skriptama umetanje u fokusirani prozor. Kad je isključeno, one samo kopiraju."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Odjavite se i ponovno prijavite jednom da dovršite postavljanje"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Odjavi se sada"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Odjavite se da dovršite ažuriranje"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Maksimalna visina slike pregleda.\nStandardno: 40.\nSavjet: Postavi na 16 da bi sličilo tekstu."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabajti koje povijest smije zauzeti; najstariji neprikvačeni elementi idu prvi"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisekunde"
 
 msgid "Mixed"
 msgstr "Mješoviti"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Pomakni odabir"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Nema programa"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Nema vrsta sadržaja"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Nema dostupnog područja za obavijesti na ploči"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Nema regularnih izraza"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Nema takvog elementa"
 
 msgid "Non-editable content (image or file)"
 msgstr "Sadržaj koji se ne može uređivati (slika ili datoteka)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Nema"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Ništa se neće bilježiti dok su Datoteke, Slike i Tekst isključeni."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Obavijesti"
 
 msgid "Number of copies"
 msgstr "Broj kopija"
@@ -351,14 +461,21 @@ msgstr "Broj kopija:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Broj elemenata koji se čuvaju u povijesti.\nStandardno: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Bilježe se samo kopije iz programa navedenih u nastavku."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Bilježe se samo kopije iz programa navedenih u nastavku. Popis je prazan pa se ništa ne bilježi."
 
+# machine-translated
+msgid "Open"
+msgstr "Otvori"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Otvori Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Automatski otvori pregled"
@@ -366,26 +483,35 @@ msgstr "Automatski otvori pregled"
 msgid "Open:"
 msgstr "Otvoriti:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Ili upišite ID programa"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Ikona na ploči"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Spajalica"
 
 msgid "Paste automatically"
 msgstr "Umetni automatski"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Tipka za umetanje po programu"
 
 msgid "Paste without formatting"
 msgstr "Umetni neformatirano"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Umetanje iz naredbenog retka je isključeno — uključite ga u Postavke → Napredno."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Pauziraj hvatanje"
 
 msgid "Pin"
 msgstr "Prikvači"
@@ -399,20 +525,27 @@ msgstr "Prikačiti:"
 msgid "Popup at:"
 msgstr "Skočni prozor:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Postavke"
+
 msgid "Preferences…"
 msgstr "Postavke …"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Pritisnite Ctrl+, za otvaranje postavki"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Izbriši pomoću tipki {deleteKey}."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Pritisnite {key} za kopiranje izdvojenog teksta."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Pritisnite {key} za uređivanje elementa."
 
 msgid "Press {pinKey} to pin."
 msgstr "Prikvači pomoću tipki {pinKey}."
@@ -432,17 +565,24 @@ msgstr "Odgoda pregleda:"
 msgid "Preview:"
 msgstr "Pregled:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokol"
 
 msgid "Quit"
 msgstr "Zatvori program"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Snimi prečac"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Regularni izraz"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Ukloni"
 
 msgid "Reset"
 msgstr "Resetiraj"
@@ -450,38 +590,58 @@ msgstr "Resetiraj"
 msgid "Reset position"
 msgstr "Resetiraj položaj"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Spremi"
 
 msgid "Save:"
 msgstr "Spremi:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Škare"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ekran"
 
 msgid "Screen center"
 msgstr "Sredina ekrana"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Pretraži programe"
+
+# machine-translated
+msgid "Search field"
+msgstr "Polje za pretraživanje"
 
 msgid "Search:"
 msgstr "Traži:"
 
+# machine-translated
+msgid "Select"
+msgstr "Odaberi"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Prečac"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Tipka prečaca za brisanje elementa povijesti.\nStandardno: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Tipka prečaca za prikvačivanje elementa povijesti.\nStandardno: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Prikaži obavijest kad se nešto kopira"
 
 msgid "Show application icons"
 msgstr "Prikaži ikone aplikacija"
@@ -498,14 +658,17 @@ msgstr "Prikaži uzorak hex boje"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Prikažite nove retke, kartice, razmake na početku i na kraju pomoću posebnih simbola."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Prikaži ikonu na ploči"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Prikaži pregled s dodatnim informacijama.\nStandardno: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Prikaži posljednju kopiju pokraj ikone na ploči"
 
 msgid "Show search field"
 msgstr "Prikaži polje pretrage"
@@ -522,11 +685,17 @@ msgstr "Redoslijed:"
 msgid "Storage"
 msgstr "Skladištenje"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Ograničenje skladištenja"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Preuzmi ga od „{}“"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Privremeno zanemari sve nove kopije. Srednji klik na ikonu na ploči čini isto; njezin izbornik može zanemariti samo sljedeću kopiju."
 
 msgid "Text"
 msgstr "Tekst"
@@ -534,27 +703,42 @@ msgstr "Tekst"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Tekst sadrži odlomke koji su predugi za uređivanje."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Tekst u kopiranim slikama prepoznaje se pomoću Tesseracta %s (jezici: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Prepoznavanje teksta"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "GNOME most nije dostupan — pogledajte Postavke → Napredno"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "GNOME proširenje potrebno je za ovaj prečac"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME proširenje nije instalirano"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Program je poslao neočekivan odgovor"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Program je odbio zahtjev (neispravan argument)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Element nema takvu vrstu"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Ovaj element je prevelik za postavljanje bez fokusa (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Vrijeme prve kopije"
@@ -565,17 +749,20 @@ msgstr "Vrijeme zadnje kopije"
 msgid "Title"
 msgstr "Naslov"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Prebaci pregled"
 
 msgid "Top"
 msgstr "Gore"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Prijevodi"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Prijevodi prevoditelja programa Maccy; ostali nizovi strojno su prevedeni"
 
 msgid "Turn off"
 msgstr "Isključi"
@@ -583,11 +770,29 @@ msgstr "Isključi"
 msgid "Underline"
 msgstr "Naglasiti"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Nepoznati monitor"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Koristi Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Koristi ga {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Koristi ga „{}“"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Vidljivost"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Dobro došli u Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Kada je omogućeno, brisanje povijesti također bi izbrisalo trenutni sistemski međuspremnik."
@@ -598,19 +803,23 @@ msgstr "Središte prozora"
 msgid "You can't undo this action."
 msgstr "To je nepovratna radnja."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "slika"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "prikvačeno"
 
 msgid "type to search…"
 msgstr "tipkaj za pretraživanje …"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} rezultat"
+msgstr[1] "{} rezultata"
+msgstr[2] "{} rezultata"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

@@ -12,413 +12,596 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Un port per a Linux del gestor del porta-retalls Maccy."
 
 msgid "About"
 msgstr "Sobre"
 
+# machine-translated
 msgid "Active screen"
-msgstr ""
+msgstr "Pantalla activa"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Afegeix"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Afegeix una aplicació"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Afegeix una aplicació…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Afegeix un tipus de contingut"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Afegeix Ctrl o Alt: una tecla simple va al camp de cerca"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Afegeix una expressió regular"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Afegeix un tipus…"
 
+# machine-translated
 msgid "Advanced"
-msgstr ""
+msgstr "Avançat"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Permet coppy select --paste"
 
+# machine-translated
 msgid "Always"
-msgstr ""
+msgstr "Sempre"
 
+# machine-translated
 msgid "Appearance"
-msgstr ""
+msgstr "Aparença"
 
+# machine-translated
 msgid "Application:"
-msgstr ""
+msgstr "Aplicació:"
 
+# machine-translated
 msgid "Applications"
-msgstr ""
+msgstr "Aplicacions"
 
 msgid "Are you sure you want to clear the history?"
 msgstr "Estàs segur que vols esborrar l'històric?"
 
+# machine-translated
 msgid "Automatically remove all unpinned items before quitting the application."
-msgstr ""
+msgstr "Elimina automàticament tots els elements no fixats abans de tancar l'aplicació."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
+# machine-translated
 msgid "Behavior:"
-msgstr ""
+msgstr "Comportament:"
 
+# machine-translated
 msgid "Bold"
-msgstr ""
+msgstr "Negreta"
 
+# machine-translated
 msgid "Bottom"
-msgstr ""
+msgstr "A baix"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Basat en"
 
 msgid "Cancel"
 msgstr "Anul·lar"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "La captura està activada"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "La captura està en pausa"
 
+# machine-translated
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
-msgstr ""
+msgstr "Canvia l'estil de ressaltat de les coincidències de la cerca.\nPer defecte: Negreta."
 
+# machine-translated
 msgid "Change the location of pinned items.\nDefault: Top."
-msgstr ""
+msgstr "Canvia la ubicació dels elements fixats.\nPer defecte: A dalt."
 
+# machine-translated
 msgid "Change the location where popup appears.\nDefault: Cursor."
-msgstr ""
+msgstr "Canvia on apareix la finestra emergent.\nPer defecte: Cursor."
 
 msgid "Change what types of copied content should be stored."
 msgstr "Canvia quins tipus de contingut copiat ha de ser guardat."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "S'està comprovant…"
 
 msgid "Clear all"
 msgstr "Neteja tots"
 
+# machine-translated
 msgid "Clear history on quit"
-msgstr ""
+msgstr "Esborra l'històric en tancar"
 
+# machine-translated
 msgid "Clear the system clipboard too"
-msgstr ""
+msgstr "Esborra també el porta-retalls del sistema"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Per esborrar cal --yes (o «No ho tornis a preguntar» al diàleg Esborra)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Porta-retalls"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Captura del porta-retalls"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy no és compatible amb aquesta versió de GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy no està instal·lada. Reinstal·la-la amb: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy està desactivada"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy s'ha aturat amb un error"
 
+# machine-translated
+msgid "Close"
+msgstr "Tanca"
+
+# machine-translated
 msgid "Color"
-msgstr ""
+msgstr "Color"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Línia d'ordres"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Connectat"
 
+# machine-translated
 msgid "Content"
-msgstr ""
+msgstr "Contingut"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Tipus de contingut"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Tipus de contingut"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Copiat — prem Ctrl+V per enganxar"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "No s'ha pogut iniciar Coppy"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy no s'està executant i no s'ha pogut iniciar"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy conserva tot el que copies en un històric en aquest ordinador. Les còpies que els gestors de contrasenyes marquen com a secretes s'ometen."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy enganxa amb Shift+Insert, i amb Ctrl+Shift+Insert als terminals. Tria una altra tecla per a una aplicació que en necessiti una."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — històric del porta-retalls"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — històric del porta-retalls — en pausa"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Copia el text"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
+# machine-translated
 msgid "Cursor"
-msgstr ""
+msgstr "Cursor"
 
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Cursor, Centre de la finestra i Última posició s'obren al centre de la pantalla en aquest escriptori"
+
+# machine-translated
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
-msgstr ""
+msgstr "Personalitza el comportament en seleccionar un element:\n• Selecciona amb %s premut per copiar l'element.\n• Selecciona amb %s premut per copiar i enganxar l'element.\n• Selecciona amb %s premut per copiar, esborrar el format i enganxar l'element."
 
+# machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
-msgstr ""
+msgstr "Retard en mil·lisegons fins que es mostri la finestra emergent de previsualització.\nPer defecte: 1500."
 
 msgid "Delete"
 msgstr "Elimina"
 
+# machine-translated
 msgid "Delete:"
-msgstr ""
+msgstr "Elimina:"
 
 msgid "Dimensions:"
 msgstr "Dimensions:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "No ho tornis a preguntar"
 
+# machine-translated
 msgid "During search"
-msgstr ""
+msgstr "Durant la cerca"
 
 msgid "Edit item"
 msgstr "Edita l’element"
 
+# machine-translated
 msgid "Editing will discard all formatting."
-msgstr ""
+msgstr "En editar es descartarà tot el format."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Activa"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Activa l'extensió de GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Introdueix un tipus MIME per ignorar, com ara text/html."
 
+# machine-translated
 msgid "Exact"
-msgstr ""
+msgstr "Exacta"
 
 msgid "Files"
 msgstr "Arxius"
 
+# machine-translated
 msgid "First copy time:"
-msgstr ""
+msgstr "Hora de la primera còpia:"
 
+# machine-translated
 msgid "Fuzzy"
-msgstr ""
+msgstr "Aproximada"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Pont de GNOME"
 
+# machine-translated
 msgid "General"
-msgstr ""
+msgstr "General"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Drecera de teclat global per obrir l'aplicació.\nPremer repetidament la tecla principal mentre es mantenen premuts els modificadors seleccionarà l'element següent de la llista. En aquest mode, en deixar anar els modificadors es confirmarà la selecció i es tancarà la finestra emergent.\nPer defecte: Alt+V."
 
+# machine-translated
 msgid "Highlight matches:"
-msgstr ""
+msgstr "Ressalta les coincidències:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "L'històric no es pot desar — disc ple"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "L'històric no es pot desar — no es pot escriure el fitxer de l'històric"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "L'històric estava malmès, així que se n'ha començat un de nou. L'històric anterior encara es conserva a %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Icona"
 
+# machine-translated
 msgid "Ignore"
-msgstr ""
+msgstr "Ignora"
 
+# machine-translated
 msgid "Ignore all applications except listed"
-msgstr ""
+msgstr "Ignora totes les aplicacions excepte les de la llista"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignora la propera còpia"
 
 msgid "Image"
 msgstr "Imatge"
 
+# machine-translated
 msgid "Image height:"
-msgstr ""
+msgstr "Alçada de la imatge:"
 
 msgid "Images"
 msgstr "Imatges"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Instal·la el paquet tesseract-ocr per cercar les imatges copiades pel seu text"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Es poden ignorar certs tipus de contingut perquè no es recordin.\nPer defecte no n'hi ha cap. Afegeix els tipus MIME que vulguis ometre, com ara text/html."
 
+# machine-translated
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
-msgstr ""
+msgstr "Es poden ignorar certes còpies perquè no es recordin, segons les expressions regulars definides."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Es poden ignorar les còpies que provenen de certes aplicacions.\nTingues en compte que no és un mètode infal·lible, per tant és millor fer servir tipus de contingut quan sigui possible."
 
+# machine-translated
 msgid "Italic"
-msgstr ""
+msgstr "Cursiva"
 
+# machine-translated
 msgid "Key"
-msgstr ""
+msgstr "Tecla"
 
+# machine-translated
 msgid "Last copy time:"
-msgstr ""
+msgstr "Hora de l'última còpia:"
 
+# machine-translated
 msgid "Last position"
-msgstr ""
+msgstr "Última posició"
 
+# machine-translated
+msgid "Later"
+msgstr "Més tard"
+
+# machine-translated
 msgid "Launch at login"
-msgstr ""
+msgstr "Inicia en iniciar la sessió"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Permet que els scripts enganxin a la finestra amb el focus. Si està desactivat, només copien."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Tanca la sessió i torna-la a obrir una vegada per acabar la configuració"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Tanca la sessió ara"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Tanca la sessió per acabar l'actualització"
 
+# machine-translated
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
-msgstr ""
+msgstr "Alçada màxima de la previsualització de la imatge.\nPer defecte: 40.\nConsell: Posa-hi 16 perquè sembli un element de text."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabytes que pot fer servir l'històric; els elements no fixats més antics se suprimeixen primer"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Mil·lisegons"
 
+# machine-translated
 msgid "Mixed"
-msgstr ""
+msgstr "Mixt"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Mou la selecció"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Cap aplicació"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Cap tipus de contingut"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "No hi ha cap safata de panell disponible"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Cap expressió regular"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Aquest element no existeix"
 
+# machine-translated
 msgid "Non-editable content (image or file)"
-msgstr ""
+msgstr "Contingut no editable (imatge o arxiu)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Cap"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "No s'enregistrarà res mentre Arxius, Imatges i Text estiguin tots desactivats."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Notificacions"
 
 msgid "Number of copies"
 msgstr "Nombre de còpies"
 
+# machine-translated
 msgid "Number of copies:"
-msgstr ""
+msgstr "Nombre de còpies:"
 
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Nombre d'elements guardats a l'històric.\nPer defecte: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Només s'enregistren les còpies de les aplicacions següents."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Només s'enregistren les còpies de les aplicacions següents. La llista és buida, així que no s'enregistra res."
 
+# machine-translated
+msgid "Open"
+msgstr "Obre"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Obre Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Obre la previsualització automàticament"
 
+# machine-translated
 msgid "Open:"
-msgstr ""
+msgstr "Obre:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "O escriu un identificador d'aplicació"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Icona del tauler"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Clip"
 
+# machine-translated
 msgid "Paste automatically"
-msgstr ""
+msgstr "Enganxa automàticament"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Tecla d'enganxar per aplicació"
 
+# machine-translated
 msgid "Paste without formatting"
-msgstr ""
+msgstr "Enganxa sense format"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Enganxar des de la línia d'ordres està desactivat — activa-ho a Preferències → Avançat."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Posa la captura en pausa"
 
 msgid "Pin"
 msgstr "Fixa"
 
+# machine-translated
 msgid "Pin to:"
-msgstr ""
+msgstr "Fixa a:"
 
+# machine-translated
 msgid "Pin:"
-msgstr ""
+msgstr "Fixa:"
 
+# machine-translated
 msgid "Popup at:"
-msgstr ""
+msgstr "Finestra emergent a:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "Preferències"
 
 msgid "Preferences…"
 msgstr "Preferències…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Prem Ctrl+, per obrir les Preferències"
 
+# machine-translated
 msgid "Press {deleteKey} to delete."
-msgstr ""
+msgstr "Prem {deleteKey} per eliminar."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Prem {key} per copiar el text extret."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Prem {key} per editar l'element."
 
+# machine-translated
 msgid "Press {pinKey} to pin."
-msgstr ""
+msgstr "Prem {pinKey} per fixar."
 
+# machine-translated
 msgid "Press {pinKey} to unpin."
-msgstr ""
+msgstr "Prem {pinKey} per deixar de fixar."
 
 msgid "Press {previewKey} to hide preview."
 msgstr "Prem {previewKey} per amagar la previsualització."
@@ -426,95 +609,137 @@ msgstr "Prem {previewKey} per amagar la previsualització."
 msgid "Press {previewKey} to show preview."
 msgstr "Prem {previewKey} per mostrar la previsualització."
 
+# machine-translated
 msgid "Preview delay:"
-msgstr ""
+msgstr "Retard de la previsualització:"
 
+# machine-translated
 msgid "Preview:"
-msgstr ""
+msgstr "Previsualització:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protocol"
 
 msgid "Quit"
 msgstr "Tanca"
 
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Enregistra una drecera"
+
+# machine-translated
 msgid "Regular expression"
-msgstr ""
+msgstr "Expressió regular"
 
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Elimina"
 
+# machine-translated
 msgid "Reset"
-msgstr ""
+msgstr "Restableix"
 
+# machine-translated
 msgid "Reset position"
-msgstr ""
+msgstr "Restableix la posició"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Desa"
 
 msgid "Save:"
 msgstr "Desa:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Tisores"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Pantalla"
 
+# machine-translated
 msgid "Screen center"
-msgstr ""
+msgstr "Centre de la pantalla"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Cerca aplicacions"
 
+# machine-translated
+msgid "Search field"
+msgstr "Camp de cerca"
+
+# machine-translated
 msgid "Search:"
-msgstr ""
+msgstr "Cerca:"
 
+# machine-translated
+msgid "Select"
+msgstr "Selecciona"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Drecera"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Drecera de teclat per eliminar un element de l'històric.\nPer defecte: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Drecera de teclat per fixar un element de l'històric.\nPer defecte: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Mostra una notificació quan es copiï alguna cosa"
 
+# machine-translated
 msgid "Show application icons"
-msgstr ""
+msgstr "Mostra les icones de les aplicacions"
 
 msgid "Show color swatch next to hex color codes."
 msgstr "Mostra la mostra de color al costat dels codis de color hexadecimals."
 
+# machine-translated
 msgid "Show footer"
-msgstr ""
+msgstr "Mostra el peu"
 
 msgid "Show hex color swatch"
 msgstr "Mostra la mostra de color hexadecimal"
 
+# machine-translated
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
-msgstr ""
+msgstr "Mostra els salts de línia, els tabuladors i els espais inicials i finals amb símbols especials."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Mostra la icona del tauler"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Mostra la previsualització amb informació addicional.\nPer defecte: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Mostra l'última còpia al costat de la icona del tauler"
 
+# machine-translated
 msgid "Show search field"
-msgstr ""
+msgstr "Mostra el camp de cerca"
 
+# machine-translated
 msgid "Show special symbols"
-msgstr ""
+msgstr "Mostra els símbols especials"
 
+# machine-translated
 msgid "Show title before search field"
-msgstr ""
+msgstr "Mostra el títol abans del camp de cerca"
 
 msgid "Sort by:"
 msgstr "Ordenar per:"
@@ -522,11 +747,17 @@ msgstr "Ordenar per:"
 msgid "Storage"
 msgstr "Emmagatzematge"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Límit d'emmagatzematge"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Pren-la de «{}»"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Ignora temporalment totes les còpies noves. Fer clic amb el botó del mig a la icona del tauler fa el mateix; el seu menú només pot ignorar la propera còpia."
 
 msgid "Text"
 msgstr "Text"
@@ -534,27 +765,42 @@ msgstr "Text"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "El text conté paràgrafs massa llargs per editar-los."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "El text de les imatges copiades es reconeix amb Tesseract %s (llengües: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Reconeixement de text"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "El pont de GNOME no està disponible — consulta Preferències → Avançat"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "L'extensió de GNOME és necessària per a aquesta drecera"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "L'extensió de GNOME no està instal·lada"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "L'aplicació ha respost de manera inesperada"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "L'aplicació ha rebutjat la sol·licitud (argument no vàlid)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "L'element no té aquest tipus"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Aquest element és massa gran per establir-lo sense el focus (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Temps de la primera còpia"
@@ -562,67 +808,99 @@ msgstr "Temps de la primera còpia"
 msgid "Time of last copy"
 msgstr "Temps de l'última còpia"
 
+# machine-translated
 msgid "Title"
-msgstr ""
+msgstr "Títol"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Mostra o amaga la previsualització"
 
+# machine-translated
 msgid "Top"
-msgstr ""
+msgstr "A dalt"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Traduccions"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Traduccions dels traductors de Maccy; la resta de cadenes, traduïdes automàticament"
 
+# machine-translated
 msgid "Turn off"
-msgstr ""
+msgstr "Desactiva"
 
+# machine-translated
 msgid "Underline"
-msgstr ""
+msgstr "Subratllat"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Monitor desconegut"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Usa Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Utilitzada per {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Utilitzada per «{}»"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Visibilitat"
 
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Us donem la benvinguda a Coppy"
+
+# machine-translated
 msgid "When enabled, clearing the history would also clear the current system clipboard."
-msgstr ""
+msgstr "Si està activat, en esborrar l'històric també s'esborrarà el porta-retalls actual del sistema."
 
+# machine-translated
 msgid "Window center"
-msgstr ""
+msgstr "Centre de la finestra"
 
 msgid "You can't undo this action."
 msgstr "Aquesta acció no és pot desfer."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "imatge"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "fixat"
 
 msgid "type to search…"
 msgstr "comença a escriure per buscar…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} resultat"
+msgstr[1] "{} resultats"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"
 msgstr "Mida:"
 
+# machine-translated
 msgctxt "Regex"
 msgid "Regular expressions"
-msgstr ""
+msgstr "Expressions regulars"
 
+# machine-translated
 msgctxt "RegexpTab"
 msgid "Regular expressions"
-msgstr ""
+msgstr "Expressions regulars"
 
 msgctxt "StorageSettings/Size"
 msgid "Size:"

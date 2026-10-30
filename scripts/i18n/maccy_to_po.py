@@ -64,6 +64,11 @@ class ConversionError(Exception):
     pass
 
 
+def nplurals(code):
+    """How many `msgstr[n]` forms a plural entry of this locale carries."""
+    return int(re.match(r"nplurals=(\d+)", PLURAL_FORMS.get(code, _TWO)).group(1))
+
+
 def locale_folder(code):
     return next((folder for folder, c in FOLDER_TO_CODE.items() if c == code), code)
 
@@ -113,7 +118,7 @@ def normalise(value):
 
 
 def placeholders(text):
-    return sorted(re.findall(r"%(?:\d+\$)?[sd]", text))
+    return sorted(re.findall(r"%(?:\d+\$)?[sd]|\{[A-Za-z_]*\}", text))
 
 
 def rewrite_glyphs(value):
@@ -201,7 +206,7 @@ def convert_locale(code, pot_entries, maccy, existing):
             msgid=source.msgid,
             msgctxt=source.msgctxt,
             msgid_plural=source.msgid_plural,
-            msgstr=[""] * len(source.msgstr),
+            msgstr=[""] * (nplurals(code) if source.msgid_plural is not None else 1),
             references=[],
             flags=list(source.flags),
         )

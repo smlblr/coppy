@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d. %b, %Y, %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Starpliktuves pārvaldnieka Maccy versija operētājsistēmai Linux."
 
 msgid "About"
 msgstr "Par"
@@ -28,29 +31,40 @@ msgstr "Par"
 msgid "Active screen"
 msgstr "Aktīvais ekrāns"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Pievienot"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Pievienot lietotni"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Pievienot lietotni…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Pievienot satura veidu"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Pievienojiet Ctrl vai Alt: parasta taustiņa nospiešana ievada tekstu meklēšanas laukā"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Pievienot regulāro izteiksmi"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Pievienot veidu…"
 
 msgid "Advanced"
 msgstr "Papildu"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Atļaut coppy select --paste"
 
 msgid "Always"
 msgstr "Vienmēr"
@@ -70,8 +84,9 @@ msgstr "Vai tiešām vēlaties notīrīt vēsturi?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Pirms lietojumprogrammas aizvēršanas automātiski notīrīt visus nepiespraustos vienumus."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Rīcība:"
@@ -82,14 +97,20 @@ msgstr "Treknrakstā"
 msgid "Bottom"
 msgstr "Apakšas"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Izveidots, izmantojot"
 
 msgid "Cancel"
 msgstr "Atcelt"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Tveršana ir ieslēgta"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Tveršana ir apturēta"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Mainiet meklēšanas atbilstību iezīmēšanas stilu.\nNoklusējums: treknraksts."
@@ -103,8 +124,9 @@ msgstr "Mainiet atrašanās vietu, kur tiek parādīts uznirstošais logs.\nNokl
 msgid "Change what types of copied content should be stored."
 msgstr "Mainiet, kāda veida kopētais saturs ir jāsaglabā."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Notiek pārbaude…"
 
 msgid "Clear all"
 msgstr "Notīrīt visu"
@@ -115,71 +137,114 @@ msgstr "Notīrīt vēsturi, izejot no programmas"
 msgid "Clear the system clipboard too"
 msgstr "Notīrīt arī sistēmas starpliktuvi"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Notīrīšanai nepieciešams --yes (vai „Vairs nejautāt” dialoglodziņā Notīrīt)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Starpliktuve"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Starpliktuves tveršana"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums neatbalsta šo GNOME versiju"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums nav instalēts. Instalējiet to vēlreiz ar: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums ir izslēgts"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums ir apstājies kļūdas dēļ"
+
+# machine-translated
+msgid "Close"
+msgstr "Aizvērt"
 
 msgid "Color"
 msgstr "Ar krāsu"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Komandrinda"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Savienots"
 
 msgid "Content"
 msgstr "Saturs"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Satura veids"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Satura veidi"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Nokopēts — nospiediet Ctrl+V, lai ielīmētu"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy nevarēja startēt"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy nedarbojas, un to nevarēja startēt"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy saglabā visu, ko kopējat, vēsturē šajā datorā. Kopijas, ko paroļu pārvaldnieki atzīmē kā slepenas, tiek izlaistas."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy ielīmē ar Shift+Insert, bet termināļos ar Ctrl+Shift+Insert. Lietotnei, kurai tas nepieciešams, izvēlieties citu taustiņu."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — starpliktuves vēsture"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — starpliktuves vēsture — apturēta"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Kopēt tekstu"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Kursoram"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Kursoram, Logu centram un Pēdējā pozīcijā atvēršana šajā darbvirsmā notiek ekrāna centrā"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Dzēst:"
 msgid "Dimensions:"
 msgstr "Izmēri:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Vairs nejautāt"
 
 msgid "During search"
 msgstr "Meklēšanas laikā"
@@ -209,11 +275,17 @@ msgstr "Rediģēt vienumu"
 msgid "Editing will discard all formatting."
 msgstr "Rediģējot tiks atteikts viss formatējums."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Iespējot"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Iespējot GNOME paplašinājumu"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Ievadiet MIME veidu, ko ignorēt, piemēram, text/html."
 
 msgid "Exact"
 msgstr "Precīzi"
@@ -227,36 +299,46 @@ msgstr "Pirmās kopēšanas laiks:"
 msgid "Fuzzy"
 msgstr "Fazimeklēšana"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "GNOME tilts"
 
 msgid "General"
 msgstr "Vispārīgi"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Globālais īsinājumtaustiņš lietotnes atvēršanai.\nAtkārtota galvenā taustiņa nospiešana, turot nospiestus modifikatorus, atlasīs nākamo vienumu sarakstā. Šajā režīmā, atlaižot modifikatoru taustiņus, atlase tiks apstiprināta un uznirstošais logs tiks aizvērts.\nNoklusējums: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Iezīmēt atbilstības:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Vēsturi nevar saglabāt — disks ir pilns"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Vēsturi nevar saglabāt — vēstures datni nevar ierakstīt"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Vēsture bija bojāta, tāpēc tika sākta jauna. Iepriekšējā vēsture joprojām ir saglabāta šeit: %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Ikona"
 
 msgid "Ignore"
 msgstr "Ignorēt"
 
 msgid "Ignore all applications except listed"
 msgstr "Ignorēt visas lietojumprogrammas, izņemot norādītās"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignorēt nākamo kopiju"
 
 msgid "Image"
 msgstr "Attēls"
@@ -267,17 +349,20 @@ msgstr "Attēla augstums:"
 msgid "Images"
 msgstr "Attēlus"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Instalējiet pakotni tesseract-ocr, lai meklētu nokopētos attēlus pēc to teksta"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Ir iespējams ignorēt noteiktus satura veidus, lai tie netiktu atcerēti.\nNoklusējumā to nav. Pievienojiet MIME veidus, kurus vēlaties izlaist, piemēram, text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Ir iespējams ignorēt noteiktas datu kopijas, pamatojoties uz definētām regulārām izteiksmēm."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Ir iespējams ignorēt kopijas no noteiktām lietotnēm.\nŅemiet vērā, ka tas nedarbojas pilnīgi droši, tāpēc, ja iespējams, labāk izmantot satura veidus."
 
 msgid "Italic"
 msgstr "Slīprakstā"
@@ -291,56 +376,81 @@ msgstr "Pēdējās kopēšanas laiks:"
 msgid "Last position"
 msgstr "Pēdējā pozīcijā"
 
+# machine-translated
+msgid "Later"
+msgstr "Vēlāk"
+
 msgid "Launch at login"
 msgstr "Palaist lietotni pieteikšanās laikā"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Ļauj skriptiem ielīmēt fokusētajā logā. Ja izslēgts, tie tikai kopē."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Vienreiz izrakstieties un pieteikties atkal, lai pabeigtu iestatīšanu"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Izrakstīties tagad"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Izrakstieties, lai pabeigtu atjaunināšanu"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Maksimālais attēla priekšskatījuma augstums.\nNoklusējums: 40.\nIeteikums: iestatiet uz 16, lai izskatītos kā teksta vienumi."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabaiti, ko vēsture drīkst izmantot; vispirms tiek dzēsti vecākie nepiespraustie vienumi"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisekundes"
 
 msgid "Mixed"
 msgstr "Jaukti"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Pārvietot atlasi"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Nav lietotņu"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Nav satura veidu"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Paneļa ikonu apgabals nav pieejams"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Nav regulāro izteiksmju"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Nav tāda vienuma"
 
 msgid "Non-editable content (image or file)"
 msgstr "Nerediģējams saturs (attēls vai fails)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Nav"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Nekas netiks ierakstīts, kamēr Datnes, Attēli un Teksti ir izslēgti."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Paziņojumi"
 
 msgid "Number of copies"
 msgstr "Kopiju skaits"
@@ -351,14 +461,21 @@ msgstr "Kopiju skaits:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Saglabājamo vēstures vienumu skaits.\nNoklusējums: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Tiek ierakstītas tikai kopijas no tālāk norādītajām lietotnēm."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Tiek ierakstītas tikai kopijas no tālāk norādītajām lietotnēm. Saraksts ir tukšs, tāpēc nekas netiek ierakstīts."
 
+# machine-translated
+msgid "Open"
+msgstr "Atvērt"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Atvērt Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Automātiski atvērt priekšskatījumu"
@@ -366,26 +483,35 @@ msgstr "Automātiski atvērt priekšskatījumu"
 msgid "Open:"
 msgstr "Atvērt:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Vai ierakstiet lietotnes ID"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Paneļa ikona"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Saspraude"
 
 msgid "Paste automatically"
 msgstr "Ielīmēt automātiski"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Ielīmēšanas taustiņš katrai lietotnei"
 
 msgid "Paste without formatting"
 msgstr "Ielīmēt bez formatējuma"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Ielīmēšana no komandrindas ir izslēgta — ieslēdziet to sadaļā Iestatījumi → Papildu."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Apturēt tveršanu"
 
 msgid "Pin"
 msgstr "Piespraust"
@@ -399,20 +525,27 @@ msgstr "Piespraust:"
 msgid "Popup at:"
 msgstr "Rādīt blakus:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Iestatījumi"
+
 msgid "Preferences…"
 msgstr "Iestatījumi…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Nospiediet Ctrl+, lai atvērtu iestatījumus"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Nospiediet {deleteKey}, lai dzēstu."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Nospiediet {key}, lai kopētu izgūto tekstu."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Nospiediet {key}, lai rediģētu vienumu."
 
 msgid "Press {pinKey} to pin."
 msgstr "Nospiediet {pinKey}, lai piespraust."
@@ -432,17 +565,24 @@ msgstr "Priekšskatījuma aizkave:"
 msgid "Preview:"
 msgstr "Priekšskatījums:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokols"
 
 msgid "Quit"
 msgstr "Iziet"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Ierakstīt saīsni"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Regulārā izteiksme"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Noņemt"
 
 msgid "Reset"
 msgstr "Atiestatīt"
@@ -450,38 +590,58 @@ msgstr "Atiestatīt"
 msgid "Reset position"
 msgstr "Atiestatīt pozīciju"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Saglabāt"
 
 msgid "Save:"
 msgstr "Saglabāt:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Šķēres"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Ekrāns"
 
 msgid "Screen center"
 msgstr "Ekrāna centram"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Meklēt lietotnes"
+
+# machine-translated
+msgid "Search field"
+msgstr "Meklēšanas lauks"
 
 msgid "Search:"
 msgstr "Meklēt:"
 
+# machine-translated
+msgid "Select"
+msgstr "Atlasīt"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Saīsne"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Īsinājumtaustiņš vēstures vienuma dzēšanai.\nNoklusējums: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Īsinājumtaustiņš vēstures vienuma piespraušanai.\nNoklusējums: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Rādīt paziņojumu, kad kaut kas tiek nokopēts"
 
 msgid "Show application icons"
 msgstr "Rādīt lietojumprogrammu ikonas"
@@ -498,14 +658,17 @@ msgstr "Rādīt heksadecimālās krāsas paraugu"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Rādīt jaunas līnijas, cilnes, sākuma un beigu atstarpes, izmantojot īpašus simbolus."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Rādīt paneļa ikonu"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Rādīt priekšskatījumu ar papildinformāciju.\nNoklusējums: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Rādīt pēdējo kopiju blakus paneļa ikonai"
 
 msgid "Show search field"
 msgstr "Rādīt meklēšanas lauku"
@@ -522,11 +685,17 @@ msgstr "Kārtot pēc:"
 msgid "Storage"
 msgstr "Glabāšana"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Glabāšanas ierobežojums"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Paņemt no “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Uz laiku ignorēt visas jaunās kopijas. To pašu var izdarīt, noklikšķinot uz paneļa ikonas ar vidējo peles pogu; tās izvēlne var ignorēt tikai nākamo kopiju."
 
 msgid "Text"
 msgstr "Tekstus"
@@ -534,27 +703,42 @@ msgstr "Tekstus"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Tekstā ir rindkopas, kas ir pārāk garas rediģēšanai."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Teksts nokopētajos attēlos tiek atpazīts ar Tesseract %s (valodas: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Teksta atpazīšana"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "GNOME tilts nav pieejams — skatiet Iestatījumi → Papildu"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Šai saīsnei nepieciešams GNOME paplašinājums"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME paplašinājums nav instalēts"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Lietotne atbildēja negaidīti"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Lietotne noraidīja pieprasījumu (nederīgs arguments)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Vienumam nav šāda veida"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Šis vienums ir pārāk liels, lai to iestatītu bez fokusa (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Pirmās kopijas laiks"
@@ -565,17 +749,20 @@ msgstr "Pēdējās kopijas laiks"
 msgid "Title"
 msgstr "Nosaukums"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Pārslēgt priekšskatījumu"
 
 msgid "Top"
 msgstr "Augšas"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Tulkojumi"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Tulkojumi no Maccy tulkotājiem; pārējās virknes ir tulkotas automātiski"
 
 msgid "Turn off"
 msgstr "Izslēgt"
@@ -583,11 +770,29 @@ msgstr "Izslēgt"
 msgid "Underline"
 msgstr "Pasvītrojot"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Nezināms monitors"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Izmantot Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Izmanto {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Izmanto “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Redzamība"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Laipni lūdzam Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Ja šī opcija ir iespējota, vēstures notīrīšana notīrīs arī pašreizējo sistēmas starpliktuvi."
@@ -598,19 +803,23 @@ msgstr "Logu centram"
 msgid "You can't undo this action."
 msgstr "Šo darbību nevar atsaukt."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "attēls"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "piesprausts"
 
 msgid "type to search…"
 msgstr "ierakstiet, lai meklētu…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} rezultāts"
+msgstr[1] "{} rezultāti"
+msgstr[2] "{} rezultātu"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

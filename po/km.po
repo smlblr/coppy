@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %-I:%M %p"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr ","
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "កំណែ Linux នៃកម្មវិធីគ្រប់គ្រងក្ដារចម្លង Maccy។"
 
 msgid "About"
 msgstr "អំពី"
@@ -28,29 +31,40 @@ msgstr "អំពី"
 msgid "Active screen"
 msgstr "អេក្រង់សកម្ម"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "បន្ថែម"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "បន្ថែមកម្មវិធី"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "បន្ថែមកម្មវិធី…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "បន្ថែមប្រភេទខ្លឹមសារ"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "បន្ថែម Ctrl ឬ Alt៖ គ្រាប់ចុចធម្មតាទៅកាន់ប្រអប់ស្វែងរក"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "បន្ថែមកន្សោមប្រក្រតី"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "បន្ថែមប្រភេទ…"
 
 msgid "Advanced"
 msgstr "កម្រិតខ្ពស់"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "អនុញ្ញាត coppy select --paste"
 
 msgid "Always"
 msgstr "ជានិច្ច"
@@ -70,8 +84,9 @@ msgstr "តើអ្នកប្រាកដថាចង់សម្អាតប
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "សម្អាតធាតុដែលមិនបានខ្ទាស់ទាំងអស់ដោយស្វ័យប្រវត្តិ មុនពេលបិទកម្មវិធី។"
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "ឥរិយាបថ:"
@@ -82,14 +97,20 @@ msgstr "អក្សរក្រាស់"
 msgid "Bottom"
 msgstr "ខាងក្រោម"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "បង្កើតលើ"
 
 msgid "Cancel"
 msgstr "បោះបង់"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "ការចាប់យកកំពុងបើក"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "ការចាប់យកត្រូវបានផ្អាក"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "ផ្លាស់ប្ដូររចនាប័ទ្មបន្លិចសម្រាប់ពាក្យដែលស្វែងរកត្រូវគ្នា។\nលំនាំដើម: អក្សរក្រាស់។"
@@ -103,8 +124,9 @@ msgstr "ផ្លាស់ប្ដូរទីតាំងដែលផុបឡ
 msgid "Change what types of copied content should be stored."
 msgstr "ផ្លាស់ប្ដូរប្រភេទខ្លឹមសារចម្លងដែលត្រូវរក្សាទុក។"
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "កំពុងពិនិត្យ…"
 
 msgid "Clear all"
 msgstr "សម្អាតទាំងអស់"
@@ -115,71 +137,114 @@ msgstr "សម្អាតប្រវត្តិនៅពេលបិទកម
 msgid "Clear the system clipboard too"
 msgstr "សម្អាតក្ដារចម្លងប្រព័ន្ធផងដែរ"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "ការសម្អាតត្រូវការ --yes (ឬ \"កុំសួរម្ដងទៀត\" នៅក្នុងប្រអប់សម្អាត)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "ក្ដារចម្លង"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "ការចាប់យកក្ដារចម្លង"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — ផ្នែកបន្ថែម Coppy GNOME មិនគាំទ្រកំណែ GNOME នេះទេ"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — ផ្នែកបន្ថែម Coppy GNOME មិនបានដំឡើងទេ។ ដំឡើងវាឡើងវិញដោយប្រើ: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — ផ្នែកបន្ថែម Coppy GNOME ត្រូវបានបិទ"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — ផ្នែកបន្ថែម Coppy GNOME បានឈប់ដោយសារមានកំហុស"
+
+# machine-translated
+msgid "Close"
+msgstr "បិទ"
 
 msgid "Color"
 msgstr "ពណ៌"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "បន្ទាត់ពាក្យបញ្ជា"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "បានតភ្ជាប់"
 
 msgid "Content"
 msgstr "ខ្លឹមសារ"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "ប្រភេទខ្លឹមសារ"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "ប្រភេទខ្លឹមសារ"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "បានចម្លង — ចុច Ctrl+V ដើម្បីបិទភ្ជាប់"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "មិនអាចចាប់ផ្ដើម Coppy បានទេ"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy មិនកំពុងដំណើរការ ហើយមិនអាចចាប់ផ្ដើមបានទេ"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy រក្សាទុកអ្វីៗទាំងអស់ដែលអ្នកចម្លងក្នុងប្រវត្តិនៅលើកុំព្យូទ័រនេះ។ ការចម្លងដែលកម្មវិធីគ្រប់គ្រងពាក្យសម្ងាត់សម្គាល់ថាជាសម្ងាត់ នឹងត្រូវរំលង។"
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy បិទភ្ជាប់ដោយប្រើ Shift+Insert ហើយប្រើ Ctrl+Shift+Insert នៅក្នុងស្ថានីយ។ សូមជ្រើសរើសគ្រាប់ចុចផ្សេងសម្រាប់កម្មវិធីដែលត្រូវការ។"
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — ប្រវត្តិក្ដារចម្លង"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — ប្រវត្តិក្ដារចម្លង — បានផ្អាក"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "ចម្លងអត្ថបទ"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "ទស្សន៍ទ្រនិច"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "ទស្សន៍ទ្រនិច ចំកណ្ដាលបង្អួច និងទីតាំងចុងក្រោយ បើកនៅចំកណ្ដាលអេក្រង់នៅលើកុំព្យូទ័រតុនេះ"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "លុប:"
 msgid "Dimensions:"
 msgstr "ទំហំ:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "កុំសួរម្ដងទៀត"
 
 msgid "During search"
 msgstr "ពេលកំពុងស្វែងរក"
@@ -209,11 +275,17 @@ msgstr "កែសម្រួលធាតុ"
 msgid "Editing will discard all formatting."
 msgstr "ការកែនឹងលុបទម្រង់ទាំងអស់។"
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "បើក"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "បើកផ្នែកបន្ថែម GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "បញ្ចូលប្រភេទ MIME ដែលត្រូវរំលង ដូចជា text/html។"
 
 msgid "Exact"
 msgstr "ពិតប្រាកដ"
@@ -227,36 +299,46 @@ msgstr "ពេលវេលាចម្លងដំបូង:"
 msgid "Fuzzy"
 msgstr "ប្រហែល"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "ស្ពាន GNOME"
 
 msgid "General"
 msgstr "ទូទៅ"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "គ្រាប់ចុចផ្លូវកាត់សកលសម្រាប់បើកកម្មវិធី។\nការចុចគ្រាប់ចុចមេម្ដងទៀតខណៈកំពុងសង្កត់គ្រាប់ចុចកែប្រែ នឹងជ្រើសរើសធាតុបន្ទាប់ក្នុងបញ្ជី។ ក្នុងរបៀបនេះ ការលែងគ្រាប់ចុចកែប្រែនឹងបញ្ជាក់ការជ្រើសរើស ហើយបិទផ្ទាំងផុសឡើង។\nលំនាំដើម: Alt+V។"
 
 msgid "Highlight matches:"
 msgstr "បន្លិចពាក្យដែលត្រូវគ្នា:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "មិនអាចរក្សាទុកប្រវត្តិបានទេ — ថាសពេញ"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "មិនអាចរក្សាទុកប្រវត្តិបានទេ — មិនអាចសរសេរទៅឯកសារប្រវត្តិបានទេ"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "ប្រវត្តិត្រូវបានខូច ដូច្នេះបានចាប់ផ្ដើមប្រវត្តិថ្មី។ ប្រវត្តិមុននៅតែរក្សាទុកក្នុង %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "រូបសញ្ញា"
 
 msgid "Ignore"
 msgstr "រំលង"
 
 msgid "Ignore all applications except listed"
 msgstr "រំលងកម្មវិធីទាំងអស់ លើកលែងតែកម្មវិធីក្នុងបញ្ជី"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "រំលងការចម្លងបន្ទាប់"
 
 msgid "Image"
 msgstr "រូបភាព"
@@ -267,17 +349,20 @@ msgstr "កម្ពស់រូបភាព:"
 msgid "Images"
 msgstr "រូបភាព"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "ដំឡើងកញ្ចប់ tesseract-ocr ដើម្បីស្វែងរករូបភាពដែលបានចម្លងតាមអត្ថបទក្នុងរូបភាព"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "អាចរំលងមិនចងចាំប្រភេទខ្លឹមសារមួយចំនួនបាន។\nតាមលំនាំដើមមិនមានទេ។ បន្ថែមប្រភេទ MIME ដែលអ្នកចង់រំលង ដូចជា text/html។"
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "អ្នកអាចរំលងការចម្លងខ្លះមិនឱ្យចងចាំ ដោយផ្អែកលើកន្សោមធម្មតាដែលបានកំណត់។"
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "អាចរំលងការចម្លងដែលមកពីកម្មវិធីមួយចំនួនបាន។\nសូមចំណាំថាវិធីនេះមិនអាចទុកចិត្តបានទាំងស្រុងទេ ដូច្នេះប្រសិនបើអាច គួរប្រើប្រភេទខ្លឹមសារជំនួស។"
 
 msgid "Italic"
 msgstr "អក្សរទេ្រត"
@@ -291,56 +376,81 @@ msgstr "ពេលវេលាចម្លងចុងក្រោយ:"
 msgid "Last position"
 msgstr "ទីតាំងចុងក្រោយ"
 
+# machine-translated
+msgid "Later"
+msgstr "ពេលក្រោយ"
+
 msgid "Launch at login"
 msgstr "បើកនៅពេលចូលគណនី"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "អនុញ្ញាតឱ្យស្គ្រីបបិទភ្ជាប់ទៅក្នុងបង្អួចដែលកំពុងផ្ដោត។ ពេលបិទ ពួកវាចម្លងបានតែប៉ុណ្ណោះ។"
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "ចេញពីគណនី រួចចូលម្ដងទៀតមួយដង ដើម្បីបញ្ចប់ការដំឡើង"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "ចេញពីគណនីឥឡូវនេះ"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "ចេញពីគណនី ដើម្បីបញ្ចប់ការអាប់ដេត"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "កម្ពស់អតិបរមាសម្រាប់មើលរូបភាព។\nលំនាំដើម: 40។\nគន្លឹះ: កំណត់ទៅ 16 ដើម្បីឱ្យមើលទៅដូចធាតុអត្ថបទ។"
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "មេហ្គាបៃដែលប្រវត្តិអាចប្រើបាន; ធាតុចាស់បំផុតដែលមិនបានខ្ទាស់នឹងត្រូវលុបមុន"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "មិលីវិនាទី"
 
 msgid "Mixed"
 msgstr "ចម្រុះ"
 
+# machine-translated
+msgid "Move selection"
+msgstr "ផ្លាស់ទីការជ្រើសរើស"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "គ្មានកម្មវិធី"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "គ្មានប្រភេទខ្លឹមសារ"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "មិនមានថាសរបារបន្ទះទេ"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "គ្មានកន្សោមប្រក្រតី"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "គ្មានធាតុបែបនេះទេ"
 
 msgid "Non-editable content (image or file)"
 msgstr "ខ្លឹមសារមិនអាចកែបាន (រូបភាព ឬឯកសារ)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "គ្មាន"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "គ្មានអ្វីត្រូវបានកត់ត្រាទេ ខណៈដែលឯកសារ រូបភាព និងអត្ថបទបិទទាំងអស់។"
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "ការជូនដំណឹង"
 
 msgid "Number of copies"
 msgstr "ចំនួនដងចម្លង"
@@ -351,14 +461,21 @@ msgstr "ចំនួនដងចម្លង:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "ចំនួនធាតុប្រវត្តិដែលត្រូវរក្សាទុក។\nលំនាំដើម: 200។"
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "មានតែការចម្លងពីកម្មវិធីខាងក្រោមប៉ុណ្ណោះដែលត្រូវបានកត់ត្រា។"
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "មានតែការចម្លងពីកម្មវិធីខាងក្រោមប៉ុណ្ណោះដែលត្រូវបានកត់ត្រា។ បញ្ជីនេះទទេ ដូច្នេះគ្មានអ្វីត្រូវបានកត់ត្រាទេ។"
 
+# machine-translated
+msgid "Open"
+msgstr "បើក"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "បើក Coppy"
 
 msgid "Open Preview automatically"
 msgstr "បើកការមើលមុនដោយស្វ័យប្រវត្តិ"
@@ -366,26 +483,35 @@ msgstr "បើកការមើលមុនដោយស្វ័យប្រវ
 msgid "Open:"
 msgstr "បើក:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "ឬវាយលេខសម្គាល់កម្មវិធី"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "រូបសញ្ញាបន្ទះ"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "ក្ដាប់ក្រដាស"
 
 msgid "Paste automatically"
 msgstr "បិទភ្ជាប់ដោយស្វ័យប្រវត្តិ"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "គ្រាប់ចុចបិទភ្ជាប់សម្រាប់កម្មវិធីនីមួយៗ"
 
 msgid "Paste without formatting"
 msgstr "បិទភ្ជាប់ដោយគ្មានទម្រង់"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "ការបិទភ្ជាប់ពីបន្ទាត់ពាក្យបញ្ជាត្រូវបានបិទ — បើកវានៅក្នុង ការកំណត់ចំណូលចិត្ត → កម្រិតខ្ពស់។"
+
+# machine-translated
+msgid "Pause capture"
+msgstr "ផ្អាកការចាប់យក"
 
 msgid "Pin"
 msgstr "ខ្ទាស់"
@@ -399,20 +525,27 @@ msgstr "ខ្ទាស់:"
 msgid "Popup at:"
 msgstr "បង្ហាញផុសឡើង នៅ:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "ការកំណត់ចំណូលចិត្ត"
+
 msgid "Preferences…"
 msgstr "ការកំណត់ចំណូលចិត្ត…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "ចុច Ctrl+, ដើម្បីបើកការកំណត់ចំណូលចិត្ត"
 
 msgid "Press {deleteKey} to delete."
 msgstr "ចុច {deleteKey} ដើម្បីលុប។"
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "ចុច {key} ដើម្បីចម្លងអត្ថបទដែលបានទាញយក។"
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "ចុច {key} ដើម្បីកែសម្រួលធាតុ។"
 
 msgid "Press {pinKey} to pin."
 msgstr "ចុច {pinKey} ដើម្បីខ្ទាស់។"
@@ -432,17 +565,24 @@ msgstr "ពន្យារពេលមើលមុន:"
 msgid "Preview:"
 msgstr "ការមើលមុន:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "ពិធីការ"
 
 msgid "Quit"
 msgstr "បិទ"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "ថតរក្សាផ្លូវកាត់"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "កន្សោមប្រក្រតី"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "ដកចេញ"
 
 msgid "Reset"
 msgstr "កំណត់ឡើងវិញ"
@@ -450,38 +590,58 @@ msgstr "កំណត់ឡើងវិញ"
 msgid "Reset position"
 msgstr "កំណត់ទីតាំងឡើងវិញ"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "រក្សាទុក"
 
 msgid "Save:"
 msgstr "រក្សាទុក:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "កន្ត្រៃ"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "អេក្រង់"
 
 msgid "Screen center"
 msgstr "ចំកណ្ដាលអេក្រង់"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "ស្វែងរកកម្មវិធី"
+
+# machine-translated
+msgid "Search field"
+msgstr "ប្រអប់ស្វែងរក"
 
 msgid "Search:"
 msgstr "ស្វែងរក:"
 
+# machine-translated
+msgid "Select"
+msgstr "ជ្រើសរើស"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "ផ្លូវកាត់"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "គ្រាប់ចុចផ្លូវកាត់សម្រាប់លុបធាតុប្រវត្តិ។\nលំនាំដើម: Alt+Backspace។"
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "គ្រាប់ចុចផ្លូវកាត់សម្រាប់ខ្ទាស់ធាតុប្រវត្តិ។\nលំនាំដើម: Alt+P។"
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "បង្ហាញការជូនដំណឹងនៅពេលមានអ្វីមួយត្រូវបានចម្លង"
 
 msgid "Show application icons"
 msgstr "បង្ហាញរូបសញ្ញាកម្មវិធី"
@@ -498,14 +658,17 @@ msgstr "បង្ហាញគំរូពណ៌ Hex"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "បង្ហាញការចុះបន្ទាត់ ថេប ចន្លោះខាងដើម និងចន្លោះខាងចុង ដោយប្រើនិមិត្តសញ្ញាពិសេស។"
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "បង្ហាញរូបសញ្ញាបន្ទះ"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "បង្ហាញការមើលមុនជាមួយព័ត៌មានបន្ថែម។\nលំនាំដើម: Ctrl+Space។"
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "បង្ហាញការចម្លងថ្មីៗនៅក្បែររូបសញ្ញាបន្ទះ"
 
 msgid "Show search field"
 msgstr "បង្ហាញប្រអប់ស្វែងរក"
@@ -522,11 +685,17 @@ msgstr "តម្រៀបតាម:"
 msgid "Storage"
 msgstr "ការរក្សាទុក"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "ដែនកំណត់ការរក្សាទុក"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "យកវាពី “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "រំលងការចម្លងថ្មីទាំងអស់ជាបណ្ដោះអាសន្ន។ ចុចកណ្ដុរកណ្ដាលលើរូបសញ្ញាបន្ទះដើម្បីធ្វើដូចគ្នា; ម៉ឺនុយរបស់វាអាចរំលងបានតែការចម្លងបន្ទាប់ប៉ុណ្ណោះ។"
 
 msgid "Text"
 msgstr "អត្ថបទ"
@@ -534,27 +703,42 @@ msgstr "អត្ថបទ"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "អត្ថបទមានកថាខណ្ឌវែងពេក មិនអាចកែសម្រួលបានទេ។"
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "អត្ថបទក្នុងរូបភាពដែលបានចម្លងត្រូវបានស្គាល់ដោយ Tesseract %s (ភាសា: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "ការស្គាល់អត្ថបទ"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "ស្ពាន GNOME មិនអាចប្រើបានទេ — សូមមើល ការកំណត់ចំណូលចិត្ត → កម្រិតខ្ពស់"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "ផ្នែកបន្ថែម GNOME ត្រូវបានតម្រូវសម្រាប់ផ្លូវកាត់នេះ"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "ផ្នែកបន្ថែម GNOME មិនទាន់បានដំឡើងទេ"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "កម្មវិធីបានឆ្លើយតបមកដោយមិនបានរំពឹងទុក"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "កម្មវិធីបានបដិសេធសំណើ (អាគុយម៉ង់មិនត្រឹមត្រូវ)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "ធាតុនេះមិនមានប្រភេទបែបនេះទេ"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "ធាតុនេះធំពេកក្នុងការកំណត់ដោយគ្មានការផ្ដោត (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "ពេលវេលាចម្លងដំបូង"
@@ -565,17 +749,20 @@ msgstr "ពេលវេលាចម្លងចុងក្រោយ"
 msgid "Title"
 msgstr "ចំណងជើង"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "បើក/បិទការមើលមុន"
 
 msgid "Top"
 msgstr "ខាងលើ"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "ការបកប្រែ"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "ការបកប្រែពីអ្នកបកប្រែរបស់ Maccy; ឃ្លាផ្សេងទៀតបកប្រែដោយម៉ាស៊ីន"
 
 msgid "Turn off"
 msgstr "បិទ"
@@ -583,11 +770,29 @@ msgstr "បិទ"
 msgid "Underline"
 msgstr "អក្សរគូសបន្ទាត់ក្រោម"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "ម៉ូនីទ័រមិនស្គាល់"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "ប្រើ Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "ប្រើដោយ {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "ប្រើដោយ “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "ភាពមើលឃើញ"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "សូមស្វាគមន៍មកកាន់ Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "នៅពេលបើកដំណើរការ ការសម្អាតប្រវត្តិនឹងសម្អាតក្ដារចម្លងប្រព័ន្ធបច្ចុប្បន្នផងដែរ។"
@@ -598,19 +803,21 @@ msgstr "ចំកណ្ដាលបង្អួច"
 msgid "You can't undo this action."
 msgstr "អ្នកមិនអាចត្រឡប់វាវិញបានទេ។"
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "រូបភាព"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "បានខ្ទាស់"
 
 msgid "type to search…"
 msgstr "វាយអក្សរដើម្បីស្វែងរក…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} លទ្ធផល"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d. %-m. %Y %H:%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr " "
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Linuxový port správce schránky Maccy."
 
 msgid "About"
 msgstr "O aplikaci"
@@ -28,29 +31,40 @@ msgstr "O aplikaci"
 msgid "Active screen"
 msgstr "Aktivní obrazovka"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Přidat"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Přidat aplikaci"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Přidat aplikaci…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Přidat typ obsahu"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Přidejte Ctrl nebo Alt: obyčejná klávesa jde do vyhledávacího pole"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Přidat regulární výraz"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Přidat typ…"
 
 msgid "Advanced"
 msgstr "Pokročilé"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Povolit coppy select --paste"
 
 msgid "Always"
 msgstr "Vždy"
@@ -70,8 +84,9 @@ msgstr "Opravdu chceš vymazat historii?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Automaticky odebrat všechny nepřipnuté položky před ukončením aplikace."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Chování:"
@@ -82,14 +97,20 @@ msgstr "Tučně"
 msgid "Bottom"
 msgstr "Dolů"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Postaveno na"
 
 msgid "Cancel"
 msgstr "Zrušit"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Zachytávání je zapnuto"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Zachytávání je pozastaveno"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Změnit styl zvýraznění výsledků hledání.\nVýchozí: Tučně."
@@ -103,8 +124,9 @@ msgstr "Změňte umístění vyskakovacího okna.\nVýchozí: Kurzoru."
 msgid "Change what types of copied content should be stored."
 msgstr "Vyber jaké typy kopírovaného obsahu mají být ukládány."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Kontroluje se…"
 
 msgid "Clear all"
 msgstr "Odebrat všechny"
@@ -115,71 +137,114 @@ msgstr "Vymazat historii při ukončení"
 msgid "Clear the system clipboard too"
 msgstr "Vymazat taky systémovou schránku"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Vymazání vyžaduje --yes (nebo „Znovu se neptat“ v dialogu Vymazat)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Schránka"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Zachytávání schránky"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME nepodporuje tuto verzi GNOME"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME není nainstalováno. Nainstaluj ho znovu příkazem: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME je vypnuto"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME skončilo chybou"
+
+# machine-translated
+msgid "Close"
+msgstr "Zavřít"
 
 msgid "Color"
 msgstr "Barva"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Příkazový řádek"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Připojeno"
 
 msgid "Content"
 msgstr "Obsah"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Typ obsahu"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Typy obsahu"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Zkopírováno — vložíš stisknutím Ctrl+V"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy se nepodařilo spustit"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy neběží a nepodařilo se ho spustit"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy uchovává vše, co zkopírujete, v historii na tomto počítači. Kopie, které správci hesel označí jako tajné, se přeskakují."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy vkládá pomocí Shift+Insert a v terminálech pomocí Ctrl+Shift+Insert. Pro aplikaci, která potřebuje jinou klávesu, zvol jinou."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — historie schránky"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — historie schránky — pozastaveno"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Kopírovat text"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Kurzoru"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Kurzoru, Středu okna a Poslední pozice se na tomto desktopu otevírají uprostřed obrazovky"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Smazat:"
 msgid "Dimensions:"
 msgstr "Rozměry:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Znovu se neptat"
 
 msgid "During search"
 msgstr "Během vyhledávání"
@@ -209,11 +275,17 @@ msgstr "Upravit položku"
 msgid "Editing will discard all formatting."
 msgstr "Při úpravách se zruší veškeré formátování."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Povolit"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Povolit rozšíření GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Zadej typ MIME, který se má ignorovat, například text/html."
 
 msgid "Exact"
 msgstr "Přesné"
@@ -227,36 +299,46 @@ msgstr "Čas prvního kopírování:"
 msgid "Fuzzy"
 msgstr "Přibližné"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Most pro GNOME"
 
 msgid "General"
 msgstr "Obecné"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Globální klávesová zkratka pro otevření aplikace.\nOpakované stisknutí hlavní klávesy při podržených modifikátorech vybere další položku v seznamu. V tomto režimu uvolnění modifikátorů potvrdí výběr a zavře okno.\nVýchozí: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Zvýraznit shody:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Historii nelze uložit — disk je plný"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Historii nelze uložit — do souboru historie nelze zapisovat"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Historie byla poškozena, proto byla založena nová. Předchozí historie je stále uložena v %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Ikona"
 
 msgid "Ignore"
 msgstr "Ignorovat"
 
 msgid "Ignore all applications except listed"
 msgstr "Ignorovat všechny aplikace kromě zalistovaných"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignorovat příští kopii"
 
 msgid "Image"
 msgstr "Obrázek"
@@ -267,17 +349,20 @@ msgstr "Výška obrázku:"
 msgid "Images"
 msgstr "Obrázky"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Pro vyhledávání ve zkopírovaných obrázcích podle jejich textu nainstaluj balíček tesseract-ocr"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Je možné ignorovat určité typy obsahu, aby se nezapamatovaly.\nVe výchozím stavu žádné nejsou. Přidej typy MIME, které chceš přeskočit, například text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Je možné ignorovat určité kopie ze zapamatování na základě definovaných regulárních výrazů."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Je možné ignorovat kopie pocházející z určitých aplikací.\nUpozornění: tento způsob není spolehlivý, proto je lepší používat typy obsahu, kdykoli je to možné."
 
 msgid "Italic"
 msgstr "Kurzívou"
@@ -291,56 +376,81 @@ msgstr "Čas posledního kopírování:"
 msgid "Last position"
 msgstr "Poslední pozice"
 
+# machine-translated
+msgid "Later"
+msgstr "Později"
+
 msgid "Launch at login"
 msgstr "Spustit při přihlášení"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Umožní skriptům vkládat do aktivního okna. Když je vypnuto, pouze kopírují."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Odhlas se a znovu přihlas, aby se dokončilo nastavení"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Odhlásit nyní"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Odhlas se, aby se dokončila aktualizace"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Maximální výška náhledu obrázku.\nVýchozí: 40.\nTip: Zvol 16 pro stejnou podobu jako textové položky."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabajty, které může historie zabírat; nejdříve se odstraní nejstarší nepřipnuté položky"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milisekundy"
 
 msgid "Mixed"
 msgstr "Smíšené"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Přesunout výběr"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Žádné aplikace"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Žádné typy obsahu"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Oznamovací oblast panelu není k dispozici"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Žádné regulární výrazy"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Taková položka neexistuje"
 
 msgid "Non-editable content (image or file)"
 msgstr "Neupravitelný obsah (obrázek nebo soubor)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Žádné"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Nic se nezaznamená, dokud jsou Soubory, Obrázky a Text vypnuté."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Oznámení"
 
 msgid "Number of copies"
 msgstr "Počet kopírování"
@@ -351,14 +461,21 @@ msgstr "Počet kopírování:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Počet položek uchovávaných v historii.\nVýchozí: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Zaznamenávají se pouze kopie z níže uvedených aplikací."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Zaznamenávají se pouze kopie z níže uvedených aplikací. Seznam je prázdný, takže se nezaznamenává nic."
 
+# machine-translated
+msgid "Open"
+msgstr "Otevřít"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Otevřít Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Automaticky otevřít náhled"
@@ -366,26 +483,35 @@ msgstr "Automaticky otevřít náhled"
 msgid "Open:"
 msgstr "Otevřít:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Nebo zadej ID aplikace"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Ikona na panelu"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Sponka"
 
 msgid "Paste automatically"
 msgstr "Vložit automaticky"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Klávesa pro vložení podle aplikace"
 
 msgid "Paste without formatting"
 msgstr "Vložit bez formátování"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Vkládání z příkazového řádku je vypnuto — zapni ho v Předvolby → Pokročilé."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Pozastavit zachytávání"
 
 msgid "Pin"
 msgstr "Připnout"
@@ -399,20 +525,27 @@ msgstr "Připnout:"
 msgid "Popup at:"
 msgstr "Zobrazovat popup vedle:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Předvolby"
+
 msgid "Preferences…"
 msgstr "Předvolby…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Předvolby otevřeš stisknutím Ctrl+,"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Stiskni {deleteKey} pro smazání."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Stiskni {key} pro zkopírování extrahovaného textu."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Stiskni {key} pro úpravu položky."
 
 msgid "Press {pinKey} to pin."
 msgstr "Stiskni {pinKey} pro připnutí."
@@ -432,17 +565,24 @@ msgstr "Zpoždení náhledu:"
 msgid "Preview:"
 msgstr "Náhled:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokol"
 
 msgid "Quit"
 msgstr "Ukončit"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Zaznamenat zkratku"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Regulární výraz"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Odebrat"
 
 msgid "Reset"
 msgstr "Obnovení"
@@ -450,38 +590,58 @@ msgstr "Obnovení"
 msgid "Reset position"
 msgstr "Vynulování polohy"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Uložit"
 
 msgid "Save:"
 msgstr "Ukládat:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Nůžky"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Obrazovka"
 
 msgid "Screen center"
 msgstr "Středu obrazovky"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Hledat aplikace"
+
+# machine-translated
+msgid "Search field"
+msgstr "Vyhledávací pole"
 
 msgid "Search:"
 msgstr "Vyhledávání:"
 
+# machine-translated
+msgid "Select"
+msgstr "Vybrat"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Zkratka"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Klávesová zkratka pro smazání položky historie.\nVýchozí: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Klávesová zkratka pro připnutí položky historie.\nVýchozí: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Zobrazit oznámení při zkopírování"
 
 msgid "Show application icons"
 msgstr "Zobrazení ikon aplikací"
@@ -498,14 +658,17 @@ msgstr "Zobrazit vzorek hex barvy"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Zobrazovat nové řádky, tabulátory, úvodní a koncové mezery pomocí speciálních znaků."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Zobrazovat ikonu na panelu"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Zobrazit náhled s dalšími informacemi.\nVýchozí: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Zobrazovat poslední kopii vedle ikony na panelu"
 
 msgid "Show search field"
 msgstr "Zobrazovat vyhledávací pole"
@@ -522,11 +685,17 @@ msgstr "Řadit podle:"
 msgid "Storage"
 msgstr "Úložistě"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Limit úložiště"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Převzít od „{}“"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Dočasně ignorovat všechny nové kopie. Totéž provedeš kliknutím prostředním tlačítkem na ikonu na panelu; její nabídka umí ignorovat jen další kopii."
 
 msgid "Text"
 msgstr "Text"
@@ -534,27 +703,42 @@ msgstr "Text"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Text obsahuje odstavce, které jsou příliš dlouhé pro úpravy."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Text ve zkopírovaných obrázcích se rozpoznává pomocí Tesseract %s (jazyky: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Rozpoznávání textu"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Most pro GNOME není dostupný — viz Předvolby → Pokročilé"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Pro tuto zkratku je potřeba rozšíření GNOME"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Rozšíření GNOME není nainstalováno"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Aplikace odpověděla neočekávanou odpovědí"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Aplikace žádost odmítla (neplatný argument)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Položka takový typ nemá"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Tato položka je příliš velká na nastavení bez zaměření okna (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Čas prvního kopírování"
@@ -565,17 +749,20 @@ msgstr "Čas posledního kopírování"
 msgid "Title"
 msgstr "Titul"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Přepnout náhled"
 
 msgid "Top"
 msgstr "Nahoru"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Překlady"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Překlady od překladatelů Maccy; ostatní texty jsou přeloženy strojově"
 
 msgid "Turn off"
 msgstr "Vypnout"
@@ -583,11 +770,29 @@ msgstr "Vypnout"
 msgid "Underline"
 msgstr "Podtržením"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Neznámý monitor"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Použít Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Používá {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Používá „{}“"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Viditelnost"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Vítejte v Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Pokud je povoleno, smazání historie smaže i aktuální systémovou schránku."
@@ -598,19 +803,23 @@ msgstr "Středu okna"
 msgid "You can't undo this action."
 msgstr "Tuto akci nemůžeš vrátit."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "obrázek"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "připnuto"
 
 msgid "type to search…"
 msgstr "piš pro hledání…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} výsledek"
+msgstr[1] "{} výsledky"
+msgstr[2] "{} výsledků"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

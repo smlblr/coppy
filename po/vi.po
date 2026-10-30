@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%H:%M, %-d/%-m/%Y"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Phiên bản Linux của trình quản lý bảng nhớ tạm Maccy."
 
 msgid "About"
 msgstr "Thông tin"
@@ -28,29 +31,40 @@ msgstr "Thông tin"
 msgid "Active screen"
 msgstr "Màn hình hoạt động"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Thêm"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Thêm ứng dụng"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Thêm ứng dụng…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Thêm loại nội dung"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Thêm Ctrl hoặc Alt: phím thường sẽ đi vào ô tìm kiếm"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Thêm biểu thức chính quy"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Thêm loại…"
 
 msgid "Advanced"
 msgstr "Nâng cao"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Cho phép coppy select --paste"
 
 msgid "Always"
 msgstr "Luôn luôn"
@@ -70,8 +84,9 @@ msgstr "Bạn có chắc chắn muốn xóa lịch sử không?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Tự động xóa bỏ tất cả các mục không được ghim khi thoát khỏi ứng dụng."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Hành vi:"
@@ -82,14 +97,20 @@ msgstr "In đậm"
 msgid "Bottom"
 msgstr "Dưới cùng"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Xây dựng trên"
 
 msgid "Cancel"
 msgstr "Hủy bỏ"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Đang bật thu nhận"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Đã tạm dừng thu nhận"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Thay đổi kiểu đánh dấu cho kết quả tìm kiếm.\nMặc định: In đậm."
@@ -103,8 +124,9 @@ msgstr "Thay đổi vị trí hiển thị của cửa sổ popup.\nMặc địn
 msgid "Change what types of copied content should be stored."
 msgstr "Chọn loại nội dung sao chép nào sẽ được lưu trữ."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Đang kiểm tra…"
 
 msgid "Clear all"
 msgstr "Xóa tất cả"
@@ -115,71 +137,114 @@ msgstr "Xóa lịch sử khi thoát"
 msgid "Clear the system clipboard too"
 msgstr "Xóa cả bảng nhớ tạm của hệ thống nữa"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Việc xóa cần có --yes (hoặc “Không hỏi lại” trong hộp thoại Dọn dẹp)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Bảng nhớ tạm"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Thu nhận bảng nhớ tạm"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy không hỗ trợ phiên bản GNOME này"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy chưa được cài đặt. Hãy cài đặt lại bằng lệnh: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy đang bị tắt"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy đã dừng do lỗi"
+
+# machine-translated
+msgid "Close"
+msgstr "Đóng"
 
 msgid "Color"
 msgstr "Màu sắc"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Dòng lệnh"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Đã kết nối"
 
 msgid "Content"
 msgstr "Nội dung"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Loại nội dung"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Loại nội dung"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Đã sao chép — nhấn Ctrl+V để dán"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Không thể khởi động Coppy"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy không chạy và không thể khởi động"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy lưu mọi thứ bạn sao chép vào một lịch sử trên máy tính này. Những bản sao mà trình quản lý mật khẩu đánh dấu là bí mật sẽ bị bỏ qua."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy dán bằng Shift+Insert, và bằng Ctrl+Shift+Insert trong terminal. Hãy chọn phím khác cho ứng dụng cần phím đó."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — lịch sử bảng nhớ tạm"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — lịch sử bảng nhớ tạm — đã tạm dừng"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Sao chép văn bản"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Con trỏ"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Trên màn hình nền này, Con trỏ, Trung tâm cửa sổ và Vị trí cuối cùng đều mở ở giữa màn hình"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Xóa:"
 msgid "Dimensions:"
 msgstr "Kích thước:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Không hỏi lại"
 
 msgid "During search"
 msgstr "Trong quá trình tìm kiếm"
@@ -209,11 +275,17 @@ msgstr "Chỉnh sửa mục"
 msgid "Editing will discard all formatting."
 msgstr "Chỉnh sửa sẽ loại bỏ tất cả định dạng."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Bật"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Bật tiện ích mở rộng GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Nhập loại MIME cần loại trừ, ví dụ text/html."
 
 msgid "Exact"
 msgstr "Chính xác"
@@ -227,36 +299,46 @@ msgstr "Sao chép lần đầu:"
 msgid "Fuzzy"
 msgstr "Gần đúng"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Cầu nối GNOME"
 
 msgid "General"
 msgstr "Cài đặt chung"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Phím tắt toàn cục để mở ứng dụng.\nNhấn lặp lại phím chính trong khi giữ các phím bổ trợ sẽ chọn mục tiếp theo trong danh sách. Ở chế độ này, thả các phím bổ trợ sẽ xác nhận lựa chọn và đóng popup.\nMặc định: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Đánh dấu kết quả khớp:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Không thể lưu lịch sử — ổ đĩa đã đầy"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Không thể lưu lịch sử — không thể ghi vào tệp lịch sử"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Lịch sử đã bị hỏng nên một lịch sử mới đã được tạo. Lịch sử trước đó vẫn được giữ trong %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Biểu tượng"
 
 msgid "Ignore"
 msgstr "Loại trừ"
 
 msgid "Ignore all applications except listed"
 msgstr "Loại trừ tất cả các ứng dụng trừ những ứng dụng được liệt kê"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Loại trừ lần sao chép tiếp theo"
 
 msgid "Image"
 msgstr "Hình ảnh"
@@ -267,17 +349,20 @@ msgstr "Chiều cao hình ảnh:"
 msgid "Images"
 msgstr "Hình ảnh"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Hãy cài đặt gói tesseract-ocr để tìm kiếm hình ảnh đã sao chép theo văn bản trong ảnh"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Có thể loại trừ một số loại nội dung khỏi việc ghi nhớ.\nMặc định không có loại nào. Hãy thêm các loại MIME bạn muốn bỏ qua, ví dụ text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Có thể bỏ qua một số bản sao nhất định khỏi việc ghi nhớ, dựa trên các biểu thức chính quy đã được định nghĩa."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Có thể loại trừ các bản sao đến từ một số ứng dụng nhất định.\nLưu ý rằng cách này không hoàn toàn chắc chắn, vì vậy nên dùng loại nội dung khi có thể."
 
 msgid "Italic"
 msgstr "In nghiêng"
@@ -291,56 +376,81 @@ msgstr "Sao chép lần cuối:"
 msgid "Last position"
 msgstr "Vị trí cuối cùng"
 
+# machine-translated
+msgid "Later"
+msgstr "Để sau"
+
 msgid "Launch at login"
 msgstr "Khởi động khi đăng nhập"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Cho phép các tập lệnh dán vào cửa sổ đang được chọn. Khi tắt, chúng chỉ sao chép."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Hãy đăng xuất rồi đăng nhập lại một lần để hoàn tất thiết lập"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Đăng xuất ngay"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Hãy đăng xuất để hoàn tất bản cập nhật"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Chiều cao xem trước hình ảnh tối đa.\nMặc định: 40.\nGợi ý: Đặt thành 16 sẽ trông giống như các mục văn bản."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Số megabyte mà lịch sử được phép sử dụng; các mục cũ nhất chưa ghim sẽ bị xóa trước"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Mili giây"
 
 msgid "Mixed"
 msgstr "Hỗn hợp"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Di chuyển lựa chọn"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Không có ứng dụng"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Không có loại nội dung"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Không có khay panel"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Không có biểu thức chính quy"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Không có mục như vậy"
 
 msgid "Non-editable content (image or file)"
 msgstr "Nội dung không thể chỉnh sửa (hình ảnh hoặc tệp tin)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Không có"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Sẽ không có gì được ghi lại khi Tập tin, Hình ảnh và Văn bản đều đang tắt."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Thông báo"
 
 msgid "Number of copies"
 msgstr "Sao chép nhiều nhất"
@@ -351,14 +461,21 @@ msgstr "Số lần sao chép:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Số mục lịch sử cần giữ lại.\nMặc định: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Chỉ các bản sao từ những ứng dụng bên dưới mới được ghi lại."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Chỉ các bản sao từ những ứng dụng bên dưới mới được ghi lại. Danh sách đang trống nên sẽ không có gì được ghi lại."
 
+# machine-translated
+msgid "Open"
+msgstr "Mở"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Mở Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Tự động mở xem trước"
@@ -366,26 +483,35 @@ msgstr "Tự động mở xem trước"
 msgid "Open:"
 msgstr "Mở:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Hoặc nhập ID ứng dụng"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Biểu tượng trên thanh panel"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Kẹp giấy"
 
 msgid "Paste automatically"
 msgstr "Tự động dán"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Phím dán cho từng ứng dụng"
 
 msgid "Paste without formatting"
 msgstr "Dán không định dạng"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Tính năng dán từ dòng lệnh đang tắt — hãy bật trong Thiết lập → Nâng cao."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Tạm dừng thu nhận"
 
 msgid "Pin"
 msgstr "Ghim"
@@ -399,20 +525,27 @@ msgstr "Ghim:"
 msgid "Popup at:"
 msgstr "Hiện popup tại:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Thiết lập"
+
 msgid "Preferences…"
 msgstr "Thiết lập…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Nhấn Ctrl+, để mở Thiết lập"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Nhấn {deleteKey} để xóa."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Nhấn {key} để sao chép văn bản đã trích xuất."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Nhấn {key} để chỉnh sửa mục."
 
 msgid "Press {pinKey} to pin."
 msgstr "Nhấn {pinKey} để ghim."
@@ -432,17 +565,24 @@ msgstr "Trì hoãn xem trước:"
 msgid "Preview:"
 msgstr "Xem trước:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Giao thức"
 
 msgid "Quit"
 msgstr "Thoát"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Ghi một phím tắt"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Biểu thức chính quy"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Xóa bỏ"
 
 msgid "Reset"
 msgstr "Đặt lại"
@@ -450,38 +590,58 @@ msgstr "Đặt lại"
 msgid "Reset position"
 msgstr "Đặt lại vị trí"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Lưu"
 
 msgid "Save:"
 msgstr "Lưu:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Cái kéo"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Màn hình"
 
 msgid "Screen center"
 msgstr "Trung tâm màn hình"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Tìm kiếm ứng dụng"
+
+# machine-translated
+msgid "Search field"
+msgstr "Ô tìm kiếm"
 
 msgid "Search:"
 msgstr "Tìm kiếm:"
 
+# machine-translated
+msgid "Select"
+msgstr "Chọn"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Phím tắt"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Phím tắt để xóa mục lịch sử.\nMặc định: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Phím tắt để ghim mục lịch sử.\nMặc định: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Hiển thị thông báo khi có nội dung được sao chép"
 
 msgid "Show application icons"
 msgstr "Hiển thị biểu tượng ứng dụng"
@@ -498,14 +658,17 @@ msgstr "Hiển thị mẫu màu hex"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Hiển thị các ký tự xuống dòng, tab, khoảng trắng đầu và cuối bằng các ký hiệu đặc biệt."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Hiển thị biểu tượng trên thanh panel"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Hiển thị bản xem trước kèm thông tin bổ sung.\nMặc định: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Hiển thị nội dung sao chép gần nhất bên cạnh biểu tượng trên thanh panel"
 
 msgid "Show search field"
 msgstr "Hiển thị thanh tìm kiếm"
@@ -522,11 +685,17 @@ msgstr "Sắp xếp theo:"
 msgid "Storage"
 msgstr "Lưu trữ"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Giới hạn lưu trữ"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Lấy từ “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Tạm thời bỏ qua tất cả các bản sao mới. Nhấp chuột giữa vào biểu tượng trên thanh panel để làm điều tương tự; menu của biểu tượng chỉ có thể bỏ qua bản sao tiếp theo."
 
 msgid "Text"
 msgstr "Văn bản"
@@ -534,27 +703,42 @@ msgstr "Văn bản"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Văn bản chứa các đoạn quá dài để chỉnh sửa."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Văn bản trong hình ảnh đã sao chép được nhận dạng bằng Tesseract %s (ngôn ngữ: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Nhận dạng văn bản"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Cầu nối GNOME không khả dụng — xem Thiết lập → Nâng cao"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Phím tắt này cần tiện ích mở rộng GNOME"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Chưa cài tiện ích mở rộng GNOME"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Ứng dụng đã trả về một phản hồi không mong muốn"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Ứng dụng đã từ chối yêu cầu (đối số không hợp lệ)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Mục này không có loại đó"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Mục này quá lớn để đặt khi cửa sổ không được chọn (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Sao chép cũ nhất"
@@ -565,17 +749,20 @@ msgstr "Sao chép mới nhất"
 msgid "Title"
 msgstr "Tiêu đề"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Bật/tắt xem trước"
 
 msgid "Top"
 msgstr "Trên cùng"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Bản dịch"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Bản dịch của các dịch giả Maccy; các chuỗi còn lại được dịch bằng máy"
 
 msgid "Turn off"
 msgstr "Tắt"
@@ -583,11 +770,29 @@ msgstr "Tắt"
 msgid "Underline"
 msgstr "Gạch chân"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Màn hình không xác định"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Dùng Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Đang được dùng bởi {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Đang được dùng bởi “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Hiển thị"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Chào mừng đến với Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Khi được kích hoạt, việc xóa lịch sử cũng sẽ xóa bảng nhớ tạm hiện tại của hệ thống."
@@ -598,19 +803,21 @@ msgstr "Trung tâm cửa sổ"
 msgid "You can't undo this action."
 msgstr "Bạn không thể hoàn tác hành động này."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "hình ảnh"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "đã ghim"
 
 msgid "type to search…"
 msgstr "nhập từ khóa để tìm kiếm…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} kết quả"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"

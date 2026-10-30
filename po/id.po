@@ -12,15 +12,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+# machine-translated
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M %p"
-msgstr ""
+msgstr "%-d %b %Y, %H.%M"
 
+# machine-translated
 msgid ","
-msgstr ""
+msgstr "."
 
+# machine-translated
 msgid "A Linux port of the Maccy clipboard manager."
-msgstr ""
+msgstr "Port Linux dari pengelola papan klip Maccy."
 
 msgid "About"
 msgstr "Mengenai"
@@ -28,29 +31,40 @@ msgstr "Mengenai"
 msgid "Active screen"
 msgstr "Layar aktif"
 
+# machine-translated
 msgid "Add"
-msgstr ""
+msgstr "Tambah"
 
+# machine-translated
 msgid "Add Application"
-msgstr ""
+msgstr "Tambah Aplikasi"
 
+# machine-translated
 msgid "Add Application…"
-msgstr ""
+msgstr "Tambah Aplikasi…"
 
+# machine-translated
 msgid "Add Content Type"
-msgstr ""
+msgstr "Tambah Jenis Konten"
 
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Tambahkan Ctrl atau Alt: tombol biasa masuk ke kolom pencarian"
+
+# machine-translated
 msgid "Add Regular Expression"
-msgstr ""
+msgstr "Tambah Ekspresi Reguler"
 
+# machine-translated
 msgid "Add Type…"
-msgstr ""
+msgstr "Tambah Jenis…"
 
 msgid "Advanced"
 msgstr "Lanjutan"
 
+# machine-translated
 msgid "Allow coppy select --paste"
-msgstr ""
+msgstr "Izinkan coppy select --paste"
 
 msgid "Always"
 msgstr "Selalu"
@@ -70,8 +84,9 @@ msgstr "Apakah Anda yakin ingin menghapus riwayat?"
 msgid "Automatically remove all unpinned items before quitting the application."
 msgstr "Hapus otomatis semua item yang tidak disematkan sebelum keluar dari aplikasi."
 
+# machine-translated
 msgid "Backspace"
-msgstr ""
+msgstr "Backspace"
 
 msgid "Behavior:"
 msgstr "Perilaku:"
@@ -82,14 +97,20 @@ msgstr "Tebal"
 msgid "Bottom"
 msgstr "Bawah"
 
+# machine-translated
 msgid "Built on"
-msgstr ""
+msgstr "Dibangun di atas"
 
 msgid "Cancel"
 msgstr "Batal"
 
+# machine-translated
+msgid "Capture is on"
+msgstr "Perekaman aktif"
+
+# machine-translated
 msgid "Capture is paused"
-msgstr ""
+msgstr "Perekaman dijeda"
 
 msgid "Change the highlighting style for search matches.\nDefault: Bold."
 msgstr "Mengubah gaya sorot untuk hasil pencarian.\nBawaan: Tebal."
@@ -103,8 +124,9 @@ msgstr "Mengubah tempat popup muncul.\nBawaan: Kursor."
 msgid "Change what types of copied content should be stored."
 msgstr "Mengubah jenis konten tersalin yang disimpan."
 
+# machine-translated
 msgid "Checking…"
-msgstr ""
+msgstr "Memeriksa…"
 
 msgid "Clear all"
 msgstr "Bersihkan semua"
@@ -115,71 +137,114 @@ msgstr "Hapus riwayat saat keluar"
 msgid "Clear the system clipboard too"
 msgstr "Juga hapus papan klip sistem"
 
+# machine-translated
 msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
-msgstr ""
+msgstr "Penghapusan memerlukan --yes (atau \"Jangan tanya lagi\" di dialog Hapus)"
 
+# machine-translated
 msgid "Clipboard"
-msgstr ""
+msgstr "Papan klip"
 
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Perekaman papan klip"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
-msgstr ""
+msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy tidak mendukung versi GNOME ini"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
-msgstr ""
+msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy belum terpasang. Pasang ulang dengan: sudo apt install --reinstall coppy"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
-msgstr ""
+msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy dimatikan"
 
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
-msgstr ""
+msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy berhenti karena galat"
+
+# machine-translated
+msgid "Close"
+msgstr "Tutup"
 
 msgid "Color"
 msgstr "Warna"
 
+# machine-translated
 msgid "Command line"
-msgstr ""
+msgstr "Baris perintah"
 
+# machine-translated
 msgid "Connected"
-msgstr ""
+msgstr "Terhubung"
 
 msgid "Content"
 msgstr "Isi"
 
+# machine-translated
 msgid "Content type"
-msgstr ""
+msgstr "Jenis konten"
 
+# machine-translated
 msgid "Content types"
-msgstr ""
+msgstr "Jenis konten"
 
+# machine-translated
 msgid "Copied — press Ctrl+V to paste"
-msgstr ""
+msgstr "Tersalin — tekan Ctrl+V untuk menempel"
 
+# machine-translated
 msgid "Coppy"
-msgstr ""
+msgstr "Coppy"
 
+# machine-translated
 msgid "Coppy could not be started"
-msgstr ""
+msgstr "Coppy tidak dapat dijalankan"
 
+# machine-translated
 msgid "Coppy is not running and could not be started"
-msgstr ""
+msgstr "Coppy tidak berjalan dan tidak dapat dijalankan"
 
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy menyimpan semua yang Anda salin dalam riwayat di komputer ini. Salinan yang ditandai rahasia oleh pengelola kata sandi dilewati."
+
+# machine-translated
 msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
-msgstr ""
+msgstr "Coppy menempel dengan Shift+Insert, dan dengan Ctrl+Shift+Insert di terminal. Pilih tombol lain untuk aplikasi yang memerlukannya."
 
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — riwayat papan klip"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — riwayat papan klip — dijeda"
+
+# machine-translated
 msgid "Copy text"
-msgstr ""
+msgstr "Salin teks"
 
+# machine-translated
 msgid "Ctrl+Shift+Insert"
-msgstr ""
+msgstr "Ctrl+Shift+Insert"
 
+# machine-translated
 msgid "Ctrl+Shift+V"
-msgstr ""
+msgstr "Ctrl+Shift+V"
 
+# machine-translated
 msgid "Ctrl+V"
-msgstr ""
+msgstr "Ctrl+V"
 
 msgid "Cursor"
 msgstr "Kursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Kursor, Tengah jendela, dan Posisi akhir terbuka di tengah layar pada desktop ini"
 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
@@ -197,8 +262,9 @@ msgstr "Hapus:"
 msgid "Dimensions:"
 msgstr "Dimensi:"
 
+# machine-translated
 msgid "Don't ask again"
-msgstr ""
+msgstr "Jangan tanya lagi"
 
 msgid "During search"
 msgstr "Saat mencari"
@@ -209,11 +275,17 @@ msgstr "Edit item"
 msgid "Editing will discard all formatting."
 msgstr "Menyunting akan menghapus semua format."
 
+# machine-translated
 msgid "Enable"
-msgstr ""
+msgstr "Aktifkan"
 
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Aktifkan ekstensi GNOME"
+
+# machine-translated
 msgid "Enter a MIME type to ignore, such as text/html."
-msgstr ""
+msgstr "Masukkan jenis MIME yang akan diabaikan, misalnya text/html."
 
 msgid "Exact"
 msgstr "Tepat"
@@ -227,36 +299,46 @@ msgstr "Waktu menyalin pertama:"
 msgid "Fuzzy"
 msgstr "Rancu"
 
+# machine-translated
 msgid "GNOME bridge"
-msgstr ""
+msgstr "Jembatan GNOME"
 
 msgid "General"
 msgstr "Umum"
 
+# machine-translated
 msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
-msgstr ""
+msgstr "Pintasan keyboard global untuk membuka aplikasi.\nMenekan tombol utama berulang kali sambil menahan tombol pengubah akan memilih item berikutnya dalam daftar. Dalam mode ini, melepas tombol pengubah akan mengonfirmasi pilihan dan menutup popup.\nBawaan: Alt+V."
 
 msgid "Highlight matches:"
 msgstr "Sorot hasil pencarian:"
 
+# machine-translated
 msgid "History can't be saved — disk full"
-msgstr ""
+msgstr "Riwayat tidak dapat disimpan — disk penuh"
 
+# machine-translated
 msgid "History can't be saved — the history file can't be written"
-msgstr ""
+msgstr "Riwayat tidak dapat disimpan — berkas riwayat tidak dapat ditulis"
 
+# machine-translated
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
-msgstr ""
+msgstr "Riwayat rusak, sehingga riwayat baru dibuat. Riwayat sebelumnya masih tersimpan di %s"
 
+# machine-translated
 msgid "Icon"
-msgstr ""
+msgstr "Ikon"
 
 msgid "Ignore"
 msgstr "Abaian"
 
 msgid "Ignore all applications except listed"
 msgstr "Mengabaikan semua aplikasi kecuali yang terdaftar"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Abaikan salinan berikutnya"
 
 msgid "Image"
 msgstr "Gambar"
@@ -267,17 +349,20 @@ msgstr "Tinggi gambar:"
 msgid "Images"
 msgstr "Gambar"
 
+# machine-translated
 msgid "Install the tesseract-ocr package to search copied images by their text"
-msgstr ""
+msgstr "Pasang paket tesseract-ocr untuk mencari gambar tersalin berdasarkan teksnya"
 
+# machine-translated
 msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
-msgstr ""
+msgstr "Jenis konten tertentu dapat diabaikan agar tidak diingat.\nSecara bawaan tidak ada. Tambahkan jenis MIME yang ingin dilewati, misalnya text/html."
 
 msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
 msgstr "Memungkinan untuk mengabaikan salinan tertentu dari proses penyimpanan berdasarkan ekspresi reguler yang telah didefinisikan."
 
+# machine-translated
 msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
-msgstr ""
+msgstr "Salinan dari aplikasi tertentu dapat diabaikan.\nPerlu diketahui bahwa cara kerjanya tidak sepenuhnya andal, jadi sebaiknya gunakan jenis konten bila memungkinkan."
 
 msgid "Italic"
 msgstr "Miring"
@@ -291,56 +376,81 @@ msgstr "Waktu menyalin terakhir:"
 msgid "Last position"
 msgstr "Posisi akhir"
 
+# machine-translated
+msgid "Later"
+msgstr "Nanti"
+
 msgid "Launch at login"
 msgstr "Luncurkan saat masuk"
 
+# machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
-msgstr ""
+msgstr "Memungkinkan skrip menempel ke jendela yang sedang fokus. Jika mati, skrip hanya menyalin."
 
+# machine-translated
 msgid "Log out and back in once to finish setup"
-msgstr ""
+msgstr "Keluar lalu masuk kembali sekali untuk menyelesaikan penyiapan"
 
+# machine-translated
 msgid "Log out now"
-msgstr ""
+msgstr "Keluar sekarang"
 
+# machine-translated
 msgid "Log out to finish the update"
-msgstr ""
+msgstr "Keluar untuk menyelesaikan pembaruan"
 
 msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
 msgstr "Tinggi maksimum pratinjau gambar.\nBawaan: 40.\nPetunjuk: Atur ke 16 agar tampil seperti item teks."
 
+# machine-translated
 msgid "Megabytes the history may use; the oldest unpinned items go first"
-msgstr ""
+msgstr "Megabita yang boleh dipakai riwayat; item tidak tersemat yang paling lama dihapus lebih dulu"
 
+# machine-translated
 msgid "Milliseconds"
-msgstr ""
+msgstr "Milidetik"
 
 msgid "Mixed"
 msgstr "Campuran"
 
+# machine-translated
+msgid "Move selection"
+msgstr "Pindahkan pilihan"
+
+# machine-translated
 msgid "No applications"
-msgstr ""
+msgstr "Tidak ada aplikasi"
 
+# machine-translated
 msgid "No content types"
-msgstr ""
+msgstr "Tidak ada jenis konten"
 
+# machine-translated
+msgid "No panel tray available"
+msgstr "Tidak ada baki panel yang tersedia"
+
+# machine-translated
 msgid "No regular expressions"
-msgstr ""
+msgstr "Tidak ada ekspresi reguler"
 
+# machine-translated
 msgid "No such item"
-msgstr ""
+msgstr "Item tidak ditemukan"
 
 msgid "Non-editable content (image or file)"
 msgstr "Konten yang tidak dapat disunting (gambar atau berkas)"
 
+# machine-translated
 msgid "None"
-msgstr ""
+msgstr "Tidak ada"
 
+# machine-translated
 msgid "Nothing will be recorded while Files, Images and Text are all off."
-msgstr ""
+msgstr "Tidak ada yang akan direkam selama Berkas, Gambar, dan Teks semuanya dimatikan."
 
+# machine-translated
 msgid "Notifications"
-msgstr ""
+msgstr "Notifikasi"
 
 msgid "Number of copies"
 msgstr "Jumlah salinan"
@@ -351,14 +461,21 @@ msgstr "Jumlah salinan:"
 msgid "Number of history items to keep.\nDefault: 200."
 msgstr "Jumlah item riwayat untuk disimpan.\nDefault: 200."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded."
-msgstr ""
+msgstr "Hanya salinan dari aplikasi di bawah ini yang direkam."
 
+# machine-translated
 msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
-msgstr ""
+msgstr "Hanya salinan dari aplikasi di bawah ini yang direkam. Daftar masih kosong, jadi tidak ada yang direkam."
 
+# machine-translated
+msgid "Open"
+msgstr "Buka"
+
+# machine-translated
 msgid "Open Coppy"
-msgstr ""
+msgstr "Buka Coppy"
 
 msgid "Open Preview automatically"
 msgstr "Buka pratinjau secara otomatis"
@@ -366,26 +483,35 @@ msgstr "Buka pratinjau secara otomatis"
 msgid "Open:"
 msgstr "Buka:"
 
+# machine-translated
 msgid "Or type an application id"
-msgstr ""
+msgstr "Atau ketik ID aplikasi"
 
+# machine-translated
 msgid "Panel icon"
-msgstr ""
+msgstr "Ikon panel"
 
+# machine-translated
 msgid "Paperclip"
-msgstr ""
+msgstr "Klip kertas"
 
 msgid "Paste automatically"
 msgstr "Salin otomatis"
 
+# machine-translated
 msgid "Paste key per application"
-msgstr ""
+msgstr "Tombol tempel per aplikasi"
 
 msgid "Paste without formatting"
 msgstr "Tempel tanpa format"
 
+# machine-translated
 msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
-msgstr ""
+msgstr "Menempel dari baris perintah dimatikan — nyalakan di Pengaturan → Lanjutan."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Jeda perekaman"
 
 msgid "Pin"
 msgstr "Sematkan"
@@ -399,20 +525,27 @@ msgstr "Sematkan:"
 msgid "Popup at:"
 msgstr "Munculkan di:"
 
+# machine-translated
+msgid "Preferences"
+msgstr "Pengaturan"
+
 msgid "Preferences…"
 msgstr "Pengaturan…"
 
+# machine-translated
 msgid "Press Ctrl+, to open Preferences"
-msgstr ""
+msgstr "Tekan Ctrl+, untuk membuka Pengaturan"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Tekan {deleteKey} untuk menghapus."
 
+# machine-translated
 msgid "Press {key} to copy the extracted text."
-msgstr ""
+msgstr "Tekan {key} untuk menyalin teks yang diekstrak."
 
+# machine-translated
 msgid "Press {key} to edit the item."
-msgstr ""
+msgstr "Tekan {key} untuk menyunting item."
 
 msgid "Press {pinKey} to pin."
 msgstr "Tekan {pinKey} untuk menyematkan."
@@ -432,17 +565,24 @@ msgstr "Jeda pratinjau:"
 msgid "Preview:"
 msgstr "Pratinjau:"
 
+# machine-translated
 msgid "Protocol"
-msgstr ""
+msgstr "Protokol"
 
 msgid "Quit"
 msgstr "Keluar"
 
-msgid "Regular expression"
-msgstr ""
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Rekam pintasan"
 
+# machine-translated
+msgid "Regular expression"
+msgstr "Ekspresi reguler"
+
+# machine-translated
 msgid "Remove"
-msgstr ""
+msgstr "Hapus"
 
 msgid "Reset"
 msgstr "Atur Ulang"
@@ -450,38 +590,58 @@ msgstr "Atur Ulang"
 msgid "Reset position"
 msgstr "Atur ulang posisi"
 
+# machine-translated
 msgid "Save"
-msgstr ""
+msgstr "Simpan"
 
 msgid "Save:"
 msgstr "Simpan:"
 
+# machine-translated
 msgid "Scissors"
-msgstr ""
+msgstr "Gunting"
 
+# machine-translated
 msgid "Screen"
-msgstr ""
+msgstr "Layar"
 
 msgid "Screen center"
 msgstr "Tengah layar"
 
+# machine-translated
 msgid "Search applications"
-msgstr ""
+msgstr "Cari aplikasi"
+
+# machine-translated
+msgid "Search field"
+msgstr "Kolom pencarian"
 
 msgid "Search:"
 msgstr "Cari:"
 
+# machine-translated
+msgid "Select"
+msgstr "Pilih"
+
+# machine-translated
 msgid "Shift+Insert"
-msgstr ""
+msgstr "Shift+Insert"
 
+# machine-translated
+msgid "Shortcut"
+msgstr "Pintasan"
+
+# machine-translated
 msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
-msgstr ""
+msgstr "Pintasan untuk menghapus item riwayat.\nBawaan: Alt+Backspace."
 
+# machine-translated
 msgid "Shortcut key to pin history item.\nDefault: Alt+P."
-msgstr ""
+msgstr "Pintasan untuk menyematkan item riwayat.\nBawaan: Alt+P."
 
+# machine-translated
 msgid "Show a notification when something is copied"
-msgstr ""
+msgstr "Tampilkan notifikasi saat sesuatu disalin"
 
 msgid "Show application icons"
 msgstr "Tampilkan ikon aplikasi"
@@ -498,14 +658,17 @@ msgstr "Tampilkan contoh warna hex"
 msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
 msgstr "Menampilkan baris baru, tab, spasi awal, dan spasi akhir dengan simbol khusus."
 
+# machine-translated
 msgid "Show panel icon"
-msgstr ""
+msgstr "Tampilkan ikon panel"
 
+# machine-translated
 msgid "Show preview with additional information.\nDefault: Ctrl+Space."
-msgstr ""
+msgstr "Tampilkan pratinjau dengan informasi tambahan.\nBawaan: Ctrl+Space."
 
+# machine-translated
 msgid "Show recent copy next to panel icon"
-msgstr ""
+msgstr "Tampilkan salinan terbaru di samping ikon panel"
 
 msgid "Show search field"
 msgstr "Tampilkan kolom pencarian"
@@ -522,11 +685,17 @@ msgstr "Menurut:"
 msgid "Storage"
 msgstr "Penyimpanan"
 
+# machine-translated
 msgid "Storage limit"
-msgstr ""
+msgstr "Batas penyimpanan"
 
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Ambil dari “{}”"
+
+# machine-translated
 msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
-msgstr ""
+msgstr "Abaikan sementara semua salinan baru. Klik tengah ikon panel untuk melakukan hal yang sama; menunya hanya dapat mengabaikan salinan berikutnya."
 
 msgid "Text"
 msgstr "Teks"
@@ -534,27 +703,42 @@ msgstr "Teks"
 msgid "Text contains paragraphs that are too long to edit."
 msgstr "Teks berisi paragraf yang terlalu panjang untuk disunting."
 
+# machine-translated
 #, c-format
 msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
-msgstr ""
+msgstr "Teks dalam gambar tersalin dikenali dengan Tesseract %s (bahasa: %s)"
 
+# machine-translated
 msgid "Text recognition"
-msgstr ""
+msgstr "Pengenalan teks"
 
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
-msgstr ""
+msgstr "Jembatan GNOME tidak tersedia — lihat Pengaturan → Lanjutan"
 
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Ekstensi GNOME diperlukan untuk pintasan ini"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "Ekstensi GNOME belum terpasang"
+
+# machine-translated
 msgid "The app answered an unexpected reply"
-msgstr ""
+msgstr "Aplikasi memberikan balasan yang tidak terduga"
 
+# machine-translated
 msgid "The app refused the request (invalid argument)"
-msgstr ""
+msgstr "Aplikasi menolak permintaan (argumen tidak valid)"
 
+# machine-translated
 msgid "The item has no such type"
-msgstr ""
+msgstr "Item tidak memiliki jenis tersebut"
 
+# machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
-msgstr ""
+msgstr "Item ini terlalu besar untuk diatur tanpa fokus (1 MiB)"
 
 msgid "Time of first copy"
 msgstr "Waktu menyalin pertama"
@@ -565,17 +749,20 @@ msgstr "Waktu menyalin terakhir"
 msgid "Title"
 msgstr "Judul"
 
+# machine-translated
 msgid "Toggle preview"
-msgstr ""
+msgstr "Tampilkan/sembunyikan pratinjau"
 
 msgid "Top"
 msgstr "Atas"
 
+# machine-translated
 msgid "Translations"
-msgstr ""
+msgstr "Terjemahan"
 
+# machine-translated
 msgid "Translations from Maccy's translators; other strings machine-translated"
-msgstr ""
+msgstr "Terjemahan dari penerjemah Maccy; string lainnya diterjemahkan mesin"
 
 msgid "Turn off"
 msgstr "Matikan"
@@ -583,11 +770,29 @@ msgstr "Matikan"
 msgid "Underline"
 msgstr "Garis bawah"
 
+# machine-translated
 msgid "Unknown monitor"
-msgstr ""
+msgstr "Monitor tidak dikenal"
 
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Gunakan Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Digunakan oleh {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Digunakan oleh “{}”"
+
+# machine-translated
 msgid "Visibility"
-msgstr ""
+msgstr "Visibilitas"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Selamat datang di Coppy"
 
 msgid "When enabled, clearing the history would also clear the current system clipboard."
 msgstr "Ketika menyala, menghapus riwayat juga akan menghapus papan klip sistem saat ini."
@@ -598,19 +803,21 @@ msgstr "Tengah jendela"
 msgid "You can't undo this action."
 msgstr "Ini tidak dapat dibatalkan."
 
+# machine-translated
 msgid "image"
-msgstr ""
+msgstr "gambar"
 
+# machine-translated
 msgid "pinned"
-msgstr ""
+msgstr "tersemat"
 
 msgid "type to search…"
 msgstr "Ketik untuk mencari…"
 
+# machine-translated
 msgid "{} result"
 msgid_plural "{} results"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} hasil"
 
 msgctxt "PreviewItemView/Size"
 msgid "Size:"
