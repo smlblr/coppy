@@ -3829,7 +3829,10 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         // From the popup the window is made anew (DR-36 item 9): the old one is closed, one is open.
         open_page("ignore");
         let fresh = preferences::open_dialog().expect("one dialog is open");
-        assert_ne!(fresh, dialog, "the dialog behind another window is not reused");
+        assert_ne!(
+            fresh, dialog,
+            "the dialog behind another window is not reused"
+        );
         assert_eq!(fresh.visible_page_name().as_deref(), Some("ignore"));
         open_page("general");
 
