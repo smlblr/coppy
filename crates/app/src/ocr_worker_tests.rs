@@ -348,3 +348,21 @@ fn path_lookup_skips_empty_and_relative_entries() {
         Some(here.join("Cargo.toml"))
     );
 }
+
+#[test]
+fn the_version_is_the_second_word_of_the_first_line() {
+    use crate::ocr_worker::parse_version;
+    assert_eq!(
+        parse_version("tesseract 5.5.0\n leptonica-1.86.0\n"),
+        Some("5.5.0".to_string())
+    );
+    assert_eq!(parse_version("tesseract v4.1.1"), Some("4.1.1".to_string()));
+    assert_eq!(parse_version("not a tesseract"), None);
+    assert_eq!(parse_version(""), None);
+}
+
+#[test]
+fn without_the_tools_on_the_path_recognition_is_off() {
+    use crate::ocr_worker::{OcrStatus, status};
+    assert_eq!(status(std::ffi::OsStr::new("/nonexistent")), OcrStatus::Off);
+}

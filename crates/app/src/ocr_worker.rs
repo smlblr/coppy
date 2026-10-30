@@ -184,6 +184,53 @@ fn resolved_command(tools: &Tools, langs: &str) -> Vec<String> {
     )
 }
 
+/// What Preferences → Advanced says about text recognition (C-039): recognised only when the run
+/// has every tool it needs, with the version and the languages Tesseract reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OcrStatus {
+    On {
+        version: String,
+        languages: Vec<String>,
+    },
+    Off,
+}
+
+/// "tesseract 5.5.0" (or "tesseract v4.1.1") on the first line of `--version`.
+pub fn parse_version(output: &str) -> Option<String> {
+    let first = output.lines().next()?;
+    let version = first.split_whitespace().nth(1)?.trim_start_matches('v');
+    version
+        .starts_with(|c: char| c.is_ascii_digit())
+        .then(|| version.to_string())
+}
+
+/// Runs the tools: blocks for tens of milliseconds, so never on the GTK thread.
+pub fn status(path: &OsStr) -> OcrStatus {
+    let Some(tools) = Tools::resolve(path) else {
+        return OcrStatus::Off;
+    };
+    let Ok(output) = std::process::Command::new(&tools.tesseract)
+        .arg("--version")
+        .output()
+    else {
+        return OcrStatus::Off;
+    };
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let Some(version) = parse_version(&text) else {
+        return OcrStatus::Off;
+    };
+    // `osd` is Tesseract's script detector, not a language anyone reads.
+    let languages = list_langs(&tools.tesseract)
+        .into_iter()
+        .filter(|language| language != "osd")
+        .collect();
+    OcrStatus::On { version, languages }
+}
+
 fn list_langs(tesseract: &Path) -> Vec<String> {
     let Ok(output) = std::process::Command::new(tesseract)
         .arg("--list-langs")

@@ -696,6 +696,32 @@ impl CoppyApp {
                         })
                     },
                     apps: Rc::new(crate::preferences::installed_apps),
+                    is_gnome: Rc::new(is_gnome_session),
+                    bridge: {
+                        let (settled, state) = (settled_bridge.clone(), bridge_state.clone());
+                        Rc::new(move || crate::preferences::BridgeStatus {
+                            view: settled.borrow().clone(),
+                            versions: match &*state.borrow() {
+                                BridgeState::Ok {
+                                    protocol,
+                                    shell_version,
+                                } => Some((*protocol, shell_version.clone())),
+                                _ => None,
+                            },
+                        })
+                    },
+                    bridge_actions: crate::welcome::WelcomeActions::from_connection(&bus),
+                    ocr: Rc::new(|| {
+                        Box::pin(async {
+                            gio::spawn_blocking(|| {
+                                crate::ocr_worker::status(
+                                    &std::env::var_os("PATH").unwrap_or_default(),
+                                )
+                            })
+                            .await
+                            .unwrap_or(crate::ocr_worker::OcrStatus::Off)
+                        })
+                    }),
                     placement_degraded: {
                         let popup = popup_controller.clone();
                         Rc::new(move || {

@@ -3509,10 +3509,16 @@ fn description_of(group: &adw::PreferencesGroup) -> String {
         .unwrap_or_default()
 }
 
+/// The row titled `title` — the one on the page being shown when several pages have one.
 fn row_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::ActionRow {
-    descendants::<adw::ActionRow>(dialog)
+    let rows: Vec<_> = descendants::<adw::ActionRow>(dialog)
         .into_iter()
-        .find(|row| row.title() == title)
+        .filter(|row| row.title() == title)
+        .collect();
+    rows.iter()
+        .find(|row| row.is_mapped())
+        .or_else(|| rows.first())
+        .cloned()
         .unwrap_or_else(|| panic!("no row titled {title}"))
 }
 
@@ -3583,6 +3589,16 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             panel_available: Rc::new(|| true),
             placement_degraded: Rc::new(|| false),
             apps: Rc::new(Vec::new),
+            is_gnome: Rc::new(|| true),
+            bridge: Rc::new(|| preferences::BridgeStatus {
+                view: crate::banner::BridgeView::Ok,
+                versions: Some((1, "50.1".to_string())),
+            }),
+            bridge_actions: crate::welcome::WelcomeActions {
+                enable: Rc::new(|| {}),
+                logout: Rc::new(|| {}),
+            },
+            ocr: Rc::new(|| Box::pin(async { crate::ocr_worker::OcrStatus::Off })),
         });
         let hide: Rc<dyn Fn()> = {
             let controller = controller.clone();
@@ -3821,6 +3837,8 @@ fn popup_ui_preferences_general(app: &adw::Application) {
 
 /// Preferences against a memory backend and stand-ins for the desktop: the extension is present,
 /// two monitors can be set, a panel icon can be drawn, placement is not degraded.
+type BridgeFixture = (crate::banner::BridgeView, Option<(u32, String)>);
+
 struct PreferencesFixture {
     settings: gtk4::gio::Settings,
     environment: Rc<crate::preferences::Environment>,
@@ -3828,6 +3846,11 @@ struct PreferencesFixture {
     panel: Rc<std::cell::Cell<bool>>,
     degraded: Rc<std::cell::Cell<bool>>,
     apps: Rc<RefCell<Vec<crate::preferences::AppEntry>>>,
+    gnome: Rc<std::cell::Cell<bool>>,
+    bridge: Rc<RefCell<BridgeFixture>>,
+    enabled: Rc<std::cell::Cell<u32>>,
+    logged_out: Rc<std::cell::Cell<u32>>,
+    ocr: Rc<RefCell<crate::ocr_worker::OcrStatus>>,
 }
 
 fn preferences_fixture() -> PreferencesFixture {
@@ -3839,6 +3862,14 @@ fn preferences_fixture() -> PreferencesFixture {
     let panel = Rc::new(std::cell::Cell::new(true));
     let degraded = Rc::new(std::cell::Cell::new(false));
     let apps = Rc::new(RefCell::new(Vec::<crate::preferences::AppEntry>::new()));
+    let gnome = Rc::new(std::cell::Cell::new(true));
+    let bridge = Rc::new(RefCell::new((
+        crate::banner::BridgeView::Ok,
+        Some((1_u32, "50.1".to_string())),
+    )));
+    let enabled = Rc::new(std::cell::Cell::new(0));
+    let logged_out = Rc::new(std::cell::Cell::new(0));
+    let ocr = Rc::new(RefCell::new(crate::ocr_worker::OcrStatus::Off));
     let environment = Rc::new(crate::preferences::Environment {
         shortcuts: fake_shortcuts(
             scan,
@@ -3858,6 +3889,34 @@ fn preferences_fixture() -> PreferencesFixture {
             let apps = apps.clone();
             Rc::new(move || apps.borrow().clone())
         },
+        is_gnome: {
+            let gnome = gnome.clone();
+            Rc::new(move || gnome.get())
+        },
+        bridge: {
+            let bridge = bridge.clone();
+            Rc::new(move || {
+                let (view, versions) = bridge.borrow().clone();
+                crate::preferences::BridgeStatus { view, versions }
+            })
+        },
+        bridge_actions: crate::welcome::WelcomeActions {
+            enable: {
+                let enabled = enabled.clone();
+                Rc::new(move || enabled.set(enabled.get() + 1))
+            },
+            logout: {
+                let logged_out = logged_out.clone();
+                Rc::new(move || logged_out.set(logged_out.get() + 1))
+            },
+        },
+        ocr: {
+            let ocr = ocr.clone();
+            Rc::new(move || {
+                let status = ocr.borrow().clone();
+                Box::pin(async move { status })
+            })
+        },
     });
     PreferencesFixture {
         settings: welcome_test_settings(),
@@ -3866,6 +3925,11 @@ fn preferences_fixture() -> PreferencesFixture {
         panel,
         degraded,
         apps,
+        gnome,
+        bridge,
+        enabled,
+        logged_out,
+        ocr,
     }
 }
 
@@ -4232,17 +4296,24 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
     });
 }
 
-/// The button whose label (or button-content label) is `label`.
+/// The button whose label (or button-content label) is `label`; the one on the page being shown
+/// when several pages have one.
 fn button_labelled(root: &impl IsA<gtk4::Widget>, label: &str) -> gtk4::Button {
-    descendants::<gtk4::Button>(root)
+    let buttons: Vec<_> = descendants::<gtk4::Button>(root)
         .into_iter()
-        .find(|button| {
+        .filter(|button| {
             button.label().is_some_and(|text| text == label)
                 || button
                     .child()
                     .and_downcast::<adw::ButtonContent>()
                     .is_some_and(|content| content.label() == label)
         })
+        .collect();
+    buttons
+        .iter()
+        .find(|button| button.is_mapped())
+        .or_else(|| buttons.first())
+        .cloned()
         .unwrap_or_else(|| panic!("no button labelled {label}"))
 }
 
@@ -4494,6 +4565,247 @@ fn popup_ui_preferences_ignore(app: &adw::Application) {
     });
 }
 
+fn group_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::PreferencesGroup {
+    descendants::<adw::PreferencesGroup>(dialog)
+        .into_iter()
+        .find(|group| group.title() == title)
+        .unwrap_or_else(|| panic!("no group titled {title}"))
+}
+
+/// The paste-key dictionary as stored.
+fn paste_overrides(settings: &gtk4::gio::Settings) -> std::collections::BTreeMap<String, String> {
+    settings
+        .value("paste-key-overrides")
+        .get::<std::collections::HashMap<String, String>>()
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
+}
+
+/// TASK-3.3.5: the four switches, the paste-key list, the bridge status row for each condition
+/// (nothing is pressed for the user), the KDE case and the text-recognition row.
+fn popup_ui_preferences_advanced(app: &adw::Application) {
+    use crate::banner::{self, BridgeView, Condition};
+    use crate::ocr_worker::OcrStatus;
+    use crate::preferences::{self, AppEntry};
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            apps,
+            gnome,
+            bridge,
+            enabled,
+            logged_out,
+            ocr,
+            ..
+        } = preferences_fixture();
+        apps.borrow_mut().push(AppEntry {
+            id: "org.example.TestEditor".to_string(),
+            name: "Test Editor".to_string(),
+            icon: None,
+        });
+        *ocr.borrow_mut() = OcrStatus::On {
+            version: "5.5.0".to_string(),
+            languages: vec!["eng".to_string(), "tur".to_string()],
+        };
+        let dialog = preferences::show(&settings, &environment, "advanced");
+        drain_main_context(20);
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("advanced"));
+        assert_eq!(
+            enabled.get() + logged_out.get(),
+            0,
+            "building the page presses nothing"
+        );
+
+        // Switch rows write once and mirror without an echo.
+        for (title, key) in [
+            ("Turn off", "ignore-events"),
+            ("Clear history on quit", "clear-on-quit"),
+            ("Clear the system clipboard too", "clear-system-clipboard"),
+            ("Allow coppy select --paste", "cli-paste"),
+        ] {
+            let row = switch_titled(&dialog, title);
+            let (changes, id) = count_changes(&settings, key);
+            let before = settings.boolean(key);
+            assert_eq!(row.is_active(), before, "{title} shows its key");
+            row.set_active(!before);
+            assert_eq!(settings.boolean(key), !before, "{title} writes its key");
+            settings.set_boolean(key, before).expect("external");
+            assert_eq!(row.is_active(), before, "{title} follows the key");
+            assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
+            settings.disconnect(id);
+        }
+
+        // Paste keys: add through the picker, change, remove.
+        assert!(row_titled(&dialog, "No applications").is_mapped());
+        button_labelled(&dialog, "Add Application…").emit_clicked();
+        drain_main_context(10);
+        in_toplevels::<adw::ActionRow>()
+            .into_iter()
+            .find(|row| row.title() == "Test Editor")
+            .expect("the picker lists the application")
+            .emit_by_name::<()>("activated", &[]);
+        drain_main_context(10);
+        let expected = |value: &str| {
+            std::collections::BTreeMap::from([(
+                "org.example.TestEditor".to_string(),
+                value.to_string(),
+            )])
+        };
+        assert_eq!(paste_overrides(&settings), expected("shift-insert"));
+        let row = combo_titled(&dialog, "Test Editor");
+        assert_eq!(subtitle_of(row.upcast_ref()), "org.example.TestEditor");
+        row.set_selected(2);
+        assert_eq!(paste_overrides(&settings), expected("ctrl-v"));
+        // The same application again takes no second entry.
+        button_labelled(&dialog, "Add Application…").emit_clicked();
+        drain_main_context(10);
+        in_toplevels::<adw::ActionRow>()
+            .into_iter()
+            .find(|row| row.title() == "Test Editor" && row.is_activatable())
+            .expect("the picker row")
+            .emit_by_name::<()>("activated", &[]);
+        drain_main_context(10);
+        assert_eq!(
+            paste_overrides(&settings),
+            expected("ctrl-v"),
+            "no duplicate"
+        );
+        save_preferences(&dialog, "TASK-3.3.5", "scr-10", "paste-keys");
+        // An external change moves the row; the mirror writes nothing back.
+        let (changes, id) = count_changes(&settings, "paste-key-overrides");
+        settings
+            .set_value(
+                "paste-key-overrides",
+                &std::collections::BTreeMap::from([(
+                    "org.example.TestEditor".to_string(),
+                    "none".to_string(),
+                )])
+                .to_variant(),
+            )
+            .expect("external");
+        assert_eq!(combo_titled(&dialog, "Test Editor").selected(), 4);
+        assert_eq!(changes.get(), 1, "the mirror wrote nothing back");
+        settings.disconnect(id);
+        descendants::<gtk4::Button>(&combo_titled(&dialog, "Test Editor"))
+            .into_iter()
+            .last()
+            .expect("remove")
+            .emit_clicked();
+        assert!(paste_overrides(&settings).is_empty());
+        assert!(row_titled(&dialog, "No applications").is_mapped());
+
+        // The bridge row: connected with versions, then each problem in the banner's words.
+        let bridge_row =
+            || descendants::<adw::ActionRow>(&group_titled(&dialog, "GNOME bridge")).remove(0);
+        assert_eq!(bridge_row().title(), "Connected");
+        assert_eq!(subtitle_of(&bridge_row()), "Protocol 1 · GNOME Shell 50.1");
+        save_preferences(&dialog, "TASK-3.3.5", "scr-10", "default");
+        for (view, condition, button, slug) in [
+            (
+                BridgeView::NotInstalled,
+                Condition::NotInstalled,
+                None,
+                "not-installed",
+            ),
+            (
+                BridgeView::NeedsLogout,
+                Condition::NeedsLogout,
+                Some("Log out now"),
+                "needs-logout",
+            ),
+            (
+                BridgeView::Disabled,
+                Condition::Disabled,
+                Some("Enable"),
+                "disabled",
+            ),
+            (
+                BridgeView::OutOfDate,
+                Condition::CannotRun { out_of_date: true },
+                None,
+                "not-runnable",
+            ),
+            (
+                BridgeView::ProtocolSkew { protocol: 9 },
+                Condition::ProtocolSkew,
+                Some("Log out now"),
+                "version-mismatch",
+            ),
+        ] {
+            bridge.borrow_mut().0 = view;
+            let wanted = banner::copy(&condition);
+            wait_until("the bridge row to change", || {
+                bridge_row().title() == wanted
+            });
+            let buttons = descendants::<gtk4::Button>(&bridge_row());
+            match button {
+                None => assert!(buttons.is_empty(), "{slug} has no button"),
+                Some(label) => assert_eq!(
+                    buttons
+                        .iter()
+                        .filter(|b| b.label().is_some_and(|l| l == label))
+                        .count(),
+                    1,
+                    "{slug} has one {label} button"
+                ),
+            }
+            assert_eq!(
+                enabled.get() + logged_out.get(),
+                0,
+                "{slug}: nothing pressed for the user"
+            );
+            save_preferences(&dialog, "TASK-3.3.5", "scr-10", slug);
+        }
+        // Pressing Enable runs the action once; Log out now likewise.
+        bridge.borrow_mut().0 = BridgeView::Disabled;
+        let wanted = banner::copy(&Condition::Disabled);
+        wait_until("the disabled row", || bridge_row().title() == wanted);
+        button_labelled(&bridge_row(), "Enable").emit_clicked();
+        assert_eq!(enabled.get(), 1, "Enable runs the action once");
+        bridge.borrow_mut().0 = BridgeView::NeedsLogout;
+        let wanted = banner::copy(&Condition::NeedsLogout);
+        wait_until("the logout row", || bridge_row().title() == wanted);
+        button_labelled(&bridge_row(), "Log out now").emit_clicked();
+        assert_eq!(logged_out.get(), 1);
+        bridge.borrow_mut().0 = BridgeView::Ok;
+        wait_until("connected again", || bridge_row().title() == "Connected");
+
+        // Outside GNOME the group is absent.
+        gnome.set(false);
+        wait_until("the bridge group to go", || {
+            !group_titled(&dialog, "GNOME bridge").is_visible()
+        });
+        gnome.set(true);
+        wait_until("the bridge group to return", || {
+            group_titled(&dialog, "GNOME bridge").is_visible()
+        });
+
+        // Text recognition: re-checked when the page is shown again.
+        let ocr_row =
+            || descendants::<adw::ActionRow>(&group_titled(&dialog, "Text recognition")).remove(0);
+        wait_until("the recognition row", || {
+            ocr_row().title()
+                == "Text in copied images is recognised with Tesseract 5.5.0 (languages: eng, tur)"
+        });
+        *ocr.borrow_mut() = OcrStatus::Off;
+        dialog.set_visible_page_name("general");
+        drain_main_context(10);
+        dialog.set_visible_page_name("advanced");
+        wait_until("the off row", || {
+            ocr_row().title()
+                == "Install the tesseract-ocr package to search copied images by their text"
+        });
+        save_preferences(&dialog, "TASK-3.3.5", "scr-10", "ocr-off");
+
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -4566,6 +4878,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_storage(application);
         popup_ui_preferences_appearance(application);
         popup_ui_preferences_ignore(application);
+        popup_ui_preferences_advanced(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

@@ -51,6 +51,16 @@ pub fn installed_apps() -> Vec<AppEntry> {
 /// string that is matched — or, for an id with no installed entry, the generic icon and the id.
 pub fn app_row(apps: &[AppEntry], id: &str) -> adw::ActionRow {
     let row = adw::ActionRow::new();
+    describe_app(&row, apps, id);
+    row
+}
+
+/// Fills any action row (a combo row included) with the application's icon, name and id.
+pub fn describe_app(
+    row: &(impl IsA<adw::ActionRow> + IsA<adw::PreferencesRow>),
+    apps: &[AppEntry],
+    id: &str,
+) {
     row.set_use_markup(false);
     let image = match apps.iter().find(|app| app.id == id) {
         Some(app) => {
@@ -67,7 +77,6 @@ pub fn app_row(apps: &[AppEntry], id: &str) -> adw::ActionRow {
     };
     image.set_accessible_role(gtk4::AccessibleRole::Presentation);
     row.add_prefix(&image);
-    row
 }
 
 fn generic_icon() -> gtk4::Image {

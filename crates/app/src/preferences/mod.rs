@@ -12,6 +12,8 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
+use crate::banner::BridgeView;
+use crate::ocr_worker::OcrStatus;
 use crate::shortcut_row::ShortcutActions;
 
 mod advanced;
@@ -36,6 +38,18 @@ pub struct Environment {
     pub placement_degraded: Rc<dyn Fn() -> bool>,
     /// The installed applications, for the picker and the rows that name one.
     pub apps: Rc<dyn Fn() -> Vec<AppEntry>>,
+    pub is_gnome: Rc<dyn Fn() -> bool>,
+    /// The bridge as the banner settled it, and the versions it reported.
+    pub bridge: Rc<dyn Fn() -> BridgeStatus>,
+    pub bridge_actions: crate::welcome::WelcomeActions,
+    /// Whether text recognition can run; it executes Tesseract, so it is asynchronous and the
+    /// work is off the GTK thread.
+    pub ocr: Rc<dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = OcrStatus>>>>,
+}
+
+pub struct BridgeStatus {
+    pub view: BridgeView,
+    pub versions: Option<(u32, String)>,
 }
 
 pub use app_picker::{AppEntry, installed_apps};
@@ -96,7 +110,7 @@ pub fn show(
     dialog.add(&storage::page(settings, &watch));
     dialog.add(&appearance::page(settings, environment, &watch));
     dialog.add(&ignore::page(settings, environment, &watch));
-    dialog.add(&advanced::page(settings, &watch));
+    dialog.add(&advanced::page(settings, environment, &watch));
     dialog.set_visible_page_name(page);
     dialog.connect_closed(move |_| {
         watch.clear();
@@ -137,6 +151,26 @@ impl Watch {
 
     pub fn defer(&self, cleanup: impl FnOnce() + 'static) {
         self.cleanups.borrow_mut().push(Box::new(cleanup));
+    }
+
+    /// Runs `f` every `interval` until it returns false or the dialog closes.
+    pub fn every(&self, interval: std::time::Duration, f: impl Fn() -> bool + 'static) {
+        let source = glib::timeout_add_local(interval, move || {
+            if f() {
+                glib::ControlFlow::Continue
+            } else {
+                glib::ControlFlow::Break
+            }
+        });
+        self.cleanups.borrow_mut().push(Box::new(move || {
+            // A source that ended by itself is already gone.
+            if glib::MainContext::default()
+                .find_source_by_id(&source)
+                .is_some()
+            {
+                source.remove();
+            }
+        }));
     }
 
     fn clear(&self) {

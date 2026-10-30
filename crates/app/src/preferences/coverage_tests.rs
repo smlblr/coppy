@@ -1,5 +1,6 @@
 //! The schema walk: every key of `io.github.smlblr.Coppy` has a control on some page, or is one
-//! of the keys whose control lives elsewhere (TASK-3.3.1).
+//! of the keys whose control lives elsewhere (TASK-3.3.1). A key added to the schema without a
+//! control fails here; that is the test's purpose, so there is no list of keys still to come.
 
 use std::collections::BTreeSet;
 
@@ -21,17 +22,6 @@ const EXCEPTIONS: &[&str] = &[
     "preview-width",
 ];
 
-/// Keys whose pane has not been built yet; each pane's task removes its own, and it is empty
-/// after TASK-3.3.5.
-const PENDING: &[&str] = &[
-    // Advanced (TASK-3.3.5)
-    "ignore-events",
-    "clear-on-quit",
-    "clear-system-clipboard",
-    "cli-paste",
-    "paste-key-overrides",
-];
-
 #[test]
 fn every_schema_key_has_exactly_one_home() {
     let schema = crate::settings::schema();
@@ -49,7 +39,6 @@ fn every_schema_key_has_exactly_one_home() {
             .iter()
             .map(|key| (*key, "EXCEPTIONS".to_string())),
     );
-    homes.extend(PENDING.iter().map(|key| (*key, "PENDING".to_string())));
 
     for (key, home) in &homes {
         assert!(keys.contains(*key), "{key} ({home}) is not a schema key");
