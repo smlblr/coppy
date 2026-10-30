@@ -1771,6 +1771,76 @@ fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
 
 /// TASK-2.3.4-R4: the pane opens `preview-width` wide; dragging or nudging the divider changes
 /// it, the key is written once per drag, and the frame is told once per frame.
+/// TASK-2.3.4-R9: while the shell has not yet narrowed the window, the closed pane's list must
+/// not fill the wide frame and shrink back.
+fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
+    use coppy_desktop::popup::SlideOutcome;
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(vec![new_item(
+            "Plain",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"Plain".to_vec())],
+        )]);
+        let snapshot = fixture.attach(controller);
+        select_id(controller, snapshot.rows[0].id);
+        let window = controller.window();
+        let closed_width = window.width();
+        // A shell stand-in: it widens the window at once and narrows it 150 ms after it replied.
+        let backend = {
+            let mut backend = fake_backend(Rc::new(RefCell::new(Vec::new())));
+            let window = window.clone();
+            backend.slide = Rc::new(move |delta| {
+                let window = window.clone();
+                if delta > 0 {
+                    window.set_size_request(closed_width + delta, 200);
+                } else {
+                    glib::timeout_add_local_once(Duration::from_millis(150), move || {
+                        window.set_size_request(super::MIN_POPUP_WIDTH, 200);
+                    });
+                }
+                Box::pin(async { SlideOutcome::Right })
+            });
+            backend
+        };
+        controller.0.borrow_mut().backend = Some(backend);
+        drain_main_context(10);
+        let list_width = || controller.0.borrow().list_column_box.width();
+        let before = list_width();
+
+        controller.open_preview();
+        wait_until("the window widened", || window.width() > closed_width + 300);
+        wait_until("the pane revealed", || {
+            controller.0.borrow().preview.revealer().is_child_revealed()
+        });
+
+        let widest = Rc::new(std::cell::Cell::new(0));
+        let sampler = {
+            let widest = widest.clone();
+            let controller = controller.clone();
+            glib::timeout_add_local(Duration::from_millis(8), move || {
+                let width = controller.0.borrow().list_column_box.width();
+                widest.set(widest.get().max(width));
+                glib::ControlFlow::Continue
+            })
+        };
+        controller.close_preview(true);
+        wait_until("the close settled", || {
+            let s = controller.0.borrow();
+            !s.preview_open.get() && !s.preview_closing.get() && !s.preview_settling.get()
+        });
+        drain_main_context(10);
+        sampler.remove();
+        assert!(window.width() <= closed_width + 24, "the window narrowed");
+        assert_eq!(list_width(), before, "the list is back at its width");
+        assert!(
+            widest.get() <= before,
+            "the list was {} px wide during the close, {before} before",
+            widest.get()
+        );
+    });
+}
+
 fn popup_ui_preview_resize(app: &adw::Application) {
     use super::preview::PreviewSide;
     use coppy_desktop::popup::{FocusToken, SlideOutcome, Target};
@@ -5134,6 +5204,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr02_preview_frames(application);
         popup_ui_preview_keeps_its_width(application);
         popup_ui_preview_resize(application);
+        popup_ui_preview_close_keeps_the_list_width(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
         popup_ui_preview_toolbar_glyphs(application);
         popup_ui_symbol_and_keyless_pins(application);

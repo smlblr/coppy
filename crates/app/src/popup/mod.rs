@@ -1637,8 +1637,15 @@ impl PopupController {
                 s.preview_wide.set(false);
                 s.window
                     .set_default_size(current_width, s.window.default_height());
-                release_list_width(&s);
             }
+            // The list follows the window again only once the window is narrow: released earlier
+            // it would fill the wide frame for a few frames, then shrink back (TASK-2.3.4-R9).
+            let mut waited = 0;
+            while waited < 300 && this.window_is_wider_than_closed(current_width) {
+                glib::timeout_future(Duration::from_millis(16)).await;
+                waited += 16;
+            }
+            release_list_width(&this.0.borrow());
             this.update_window_height();
             // A narrowing that lands while GTK still lays out the old width leaves the frame a few
             // pixels wide, and GTK keeps it: trim the rest from the right edge (TASK-2.3.4-R6).
@@ -1671,6 +1678,15 @@ impl PopupController {
                 this.open_preview();
             }
         });
+    }
+
+    /// More than the few pixels a narrowing may leave (the trim below removes those).
+    fn window_is_wider_than_closed(&self, closed_width: i32) -> bool {
+        let s = self.0.borrow();
+        let content = s.window.child().map_or(0, |child| {
+            child.measure(gtk4::Orientation::Horizontal, -1).0
+        });
+        s.window.width() > content.max(closed_width) + 24
     }
 
     /// The divider takes a drag, and Left/Right while focused (§13 item 1); the width is written
