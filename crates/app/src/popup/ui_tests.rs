@@ -3582,6 +3582,7 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             monitors: preferences::Monitors::default(),
             panel_available: Rc::new(|| true),
             placement_degraded: Rc::new(|| false),
+            apps: Rc::new(Vec::new),
         });
         let hide: Rc<dyn Fn()> = {
             let controller = controller.clone();
@@ -3826,6 +3827,7 @@ struct PreferencesFixture {
     monitors: crate::preferences::Monitors,
     panel: Rc<std::cell::Cell<bool>>,
     degraded: Rc<std::cell::Cell<bool>>,
+    apps: Rc<RefCell<Vec<crate::preferences::AppEntry>>>,
 }
 
 fn preferences_fixture() -> PreferencesFixture {
@@ -3836,6 +3838,7 @@ fn preferences_fixture() -> PreferencesFixture {
     let monitors = crate::preferences::Monitors::default();
     let panel = Rc::new(std::cell::Cell::new(true));
     let degraded = Rc::new(std::cell::Cell::new(false));
+    let apps = Rc::new(RefCell::new(Vec::<crate::preferences::AppEntry>::new()));
     let environment = Rc::new(crate::preferences::Environment {
         shortcuts: fake_shortcuts(
             scan,
@@ -3851,6 +3854,10 @@ fn preferences_fixture() -> PreferencesFixture {
             let degraded = degraded.clone();
             Rc::new(move || degraded.get())
         },
+        apps: {
+            let apps = apps.clone();
+            Rc::new(move || apps.borrow().clone())
+        },
     });
     PreferencesFixture {
         settings: welcome_test_settings(),
@@ -3858,6 +3865,7 @@ fn preferences_fixture() -> PreferencesFixture {
         monitors,
         panel,
         degraded,
+        apps,
     }
 }
 
@@ -4038,6 +4046,7 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
             monitors,
             panel,
             degraded,
+            ..
         } = preferences_fixture();
         let dialog = preferences::show(&settings, &environment, "appearance");
         drain_main_context(10);
@@ -4223,6 +4232,268 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
     });
 }
 
+/// The button whose label (or button-content label) is `label`.
+fn button_labelled(root: &impl IsA<gtk4::Widget>, label: &str) -> gtk4::Button {
+    descendants::<gtk4::Button>(root)
+        .into_iter()
+        .find(|button| {
+            button.label().is_some_and(|text| text == label)
+                || button
+                    .child()
+                    .and_downcast::<adw::ButtonContent>()
+                    .is_some_and(|content| content.label() == label)
+        })
+        .unwrap_or_else(|| panic!("no button labelled {label}"))
+}
+
+/// Every `T` in any toplevel window: dialogs presented over the Preferences window are their own.
+fn in_toplevels<T: IsA<gtk4::Widget>>() -> Vec<T> {
+    gtk4::Window::list_toplevels()
+        .into_iter()
+        .filter_map(|toplevel| toplevel.downcast::<gtk4::Window>().ok())
+        .flat_map(|window| descendants::<T>(&window))
+        .collect()
+}
+
+fn show_ignore_tab(dialog: &adw::PreferencesDialog, name: &str) {
+    let stack = descendants::<gtk4::Stack>(dialog)
+        .into_iter()
+        .find(|stack| stack.child_by_name("applications").is_some())
+        .expect("the Ignore tabs");
+    stack.set_visible_child_name(name);
+    wait_until("the tab to show", || {
+        stack.visible_child().is_some_and(|child| child.is_mapped())
+            && stack
+                .visible_child_name()
+                .is_some_and(|shown| shown == name)
+    });
+    drain_main_context(10);
+}
+
+fn entry_row_with_text(dialog: &adw::PreferencesDialog, text: &str) -> adw::EntryRow {
+    descendants::<adw::EntryRow>(dialog)
+        .into_iter()
+        .find(|row| row.text() == text)
+        .unwrap_or_else(|| panic!("no entry row holding {text}"))
+}
+
+/// TASK-3.3.4: the three tabs over their keys, the application picker, the allow-list wording and
+/// the invalid-pattern marking.
+fn popup_ui_preferences_ignore(app: &adw::Application) {
+    use crate::preferences::{self, AppEntry};
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            apps,
+            ..
+        } = preferences_fixture();
+        // A picker fed from a directory of `.desktop` files.
+        let dir = tempfile::tempdir().expect("a directory of desktop files");
+        let file = dir.path().join("org.example.TestEditor.desktop");
+        std::fs::write(
+            &file,
+            "[Desktop Entry]\nType=Application\nName=Test Editor\nExec=true\nIcon=text-editor-symbolic\n",
+        )
+        .expect("a desktop file");
+        let info = gtk4::gio::DesktopAppInfo::from_filename(&file).expect("the desktop file loads");
+        apps.borrow_mut().push(AppEntry {
+            id: "org.example.TestEditor".to_string(),
+            name: info.display_name().to_string(),
+            icon: info.icon(),
+        });
+
+        let dialog = preferences::show(&settings, &environment, "ignore");
+        drain_main_context(10);
+        let strv = |key: &str| -> Vec<String> {
+            settings.strv(key).iter().map(|s| s.to_string()).collect()
+        };
+        let labels = |root: &adw::PreferencesDialog| -> Vec<String> {
+            crate::preferences::descendant_labels(root)
+                .into_iter()
+                .filter(|label| label.is_mapped())
+                .map(|label| label.text().to_string())
+                .collect()
+        };
+
+        // Applications, empty: the placeholder line.
+        assert!(
+            row_titled(&dialog, "No applications").is_mapped(),
+            "the placeholder line"
+        );
+        save_preferences(&dialog, "TASK-3.3.4", "scr-09", "applications-empty");
+
+        // The allow-list switch changes the description.
+        let allow = switch_titled(&dialog, "Ignore all applications except listed");
+        assert!(!allow.is_active());
+        assert!(
+            labels(&dialog)
+                .iter()
+                .any(|l| l.starts_with("It's possible to ignore copies"))
+        );
+        allow.set_active(true);
+        assert!(settings.boolean("ignore-all-apps-except-listed"));
+        assert!(
+            labels(&dialog).contains(
+                &"Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+                    .to_string()
+            ),
+            "an empty allow-list says that nothing is recorded"
+        );
+        save_preferences(&dialog, "TASK-3.3.4", "scr-09", "allow-list");
+        allow.set_active(false);
+
+        // Picking from the picker stores the id without a suffix and shows the name.
+        button_labelled(&dialog, "Add Application…").emit_clicked();
+        drain_main_context(10);
+        let picked = in_toplevels::<adw::ActionRow>()
+            .into_iter()
+            .find(|row| row.title() == "Test Editor")
+            .expect("the picker lists the test application");
+        picked.emit_by_name::<()>("activated", &[]);
+        drain_main_context(10);
+        assert_eq!(strv("ignored-apps"), ["org.example.TestEditor"]);
+        let row = row_titled(&dialog, "Test Editor");
+        assert_eq!(
+            subtitle_of(&row),
+            "org.example.TestEditor",
+            "the matched id is shown"
+        );
+
+        // A typed id of no installed application: the generic icon and the id.
+        button_labelled(&dialog, "Add Application…").emit_clicked();
+        drain_main_context(10);
+        let typed = in_toplevels::<adw::EntryRow>()
+            .into_iter()
+            .find(|row| row.title() == "Or type an application id")
+            .expect("the typed-id row");
+        typed.set_text(" com.unknown.App.desktop ");
+        typed.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(
+            strv("ignored-apps"),
+            ["org.example.TestEditor", "com.unknown.App"],
+            "trimmed, without the suffix"
+        );
+        let unknown = row_titled(&dialog, "com.unknown.App");
+        assert!(
+            descendants::<gtk4::Image>(&unknown)
+                .iter()
+                .any(|image| image
+                    .icon_name()
+                    .is_some_and(|n| n == "application-x-executable-symbolic")),
+            "the generic icon"
+        );
+        save_preferences(&dialog, "TASK-3.3.4", "scr-09", "applications-populated");
+
+        // Removing, and an external change rebuilding the list.
+        descendants::<gtk4::Button>(&unknown)
+            .into_iter()
+            .last()
+            .expect("remove")
+            .emit_clicked();
+        assert_eq!(strv("ignored-apps"), ["org.example.TestEditor"]);
+        settings
+            .set_strv("ignored-apps", ["x.y.Z"])
+            .expect("external");
+        let rebuilt = row_titled(&dialog, "x.y.Z");
+        assert!(rebuilt.is_mapped());
+        assert!(
+            descendants::<adw::ActionRow>(&dialog)
+                .iter()
+                .all(|row| row.title() != "Test Editor")
+        );
+        settings.reset("ignored-apps");
+
+        // Content types: add as typed, refuse a duplicate, remove, reset.
+        show_ignore_tab(&dialog, "types");
+        assert!(row_titled(&dialog, "No content types").is_mapped());
+        let reset = button_labelled(&dialog, "Reset");
+        assert!(
+            !reset.is_sensitive(),
+            "Reset is dimmed while the list is empty"
+        );
+        for typed in ["text/html", "UTF8_STRING", "text/html"] {
+            button_labelled(&dialog, "Add Type…").emit_clicked();
+            drain_main_context(10);
+            let entry = in_toplevels::<gtk4::Entry>()
+                .into_iter()
+                .next()
+                .expect("the type entry");
+            entry.set_text(typed);
+            button_labelled(
+                &in_toplevels::<adw::AlertDialog>()
+                    .into_iter()
+                    .next()
+                    .expect("the alert"),
+                "Add",
+            )
+            .emit_clicked();
+            drain_main_context(20);
+        }
+        assert_eq!(
+            strv("ignored-types"),
+            ["text/html", "UTF8_STRING"],
+            "as typed, once"
+        );
+        assert!(reset.is_sensitive());
+        save_preferences(&dialog, "TASK-3.3.4", "scr-09", "content-types");
+        descendants::<gtk4::Button>(&row_titled(&dialog, "text/html"))
+            .into_iter()
+            .last()
+            .expect("remove")
+            .emit_clicked();
+        assert_eq!(strv("ignored-types"), ["UTF8_STRING"]);
+        reset.emit_clicked();
+        assert!(strv("ignored-types").is_empty(), "Reset empties the key");
+        assert!(!reset.is_sensitive());
+
+        // Regular expressions: Add puts the placeholder in; an invalid pattern is marked in
+        // colour and in words, and the next one is not.
+        show_ignore_tab(&dialog, "regexps");
+        button_labelled(&dialog, "Add Regular Expression").emit_clicked();
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["^[a-zA-Z0-9]{50}$"]);
+        let first = entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$");
+        assert!(!first.has_css_class("error"));
+        first.set_text("(?<=a)b");
+        first.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(
+            strv("ignore-regexp"),
+            ["(?<=a)b"],
+            "an invalid pattern is kept"
+        );
+        button_labelled(&dialog, "Add Regular Expression").emit_clicked();
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["(?<=a)b", "^[a-zA-Z0-9]{50}$"]);
+        assert!(entry_row_with_text(&dialog, "(?<=a)b").has_css_class("error"));
+        assert!(!entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$").has_css_class("error"));
+        let messages: Vec<_> = crate::preferences::descendant_labels(&dialog)
+            .into_iter()
+            .filter(|label| label.has_css_class("error") && label.is_mapped())
+            .collect();
+        assert_eq!(messages.len(), 1, "one message, under the invalid row");
+        assert!(!messages[0].text().is_empty());
+        save_preferences(&dialog, "TASK-3.3.4", "scr-09", "invalid-pattern");
+        // An emptied row is removed; an external change rebuilds the list.
+        let invalid = entry_row_with_text(&dialog, "(?<=a)b");
+        invalid.set_text("");
+        invalid.emit_by_name::<()>("apply", &[]);
+        assert_eq!(strv("ignore-regexp"), ["^[a-zA-Z0-9]{50}$"]);
+        settings
+            .set_strv("ignore-regexp", ["a+"])
+            .expect("external");
+        assert!(entry_row_with_text(&dialog, "a+").is_mapped());
+        settings.reset("ignore-regexp");
+
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -4294,6 +4565,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_general(application);
         popup_ui_preferences_storage(application);
         popup_ui_preferences_appearance(application);
+        popup_ui_preferences_ignore(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

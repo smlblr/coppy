@@ -15,6 +15,7 @@ use libadwaita::prelude::*;
 use crate::shortcut_row::ShortcutActions;
 
 mod advanced;
+mod app_picker;
 mod appearance;
 mod general;
 mod ignore;
@@ -33,8 +34,11 @@ pub struct Environment {
     pub panel_available: Rc<dyn Fn() -> bool>,
     /// The popup has reported degraded placement since start-up (§15 item 21, DR-09).
     pub placement_degraded: Rc<dyn Fn() -> bool>,
+    /// The installed applications, for the picker and the rows that name one.
+    pub apps: Rc<dyn Fn() -> Vec<AppEntry>>,
 }
 
+pub use app_picker::{AppEntry, installed_apps};
 #[cfg(test)]
 pub use appearance::MonitorInfo;
 pub use appearance::Monitors;
@@ -91,7 +95,7 @@ pub fn show(
     dialog.add(&general::page(settings, environment, &watch));
     dialog.add(&storage::page(settings, &watch));
     dialog.add(&appearance::page(settings, environment, &watch));
-    dialog.add(&ignore::page(settings, &watch));
+    dialog.add(&ignore::page(settings, environment, &watch));
     dialog.add(&advanced::page(settings, &watch));
     dialog.set_visible_page_name(page);
     dialog.connect_closed(move |_| {

@@ -24,11 +24,6 @@ const EXCEPTIONS: &[&str] = &[
 /// Keys whose pane has not been built yet; each pane's task removes its own, and it is empty
 /// after TASK-3.3.5.
 const PENDING: &[&str] = &[
-    // Ignore (TASK-3.3.4)
-    "ignored-apps",
-    "ignore-all-apps-except-listed",
-    "ignored-types",
-    "ignore-regexp",
     // Advanced (TASK-3.3.5)
     "ignore-events",
     "clear-on-quit",

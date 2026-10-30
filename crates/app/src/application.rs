@@ -695,6 +695,7 @@ impl CoppyApp {
                                 .is_some_and(|tray| tray.panel_available())
                         })
                     },
+                    apps: Rc::new(crate::preferences::installed_apps),
                     placement_degraded: {
                         let popup = popup_controller.clone();
                         Rc::new(move || {
