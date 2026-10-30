@@ -19,6 +19,9 @@ pub const PREVIEW_DEFAULT_WIDTH: i32 = 400;
 /// Minimum width of the preview pane in logical pixels.
 pub const PREVIEW_MIN_WIDTH: i32 = 200;
 
+/// `sizes.preview-toolbar-button` (TASK-2.3.4-R8); the glyph inside is `.preview-toolbar-button image`.
+pub const TOOLBAR_BUTTON_SIZE: i32 = 28;
+
 /// The widest the pane may be dragged: what the work area leaves beside the list and divider,
 /// twice the default when the monitor is unknown (TASK-2.3.4-R4).
 pub fn preview_width_bound(work_width: Option<i32>, list_width: i32, divider: i32) -> i32 {
@@ -527,7 +530,8 @@ impl PreviewWidget {
             .build();
         container.append(&inner_box);
 
-        // Toolbar: 24x24 icon buttons, gap 5 (spacing.sm)
+        // Toolbar: icon buttons of sizes.preview-toolbar-button, gap 5 (spacing.sm)
+        crate::preferences::ensure_dev_icons();
         let toolbar = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .spacing(5)
@@ -539,14 +543,17 @@ impl PreviewWidget {
         // ■ SCR-02's toolbar: *Copy text* first, for an image whose text was recognised.
         let copy_text_button = gtk4::Button::builder()
             .icon_name("scanner-symbolic")
-            .css_classes(vec!["header-icon-button".to_string()])
+            .css_classes(vec![
+                "header-icon-button".to_string(),
+                "preview-toolbar-button".to_string(),
+            ])
             .tooltip_text(shortcut_tooltip(
                 &gettext("Press {key} to copy the extracted text."),
                 "{key}",
                 COPY_TEXT_KEY_LABEL,
             ))
-            .width_request(24)
-            .height_request(24)
+            .width_request(TOOLBAR_BUTTON_SIZE)
+            .height_request(TOOLBAR_BUTTON_SIZE)
             .focusable(true)
             .visible(false)
             .build();
@@ -555,40 +562,49 @@ impl PreviewWidget {
         toolbar.append(&copy_text_button);
 
         let pin_button = gtk4::ToggleButton::builder()
-            .icon_name("view-pin-symbolic")
-            .css_classes(vec!["header-icon-button".to_string()])
+            .icon_name("io.github.smlblr.Coppy-preview-pin-symbolic")
+            .css_classes(vec![
+                "header-icon-button".to_string(),
+                "preview-toolbar-button".to_string(),
+            ])
             .tooltip_text(gettext("Pin"))
-            .width_request(24)
-            .height_request(24)
+            .width_request(TOOLBAR_BUTTON_SIZE)
+            .height_request(TOOLBAR_BUTTON_SIZE)
             .focusable(false)
             .build();
         toolbar.append(&pin_button);
 
         let edit_button = gtk4::Button::builder()
-            .icon_name("document-edit-symbolic")
-            .css_classes(vec!["header-icon-button".to_string()])
+            .icon_name("io.github.smlblr.Coppy-preview-edit-symbolic")
+            .css_classes(vec![
+                "header-icon-button".to_string(),
+                "preview-toolbar-button".to_string(),
+            ])
             .tooltip_text(shortcut_tooltip(
                 &gettext("Press {key} to edit the item."),
                 "{key}",
                 &accel_label(coppy_core::order::EDIT_ITEM_SHORTCUT),
             ))
             .action_name("win.edit-item")
-            .width_request(24)
-            .height_request(24)
+            .width_request(TOOLBAR_BUTTON_SIZE)
+            .height_request(TOOLBAR_BUTTON_SIZE)
             .focusable(false)
             .build();
         toolbar.append(&edit_button);
 
         let delete_button = gtk4::Button::builder()
-            .icon_name("user-trash-symbolic")
-            .css_classes(vec!["header-icon-button".to_string()])
+            .icon_name("io.github.smlblr.Coppy-preview-delete-symbolic")
+            .css_classes(vec![
+                "header-icon-button".to_string(),
+                "preview-toolbar-button".to_string(),
+            ])
             .tooltip_text(shortcut_tooltip(
                 &gettext("Press {deleteKey} to delete."),
                 "{deleteKey}",
                 &accel_label("<Alt>BackSpace"),
             ))
-            .width_request(24)
-            .height_request(24)
+            .width_request(TOOLBAR_BUTTON_SIZE)
+            .height_request(TOOLBAR_BUTTON_SIZE)
             .focusable(false)
             .build();
         toolbar.append(&delete_button);

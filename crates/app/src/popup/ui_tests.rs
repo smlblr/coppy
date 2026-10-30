@@ -2298,6 +2298,71 @@ fn popup_ui_pins_reorder(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.4-R8: the pin, edit and delete glyphs are Coppy's own filled ones, shown at
+/// `sizes.preview-toolbar-glyph` in `sizes.preview-toolbar-button` squares, whatever icon theme is set.
+fn popup_ui_preview_toolbar_glyphs(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(vec![new_item(
+            "Plain",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"Plain text".to_vec())],
+        )]);
+        let snapshot = fixture.attach(controller);
+        select_id(controller, snapshot.rows[0].id);
+        controller.open_preview();
+        let preview = || controller.0.borrow().preview.clone();
+        wait_until("the pane revealed", || {
+            preview().revealer().is_child_revealed()
+        });
+        drain_main_context(10);
+
+        let theme = gtk4::IconTheme::for_display(&gtk4::gdk::Display::default().expect("display"));
+        let toolbar = preview().toolbar_buttons();
+        for (button, name) in [
+            (&toolbar[1], "pin"),
+            (&toolbar[2], "edit"),
+            (&toolbar[3], "delete"),
+        ] {
+            let icon = format!("io.github.smlblr.Coppy-preview-{name}-symbolic");
+            assert!(theme.has_icon(&icon), "{icon} is not on the icon path");
+            // GTK's `width()` is the content box, so the stock padding hid the real size: measure.
+            let size = |o| button.measure(o, -1).0;
+            assert_eq!(
+                (
+                    size(gtk4::Orientation::Horizontal),
+                    size(gtk4::Orientation::Vertical)
+                ),
+                (
+                    super::preview::TOOLBAR_BUTTON_SIZE,
+                    super::preview::TOOLBAR_BUTTON_SIZE
+                ),
+                "{name} button"
+            );
+            let image: gtk4::Image = descendants(button).pop().expect("the glyph");
+            assert_eq!(image.icon_name().as_deref(), Some(icon.as_str()));
+            assert_eq!(
+                image.measure(gtk4::Orientation::Horizontal, -1).0,
+                20,
+                "{name} glyph"
+            );
+        }
+        let style_manager = adw::StyleManager::default();
+        for (mode, scheme) in [
+            ("light", adw::ColorScheme::ForceLight),
+            ("dark", adw::ColorScheme::ForceDark),
+        ] {
+            style_manager.set_color_scheme(scheme);
+            drain_main_context(10);
+            save_frame(
+                &controller.window(),
+                "TASK-2.3.4-R8",
+                &format!("popup-scr-02-toolbar-glyphs-{mode}.png"),
+            );
+        }
+    });
+}
+
 fn popup_ui_scr02_preview_frames(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let long_text = "Bring the measurements from Tuesday. ".repeat(40);
@@ -5070,6 +5135,7 @@ fn popup_ui_full_suite() {
         popup_ui_preview_keeps_its_width(application);
         popup_ui_preview_resize(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
+        popup_ui_preview_toolbar_glyphs(application);
         popup_ui_symbol_and_keyless_pins(application);
         popup_ui_pins_reorder(application);
         popup_ui_scr03_item_editor_frames(application);

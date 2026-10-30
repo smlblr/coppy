@@ -46,6 +46,17 @@ window.popup-window {
     color: @coppy_on_surface;
 }
 
+/* The preview toolbar's glyphs are Coppy's own filled ones, drawn on a 16 px grid and shown larger (TASK-2.3.4-R8). */
+.preview-toolbar-button {
+    padding: 0;
+    min-width: 28px;
+    min-height: 28px;
+}
+
+.preview-toolbar-button image {
+    -gtk-icon-size: 20px;
+}
+
 /* The lists sit on the popup surface: GtkListView's own view background drew a second, darker (light: lighter) panel behind the rows. */
 window.popup-window listview {
     background-color: transparent;
