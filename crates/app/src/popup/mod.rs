@@ -46,7 +46,10 @@ use self::list::{
     RowCallbacks, RowContext, RowObject, SelectionTarget, create_row_factory,
     decide_initial_selection,
 };
-use self::preview::{PreviewSide, PreviewWidget, decide_side};
+use self::preview::{
+    DeltaAccumulator, PreviewSide, PreviewWidget, clamp_preview_width, decide_side,
+    preview_width_bound,
+};
 use self::search::SearchController;
 use self::select::{
     CoppyContentProvider, SelectionDecision, decide_paste_delivery, decide_selection,
@@ -142,6 +145,15 @@ struct PopupState {
     preview_open: Cell<bool>,
     /// What the window gains while the pane is open: `preview-width` plus the divider.
     preview_extra: Cell<i32>,
+    /// No extension answered the slide: the window follows the pane's width itself.
+    preview_client_resize: Cell<bool>,
+    /// The pane's width when the current drag or key sequence began.
+    resize_start: Cell<i32>,
+    /// The frame change a resize owes the shell, sent once per frame (TASK-2.3.4-R4).
+    resize_pending: DeltaAccumulator,
+    resize_tick_queued: Cell<bool>,
+    /// The pane was resized since `preview-width` was last written.
+    resize_dirty: Cell<bool>,
     /// `toggle-preview-shortcut` as GTK labels it, for the header toggle's tooltip.
     preview_toggle_key: String,
     /// The pane is sliding out and the window is still wide.
@@ -186,6 +198,14 @@ struct PopupState {
 
 #[derive(Clone)]
 pub struct PopupController(Rc<RefCell<PopupState>>);
+
+/// Which way the pointer travels to widen a pane on `side`.
+fn side_sign(side: PreviewSide) -> i32 {
+    match side {
+        PreviewSide::Right => 1,
+        PreviewSide::Left => -1,
+    }
+}
 
 /// Shows the selected row in the pane and slides it in.
 fn show_selected_in_preview(s: &PopupState) {
@@ -677,6 +697,11 @@ impl PopupController {
             preview_side: Cell::new(PreviewSide::Right),
             preview_open: Cell::new(false),
             preview_extra: Cell::new(0),
+            preview_client_resize: Cell::new(false),
+            resize_start: Cell::new(0),
+            resize_pending: DeltaAccumulator::default(),
+            resize_tick_queued: Cell::new(false),
+            resize_dirty: Cell::new(false),
             preview_toggle_key: self::preview::accel_label("<Control>space"),
             preview_closing: Cell::new(false),
             preview_wide: Cell::new(false),
@@ -822,6 +847,7 @@ impl PopupController {
             c_set.apply_settings(gset);
         });
 
+        controller.setup_preview_resize();
         controller
     }
 
@@ -1507,6 +1533,7 @@ impl PopupController {
                     return;
                 }
                 s.preview_side.set(side);
+                s.preview_client_resize.set(need_client_resize);
                 s.preview_toggle.add_css_class("active");
                 update_toggle_tooltip(&s);
                 s.preview.set_transition_side(side);
@@ -1548,6 +1575,7 @@ impl PopupController {
     }
 
     pub fn close_preview(&self, by_hand: bool) {
+        self.end_preview_resize();
         let (backend, current_width, extra) = {
             let s = self.0.borrow();
             if !s.preview_open.replace(false) {
@@ -1645,8 +1673,224 @@ impl PopupController {
         });
     }
 
+    /// The divider takes a drag, and Left/Right while focused (§13 item 1); the width is written
+    /// once, when either ends (TASK-2.3.4-R4, C-042).
+    fn setup_preview_resize(&self) {
+        let (content_box, divider) = {
+            let s = self.0.borrow();
+            (s.content_box.clone(), s.preview_divider.clone())
+        };
+        divider.set_focusable(true);
+
+        // The divider is a hairline: its margins are the grab zone.
+        let in_zone = {
+            let (content_box, divider) = (content_box.clone(), divider.clone());
+            Rc::new(move |x: f64| {
+                divider.is_visible()
+                    && divider.compute_bounds(&content_box).is_some_and(|b| {
+                        x >= f64::from(b.x()) - 6.0 && x <= f64::from(b.x() + b.width()) + 6.0
+                    })
+            })
+        };
+        // The divider does not move on screen while the window grows around the list, so the
+        // pointer is followed in its coordinates, not the window's (the frame can move).
+        let divider_x = {
+            let (content_box, divider) = (content_box.clone(), divider.clone());
+            Rc::new(move |x: f64, y: f64| {
+                content_box
+                    .compute_point(&divider, &gtk4::graphene::Point::new(x as f32, y as f32))
+                    .map(|p| f64::from(p.x()))
+            })
+        };
+
+        let drag = gtk4::GestureDrag::new();
+        drag.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let begin_x = Rc::new(Cell::new(0.0_f64));
+        {
+            let (c, in_zone, divider_x, begin_x) = (
+                self.clone(),
+                in_zone.clone(),
+                divider_x.clone(),
+                begin_x.clone(),
+            );
+            drag.connect_drag_begin(move |gesture, x, y| match divider_x(x, y) {
+                Some(local) if in_zone(x) && c.begin_preview_resize() => {
+                    begin_x.set(local);
+                    gesture.set_state(gtk4::EventSequenceState::Claimed);
+                }
+                _ => {
+                    gesture.set_state(gtk4::EventSequenceState::Denied);
+                }
+            });
+        }
+        {
+            let (c, divider_x, begin_x) = (self.clone(), divider_x.clone(), begin_x.clone());
+            drag.connect_drag_update(move |gesture, _, _| {
+                let sequence = gesture.current_sequence();
+                let Some((x, y)) = gesture.point(sequence.as_ref()) else {
+                    return;
+                };
+                if let Some(local) = divider_x(x, y) {
+                    c.drag_preview_by((local - begin_x.get()).round() as i32);
+                }
+            });
+        }
+        {
+            let c = self.clone();
+            drag.connect_drag_end(move |_, _, _| c.end_preview_resize());
+        }
+        content_box.add_controller(drag);
+
+        let motion = gtk4::EventControllerMotion::new();
+        {
+            let (content_box, in_zone) = (content_box.clone(), in_zone.clone());
+            motion.connect_motion(move |_, x, _| {
+                let cursor = in_zone(x).then_some("col-resize");
+                content_box.set_cursor_from_name(cursor);
+            });
+        }
+        {
+            let content_box = content_box.clone();
+            motion.connect_leave(move |_| content_box.set_cursor_from_name(None));
+        }
+        content_box.add_controller(motion);
+
+        let keys = gtk4::EventControllerKey::new();
+        {
+            let c = self.clone();
+            keys.connect_key_pressed(move |_, key, _, state| {
+                let step = if state.contains(gdk::ModifierType::SHIFT_MASK) {
+                    50
+                } else {
+                    10
+                };
+                match key {
+                    gdk::Key::Left => c.nudge_preview(-step),
+                    gdk::Key::Right => c.nudge_preview(step),
+                    _ => return glib::Propagation::Proceed,
+                }
+                glib::Propagation::Stop
+            });
+        }
+        divider.add_controller(keys);
+        let focus = gtk4::EventControllerFocus::new();
+        {
+            let c = self.clone();
+            focus.connect_leave(move |_| c.end_preview_resize());
+        }
+        divider.add_controller(focus);
+    }
+
+    /// Starts a drag from the pane's current width; false when no pane is settled open.
+    pub fn begin_preview_resize(&self) -> bool {
+        let s = self.0.borrow();
+        if !s.preview_open.get() || !s.preview_wide.get() || s.preview_closing.get() {
+            return false;
+        }
+        s.resize_start.set(s.preview.width());
+        true
+    }
+
+    /// `offset` is the pointer's travel along the window's x axis since `begin_preview_resize`;
+    /// away from the list widens the pane on either side.
+    pub fn drag_preview_by(&self, offset: i32) {
+        let (start, side) = {
+            let s = self.0.borrow();
+            (s.resize_start.get(), s.preview_side.get())
+        };
+        self.set_preview_width(start + side_sign(side) * offset);
+    }
+
+    /// Right widens a pane on the right, Left one on the left.
+    pub fn nudge_preview(&self, delta: i32) {
+        let (width, side) = {
+            let s = self.0.borrow();
+            (s.preview.width(), s.preview_side.get())
+        };
+        self.set_preview_width(width + side_sign(side) * delta);
+    }
+
+    fn set_preview_width(&self, requested: i32) {
+        let queue_tick = {
+            let s = self.0.borrow();
+            if !s.preview_open.get() || s.preview_closing.get() {
+                return;
+            }
+            let monitor_width = s.window.surface().and_then(|surface| {
+                gtk4::prelude::WidgetExt::display(&s.window)
+                    .monitor_at_surface(&surface)
+                    .map(|monitor| monitor.geometry().width())
+            });
+            let divider = s.preview_extra.get() - s.preview.width();
+            let bound =
+                preview_width_bound(monitor_width, s.current_settings.window_size.0, divider);
+            let width = clamp_preview_width(requested, bound);
+            let old = s.preview.width();
+            if width == old {
+                return;
+            }
+            s.preview.set_width(width);
+            s.preview_extra.set(s.preview_extra.get() + width - old);
+            s.resize_pending.add(width - old);
+            s.resize_dirty.set(true);
+            !s.resize_tick_queued.replace(true)
+        };
+        if queue_tick {
+            let c = self.clone();
+            let window = self.0.borrow().window.clone();
+            window.add_tick_callback(move |_, _| {
+                c.0.borrow().resize_tick_queued.set(false);
+                c.flush_preview_resize();
+                glib::ControlFlow::Break
+            });
+        }
+    }
+
+    /// Sends what the window owes for the width change since the last frame: one call, however
+    /// many motions came.
+    fn flush_preview_resize(&self) {
+        let (delta, backend, client_width) = {
+            let s = self.0.borrow();
+            let delta = s.resize_pending.take();
+            let client = s.preview_client_resize.get() || s.backend.is_none();
+            let client_width =
+                client.then(|| s.current_settings.window_size.0 + s.preview_extra.get());
+            (delta, s.backend.clone(), client_width)
+        };
+        if delta == 0 {
+            return;
+        }
+        if let Some(width) = client_width {
+            let s = self.0.borrow();
+            s.window.set_default_size(width, s.window.default_height());
+        } else if let Some(backend) = backend {
+            glib::MainContext::ref_thread_default().spawn_local(async move {
+                let outcome = (backend.slide)(delta).await;
+                tracing::debug!(delta, ?outcome, "preview resized");
+            });
+        }
+    }
+
+    /// Ends a drag or key sequence: the frame catches up and the width is saved once.
+    pub fn end_preview_resize(&self) {
+        self.flush_preview_resize();
+        let (gsettings, width) = {
+            let s = self.0.borrow();
+            if !s.resize_dirty.replace(false) {
+                return;
+            }
+            (s.gsettings.clone(), s.preview.width())
+        };
+        if gsettings.int("preview-width") != width
+            && gsettings.set_int("preview-width", width).is_err()
+        {
+            warn!("preview-width could not be written");
+        }
+    }
+
     pub fn close_preview_now(&self) {
         let s = self.0.borrow();
+        s.resize_pending.take();
         s.preview_open.set(false);
         s.preview_closing.set(false);
         s.preview_wide.set(false);

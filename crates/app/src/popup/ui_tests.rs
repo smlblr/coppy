@@ -1769,6 +1769,175 @@ fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.4-R4: the pane opens `preview-width` wide; dragging or nudging the divider changes
+/// it, the key is written once per drag, and the frame is told once per frame.
+fn popup_ui_preview_resize(app: &adw::Application) {
+    use super::preview::PreviewSide;
+    use coppy_desktop::popup::{FocusToken, SlideOutcome, Target};
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::new(vec![new_item(
+            "Resize me",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", b"Resize me".to_vec())],
+        )]);
+        let snapshot = fixture.attach(controller);
+        let id = snapshot.rows[0].id;
+        let slides = Rc::new(RefCell::new(Vec::<i32>::new()));
+        let backend = {
+            let mut backend = fake_backend(Rc::new(RefCell::new(Vec::new())));
+            let slides = slides.clone();
+            backend.slide = Rc::new(move |delta| {
+                slides.borrow_mut().push(delta);
+                Box::pin(async { SlideOutcome::Right })
+            });
+            backend
+        };
+        let gsettings = controller.0.borrow().gsettings.clone();
+        let writes = Rc::new(std::cell::Cell::new(0));
+        let watch = {
+            let writes = writes.clone();
+            gsettings.connect_changed(Some("preview-width"), move |_, _| {
+                writes.set(writes.get() + 1)
+            })
+        };
+        let pane = || controller.0.borrow().preview.frame().width();
+        let asked = || controller.0.borrow().preview.width();
+        let divider_width = || {
+            let s = controller.0.borrow();
+            s.preview_extra.get() - s.preview.width()
+        };
+        let open = |width: i32| {
+            gsettings.set_int("preview-width", width).expect("width");
+            select_id(controller, id);
+            controller.open_preview();
+            wait_until("the pane revealed", || {
+                controller.0.borrow().preview.revealer().is_child_revealed()
+            });
+            drain_main_context(30);
+        };
+        let window = controller.window();
+
+        // The pane and the window follow the setting (no shell: the window widens itself).
+        drain_main_context(10);
+        let closed_width = window.width();
+        for width in [300, 600] {
+            writes.set(0);
+            slides.borrow_mut().clear();
+            open(width);
+            assert_eq!(pane(), width, "pane at {width}");
+            let want = closed_width + width + divider_width();
+            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            while window.width() != want && std::time::Instant::now() < deadline {
+                drain_main_context(1);
+            }
+            assert_eq!(
+                window.width(),
+                want,
+                "the window widens by the pane and divider at {width}"
+            );
+            let style_manager = adw::StyleManager::default();
+            for (scheme, mode) in [
+                (adw::ColorScheme::ForceLight, "light"),
+                (adw::ColorScheme::ForceDark, "dark"),
+            ] {
+                style_manager.set_color_scheme(scheme);
+                save_window_screenshot(
+                    &window,
+                    archive_dir("TASK-2.3.4-R4")
+                        .join(format!("headless-scr-02-preview-{width}-{mode}.png")),
+                )
+                .expect("preview frame");
+            }
+            style_manager.set_color_scheme(adw::ColorScheme::Default);
+            controller.close_preview_now();
+            drain_main_context(10);
+        }
+
+        // From here the shell is told: a stand-in that records each slide.
+        controller.set_backend_and_target(
+            Some(backend),
+            Target {
+                token: FocusToken(0),
+                app_id: String::new(),
+                wm_class: String::new(),
+                is_terminal: false,
+            },
+        );
+
+        // A drag: motions inside one frame cost one call, the key is written once on release.
+        open(400);
+        writes.set(0);
+        slides.borrow_mut().clear();
+        assert!(controller.begin_preview_resize(), "a drag can begin");
+        for step in 1..=12 {
+            controller.drag_preview_by(step * 10);
+        }
+        assert_eq!(asked(), 520, "the pane follows the pointer");
+        assert_eq!(writes.get(), 0, "nothing is written during the drag");
+        wait_until("the frame call", || !slides.borrow().is_empty());
+        drain_main_context(10);
+        assert_eq!(*slides.borrow(), vec![120], "one call for the whole drag");
+        controller.end_preview_resize();
+        assert_eq!(gsettings.int("preview-width"), 520, "the drag is saved");
+        assert_eq!(writes.get(), 1, "the key is written once");
+        controller.end_preview_resize();
+        assert_eq!(writes.get(), 1, "an ended drag writes nothing more");
+
+        // A drag past the minimum stops at it; the next opening uses the saved width.
+        assert!(controller.begin_preview_resize());
+        controller.drag_preview_by(-1000);
+        assert_eq!(asked(), 200, "the minimum holds");
+        controller.end_preview_resize();
+        controller.close_preview_now();
+        drain_main_context(10);
+        open(gsettings.int("preview-width"));
+        assert_eq!(asked(), 200, "the next opening uses the saved width");
+
+        // A pane on the left widens when the pointer travels left.
+        controller.0.borrow().preview_side.set(PreviewSide::Left);
+        assert!(controller.begin_preview_resize());
+        controller.drag_preview_by(-80);
+        assert_eq!(asked(), 280, "left side widens leftwards");
+        controller.end_preview_resize();
+        controller.0.borrow().preview_side.set(PreviewSide::Right);
+
+        // The keyboard: Left/Right on the focused divider, saved when focus leaves.
+        let divider = controller.0.borrow().preview_divider.clone();
+        writes.set(0);
+        divider.grab_focus();
+        drain_main_context(5);
+        assert!(divider.has_focus(), "the divider takes focus while open");
+        controller.nudge_preview(10);
+        controller.nudge_preview(50);
+        controller.nudge_preview(-10);
+        assert_eq!(asked(), 330);
+        assert_eq!(writes.get(), 0, "nothing is written while it has focus");
+        controller.search_entry().grab_focus();
+        drain_main_context(5);
+        assert_eq!(gsettings.int("preview-width"), 330, "focus loss saves");
+        assert_eq!(writes.get(), 1);
+
+        // Closing hands the frame back what it was given, the drag included.
+        slides.borrow_mut().clear();
+        let extra = controller.0.borrow().preview_extra.get();
+        // The pane decides what the close gives back, not the setting.
+        controller.0.borrow_mut().current_settings.preview_width = 999;
+        controller.close_preview(true);
+        wait_until("the close", || {
+            !slides.borrow().is_empty() && !controller.0.borrow().preview_settling.get()
+        });
+        assert_eq!(
+            slides.borrow()[0],
+            -extra,
+            "the close narrows by the current width"
+        );
+        gsettings.disconnect(watch);
+        gsettings.reset("preview-width");
+        fixture.worker.stop_and_join();
+    });
+}
+
 /// TASK-2.3.4-R7: Maccy's shortcut tooltips, Alt+E and Ctrl+Alt+C, the image Size row (Maccy
 /// 2.8.0) and the hex colour block.
 fn popup_ui_preview_tooltips_size_and_swatch(app: &adw::Application) {
@@ -3354,6 +3523,7 @@ fn popup_ui_full_suite() {
         popup_ui_banner_slot_and_large_font(application);
         popup_ui_scr02_preview_frames(application);
         popup_ui_preview_keeps_its_width(application);
+        popup_ui_preview_resize(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
         popup_ui_symbol_and_keyless_pins(application);
         popup_ui_pins_reorder(application);

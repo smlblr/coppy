@@ -17,8 +17,34 @@ use gtk4::prelude::*;
 /// Default width of the preview pane in logical pixels.
 pub const PREVIEW_DEFAULT_WIDTH: i32 = 400;
 /// Minimum width of the preview pane in logical pixels.
-#[allow(dead_code)]
 pub const PREVIEW_MIN_WIDTH: i32 = 200;
+
+/// The widest the pane may be dragged: what the work area leaves beside the list and divider,
+/// twice the default when the monitor is unknown (TASK-2.3.4-R4).
+pub fn preview_width_bound(work_width: Option<i32>, list_width: i32, divider: i32) -> i32 {
+    work_width
+        .map(|work| work - list_width - divider)
+        .unwrap_or(2 * PREVIEW_DEFAULT_WIDTH)
+        .max(PREVIEW_MIN_WIDTH)
+}
+
+pub fn clamp_preview_width(requested: i32, bound: i32) -> i32 {
+    requested.clamp(PREVIEW_MIN_WIDTH, bound.max(PREVIEW_MIN_WIDTH))
+}
+
+/// The window-width change a drag owes the shell: summed per motion, taken once per frame.
+#[derive(Debug, Default)]
+pub struct DeltaAccumulator(std::cell::Cell<i32>);
+
+impl DeltaAccumulator {
+    pub fn add(&self, delta: i32) {
+        self.0.set(self.0.get() + delta);
+    }
+
+    pub fn take(&self) -> i32 {
+        self.0.replace(0)
+    }
+}
 
 /// *Copy text*'s key (TASK-2.3.4-R7): Ctrl+Alt+⟨letter⟩ is no select chord (§5.10).
 pub const COPY_TEXT_KEY_LABEL: &str = "Ctrl+Alt+C";
@@ -1317,6 +1343,28 @@ impl PreviewWidget {
 #[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_drag_clamp_keeps_the_pane_between_the_minimum_and_the_work_area() {
+        let bound = preview_width_bound(Some(1366), 450, 11);
+        assert_eq!(bound, 905);
+        assert_eq!(clamp_preview_width(120, bound), 200);
+        assert_eq!(clamp_preview_width(2000, bound), 905);
+        assert_eq!(clamp_preview_width(640, bound), 640);
+        // A work area narrower than list + minimum pane still leaves the minimum.
+        assert_eq!(preview_width_bound(Some(600), 450, 11), 200);
+        assert_eq!(preview_width_bound(None, 450, 11), 800);
+    }
+
+    #[test]
+    fn the_delta_accumulator_sums_motions_and_resets_when_taken() {
+        let acc = DeltaAccumulator::default();
+        acc.add(30);
+        acc.add(-10);
+        acc.add(40);
+        assert_eq!(acc.take(), 60);
+        assert_eq!(acc.take(), 0);
+    }
 
     #[test]
     fn choose_body_kind_prefers_image_over_file_over_text() {
