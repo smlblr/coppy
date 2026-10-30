@@ -3815,6 +3815,173 @@ fn popup_ui_preferences_general(app: &adw::Application) {
     });
 }
 
+/// Preferences against a memory backend and a desktop stand-in with the extension present.
+fn preferences_fixture() -> (gtk4::gio::Settings, Rc<crate::preferences::Environment>) {
+    let scan = Rc::new(RefCell::new(crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>v".to_string()),
+        holders: Vec::new(),
+    }));
+    let environment = Rc::new(crate::preferences::Environment {
+        shortcuts: fake_shortcuts(
+            scan,
+            Rc::new(RefCell::new(Vec::new())),
+            Rc::new(std::cell::Cell::new(0)),
+        ),
+    });
+    (welcome_test_settings(), environment)
+}
+
+fn spin_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::SpinRow {
+    descendants::<adw::SpinRow>(dialog)
+        .into_iter()
+        .find(|row| row.title() == title)
+        .unwrap_or_else(|| panic!("no spin row titled {title}"))
+}
+
+fn combo_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::ComboRow {
+    descendants::<adw::ComboRow>(dialog)
+        .into_iter()
+        .find(|row| row.title() == title)
+        .unwrap_or_else(|| panic!("no combo row titled {title}"))
+}
+
+/// Counts the writes to `key` until the returned id is disconnected.
+fn count_changes(
+    settings: &gtk4::gio::Settings,
+    key: &str,
+) -> (Rc<std::cell::Cell<u32>>, glib::SignalHandlerId) {
+    let changes = Rc::new(std::cell::Cell::new(0));
+    let counter = changes.clone();
+    let id = settings.connect_changed(Some(key), move |_, _| counter.set(counter.get() + 1));
+    (changes, id)
+}
+
+/// TASK-3.3.2: the three kind switches over one array in canonical order, the two spin rows, the
+/// sort combo, and the warning with every kind off.
+fn popup_ui_preferences_storage(app: &adw::Application) {
+    use crate::preferences;
+    test_with_controller(app, |_, _| {
+        let (settings, environment) = preferences_fixture();
+        let dialog = preferences::show(&settings, &environment, "storage");
+        drain_main_context(10);
+        assert_eq!(dialog.visible_page_name().as_deref(), Some("storage"));
+        save_preferences(&dialog, "TASK-3.3.2", "scr-07", "default");
+
+        let strv = |settings: &gtk4::gio::Settings| -> Vec<String> {
+            settings
+                .strv("enabled-types")
+                .iter()
+                .map(|s| s.to_string())
+                .collect()
+        };
+        let (changes, id) = count_changes(&settings, "enabled-types");
+        let files = switch_titled(&dialog, "Files");
+        let images = switch_titled(&dialog, "Images");
+        let text = switch_titled(&dialog, "Text");
+        assert!(files.is_active() && images.is_active() && text.is_active());
+        files.set_active(false);
+        assert_eq!(strv(&settings), ["text", "images"]);
+        images.set_active(false);
+        assert_eq!(strv(&settings), ["text"]);
+        files.set_active(true);
+        assert_eq!(
+            strv(&settings),
+            ["text", "files"],
+            "canonical order, not click order"
+        );
+        assert_eq!(changes.get(), 3, "one write per toggle");
+        settings
+            .set_strv("enabled-types", ["files", "images"])
+            .expect("external");
+        assert!(files.is_active() && images.is_active() && !text.is_active());
+        assert_eq!(changes.get(), 4, "the mirror wrote nothing back");
+        images.set_active(true);
+        text.set_active(true);
+        assert_eq!(strv(&settings), ["text", "images", "files"]);
+
+        // Every kind off: the group warns, in text and in the error style.
+        let group = descendants::<adw::PreferencesGroup>(&dialog)
+            .into_iter()
+            .find(|group| group.title() == "Save")
+            .expect("the Save group");
+        let warning = "Nothing will be recorded while Files, Images and Text are all off.";
+        let described = |class: bool| {
+            let labels = crate::preferences::descendant_labels(&group);
+            labels
+                .iter()
+                .filter(|label| label.has_css_class("error") == class)
+                .map(|label| label.text().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert!(description_of(&group).starts_with("Change what types"));
+        assert!(
+            described(true).is_empty(),
+            "no error text while kinds are on"
+        );
+        for row in [&files, &images, &text] {
+            row.set_active(false);
+        }
+        assert!(
+            strv(&settings).is_empty(),
+            "turning all three off is allowed"
+        );
+        assert_eq!(description_of(&group), warning);
+        assert!(
+            described(true).contains(&warning.to_string()),
+            "the warning is error-styled text"
+        );
+        save_preferences(&dialog, "TASK-3.3.2", "scr-07", "no-kind");
+        images.set_active(true);
+        assert!(description_of(&group).starts_with("Change what types"));
+        assert!(described(true).is_empty(), "the warning style is gone");
+        settings.disconnect(id);
+
+        // The spin rows clamp at their ranges and write; an external change moves them.
+        for (title, key, low, high, set) in [
+            ("Size", "history-size", 1, 999, 300),
+            ("Storage limit", "history-max-megabytes", 64, 4096, 2048),
+        ] {
+            let row = spin_titled(&dialog, title);
+            let (changes, id) = count_changes(&settings, key);
+            row.set_value(f64::from(low) - 1.0);
+            assert_eq!(settings.int(key), low, "{title} clamps at {low}");
+            row.set_value(f64::from(high) + 100.0);
+            assert_eq!(settings.int(key), high, "{title} clamps at {high}");
+            let writes = changes.get();
+            settings.set_int(key, set).expect("external");
+            assert_eq!(row.value(), f64::from(set), "{title} follows the key");
+            assert_eq!(
+                changes.get(),
+                writes + 1,
+                "{title}: the mirror wrote nothing back"
+            );
+            settings.disconnect(id);
+        }
+        assert_eq!(
+            subtitle_of(spin_titled(&dialog, "Storage limit").upcast_ref()),
+            "Megabytes the history may use; the oldest unpinned items go first"
+        );
+
+        // Sort by writes all three values.
+        let sort = combo_titled(&dialog, "Sort by");
+        for (index, value) in ["first-copied-at", "number-of-copies", "last-copied-at"]
+            .iter()
+            .enumerate()
+        {
+            sort.set_selected(match index {
+                0 => 1,
+                1 => 2,
+                _ => 0,
+            });
+            assert_eq!(settings.string("sort-by"), *value);
+        }
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+    });
+}
+
 /// SCR-01 → footer hints: "Ctrl+Alt+Backspace", "Ctrl+Alt+Shift+Backspace" (TASK-2.3.2-R4).
 fn popup_ui_footer_hint_says_backspace(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
@@ -3884,6 +4051,7 @@ fn popup_ui_full_suite() {
         popup_ui_scr04_clear_dialog_frames(application);
         popup_ui_footer_hint_says_backspace(application);
         popup_ui_preferences_general(application);
+        popup_ui_preferences_storage(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);

@@ -24,11 +24,6 @@ const EXCEPTIONS: &[&str] = &[
 /// Keys whose pane has not been built yet; each pane's task removes its own, and it is empty
 /// after TASK-3.3.5.
 const PENDING: &[&str] = &[
-    // Storage (TASK-3.3.2)
-    "enabled-types",
-    "history-size",
-    "history-max-megabytes",
-    "sort-by",
     // Appearance (TASK-3.3.3)
     "popup-position",
     "popup-screen",

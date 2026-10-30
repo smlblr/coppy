@@ -146,6 +146,23 @@ pub(crate) fn maccy_label(msgid: &str) -> String {
         .to_string()
 }
 
+/// Every label inside `root`, depth first.
+pub(crate) fn descendant_labels(root: &impl IsA<gtk4::Widget>) -> Vec<gtk4::Label> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.as_ref().clone()];
+    while let Some(widget) = stack.pop() {
+        if let Ok(label) = widget.clone().downcast::<gtk4::Label>() {
+            found.push(label);
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            child = c.next_sibling();
+            stack.push(c);
+        }
+    }
+    found
+}
+
 pub(crate) fn page_named(name: &str, title: &str, icon: &str) -> adw::PreferencesPage {
     adw::PreferencesPage::builder()
         .name(name)
