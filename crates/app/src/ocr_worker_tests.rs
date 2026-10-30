@@ -366,3 +366,56 @@ fn without_the_tools_on_the_path_recognition_is_off() {
     use crate::ocr_worker::{OcrStatus, status};
     assert_eq!(status(std::ffi::OsStr::new("/nonexistent")), OcrStatus::Off);
 }
+
+/// A directory holding the three wrappers as empty scripts and `tesseract` as `body`.
+fn status_dir(body: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, script) in [
+        ("prlimit", "#!/bin/sh\n"),
+        ("nice", "#!/bin/sh\n"),
+        ("ionice", "#!/bin/sh\n"),
+        ("tesseract", body),
+    ] {
+        let path = dir.path().join(name);
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    dir
+}
+
+#[test]
+fn status_reports_the_version_and_languages_without_osd() {
+    use crate::ocr_worker::{OcrStatus, status};
+    let dir = status_dir(
+        "#!/bin/sh\ncase \"$1\" in\n  --version) echo 'tesseract 5.5.0' >&2 ;;\n  --list-langs) printf 'List of available languages in \"/x\" (3):\\neng\\nosd\\ntur\\n' ;;\nesac\n",
+    );
+    assert_eq!(
+        status(dir.path().as_os_str()),
+        OcrStatus::On {
+            version: "5.5.0".to_string(),
+            languages: vec!["eng".to_string(), "tur".to_string()],
+        }
+    );
+}
+
+#[test]
+fn status_is_off_for_output_that_is_not_a_tesseract_version() {
+    use crate::ocr_worker::{OcrStatus, status};
+    let dir = status_dir("#!/bin/sh\necho 'something else'\n");
+    assert_eq!(status(dir.path().as_os_str()), OcrStatus::Off);
+}
+
+#[test]
+fn status_gives_up_on_a_tesseract_that_never_answers() {
+    use crate::ocr_worker::{OcrStatus, status_within};
+    let dir = status_dir("#!/bin/sh\nexec sleep 30\n");
+    let started = std::time::Instant::now();
+    assert_eq!(
+        status_within(
+            dir.path().as_os_str(),
+            std::time::Duration::from_millis(200)
+        ),
+        OcrStatus::Off
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}

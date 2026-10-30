@@ -204,31 +204,78 @@ pub fn parse_version(output: &str) -> Option<String> {
         .then(|| version.to_string())
 }
 
+/// How long the page waits for `tesseract --version` before it says Off and moves on.
+const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
+/// A version line and a language list fit well inside this.
+const STATUS_OUTPUT_CAP: u64 = 64 * 1024;
+
 /// Runs the tools: blocks for tens of milliseconds, so never on the GTK thread.
 pub fn status(path: &OsStr) -> OcrStatus {
+    status_within(path, STATUS_TIMEOUT)
+}
+
+fn status_within(path: &OsStr, timeout: Duration) -> OcrStatus {
     let Some(tools) = Tools::resolve(path) else {
         return OcrStatus::Off;
     };
-    let Ok(output) = std::process::Command::new(&tools.tesseract)
-        .arg("--version")
-        .output()
-    else {
+    let Some(text) = tesseract_text(&tools.tesseract, "--version", timeout) else {
         return OcrStatus::Off;
     };
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
     let Some(version) = parse_version(&text) else {
         return OcrStatus::Off;
     };
     // `osd` is Tesseract's script detector, not a language anyone reads.
-    let languages = list_langs(&tools.tesseract)
-        .into_iter()
-        .filter(|language| language != "osd")
+    let languages = tesseract_text(&tools.tesseract, "--list-langs", timeout)
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("List of") && *line != "osd")
+        .map(str::to_string)
         .collect();
     OcrStatus::On { version, languages }
+}
+
+/// What `tesseract <arg>` printed (stdout, then stderr), or `None` when it did not start or
+/// outlived `timeout` and was killed: a hung binary must not pin a thread each time the page shows.
+fn tesseract_text(tesseract: &Path, arg: &str, timeout: Duration) -> Option<String> {
+    let mut child = std::process::Command::new(tesseract)
+        .arg(arg)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    let collect = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut out = Vec::new();
+            if let Some(pipe) = pipe {
+                let _ = pipe.take(STATUS_OUTPUT_CAP).read_to_end(&mut out);
+            }
+            out
+        })
+    };
+    let stdout = collect(child.stdout.take().map(|p| Box::new(p) as _));
+    let stderr = collect(child.stderr.take().map(|p| Box::new(p) as _));
+    let deadline = Instant::now() + timeout;
+    let finished = loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break true,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(POLL),
+            Ok(None) | Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let (stdout, stderr) = (stdout.join().ok()?, stderr.join().ok()?);
+    finished.then(|| {
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&stdout),
+            String::from_utf8_lossy(&stderr)
+        )
+    })
 }
 
 fn list_langs(tesseract: &Path) -> Vec<String> {

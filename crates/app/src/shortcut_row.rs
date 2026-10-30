@@ -16,6 +16,29 @@ use crate::shortcuts;
 type Recorded = Rc<dyn Fn(&ShortcutRow, String)>;
 type RecordedSlot = Rc<RefCell<Option<Recorded>>>;
 
+/// A key that only holds a modifier down: pressing it is a step towards a shortcut, not one.
+fn is_modifier_key(key: gdk::Key) -> bool {
+    use gdk::Key;
+    [
+        Key::Shift_L,
+        Key::Shift_R,
+        Key::Control_L,
+        Key::Control_R,
+        Key::Alt_L,
+        Key::Alt_R,
+        Key::Meta_L,
+        Key::Meta_R,
+        Key::Super_L,
+        Key::Super_R,
+        Key::Hyper_L,
+        Key::Hyper_R,
+        Key::ISO_Level3_Shift,
+        Key::Caps_Lock,
+        Key::Num_Lock,
+    ]
+    .contains(&key)
+}
+
 /// What the offer's buttons write, and the scan that redraws the row afterwards; injected so a
 /// test can press *Use* or *Take* without touching the desktop (TASK-3.2.2-R2).
 #[derive(Clone)]
@@ -131,7 +154,8 @@ impl ShortcutRow {
                         | gdk::ModifierType::CONTROL_MASK
                         | gdk::ModifierType::ALT_MASK
                         | gdk::ModifierType::SUPER_MASK);
-                if modifiers.is_empty() {
+                // Alt, then Shift on the way to Alt+Shift+K: the Shift press is not the shortcut.
+                if modifiers.is_empty() || is_modifier_key(key) {
                     return gtk4::glib::Propagation::Proceed;
                 }
                 let accelerator = gtk4::accelerator_name(key, modifiers);

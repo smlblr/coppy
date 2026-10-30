@@ -1814,13 +1814,20 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
             controller.0.borrow().preview.revealer().is_child_revealed()
         });
 
-        let widest = Rc::new(std::cell::Cell::new(0));
+        // From the moment the pane is gone until the close settles the list may only shrink: below
+        // its natural width (the 200 px floor) it already grows while the pane slides out.
+        let gone = Rc::new(std::cell::Cell::new(None::<i32>));
+        let widest_after = Rc::new(std::cell::Cell::new(0));
         let sampler = {
-            let widest = widest.clone();
+            let (gone, widest_after) = (gone.clone(), widest_after.clone());
             let controller = controller.clone();
             glib::timeout_add_local(Duration::from_millis(8), move || {
-                let width = controller.0.borrow().list_column_box.width();
-                widest.set(widest.get().max(width));
+                let s = controller.0.borrow();
+                if !s.preview_open.get() && !s.preview.revealer().is_child_revealed() {
+                    let width = s.list_column_box.width();
+                    gone.set(Some(gone.get().unwrap_or(width)));
+                    widest_after.set(widest_after.get().max(width));
+                }
                 glib::ControlFlow::Continue
             })
         };
@@ -1833,10 +1840,11 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
         sampler.remove();
         assert!(window.width() <= closed_width + 24, "the window narrowed");
         assert_eq!(list_width(), before, "the list is back at its width");
+        let gone = gone.get().expect("the pane went");
         assert!(
-            widest.get() <= before,
-            "the list was {} px wide during the close, {before} before",
-            widest.get()
+            widest_after.get() <= gone,
+            "the list was {} px wide after the pane went, {gone} when it went",
+            widest_after.get()
         );
     });
 }
@@ -3913,6 +3921,21 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             "<Alt>p",
             "BackSpace restores the default"
         );
+        // Alt held, then Shift on the way to Alt+Shift+K: the Shift press records nothing.
+        assert!(
+            !record_on(
+                &dialog,
+                "Pin",
+                gdk::Key::Shift_L,
+                gdk::ModifierType::ALT_MASK
+            ),
+            "a modifier key alone is left to GTK"
+        );
+        assert_eq!(
+            settings.string("pin-shortcut"),
+            "<Alt>p",
+            "Shift_L is no shortcut"
+        );
         assert!(
             written.borrow().is_empty(),
             "no recorder touched the desktop"
@@ -4801,7 +4824,11 @@ fn popup_ui_preferences_advanced(app: &adw::Application) {
         drain_main_context(10);
         in_toplevels::<adw::ActionRow>()
             .into_iter()
-            .find(|row| row.title() == "Test Editor" && row.is_activatable())
+            .find(|row| {
+                row.title() == "Test Editor"
+                    && row.is_activatable()
+                    && row.downcast_ref::<adw::ComboRow>().is_none()
+            })
             .expect("the picker row")
             .emit_by_name::<()>("activated", &[]);
         drain_main_context(10);
@@ -5060,6 +5087,57 @@ impl Drop for TextScaleGuard {
 
 /// TASK-3.3.1..6, the UI envelope: each Preferences page and About at the layout floor with 1.5×
 /// text and at the default width with 1.5× text — nothing pushed off to the side, frames filed.
+/// Showing the pages is reading, not writing: with unusual values in the keys, opening all five
+/// panes must not make one `changed` event (a bound row writing its default back).
+fn popup_ui_preferences_opening_writes_nothing(app: &adw::Application) {
+    use crate::preferences;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
+        settings
+            .set_int("popup-screen", 5)
+            .expect("a missing screen");
+        settings
+            .set_string("search-mode", "regexp")
+            .expect("a combo value");
+        settings
+            .set_strv("enabled-types", ["text"])
+            .expect("one kind");
+        settings
+            .set_strv("ignore-regexp", ["(?=x)", "^a$"])
+            .expect("an invalid pattern");
+        settings
+            .set_value(
+                "paste-key-overrides",
+                &std::collections::BTreeMap::from([(
+                    "org.example.TestEditor".to_string(),
+                    "none".to_string(),
+                )])
+                .to_variant(),
+            )
+            .expect("an override");
+        let changes = Rc::new(std::cell::Cell::new(0));
+        let id = {
+            let changes = changes.clone();
+            settings.connect_changed(None, move |_, key| {
+                eprintln!("opening wrote {key}");
+                changes.set(changes.get() + 1);
+            })
+        };
+        for page in ["general", "storage", "appearance", "ignore", "advanced"] {
+            preferences::show(&settings, &environment, page);
+            drain_main_context(20);
+        }
+        preferences::close_open();
+        drain_main_context(10);
+        settings.disconnect(id);
+        assert_eq!(changes.get(), 0, "opening the panes wrote a key");
+    });
+}
+
 fn popup_ui_preferences_envelope(app: &adw::Application) {
     use crate::{about, preferences};
     test_with_controller(app, |_, _| {
@@ -5219,6 +5297,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_advanced(application);
         popup_ui_about(application);
         popup_ui_preferences_envelope(application);
+        popup_ui_preferences_opening_writes_nothing(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);
