@@ -8,7 +8,7 @@ use coppy_core::richtext;
 use coppy_core::store::{ContentKinds, Summary};
 use coppy_desktop::popup::SlideOutcome;
 use coppy_desktop::store_worker::StoreReaderHandle;
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::glib;
 use gtk4::pango;
@@ -733,7 +733,7 @@ impl PreviewWidget {
 
         // Row: Size (images only; Maccy 2.8.0, `0790189`)
         let size_label = gtk4::Label::builder()
-            .label(gettext("Size:"))
+            .label(pgettext("PreviewItemView/Size", "Size:"))
             .halign(gtk4::Align::End)
             .visible(false)
             .css_classes(vec!["preview-metadata-label".to_string()])

@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ckb\n"
+"Language: ckb\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "دەربارە"
+
+msgid "Active screen"
+msgstr "شاشەی چالاک"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "پێشکەوتوو"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "هەمیشە"
+
+msgid "Appearance"
+msgstr "ڕووکار"
+
+msgid "Application:"
+msgstr "بەرنامە:"
+
+msgid "Applications"
+msgstr "بەرنامەکان"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "دڵنیایت دەتەوێت مێژووەکە پاک بکەیتەوە؟"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "بەشێوەیەکی خۆکارانە هەموو ئایتەمە نەچەسپێنراوەکان لادەبات پێش داخستنی بەرنامەکە."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "ڕەفتار:"
+
+msgid "Bold"
+msgstr "تۆخ"
+
+msgid "Bottom"
+msgstr "خوارەوە"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "هەڵوەشاندنەوە"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "شێوازی دیاریکردنی ئەنجامە هاوشێوەکانی گەڕان بگۆڕە.\nبنەڕەت: تۆخ."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "شوێنی ئایتەمە چەسپێنراوەکان بگۆڕە.\nبنەڕەت: سەرەوە."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "شوێنی دەرکەوتنی پۆپئەپەکە بگۆڕە.\nبنەڕەت: نیشاندەر."
+
+msgid "Change what types of copied content should be stored."
+msgstr "دیاریبکە کام جۆرە ناوەڕۆکی کۆپیکراو پاشەکەوت بکرێت."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "پاککردنەوەی هەموو"
+
+msgid "Clear history on quit"
+msgstr "سڕینەوەی مێژوو لەکاتی داخستندا"
+
+msgid "Clear the system clipboard too"
+msgstr "سڕینەوەی کلیپبۆردی سیستەمیش"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "ڕەنگ"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "ناوەڕۆک"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "نیشاندەر"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "ڕەفتاری بەرنامەکە لە کاتی دیاریکردنی ئایتەمدا بگۆڕە:\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن و پەیستکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن، سڕینەوەی فۆرمات، و پەیستکردنی ئایتەم."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "دواکەوتن بە میلی چرکە تاوەکو پۆپئەپی پێشبینی پیشان دەدرێت.\nبنەڕەت: ١٥٠٠."
+
+msgid "Delete"
+msgstr "سڕینەوە"
+
+msgid "Delete:"
+msgstr "سڕینەوە:"
+
+msgid "Dimensions:"
+msgstr "قەبارە:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "لەکاتی گەڕاندا"
+
+msgid "Edit item"
+msgstr "دەستکاری بڕگە"
+
+msgid "Editing will discard all formatting."
+msgstr "دەستکاریکردن هەموو فۆرماتەکە لادەبات."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "تەواو"
+
+msgid "Files"
+msgstr "فایلەکان"
+
+msgid "First copy time:"
+msgstr "کاتی یەکەم کۆپی:"
+
+msgid "Fuzzy"
+msgstr "لێکچوو"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "گشتی"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "دیاریکردنی هاوشێوەکان:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "پشتگوێخستن"
+
+msgid "Ignore all applications except listed"
+msgstr "پشتگوێخستنی هەموو بەرنامەکان جگە لەوانەی لیستکراون"
+
+msgid "Image"
+msgstr "وێنە"
+
+msgid "Image height:"
+msgstr "بەرزیی وێنە:"
+
+msgid "Images"
+msgstr "وێنەکان"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "دەکرێت هەندێک کۆپی دیاریکراو پشتگوێ بخرێن لە پاشەکەوتکردن، ئەمەش بەپێی ئەو ڕێجێکسانەی کە پێناسە کراون."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "لار"
+
+msgid "Key"
+msgstr "دوگمە"
+
+msgid "Last copy time:"
+msgstr "دوایین کاتی کۆپی:"
+
+msgid "Last position"
+msgstr "دوایین شوێن"
+
+msgid "Launch at login"
+msgstr "کارپێکردن لەکاتی چوونەژوورەوەدا"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "بەرزترین بەرزیی پێشبینیی وێنە.\nبنەڕەت: ٤٠.\nئاماژە: بیکە بە ١٦ بۆ ئەوەی لە ئایتەمی دەقی بچێت."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "تێکەڵ"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "ناوەڕۆکی دەستکارینەکراو (وێنە یان فایل)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "ژمارەی کۆپییەکان"
+
+msgid "Number of copies:"
+msgstr "ژمارەی کۆپییەکان:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "ژمارەی ئەو ئایتەمە مێژووییانەی کە دەهێڵرێنەوە.\nبنەڕەت: ٢٠٠."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "پێشبینین بە شێوەی خۆکار بکەرەوە"
+
+msgid "Open:"
+msgstr "کردنەوە:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "پەیستکردنی خۆکارانە"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "پەیستکردن بەبێ فۆرمات"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "چەسپاندن"
+
+msgid "Pin to:"
+msgstr "چەسپاندن بۆ:"
+
+msgid "Pin:"
+msgstr "چەسپاندن:"
+
+msgid "Popup at:"
+msgstr "شوێنی دەرکەوتنی پۆپئەپ:"
+
+msgid "Preferences…"
+msgstr "رێکخستنەکان…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "دوگمەی {deleteKey} دابگرە بۆ سڕینەوە."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "دوگمەی {pinKey} دابگرە بۆ چەسپاندن."
+
+msgid "Press {pinKey} to unpin."
+msgstr "دوگمەی {pinKey} دابگرە بۆ لابردنی چەسپاندن."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "{previewKey} دابگرە بۆ شاردنەوەی پێشبینین."
+
+msgid "Press {previewKey} to show preview."
+msgstr "{previewKey} دابگرە بۆ پیشاندانی پێشبینین."
+
+msgid "Preview delay:"
+msgstr "دواکەوتنی پێشبینی:"
+
+msgid "Preview:"
+msgstr "پێشبینین:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "چوونە دەرەوە"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "ڕێکخستنەوە"
+
+msgid "Reset position"
+msgstr "ڕێکخستنەوەی شوێن"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "پاشەکەوتکردن:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "ناوەڕاستی شاشە"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "گەڕان:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "پیشاندانی ئایکۆنی بەرنامەکان"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "نموونەی ڕەنگ لەتەنیشت کۆدەکانی ڕەنگی شانزەیی پیشان بدە."
+
+msgid "Show footer"
+msgstr "پیشاندانی فووتەر"
+
+msgid "Show hex color swatch"
+msgstr "پیشاندانی نموونەی ڕەنگی شانزەیی"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "پیشاندانی دێڕی نوێ، تاب، و بۆشاییە سەرەتا و کۆتاییەکان لەرێگەی هێمای تایبەتەوە."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "پیشاندانی خانەی گەڕان"
+
+msgid "Show special symbols"
+msgstr "پیشاندانی هێما تایبەتەکان"
+
+msgid "Show title before search field"
+msgstr "پیشاندانی ناونیشان پێش خانەی گەڕان"
+
+msgid "Sort by:"
+msgstr "ڕیزکردن بەپێی:"
+
+msgid "Storage"
+msgstr "کۆگا"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "دەق"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "دەقەکە پەڕەگرافی تێدایە کە زۆر درێژن بۆ دەستکاریکردن."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "کاتی یەکەم کۆپی"
+
+msgid "Time of last copy"
+msgstr "کاتی دوایین کۆپی"
+
+msgid "Title"
+msgstr "ناونیشان"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "سەرەوە"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "ناچالاککردن"
+
+msgid "Underline"
+msgstr "ژێرهێڵ"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "کاتێک کارا دەکرێت، سڕینەوەی مێژوو، کلیپبۆردی ئێستای سیستەمیش دەسڕێتەوە."
+
+msgid "Window center"
+msgstr "ناوەڕاستی پەنجەرە"
+
+msgid "You can't undo this action."
+msgstr "ناتوانیت ئەم کردەوەیە بگەڕێنیتەوە."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "بنووسە بۆ گەڕان…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "قەبارەی فایل:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "ڕێجێکسەکان"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "ڕێجێکسەکان"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "قەبارە:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "پاککردنەوە"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "پاککردنەوە"

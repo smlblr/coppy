@@ -13,7 +13,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use super::app_picker::{self, AppEntry};
-use super::{Environment, Watch, maccy_label, page_named, switch_row};
+use super::{Environment, Watch, maccy_label, maccy_plabel, page_named, switch_row};
 
 #[cfg(test)]
 pub const KEYS: &[&str] = &[
@@ -102,7 +102,7 @@ pub fn page(
     stack.add_titled(
         &regexps_tab(settings, watch),
         Some("regexps"),
-        &maccy_label("Regular expressions"),
+        &maccy_plabel("RegexpTab", "Regular expressions"),
     );
     let body = adw::PreferencesGroup::new();
     body.add(&stack);

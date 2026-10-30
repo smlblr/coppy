@@ -37,7 +37,7 @@ mod imp {
         })
     }
 
-    /// The field's minimum plus its placeholder's width: the room that shows "Search …" whole.
+    /// The field's minimum plus its placeholder's width: the room that shows the placeholder whole.
     fn field_room(field: &gtk4::Widget, field_min: i32) -> i32 {
         let placeholder = field
             .downcast_ref::<gtk4::SearchEntry>()

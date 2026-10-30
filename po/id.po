@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: id\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "Mengenai"
+
+msgid "Active screen"
+msgstr "Layar aktif"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "Lanjutan"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "Selalu"
+
+msgid "Appearance"
+msgstr "Tampilan"
+
+msgid "Application:"
+msgstr "Aplikasi:"
+
+msgid "Applications"
+msgstr "Aplikasi"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Apakah Anda yakin ingin menghapus riwayat?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Hapus otomatis semua item yang tidak disematkan sebelum keluar dari aplikasi."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "Perilaku:"
+
+msgid "Bold"
+msgstr "Tebal"
+
+msgid "Bottom"
+msgstr "Bawah"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "Batal"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Mengubah gaya sorot untuk hasil pencarian.\nBawaan: Tebal."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Mengubah tempat item tersemat.\nDefault: Atas."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Mengubah tempat popup muncul.\nBawaan: Kursor."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Mengubah jenis konten tersalin yang disimpan."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "Bersihkan semua"
+
+msgid "Clear history on quit"
+msgstr "Hapus riwayat saat keluar"
+
+msgid "Clear the system clipboard too"
+msgstr "Juga hapus papan klip sistem"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "Warna"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "Isi"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "Kursor"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Ubahsuai perilaku saat memilih item:\n• Pilih dengan %s ditekan untuk menyalin item.\n• Pilih dengan %s ditekan untuk menyalin dan menempelkan item.\n• Pilih dengan %s ditekan untuk menyalin, menghapus format, dan menempelkan item."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Jeda (dalam milidetik) sampai pop-up pratinjau ditampilkan.\nDefault: 1500."
+
+msgid "Delete"
+msgstr "Hapus"
+
+msgid "Delete:"
+msgstr "Hapus:"
+
+msgid "Dimensions:"
+msgstr "Dimensi:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "Saat mencari"
+
+msgid "Edit item"
+msgstr "Edit item"
+
+msgid "Editing will discard all formatting."
+msgstr "Menyunting akan menghapus semua format."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "Tepat"
+
+msgid "Files"
+msgstr "Berkas"
+
+msgid "First copy time:"
+msgstr "Waktu menyalin pertama:"
+
+msgid "Fuzzy"
+msgstr "Rancu"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "Umum"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "Sorot hasil pencarian:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "Abaian"
+
+msgid "Ignore all applications except listed"
+msgstr "Mengabaikan semua aplikasi kecuali yang terdaftar"
+
+msgid "Image"
+msgstr "Gambar"
+
+msgid "Image height:"
+msgstr "Tinggi gambar:"
+
+msgid "Images"
+msgstr "Gambar"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Memungkinan untuk mengabaikan salinan tertentu dari proses penyimpanan berdasarkan ekspresi reguler yang telah didefinisikan."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "Miring"
+
+msgid "Key"
+msgstr "Tombol"
+
+msgid "Last copy time:"
+msgstr "Waktu menyalin terakhir:"
+
+msgid "Last position"
+msgstr "Posisi akhir"
+
+msgid "Launch at login"
+msgstr "Luncurkan saat masuk"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Tinggi maksimum pratinjau gambar.\nBawaan: 40.\nPetunjuk: Atur ke 16 agar tampil seperti item teks."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "Campuran"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "Konten yang tidak dapat disunting (gambar atau berkas)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "Jumlah salinan"
+
+msgid "Number of copies:"
+msgstr "Jumlah salinan:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Jumlah item riwayat untuk disimpan.\nDefault: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "Buka pratinjau secara otomatis"
+
+msgid "Open:"
+msgstr "Buka:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "Salin otomatis"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "Tempel tanpa format"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "Sematkan"
+
+msgid "Pin to:"
+msgstr "Sematkan ke:"
+
+msgid "Pin:"
+msgstr "Sematkan:"
+
+msgid "Popup at:"
+msgstr "Munculkan di:"
+
+msgid "Preferences…"
+msgstr "Pengaturan…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "Tekan {deleteKey} untuk menghapus."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "Tekan {pinKey} untuk menyematkan."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Tekan tombol {pinKey} untuk melepas pin."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Tekan tombol {previewKey} untuk menyembunyikan pratinjau."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Tekan tombol {previewKey} untuk menampilkan pratinjau."
+
+msgid "Preview delay:"
+msgstr "Jeda pratinjau:"
+
+msgid "Preview:"
+msgstr "Pratinjau:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "Keluar"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "Atur Ulang"
+
+msgid "Reset position"
+msgstr "Atur ulang posisi"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "Simpan:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "Tengah layar"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "Cari:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "Tampilkan ikon aplikasi"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Tampilkan contoh warna di samping kode warna hex."
+
+msgid "Show footer"
+msgstr "Tampilkan footer"
+
+msgid "Show hex color swatch"
+msgstr "Tampilkan contoh warna hex"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Menampilkan baris baru, tab, spasi awal, dan spasi akhir dengan simbol khusus."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "Tampilkan kolom pencarian"
+
+msgid "Show special symbols"
+msgstr "Tampilkan simbol khusus"
+
+msgid "Show title before search field"
+msgstr "Tampilkan judul sebelum kolom pencarian"
+
+msgid "Sort by:"
+msgstr "Menurut:"
+
+msgid "Storage"
+msgstr "Penyimpanan"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "Teks"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Teks berisi paragraf yang terlalu panjang untuk disunting."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "Waktu menyalin pertama"
+
+msgid "Time of last copy"
+msgstr "Waktu menyalin terakhir"
+
+msgid "Title"
+msgstr "Judul"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "Atas"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "Matikan"
+
+msgid "Underline"
+msgstr "Garis bawah"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Ketika menyala, menghapus riwayat juga akan menghapus papan klip sistem saat ini."
+
+msgid "Window center"
+msgstr "Tengah jendela"
+
+msgid "You can't undo this action."
+msgstr "Ini tidak dapat dibatalkan."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "Ketik untuk mencari…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Ukuran:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Ekspresi reguler"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Ekspresi reguler"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Ukuran:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Bersihkan"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Hapus"

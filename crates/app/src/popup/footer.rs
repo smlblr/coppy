@@ -1,6 +1,6 @@
 //! Footer rows, actions, shortcuts, and narrow rule (TASK-2.3.2; SCR-01).
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::prelude::*;
 
@@ -205,7 +205,10 @@ impl FooterItemWidget {
                     ctrl_alt | gdk::ModifierType::SHIFT_MASK,
                 )),
             ),
-            FooterItemId::Clear => (gettext("Clear"), Some((gdk::Key::BackSpace, ctrl_alt))),
+            FooterItemId::Clear => (
+                pgettext("clear", "Clear"),
+                Some((gdk::Key::BackSpace, ctrl_alt)),
+            ),
             FooterItemId::Preferences => (gettext("Preferences…"), Some((gdk::Key::comma, ctrl))),
             FooterItemId::About => (gettext("About"), None),
             FooterItemId::Quit => (gettext("Quit"), Some((gdk::Key::q, ctrl))),

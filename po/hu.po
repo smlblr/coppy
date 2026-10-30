@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: hu\n"
+"Language: hu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "Névjegy"
+
+msgid "Active screen"
+msgstr "Aktív képernyő"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "Haladó"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "Mindig"
+
+msgid "Appearance"
+msgstr "Megjelenés"
+
+msgid "Application:"
+msgstr "Alkalmazás:"
+
+msgid "Applications"
+msgstr "Alkalmazások"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Biztosan törölni szeretnéd az előzményeket?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Az összes kitűzetlen elem automatikus törlése mielőtt az alkalmazás bezáródik."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "Viselkedés:"
+
+msgid "Bold"
+msgstr "Vastag"
+
+msgid "Bottom"
+msgstr "Lent"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "Mégse"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Változtasd meg a keresési találatok kiemelésének a stílusát.\nAlapértelmezett: Vastag."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Változtasd meg a kitűzött elemek helyét.\nAlapértelmezett: Fent."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Változtasd meg a felugrás helyét.\nAlapértelmezett: Kurzor."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Válaszd ki, milyen típusú másolt tartalom legyen tárolva."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "Összes törlése"
+
+msgid "Clear history on quit"
+msgstr "Előzmények törlése kilépésnél"
+
+msgid "Clear the system clipboard too"
+msgstr "A rendszer vágólapjának is a törlése"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "Szín"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "Tartalom"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "Kurzor"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Viselkedés testreszabása az elem kiválasztásakor:\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz.\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz es a beillesztéshez.\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz, a formázások törléséhez és a beillesztéshez."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "A késleltetés milliszekundumokban mielőtt a felugró előnézet megjelenik.\nAlapértelmezett: 1500."
+
+msgid "Delete"
+msgstr "Törlés"
+
+msgid "Delete:"
+msgstr "Törlés:"
+
+msgid "Dimensions:"
+msgstr "Méretek:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "A keresés során"
+
+msgid "Edit item"
+msgstr "Elem szerkesztése"
+
+msgid "Editing will discard all formatting."
+msgstr "A szerkesztés elveti az összes formázást."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "Egyező"
+
+msgid "Files"
+msgstr "Fájlok"
+
+msgid "First copy time:"
+msgstr "Első másolás ideje:"
+
+msgid "Fuzzy"
+msgstr "Hasonló"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "Általános"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "Egyezések kiemelése:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "Mellőzés"
+
+msgid "Ignore all applications except listed"
+msgstr "Az összes alkalmazás figyelmen kívül hagyása kivéve a listázottakat"
+
+msgid "Image"
+msgstr "Kép"
+
+msgid "Image height:"
+msgstr "Kép magassága:"
+
+msgid "Images"
+msgstr "Képek"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Meghatározott reguláris kifejezések alapján figyelmen kívül lehet hagyni bizonyos másolásokat."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "Dőlt"
+
+msgid "Key"
+msgstr "Gomb"
+
+msgid "Last copy time:"
+msgstr "Utolsó másolás ideje:"
+
+msgid "Last position"
+msgstr "Legutóbbi pozíció"
+
+msgid "Launch at login"
+msgstr "Indítás a bejelentkezéssel együtt"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Az előnézeti kép maximum magassága.\nAlapértelmezett: 40.\nTipp: Allítsd 16-ra, hogy akkora legyen, mint a szövegek."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "Kevert"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "Nem szerkeszthető tartalom (kép vagy fájl)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "Másolások száma"
+
+msgid "Number of copies:"
+msgstr "Másolások száma:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "A megtartott előzmények száma.\nAlapértelmezett: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "Előnézet automatikus megnyitása"
+
+msgid "Open:"
+msgstr "Megnyitás:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "Automatikus beillesztés"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "Beillesztés formázások nélkül"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "Kitűzés"
+
+msgid "Pin to:"
+msgstr "Kitűzés:"
+
+msgid "Pin:"
+msgstr "Kitűzés:"
+
+msgid "Popup at:"
+msgstr "Felugrás helye:"
+
+msgid "Preferences…"
+msgstr "Beállítások…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "Nyomd meg a {deleteKey} gombokat a törléshez."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "Nyomd meg a {pinKey} gombokat a kitűzéshez."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Nyomd meg a {pinKey} gombokat a kitűzés levételéhez."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Nyomja meg a {previewKey} gombot az előnézet elrejtéséhez."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Nyomja meg a {previewKey} gombot az előnézet megjelenítéséhez."
+
+msgid "Preview delay:"
+msgstr "Előnézet késleltetése:"
+
+msgid "Preview:"
+msgstr "Előnézet:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "Bezárás"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "Visszaállítás"
+
+msgid "Reset position"
+msgstr "Pozíció visszaállítása"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "Mentés:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "Képernyő közepe"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "Keresés:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "Alkalmazás ikonok megjelenítése"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Színminta megjelenítése a hex színkódok mellett."
+
+msgid "Show footer"
+msgstr "Lábléc megjelenítése"
+
+msgid "Show hex color swatch"
+msgstr "Hex színminta megjelenítése"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Az újsorok, tabulátorok, kezdő és záró szóközök megjelenítése speciális szimbólumokkal."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "Keresőmező megjelenítése"
+
+msgid "Show special symbols"
+msgstr "Speciális karakterek megjelenítése"
+
+msgid "Show title before search field"
+msgstr "Cím megjelenítése a keresőmező előtt"
+
+msgid "Sort by:"
+msgstr "Rendezés:"
+
+msgid "Storage"
+msgstr "Tárhely"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "Szöveg"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "A szöveg a szerkesztéshez túl hosszú bekezdéseket tartalmaz."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "Első másolás ideje"
+
+msgid "Time of last copy"
+msgstr "Utolsó másolás ideje"
+
+msgid "Title"
+msgstr "Cím"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "Fent"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "Kikapcsolás"
+
+msgid "Underline"
+msgstr "Aláhúzott"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Ha be van kapcsolva, az előzmények törlésével a rendszer aktuális vágólapját is törli."
+
+msgid "Window center"
+msgstr "Ablak közepe"
+
+msgid "You can't undo this action."
+msgstr "Ezt a műveletet nem lehet visszavonni."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "írj a kereséshez…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Fájlméret:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Reguláris kifejezés"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Reguláris kifejezések"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Méret:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Törlés"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Törlés"

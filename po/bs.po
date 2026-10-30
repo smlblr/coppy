@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: bs\n"
+"Language: bs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "O Aplikaciji"
+
+msgid "Active screen"
+msgstr "Aktivni zaslon"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "Napredno"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "Uvijek"
+
+msgid "Appearance"
+msgstr "Izgled"
+
+msgid "Application:"
+msgstr "Aplikacija:"
+
+msgid "Applications"
+msgstr "Aplikacije"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Da li ste sigurni?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Automatski ukloni sve zakačene stavke prije zatvaranja aplikacije."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "Ponašanje:"
+
+msgid "Bold"
+msgstr "Podebljano"
+
+msgid "Bottom"
+msgstr "Dno"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "Odustani"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Promijenite stil isticanja za podudaranja pretraživanja.\nZadano: Podebljano."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Promjeni lokaciju zakačenih stavki.\nZadano: Vrh."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Promijeni lokaciju na kojoj se pojavljuje priručni prozor.\nZadano: Kursor."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Promjeni koji tipovi sadržaja trebaju biti snimljeni."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "Očisti sve"
+
+msgid "Clear history on quit"
+msgstr "Očisti historiju pri izlasku iz aplikacije"
+
+msgid "Clear the system clipboard too"
+msgstr "Očistite i sistemski međuspremnik"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "Boja"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "Sadržaj"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "Kursor"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Prilagodi ponašanje prilikom odabira stavke:\n• Označi sa %s da kopiraš stavku.\n• Označi sa %s da kopiraš i zalijepiš stavku.\n• Označi sa %s kopiraš, očistiš formatiranje i zalijepiš stavku."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Kašnjenje u milisekundama dok se ne prikaže skočni prozor za pregled.\nZadano: 1500."
+
+msgid "Delete"
+msgstr "Izbriši"
+
+msgid "Delete:"
+msgstr "Brisaniti:"
+
+msgid "Dimensions:"
+msgstr "Dimenzije:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "Tokom pretrage"
+
+msgid "Edit item"
+msgstr "Uredi stavku"
+
+msgid "Editing will discard all formatting."
+msgstr "Uređivanjem će se odbaciti svo formatiranje."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "Tačno"
+
+msgid "Files"
+msgstr "Datoteke"
+
+msgid "First copy time:"
+msgstr "Prvi put kopirano:"
+
+msgid "Fuzzy"
+msgstr "Netočno"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "Opšte"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "Istaknite utakmice:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "Ignoriši"
+
+msgid "Ignore all applications except listed"
+msgstr "Zanemarite sve aplikacije osim navedenih"
+
+msgid "Image"
+msgstr "Slika"
+
+msgid "Image height:"
+msgstr "Visina slike:"
+
+msgid "Images"
+msgstr "Slike"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Moguće je zanemariti određene kopije od pamćenja na osnovu definisanih regularnih izraza."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "Kurziv"
+
+msgid "Key"
+msgstr "Dugme"
+
+msgid "Last copy time:"
+msgstr "Zadnji put kopirano:"
+
+msgid "Last position"
+msgstr "Poslednja pozicija"
+
+msgid "Launch at login"
+msgstr "Započni aplikacjiu pri prijavi"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Maksimalna visina pregleda slike.\nZadano: 40.\nSavjet: Postavite na 16 da izgledaju kao tekstualne stavke."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "Miješano"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "Sadržaj koji se ne može uređivati (slika ili datoteka)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "Broj kopija"
+
+msgid "Number of copies:"
+msgstr "Broj kopija:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Broj stavki u zadržanih u historiji.\nStandardno: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "Automatski otvori pregled"
+
+msgid "Open:"
+msgstr "Obrisati:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "Zalijepi automatski"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "Zalijepi bez formatiranja"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "Zakači"
+
+msgid "Pin to:"
+msgstr "Zakači na:"
+
+msgid "Pin:"
+msgstr "Zakačiti:"
+
+msgid "Popup at:"
+msgstr "Popup na:"
+
+msgid "Preferences…"
+msgstr "Podešavanja…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "Pritisni {deleteKey} za brisanje."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "Pritisni {pinKey} Odkačiš."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Pritisni {pinKey} Zakačiš."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Pritisnite {previewKey} za skrivanje pregleda."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Pritisnite {previewKey} za prikaz pregleda."
+
+msgid "Preview delay:"
+msgstr "Kašnjenje pregleda:"
+
+msgid "Preview:"
+msgstr "Pregled:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "Zatvori"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "Reset"
+
+msgid "Reset position"
+msgstr "Resetuj poziciju"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "Snimi:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "Centar zaslona"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "Pretraga:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "Prikaži ikone aplikacija"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Prikaži uzorak boje pored hex kodova boja."
+
+msgid "Show footer"
+msgstr "Prikaži footer"
+
+msgid "Show hex color swatch"
+msgstr "Prikaži uzorak hex boje"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Prikaži nove redove, tabulatore, početne i zadnje razmake pomoću posebnih simbola."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "Prikaži polje za pretragu"
+
+msgid "Show special symbols"
+msgstr "Prikaži posebne simbole"
+
+msgid "Show title before search field"
+msgstr "Prikaži naslov prije polja za pretraživanje"
+
+msgid "Sort by:"
+msgstr "Poredaj po:"
+
+msgid "Storage"
+msgstr "Pohrana"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "Tekst"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Tekst sadrži odlomke koji su predugi za uređivanje."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "Vrijeme prve kopije"
+
+msgid "Time of last copy"
+msgstr "Vrijeme zadnje kopije"
+
+msgid "Title"
+msgstr "Naziv"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "Vrh"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "Ugasi"
+
+msgid "Underline"
+msgstr "Podvući"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Kada je omogućeno, brisanje historije će također izbrisati trenutni sistemski međuspremnik."
+
+msgid "Window center"
+msgstr "Centar prozora"
+
+msgid "You can't undo this action."
+msgstr "Ne možeš povratiti ovu radnju."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "počni kucati za pretragu…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Veličina:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Regularni izrazi"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Regularni izrazi"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Veličina:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Očisti"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Očisti"

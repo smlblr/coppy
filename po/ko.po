@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ko\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "관하여"
+
+msgid "Active screen"
+msgstr "활성 화면"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "고급"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "항상"
+
+msgid "Appearance"
+msgstr "모양"
+
+msgid "Application:"
+msgstr "어플리케이션:"
+
+msgid "Applications"
+msgstr "어플리케이션"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "기록을 지우시겠습니까?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "애플리케이션을 종료하기 전에 고정 해제된 모든 항목을 자동으로 제거합니다."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "동작:"
+
+msgid "Bold"
+msgstr "굵게"
+
+msgid "Bottom"
+msgstr "하단"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "취소"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "검색 일치 항목의 강조 스타일을 변경합니다.\n기본값: 굵게."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "고정된 항목의 위치를 변경합니다.\n기본값: 상단."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "팝업이 나타나는 위치를 변경합니다.\n기본값: 커서."
+
+msgid "Change what types of copied content should be stored."
+msgstr "보관할 복사 컨텐츠 타입을 변경합니다."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "모두 지우기"
+
+msgid "Clear history on quit"
+msgstr "종료시 기록 지우기"
+
+msgid "Clear the system clipboard too"
+msgstr "시스템 클립보드도 지우기"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "색상"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "콘텐츠"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "커서"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "항목 선택시 동작 커스터마이즈:\n• %s와 함께 선택시 항목을 복사합니다.\n• %s와 함께 선택시 항복을 복사하여 붙여넣기 합니다.\n• %s와 함께 선택시 항목을 복사하여 서식없이 붙여넣기 합니다."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "미리보기 팝업이 표시될 때까지 밀리초 단위로 지연됩니다.\n기본값: 1500."
+
+msgid "Delete"
+msgstr "삭제"
+
+msgid "Delete:"
+msgstr "삭제:"
+
+msgid "Dimensions:"
+msgstr "크기:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "검색 중"
+
+msgid "Edit item"
+msgstr "항목 편집"
+
+msgid "Editing will discard all formatting."
+msgstr "편집하면 모든 서식이 삭제됩니다."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "정확한"
+
+msgid "Files"
+msgstr "파일"
+
+msgid "First copy time:"
+msgstr "처음 복사한 시간:"
+
+msgid "Fuzzy"
+msgstr "퍼지"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "일반"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "매칭된 항목 하이라이트:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "제외"
+
+msgid "Ignore all applications except listed"
+msgstr "나열된 애플리케이션을 제외한 모든 애플리케이션 무시"
+
+msgid "Image"
+msgstr "이미지"
+
+msgid "Image height:"
+msgstr "이미지 세로 높이:"
+
+msgid "Images"
+msgstr "이미지"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "정의된 정규식을 기반으로 특정 복사본을 기억하지 못하도록 무시할 수 있습니다."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "이탤릭체"
+
+msgid "Key"
+msgstr "키"
+
+msgid "Last copy time:"
+msgstr "마지막 복사한 시간:"
+
+msgid "Last position"
+msgstr "마지막 위치"
+
+msgid "Launch at login"
+msgstr "로그인 시 실행"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "이미지 미리보기 최대 세로 높이.\n기본값: 40.\nHint: 16으로 설정하면 텍스트 항목과 같아 보입니다."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "혼합"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "편집할 수 없는 콘텐츠(이미지 또는 파일)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "복사 횟수"
+
+msgid "Number of copies:"
+msgstr "복사 횟수:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "보관할 기록 항목 수.\n기본값: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "미리보기를 자동으로 열기"
+
+msgid "Open:"
+msgstr "열기:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "자동으로 붙여넣기"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "서식없이 붙여넣기"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "고정"
+
+msgid "Pin to:"
+msgstr "고정 위치:"
+
+msgid "Pin:"
+msgstr "핀:"
+
+msgid "Popup at:"
+msgstr "팝업 위치:"
+
+msgid "Preferences…"
+msgstr "설정…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "{deleteKey}를 눌러 제거합니다."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "{pinKey}를 눌러 고정합니다."
+
+msgid "Press {pinKey} to unpin."
+msgstr "{pinKey}를 눌러 고정(해제)합니다."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "{previewKey}를 눌러 미리보기를 숨깁니다."
+
+msgid "Press {previewKey} to show preview."
+msgstr "{previewKey}를 눌러 미리보기를 표시합니다."
+
+msgid "Preview delay:"
+msgstr "미리보기 지연:"
+
+msgid "Preview:"
+msgstr "미리보기:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "종료"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "초기화"
+
+msgid "Reset position"
+msgstr "위치 재설정"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "저장:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "화면 중앙"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "검색:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "애플리케이션 아이콘 표시"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "16진수 색상 코드 옆에 색상 견본을 표시합니다."
+
+msgid "Show footer"
+msgstr "푸터 표시"
+
+msgid "Show hex color swatch"
+msgstr "16진수 색상 견본 표시"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "특수 기호를 통해 개행, 탭, 선행 및 후행 공백을 표시합니다."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "검색 필드 표시"
+
+msgid "Show special symbols"
+msgstr "특수 기호 표시"
+
+msgid "Show title before search field"
+msgstr "검색 필드 앞에 타이틀 표시"
+
+msgid "Sort by:"
+msgstr "정렬 기준:"
+
+msgid "Storage"
+msgstr "보관"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "텍스트"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "텍스트에 편집하기에 너무 긴 문단이 포함되어 있습니다."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "처음 복사한 시간"
+
+msgid "Time of last copy"
+msgstr "마지막 복사한 시간"
+
+msgid "Title"
+msgstr "타이틀"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "상단"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "끄기"
+
+msgid "Underline"
+msgstr "밑줄"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "활성화되면 기록을 지우면 현재 시스템 클립보드도 지워집니다."
+
+msgid "Window center"
+msgstr "창의 중앙"
+
+msgid "You can't undo this action."
+msgstr "이 작업은 되돌릴 수 없습니다."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "검색어를 입력하세요…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "파일 크기:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "정규식"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "정규식"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "크기:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "지우기"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "지우기"

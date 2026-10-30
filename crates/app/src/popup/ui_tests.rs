@@ -5332,6 +5332,108 @@ fn popup_ui_full_suite() {
     assert!(activated.get(), "app activate must have run for test suite");
 }
 
+/// `msgstr` of one `po/<code>.po` entry; the files are one quoted line per string.
+fn po_msgstr(code: &str, context: Option<&str>, msgid: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{code}.po"));
+    let text = std::fs::read_to_string(&path).expect("the catalogue");
+    let unquote = |line: &str, prefix: &str| {
+        let body = line
+            .strip_prefix(prefix)?
+            .strip_prefix(" \"")?
+            .strip_suffix('"')?;
+        Some(body.replace("\\n", "\n").replace("\\\"", "\""))
+    };
+    for block in text.split("\n\n") {
+        let lines: Vec<&str> = block.lines().collect();
+        let ctx = lines.iter().find_map(|l| unquote(l, "msgctxt"));
+        let id = lines.iter().find_map(|l| unquote(l, "msgid"));
+        if id.as_deref() == Some(msgid) && ctx.as_deref() == context {
+            return lines
+                .iter()
+                .find_map(|l| unquote(l, "msgstr"))
+                .expect("a msgstr");
+        }
+    }
+    panic!("{code}.po has no entry for {context:?} {msgid:?}");
+}
+
+/// The popup's own strings in the process language (TASK-3.4.1): Maccy's text from the built
+/// catalogues when `COPPY_LOCALEDIR` names them, the msgids otherwise. Run by
+/// `scripts/check-translations.sh` with `LANGUAGE=de` and without.
+#[test]
+#[ignore = "needs a display: scripts/check-translations.sh"]
+fn popup_translations_labels() {
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
+    crate::init_gettext();
+    let translated = std::env::var_os("COPPY_LOCALEDIR").is_some();
+    let language = std::env::var("LANGUAGE").unwrap_or_default();
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Coppy.TranslationsTest")
+        .resource_base_path("/io/github/smlblr/Coppy")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let ran_in = ran.clone();
+    app.connect_activate(move |application| {
+        ran_in.set(true);
+        test_with_controller(application, |_, controller| {
+            let window = controller.window();
+            let labels: Vec<String> = descendants::<gtk4::Label>(&window)
+                .iter()
+                .map(|l| l.text().to_string())
+                .collect();
+            let placeholder = descendants::<gtk4::SearchEntry>(&window)
+                .first()
+                .and_then(|e| e.placeholder_text())
+                .map(|t| t.to_string());
+            let alert = crate::popup::clear::build_clear_alert().0;
+            let confirm = alert.response_label("clear").to_string();
+            let (preferences, clear, placeholder_expected) = if translated && language == "de" {
+                (
+                    po_msgstr("de", None, "Preferences…"),
+                    po_msgstr("de", Some("clear"), "Clear"),
+                    po_msgstr("de", None, "type to search…"),
+                )
+            } else {
+                (
+                    "Preferences…".into(),
+                    "Clear".into(),
+                    "type to search…".into(),
+                )
+            };
+            let confirm_expected = if translated && language == "de" {
+                po_msgstr("de", Some("clear_alert_confirm"), "Clear")
+            } else {
+                "Clear".into()
+            };
+            assert!(
+                labels.contains(&preferences),
+                "footer: {preferences:?} not in {labels:?}"
+            );
+            assert!(
+                labels.contains(&clear),
+                "footer: {clear:?} not in {labels:?}"
+            );
+            assert_eq!(placeholder.as_deref(), Some(placeholder_expected.as_str()));
+            assert_eq!(confirm, confirm_expected, "the alert's confirm response");
+            if translated && language == "de" {
+                assert_ne!(
+                    clear, confirm,
+                    "pgettext keeps the footer's and the alert's Clear apart"
+                );
+                assert_ne!(preferences, "Preferences…", "German was not loaded");
+            }
+        });
+    });
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
+    assert!(ran.get(), "activate must have run");
+}
+
 #[test]
 fn test_on_toggle_handler_never_blocks() {
     let (on_toggle, toggle_rx) = crate::toggle_channel();

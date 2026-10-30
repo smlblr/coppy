@@ -3,14 +3,14 @@
 
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use super::{Environment, Watch, choice_row, maccy_label, page_named, switch_row};
+use super::{Environment, Watch, choice_row, gettext_noop, maccy_label, page_named, switch_row};
 use crate::shortcut_row::{OpenShortcut, ShortcutRow};
 use crate::shortcuts;
 
@@ -30,7 +30,9 @@ pub const SEARCH_MODES: [&str; 4] = ["exact", "fuzzy", "regexp", "mixed"];
 
 /// Maccy's `Modifiers`, its three `%@` as `%s` (ADR-016): copy, copy and paste, copy with
 /// formatting cleared and paste.
-const MODIFIERS_MSGID: &str = "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item.";
+const MODIFIERS_MSGID: &str = gettext_noop(
+    "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item.",
+);
 
 /// The chords §5.7 gives each of the three actions; *Paste automatically* swaps the first two and
 /// moves plain pasting to Ctrl+Shift.
@@ -40,9 +42,10 @@ pub fn modifier_footnote(paste_by_default: bool) -> String {
     } else {
         ["Return", "Alt+Return", "Alt+Shift+Return"]
     };
-    chords.iter().fold(gettext(MODIFIERS_MSGID), |text, chord| {
-        text.replacen("%s", chord, 1)
-    })
+    let template = gettext(MODIFIERS_MSGID); // i18n-dynamic: marked by `gettext_noop` above
+    chords
+        .iter()
+        .fold(template, |text, chord| text.replacen("%s", chord, 1))
 }
 
 pub fn page(
@@ -71,7 +74,7 @@ pub fn page(
     let labels = [
         gettext("Exact"),
         gettext("Fuzzy"),
-        gettext("Regular expressions"),
+        pgettext("Regex", "Regular expressions"),
         gettext("Mixed"),
     ];
     search.add(&choice_row(
@@ -131,21 +134,21 @@ pub fn page(
 const RECORDERS: [(&str, &str, &str, &str); 3] = [
     (
         "pin-shortcut",
-        "Pin:",
+        gettext_noop("Pin:"),
         "<Alt>p",
-        "Shortcut key to pin history item.\nDefault: Alt+P.",
+        gettext_noop("Shortcut key to pin history item.\nDefault: Alt+P."),
     ),
     (
         "delete-shortcut",
-        "Delete:",
+        gettext_noop("Delete:"),
         "<Alt>BackSpace",
-        "Shortcut key to delete history item.\nDefault: Alt+Backspace.",
+        gettext_noop("Shortcut key to delete history item.\nDefault: Alt+Backspace."),
     ),
     (
         "toggle-preview-shortcut",
-        "Preview:",
+        gettext_noop("Preview:"),
         "<Control>space",
-        "Show preview with additional information.\nDefault: Ctrl+Space.",
+        gettext_noop("Show preview with additional information.\nDefault: Ctrl+Space."),
     ),
 ];
 
@@ -175,15 +178,15 @@ fn shortcut_group(
     }
 
     for (key, msgid, default, tooltip) in RECORDERS {
-        let row = ShortcutRow::with_title(&maccy_label(msgid), default, &settings.string(key));
-        row.widget().set_tooltip_text(Some(&gettext(tooltip)));
+        let row = ShortcutRow::with_title(&maccy_label(msgid), default, &settings.string(key)); // i18n-dynamic: `gettext_noop` in RECORDERS
+        row.widget().set_tooltip_text(Some(&gettext(tooltip))); // i18n-dynamic: `gettext_noop` in RECORDERS
         {
             let settings = settings.clone();
             row.connect_recorded_in(Rc::new(move |row, accelerator| {
                 let others: Vec<(String, String)> = RECORDERS
                     .iter()
                     .filter(|(other, ..)| *other != key)
-                    .map(|(other, msgid, ..)| (maccy_label(msgid), settings.string(other).into()))
+                    .map(|(other, msgid, ..)| (maccy_label(msgid), settings.string(other).into())) // i18n-dynamic: see above
                     .collect();
                 let others: Vec<(&str, &str)> = others
                     .iter()

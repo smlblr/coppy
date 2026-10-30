@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: fr\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "À propos"
+
+msgid "Active screen"
+msgstr "Écran actif"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "Avancé"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "Toujours"
+
+msgid "Appearance"
+msgstr "Apparence"
+
+msgid "Application:"
+msgstr "Application :"
+
+msgid "Applications"
+msgstr "Applications"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Voulez-vous vraiment effacer l'historique ?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Supprimez automatiquement tous les éléments non épinglés avant de quitter l’application."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "Comportement :"
+
+msgid "Bold"
+msgstr "Gras"
+
+msgid "Bottom"
+msgstr "Bas"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Modifiez le style de surbrillance des correspondances de recherche.\nPar défaut : Gras."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Change la localisation des éléments épinglés.\nPar défaut : Haut."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Changer la localisation de l’apparition du popup.\nPar défaut : Curseur."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Modifiez les types de contenu copié à stocker."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "Tout supprimer"
+
+msgid "Clear history on quit"
+msgstr "Effacer l’historique en quittant"
+
+msgid "Clear the system clipboard too"
+msgstr "Effacer également le presse-papiers du système"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "Couleur"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "Contenu"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "Curseur"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Personnaliser le comportement lors de la sélection de l’élément :\n— sélectionnez avec %s pressé pour copier un élément ;\n— sélectionnez avec %s pressé pour copier et coller l’élément ;\n— sélectionnez avec %s pressé pour copier, reformater et coller l’élément."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Délai en millisecondes jusqu’à ce qu’une fenêtre d’aperçu s'affiche.\nPar défaut : 1500."
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Delete:"
+msgstr "Supprimer :"
+
+msgid "Dimensions:"
+msgstr "Dimensions :"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "Pendant la recherche"
+
+msgid "Edit item"
+msgstr "Modifier l’élément"
+
+msgid "Editing will discard all formatting."
+msgstr "L'édition ne tient pas compte de la mise en forme."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "Exacte"
+
+msgid "Files"
+msgstr "Fichiers"
+
+msgid "First copy time:"
+msgstr "Date de la première copie :"
+
+msgid "Fuzzy"
+msgstr "Approximative"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "Général"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "Format des termes trouvés :"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "Ignorer"
+
+msgid "Ignore all applications except listed"
+msgstr "Ignorer toutes les applications sauf celles listées"
+
+msgid "Image"
+msgstr "Image"
+
+msgid "Image height:"
+msgstr "Hauteur de l'image :"
+
+msgid "Images"
+msgstr "Images"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Il est possible d’ignorer certaines copies de la mémorisation en fonction d’expressions régulières définies."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "Italique"
+
+msgid "Key"
+msgstr "Clé"
+
+msgid "Last copy time:"
+msgstr "Date de la dernière copie :"
+
+msgid "Last position"
+msgstr "Dernière position"
+
+msgid "Launch at login"
+msgstr "Lancer au démarrage"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Hauteur maximale de l’aperçu de l’image.\nPar défaut : 40.\nAstuce : réglez sur 16 pour qu’ils ressemblent à des éléments de texte."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "Mixte"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "Contenu non modifiable (image ou fichier)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "Nombre de copies"
+
+msgid "Number of copies:"
+msgstr "Nombre de copies :"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Nombre d'éléments à garder dans l'historique.\nPar défaut : 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "Ouvrir l’aperçu automatiquement"
+
+msgid "Open:"
+msgstr "Ouvrir :"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "Coller automatiquement"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "Coller sans formatage"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "Épingler"
+
+msgid "Pin to:"
+msgstr "Épingler à :"
+
+msgid "Pin:"
+msgstr "Épingler :"
+
+msgid "Popup at:"
+msgstr "Popup sur :"
+
+msgid "Preferences…"
+msgstr "Préférences…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "Appuyez sur {deleteKey} pour supprimer."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "Appuyez sur {pinKey} pour épingler."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Appuyez sur {pinKey} pour détacher."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Appuyez sur {previewKey} pour masquer l'aperçu."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Appuyez sur {previewKey} pour afficher l'aperçu."
+
+msgid "Preview delay:"
+msgstr "Délai de prévisualisation :"
+
+msgid "Preview:"
+msgstr "Aperçu :"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "Remise à zéro"
+
+msgid "Reset position"
+msgstr "Réinitialiser la position"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "Sauver :"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "Centre de l’écran"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "Recherche :"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "Afficher les icônes des applications"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Afficher un échantillon de couleur à côté des codes couleur hexadécimaux."
+
+msgid "Show footer"
+msgstr "Afficher le bas de l’application"
+
+msgid "Show hex color swatch"
+msgstr "Afficher l'échantillon de couleur hexadécimale"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Afficher les nouvelles lignes, les tabulations, les espaces de début et de fin via des symboles spéciaux."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "Afficher le champ de recherche"
+
+msgid "Show special symbols"
+msgstr "Afficher les symboles spéciaux"
+
+msgid "Show title before search field"
+msgstr "Afficher le titre avant la barre de recherche"
+
+msgid "Sort by:"
+msgstr "Trier par :"
+
+msgid "Storage"
+msgstr "Stockage"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "Textes"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Le texte contient des paragraphes trop longs pour être modifiés."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "Date de première copie"
+
+msgid "Time of last copy"
+msgstr "Date de dernière copie"
+
+msgid "Title"
+msgstr "Titre"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "Haut"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "Désactiver"
+
+msgid "Underline"
+msgstr "Souligner"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Lorsqu’elle est activée, l’effacement de l’historique effacera également le presse-papiers du système actuel."
+
+msgid "Window center"
+msgstr "Centre de la fenêtre"
+
+msgid "You can't undo this action."
+msgstr "Vous ne pouvez pas annuler cette action."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "tapez pour rechercher…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Taille :"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Expressions régulières"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Expressions régulières"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Taille :"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Supprimer"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Supprimer"

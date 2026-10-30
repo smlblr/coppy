@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: uz\n"
+"Language: uz\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "Ilova haqida"
+
+msgid "Active screen"
+msgstr "Faol ekran"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "Qo'shimchalar"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "Har doim"
+
+msgid "Appearance"
+msgstr "Tashqi ko'rinish"
+
+msgid "Application:"
+msgstr "Dastur:"
+
+msgid "Applications"
+msgstr "Ilovalar"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Haqiqatan ham tarixni tozalamoqchimisiz?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Ilovani yopishdan oldin barcha qo'shilmagan yozuvlarni avtomatik ravishda o'chirish."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "Xatti-harakat:"
+
+msgid "Bold"
+msgstr "Qalin"
+
+msgid "Bottom"
+msgstr "Pastda"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "Bekor qilish"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Qidiruv mosliklari uchun ta'kidlash uslubini o'zgartiring.\nStandart: Qalin."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Mustahkamlangan elementlarning joylashuvini o'zgartirish. \nStandart: Tepada."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Qalqib chiquvchi oyna paydo bo'ladigan joyni o'zgartiring. \nStandart: kursor."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Qaysi turdagi nusxalangan kontentni saqlash kerakligini o'zgartiring."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "Hammasini tozalash"
+
+msgid "Clear history on quit"
+msgstr "Dastur yopilganda tarixni tozalash"
+
+msgid "Clear the system clipboard too"
+msgstr "Operatsion tizim buferini ham tozalang"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "Ran"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "Kontent"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "Kursor"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Elementni tanlashda harakatni moslashtiring: \n• Elementni nusxalash uchun %s tugmasini bosgan holda tanlang. \n• Elementni nusxalash va joylashtirish uchun %s bosilgan holda tanlang. \n• Nusxa olish, formatlashni tozalash va joylashtirish uchun %s bosilganda tanlang."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Oldindan ko'rish qalqib chiquvchi oyna paydo bo'lguncha millisekundlarda kechiktiring.\nStandart: 1500."
+
+msgid "Delete"
+msgstr "O‘chirish"
+
+msgid "Delete:"
+msgstr "O'chirish:"
+
+msgid "Dimensions:"
+msgstr "O'lchamlar:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "Qidiruv paytida"
+
+msgid "Edit item"
+msgstr "Elementni tahrirlash"
+
+msgid "Editing will discard all formatting."
+msgstr "Tahrirlash barcha formatlashni bekor qiladi."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "Aniq"
+
+msgid "Files"
+msgstr "Fayllar"
+
+msgid "First copy time:"
+msgstr "Nusxalangan vaqti:"
+
+msgid "Fuzzy"
+msgstr "Noaniq"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "Asosiy"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "Ko'rsatish turi:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "E'tibor bermaslik"
+
+msgid "Ignore all applications except listed"
+msgstr "Ro'yxatdagilardan tashqari barcha ilovalarga e'tibor bermang"
+
+msgid "Image"
+msgstr "Rasm"
+
+msgid "Image height:"
+msgstr "Rasm bo'yi:"
+
+msgid "Images"
+msgstr "Rasmlar"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Belgilangan muntazam iboralar asosida eslab qolishdan ba'zi nusxalarni e'tiborsiz qoldirish mumkin."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "Yotiq"
+
+msgid "Key"
+msgstr "Kalit"
+
+msgid "Last copy time:"
+msgstr "Oxirgi nusxa olingan vaqti:"
+
+msgid "Last position"
+msgstr "Oxirgi pozitsiya"
+
+msgid "Launch at login"
+msgstr "Kirish paytida ishga tushirish"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Tasvirni oldindan ko'rishning maksimal balandligi.\nStandart: 40. \nMaslahat: Matn elementlariga o'xshash bo'lish uchun 16 ga o'rnating."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "Aralash"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "Tahrirlanmaydigan kontent (rasm yoki fayl)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "Nusxalar soni"
+
+msgid "Number of copies:"
+msgstr "Nusxalar jami soni:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Saqlanishi kerak bo'lgan tarix elementlari soni.\nStandart: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "Oldindan ko'rishni avtomatik ochish"
+
+msgid "Open:"
+msgstr "Ochish:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "Avtomatik joylashtirish"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "Formatlashsiz joylashtirish"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "Biriktirish"
+
+msgid "Pin to:"
+msgstr "Mahkamlangan:"
+
+msgid "Pin:"
+msgstr "Mustahkamlash:"
+
+msgid "Popup at:"
+msgstr "Qalqib chiquvchi oyna:"
+
+msgid "Preferences…"
+msgstr "Moslashtirish…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "O‘chirish uchun {deleteKey} tugmasini bosing."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "Biriktirish uchun {pinKey} tugmasini bosing."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Biriktirishni o‘chirish uchun {pinKey} tugmasini bosing."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Oldindan ko‘rishni yashirish uchun {previewKey} tugmasini bosing."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Oldindan ko‘rishni ko‘rsatish uchun {previewKey} tugmasini bosing."
+
+msgid "Preview delay:"
+msgstr "Ko‘rish kechikishi:"
+
+msgid "Preview:"
+msgstr "Ko'rib chiqish:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "Chiqish"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "Tiklash"
+
+msgid "Reset position"
+msgstr "Asil holatiga qaytarish"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "Saqlash:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "Ekran markazi"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "Qidirish:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "Ilova piktogrammalarini ko'rsatish"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Hex rang kodlari yonida rang namunasini koʻrsatish."
+
+msgid "Show footer"
+msgstr "Pastgi qisimni ko'rsatish"
+
+msgid "Show hex color swatch"
+msgstr "Hex rang namunasini koʻrsatish"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Yangi qatorlarni, yorliqlarni, bosh va keyingi bo'shliqlarni maxsus belgilar orqali ko'rsatish."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "Qidiruv maydonini ko'rsatish"
+
+msgid "Show special symbols"
+msgstr "Maxsus belgilarni ko'rsating"
+
+msgid "Show title before search field"
+msgstr "Qidiruv maydonidan oldin sarlavhani ko'rsatish"
+
+msgid "Sort by:"
+msgstr "Saralash turi:"
+
+msgid "Storage"
+msgstr "Hotira"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "Matn"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Matnda tahrirlash uchun juda uzun paragraflar bor."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "Birinchi nusxaning vaqti"
+
+msgid "Time of last copy"
+msgstr "Oxirgi nusxa vaqti"
+
+msgid "Title"
+msgstr "Sarlavha"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "Yuqorida"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "O'chirib qo'yish"
+
+msgid "Underline"
+msgstr "Tagchiziq"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Yoqilgan bo'lsa, tarixni tozalash joriy tizim buferini ham tozalaydi."
+
+msgid "Window center"
+msgstr "Markazga joylashtirish"
+
+msgid "You can't undo this action."
+msgstr "Bu amalni bekor qila olmaysiz."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "qidirish uchun yozing…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Hajmi:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Muntazam ifodalar"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Doimiy ifodalar"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Hajmi:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Tozalash"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Tozalash"

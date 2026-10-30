@@ -8,7 +8,7 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use super::{Watch, choice_row, maccy_label, page_named};
+use super::{Watch, choice_row, gettext_noop, maccy_label, maccy_plabel, page_named};
 
 #[cfg(test)]
 pub const KEYS: &[&str] = &[
@@ -52,8 +52,12 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
     let save = adw::PreferencesGroup::builder()
         .title(glib::markup_escape_text(&maccy_label("Save:")))
         .build();
-    for (kind, title) in [("files", "Files"), ("images", "Images"), ("text", "Text")] {
-        let row = adw::SwitchRow::builder().title(gettext(title)).build();
+    for (kind, title) in [
+        ("files", gettext_noop("Files")),
+        ("images", gettext_noop("Images")),
+        ("text", gettext_noop("Text")),
+    ] {
+        let row = adw::SwitchRow::builder().title(gettext(title)).build(); // i18n-dynamic: `gettext_noop` above
         row.set_active(kind_enabled(settings, kind));
         {
             let settings = settings.clone();
@@ -96,7 +100,7 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
 
     let size = adw::PreferencesGroup::new();
     let items = adw::SpinRow::with_range(1.0, 999.0, 1.0);
-    items.set_title(&maccy_label("Size:"));
+    items.set_title(&maccy_plabel("StorageSettings/Size", "Size:"));
     items.set_tooltip_text(Some(&gettext(
         "Number of history items to keep.\nDefault: 200.",
     )));

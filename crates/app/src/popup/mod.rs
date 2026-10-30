@@ -332,7 +332,7 @@ impl PopupController {
 
         let search_entry = gtk4::SearchEntry::builder()
             .hexpand(true)
-            .placeholder_text(gettext("Search …"))
+            .placeholder_text(gettext("type to search…"))
             .css_classes(["search-field"])
             .build();
         search_entry.set_key_capture_widget(Some(&window));

@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -205,8 +205,21 @@ pub(crate) fn ensure_dev_icons() {
 /// Maccy's labels carry its colon (`"Size:"`); the row shows the label without it, whatever the
 /// translation's colon is (`:`, `：`, French ` :`) — the msgid keeps Maccy's translations (ADR-016).
 pub(crate) fn maccy_label(msgid: &str) -> String {
-    gettext(msgid)
-        .trim_end()
+    without_colon(&gettext(msgid)) // i18n-dynamic: every caller passes a literal or `gettext_noop`
+}
+
+/// `maccy_label` for the msgids Maccy translates twice, told apart by its key (ADR-016).
+pub(crate) fn maccy_plabel(context: &str, msgid: &str) -> String {
+    without_colon(&pgettext(context, msgid)) // i18n-dynamic: every caller passes literals
+}
+
+/// Marks a msgid that a table holds and a wrapper translates later, so the extractor finds it.
+pub(crate) const fn gettext_noop(msgid: &'static str) -> &'static str {
+    msgid
+}
+
+fn without_colon(text: &str) -> String {
+    text.trim_end()
         .trim_end_matches([':', '：'])
         .trim_end()
         .to_string()

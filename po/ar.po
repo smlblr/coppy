@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ar\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "عن"
+
+msgid "Active screen"
+msgstr "شاشة نشطة"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "متقدم"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "دائمًا"
+
+msgid "Appearance"
+msgstr "المظهر"
+
+msgid "Application:"
+msgstr "التطبيق:"
+
+msgid "Applications"
+msgstr "التطبيقات"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "هل أنت متأكد أنك تريد مسح سجل التاريخ؟"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "إزالة جميع العناصر غير المثبتة تلقائيًا قبل إغلاق التطبيق."
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "الإجراء:"
+
+msgid "Bold"
+msgstr "عريض"
+
+msgid "Bottom"
+msgstr "الأسفل"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "تغيير نمط التميز للبحث عن المطابقات.\nالافتراضي: عريض."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "تغيير موقع العناصر المثبتة.\nالافتراضي: الأعلى."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "تغيير موقع ظهور الإنبثاق.\nالافتراضي: المؤشر."
+
+msgid "Change what types of copied content should be stored."
+msgstr "تغيير أنواع المحتوى المنسوخة التي يجب حفظها."
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "امسح الكل"
+
+msgid "Clear history on quit"
+msgstr "مسح السجل عند الخروج"
+
+msgid "Clear the system clipboard too"
+msgstr "مسح حافظة النظام أيضًا"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "اللون"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "المحتوى"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "المؤشر"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "تخصيص الإجراء عند تحديد العنصر:\n• حدد مع %s ضغط لنسخ العنصر.\n• حدد مع %s ضغط لنسخ ولصق العنصر.\n• حدد مع %s ضغط لنسخ، مسح التنسيق ولصق العنصر."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "التأخير بالميللي ثانية حتى يتم عرض معاينة النافذة المنبثقة.\nالافتراضي: 1500."
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Delete:"
+msgstr "حذف:"
+
+msgid "Dimensions:"
+msgstr "الأبعاد:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "أثناء البحث"
+
+msgid "Edit item"
+msgstr "تعديل العنصر"
+
+msgid "Editing will discard all formatting."
+msgstr "سيؤدي التحرير إلى تجاهل جميع التنسيقات."
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "دقيق"
+
+msgid "Files"
+msgstr "الملفات"
+
+msgid "First copy time:"
+msgstr "وقت أول نسخة:"
+
+msgid "Fuzzy"
+msgstr "غامض"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "عام"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "تسليط الضوء على التطابقات:"
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "تجاهل"
+
+msgid "Ignore all applications except listed"
+msgstr "تجاهل جميع التطبيقات ما عدا المُدرجة"
+
+msgid "Image"
+msgstr "صورة"
+
+msgid "Image height:"
+msgstr "ارتفاع الصورة:"
+
+msgid "Images"
+msgstr "الصور"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "من الممكن تجاهل بعض النسخ من التذكر استنادًا إلى التعبيرات العادية المحددة."
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "مائل"
+
+msgid "Key"
+msgstr "المفتاح"
+
+msgid "Last copy time:"
+msgstr "وقت آخر نسخة:"
+
+msgid "Last position"
+msgstr "الموضع الأخير"
+
+msgid "Launch at login"
+msgstr "التشغيل عند تسجيل الدخول"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "أقصى ارتفاع معاينة الصورة.\nالافتراضي: 40.\nتلميح: قم بتعيينه إلى 16 ليبدو مثل عناصر النص."
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "مختلط"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "محتوى غير قابل للتحرير (صورة أو ملف)"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "عدد النسخ"
+
+msgid "Number of copies:"
+msgstr "عدد النسخ:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "عدد عناصر التاريخ للحفاظ عليها.\nالافتراضي: 200."
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "فتح المعاينة تلقائيًا"
+
+msgid "Open:"
+msgstr "فتح:"
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "لصق تلقائيًا"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "لصق بدون تنسيق"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "تثبيت"
+
+msgid "Pin to:"
+msgstr "تثبيت إلى:"
+
+msgid "Pin:"
+msgstr "تثبيت:"
+
+msgid "Popup at:"
+msgstr "ظهور الإنبثاق عند:"
+
+msgid "Preferences…"
+msgstr "التفضيلات…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "اضغط على {deleteKey} للحذف."
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "اضغط على {pinKey} للتثبيت."
+
+msgid "Press {pinKey} to unpin."
+msgstr "اضغط على {pinKey} للتثبيت أو إلغاء التثبيت."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "اضغط على {previewKey} لإخفاء المعاينة."
+
+msgid "Press {previewKey} to show preview."
+msgstr "اضغط على {previewKey} لإظهار المعاينة."
+
+msgid "Preview delay:"
+msgstr "تأخير المعاينة:"
+
+msgid "Preview:"
+msgstr "معاينة:"
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "إغلاق"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "إعادة تعيين"
+
+msgid "Reset position"
+msgstr "إعادة تعيين الموضع"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "حفظ:"
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "مركز الشاشة"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "البحث:"
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "إظهار أيقونات التطبيقات"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "إظهار عينة اللون بجانب رموز الألوان الست عشرية."
+
+msgid "Show footer"
+msgstr "إظهار التذييل"
+
+msgid "Show hex color swatch"
+msgstr "إظهار عينة اللون الست عشري"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "إظهار الأسطر الجديدة، علامات التبويب، المسافات الأمامية والخلفية عبر الرموز الخاصة."
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "إظهار حقل البحث"
+
+msgid "Show special symbols"
+msgstr "إظهار الرموز الخاصة"
+
+msgid "Show title before search field"
+msgstr "إظهار العنوان قبل حقل البحث"
+
+msgid "Sort by:"
+msgstr "الترتيب حسب:"
+
+msgid "Storage"
+msgstr "التخزين"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "النصوص"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "يحتوي النص على فقرات طويلة جدًا بحيث لا يمكن تحريرها."
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "وقت النسخة الأولى"
+
+msgid "Time of last copy"
+msgstr "وقت النسخة الأخيرة"
+
+msgid "Title"
+msgstr "العنوان"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "الأعلى"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "إيقاف"
+
+msgid "Underline"
+msgstr "تسطير"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "عند التمكين، سيؤدي مسح السجل أيضًا إلى مسح حافظة النظام الحالية."
+
+msgid "Window center"
+msgstr "مركز النافذة"
+
+msgid "You can't undo this action."
+msgstr "لا يمكنك التراجع عن هذا الإجراء."
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "اكتب للبحث…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "الحجم:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "التعبيرات العادية"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "التعبيرات العادية"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "الحجم:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "امسح"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "مسح"

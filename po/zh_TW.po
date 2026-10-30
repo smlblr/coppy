@@ -1,0 +1,637 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: zh_TW\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr ""
+
+msgid "About"
+msgstr "關於"
+
+msgid "Active screen"
+msgstr "使用中的螢幕"
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Application"
+msgstr ""
+
+msgid "Add Application…"
+msgstr ""
+
+msgid "Add Content Type"
+msgstr ""
+
+msgid "Add Regular Expression"
+msgstr ""
+
+msgid "Add Type…"
+msgstr ""
+
+msgid "Advanced"
+msgstr "進階"
+
+msgid "Allow coppy select --paste"
+msgstr ""
+
+msgid "Always"
+msgstr "總是"
+
+msgid "Appearance"
+msgstr "外觀"
+
+msgid "Application:"
+msgstr "應用:"
+
+msgid "Applications"
+msgstr "應用程式"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "確定要清除歷史記錄嗎？"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "退出應用程式時自動移除所有未釘選的項目。"
+
+msgid "Backspace"
+msgstr ""
+
+msgid "Behavior:"
+msgstr "行為："
+
+msgid "Bold"
+msgstr "粗體"
+
+msgid "Bottom"
+msgstr "置底"
+
+msgid "Built on"
+msgstr ""
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Capture is paused"
+msgstr ""
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "變更搜尋符合項目的凸顯樣式。\n預設：粗體。"
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "更改固定項目的位置。\n預設：置頂。"
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "更改彈窗顯示位置。\n預設：指標。"
+
+msgid "Change what types of copied content should be stored."
+msgstr "選擇應儲存的複製內容類型。"
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Clear all"
+msgstr "全部清除"
+
+msgid "Clear history on quit"
+msgstr "退出時清除歷史記錄"
+
+msgid "Clear the system clipboard too"
+msgstr "同時清除系統剪貼簿"
+
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr ""
+
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr ""
+
+msgid "Color"
+msgstr "顏色"
+
+msgid "Command line"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Content"
+msgstr "內容"
+
+msgid "Content type"
+msgstr ""
+
+msgid "Content types"
+msgstr ""
+
+msgid "Copied — press Ctrl+V to paste"
+msgstr ""
+
+msgid "Coppy"
+msgstr ""
+
+msgid "Coppy could not be started"
+msgstr ""
+
+msgid "Coppy is not running and could not be started"
+msgstr ""
+
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr ""
+
+msgid "Copy text"
+msgstr ""
+
+msgid "Ctrl+Shift+Insert"
+msgstr ""
+
+msgid "Ctrl+Shift+V"
+msgstr ""
+
+msgid "Ctrl+V"
+msgstr ""
+
+msgid "Cursor"
+msgstr "滑鼠指標"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "自訂選擇項目時的行為：\n• 按住 %s 並選取以複製項目。\n• 按住 %s 並選取以複製和貼上項目。\n• 按住 %s 並選取以複製，清除格式並貼上項目。"
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "顯示預覽彈出視窗的延遲，單位為毫秒。\n預設：1500。"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Delete:"
+msgstr "刪除："
+
+msgid "Dimensions:"
+msgstr "尺寸:"
+
+msgid "Don't ask again"
+msgstr ""
+
+msgid "During search"
+msgstr "搜尋期間"
+
+msgid "Edit item"
+msgstr "編輯項目"
+
+msgid "Editing will discard all formatting."
+msgstr "編輯時會捨棄所有格式。"
+
+msgid "Enable"
+msgstr ""
+
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr ""
+
+msgid "Exact"
+msgstr "精確"
+
+msgid "Files"
+msgstr "檔案"
+
+msgid "First copy time:"
+msgstr "首次拷貝時間:"
+
+msgid "Fuzzy"
+msgstr "模糊"
+
+msgid "GNOME bridge"
+msgstr ""
+
+msgid "General"
+msgstr "一般"
+
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr ""
+
+msgid "Highlight matches:"
+msgstr "凸顯相符項目："
+
+msgid "History can't be saved — disk full"
+msgstr ""
+
+msgid "History can't be saved — the history file can't be written"
+msgstr ""
+
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+msgid "Icon"
+msgstr ""
+
+msgid "Ignore"
+msgstr "忽略"
+
+msgid "Ignore all applications except listed"
+msgstr "忽略除了列表中的所有應用程式"
+
+msgid "Image"
+msgstr "影像"
+
+msgid "Image height:"
+msgstr "圖片高度："
+
+msgid "Images"
+msgstr "圖片"
+
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr ""
+
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr ""
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "可以根據所設的正規表示式來忽略特定的拷貝。"
+
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr ""
+
+msgid "Italic"
+msgstr "斜體"
+
+msgid "Key"
+msgstr "快捷鍵"
+
+msgid "Last copy time:"
+msgstr "上次拷貝時間:"
+
+msgid "Last position"
+msgstr "最後位置"
+
+msgid "Launch at login"
+msgstr "登入時啟動"
+
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+msgid "Log out and back in once to finish setup"
+msgstr ""
+
+msgid "Log out now"
+msgstr ""
+
+msgid "Log out to finish the update"
+msgstr ""
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "圖片預覽最高。\n預設：40\n提示：設定 16 可符合文字項目大小。"
+
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr ""
+
+msgid "Milliseconds"
+msgstr ""
+
+msgid "Mixed"
+msgstr "混合"
+
+msgid "No applications"
+msgstr ""
+
+msgid "No content types"
+msgstr ""
+
+msgid "No regular expressions"
+msgstr ""
+
+msgid "No such item"
+msgstr ""
+
+msgid "Non-editable content (image or file)"
+msgstr "不可編輯的內容（影像或檔案）"
+
+msgid "None"
+msgstr ""
+
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Number of copies"
+msgstr "拷貝次數"
+
+msgid "Number of copies:"
+msgstr "拷貝次數:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "要保留的歷史記錄項目數量。\n預設：200。"
+
+msgid "Only copies from the applications below are recorded."
+msgstr ""
+
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr ""
+
+msgid "Open Coppy"
+msgstr ""
+
+msgid "Open Preview automatically"
+msgstr "自動開啟預覽"
+
+msgid "Open:"
+msgstr "開啟："
+
+msgid "Or type an application id"
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Paperclip"
+msgstr ""
+
+msgid "Paste automatically"
+msgstr "自動貼上"
+
+msgid "Paste key per application"
+msgstr ""
+
+msgid "Paste without formatting"
+msgstr "純文字貼上"
+
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr ""
+
+msgid "Pin"
+msgstr "固定"
+
+msgid "Pin to:"
+msgstr "固定項目位置："
+
+msgid "Pin:"
+msgstr "釘選："
+
+msgid "Popup at:"
+msgstr "彈窗位置："
+
+msgid "Preferences…"
+msgstr "偏好設定…"
+
+msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+msgid "Press {deleteKey} to delete."
+msgstr "按 {deleteKey} 刪除。"
+
+msgid "Press {key} to copy the extracted text."
+msgstr ""
+
+msgid "Press {key} to edit the item."
+msgstr ""
+
+msgid "Press {pinKey} to pin."
+msgstr "按 {pinKey} 固定。"
+
+msgid "Press {pinKey} to unpin."
+msgstr "按 {pinKey} (取消)固定。"
+
+msgid "Press {previewKey} to hide preview."
+msgstr "按 {previewKey} 隱藏預覽。"
+
+msgid "Press {previewKey} to show preview."
+msgstr "按 {previewKey} 顯示預覽。"
+
+msgid "Preview delay:"
+msgstr "預覽延遲:"
+
+msgid "Preview:"
+msgstr "預覽："
+
+msgid "Protocol"
+msgstr ""
+
+msgid "Quit"
+msgstr "結束"
+
+msgid "Regular expression"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Reset"
+msgstr "重設"
+
+msgid "Reset position"
+msgstr "重設位置"
+
+msgid "Save"
+msgstr ""
+
+msgid "Save:"
+msgstr "儲存："
+
+msgid "Scissors"
+msgstr ""
+
+msgid "Screen"
+msgstr ""
+
+msgid "Screen center"
+msgstr "螢幕中央"
+
+msgid "Search applications"
+msgstr ""
+
+msgid "Search:"
+msgstr "搜尋："
+
+msgid "Shift+Insert"
+msgstr ""
+
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr ""
+
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr ""
+
+msgid "Show a notification when something is copied"
+msgstr ""
+
+msgid "Show application icons"
+msgstr "顯示應用程式圖示"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "在十六進位顏色代碼旁邊顯示顏色色塊。"
+
+msgid "Show footer"
+msgstr "顯示底部操作選單"
+
+msgid "Show hex color swatch"
+msgstr "顯示十六進位顏色色塊"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "透過特殊符號顯示換行符、製表符、前導和尾隨空格。"
+
+msgid "Show panel icon"
+msgstr ""
+
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr ""
+
+msgid "Show recent copy next to panel icon"
+msgstr ""
+
+msgid "Show search field"
+msgstr "顯示搜尋框"
+
+msgid "Show special symbols"
+msgstr "顯示特殊符號"
+
+msgid "Show title before search field"
+msgstr "搜尋列旁顯示 Maccy"
+
+msgid "Sort by:"
+msgstr "排序方式："
+
+msgid "Storage"
+msgstr "儲存"
+
+msgid "Storage limit"
+msgstr ""
+
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr ""
+
+msgid "Text"
+msgstr "文字"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "文字包含過長的段落，無法編輯。"
+
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr ""
+
+msgid "Text recognition"
+msgstr ""
+
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr ""
+
+msgid "The app answered an unexpected reply"
+msgstr ""
+
+msgid "The app refused the request (invalid argument)"
+msgstr ""
+
+msgid "The item has no such type"
+msgstr ""
+
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr ""
+
+msgid "Time of first copy"
+msgstr "首次拷貝時間"
+
+msgid "Time of last copy"
+msgstr "上次拷貝時間"
+
+msgid "Title"
+msgstr "標題"
+
+msgid "Toggle preview"
+msgstr ""
+
+msgid "Top"
+msgstr "置頂"
+
+msgid "Translations"
+msgstr ""
+
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr ""
+
+msgid "Turn off"
+msgstr "關閉"
+
+msgid "Underline"
+msgstr "底線"
+
+msgid "Unknown monitor"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "啟用後，清除歷史記錄也會清除系統目前的剪貼簿。"
+
+msgid "Window center"
+msgstr "窗口中心"
+
+msgid "You can't undo this action."
+msgstr "您無法還原此操作。"
+
+msgid "image"
+msgstr ""
+
+msgid "pinned"
+msgstr ""
+
+msgid "type to search…"
+msgstr "搜尋…"
+
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "檔案大小:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "正規表示式"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "正規表示式"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "大小："
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "清除"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "清除"

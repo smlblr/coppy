@@ -15,7 +15,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use super::app_picker::{self, AppEntry};
-use super::{Environment, Watch, page_named, switch_row};
+use super::{Environment, Watch, gettext_noop, page_named, switch_row};
 use crate::banner::{self, BannerButton, BannerInputs, BridgeView};
 use crate::ocr_worker::OcrStatus;
 
@@ -188,14 +188,14 @@ fn paste_keys(
             let overrides = read_overrides(&settings);
             for (app, value) in &overrides {
                 let labels: Vec<String> = [
-                    "Shift+Insert",
-                    "Ctrl+Shift+Insert",
-                    "Ctrl+V",
-                    "Ctrl+Shift+V",
-                    "None",
+                    gettext_noop("Shift+Insert"),
+                    gettext_noop("Ctrl+Shift+Insert"),
+                    gettext_noop("Ctrl+V"),
+                    gettext_noop("Ctrl+Shift+V"),
+                    gettext_noop("None"),
                 ]
                 .iter()
-                .map(|label| gettext(*label))
+                .map(|label| gettext(*label)) // i18n-dynamic: `gettext_noop` above
                 .collect();
                 let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let row = adw::ComboRow::builder()
