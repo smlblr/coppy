@@ -15,7 +15,12 @@ const REPOSITORY: &str = "https://github.com/smlblr/coppy";
 
 /// (section title, copyright line, licence text): each file of `LICENSES/`, embedded so a missing
 /// file fails the build and nothing is read from a relative path at run time.
-pub const LEGAL: [(&str, &str, &str); 3] = [
+pub const LEGAL: [(&str, &str, &str); 4] = [
+    (
+        "Coppy",
+        "Copyright (c) 2026 smlblr",
+        include_str!("../../../LICENSES/Coppy.txt"),
+    ),
     (
         "Maccy",
         "Copyright (c) 2025 Alex Rodionov",
@@ -114,6 +119,12 @@ mod tests {
             assert_eq!(text, file, "{title}");
             assert!(!text.trim().is_empty(), "{title} is not empty");
         }
+        let own = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../LICENSE"))
+            .expect("the repository's LICENSE");
+        assert_eq!(
+            LEGAL[0].2, own,
+            "LICENSES/Coppy.txt is the repository's LICENSE"
+        );
         let mut files: Vec<String> = std::fs::read_dir(root)
             .expect("LICENSES/")
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())

@@ -5042,14 +5042,19 @@ fn popup_ui_about(app: &adw::Application) {
         for (title, copyright, licence) in about::LEGAL {
             assert_eq!(
                 texts.iter().filter(|text| text.as_str() == title).count(),
-                1,
+                // The main page keeps its own "Coppy" application name underneath.
+                if title == "Coppy" { 2 } else { 1 },
                 "one legal section titled {title}"
             );
             assert!(
                 texts
                     .iter()
                     .any(|text| text.starts_with(copyright) && text.contains(licence.trim_end())),
-                "{title}: the section holds its licence file as it is"
+                "{title}: the section holds its licence file as it is ({:?})",
+                texts
+                    .iter()
+                    .filter(|text| text.contains("smlblr"))
+                    .collect::<Vec<_>>()
             );
         }
 
