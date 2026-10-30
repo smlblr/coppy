@@ -1059,6 +1059,7 @@ impl CoppyApp {
                                 let tray = tray_for_sink.clone();
                                 glib::MainContext::ref_thread_default().spawn_local(async move {
                                     let accepted = backend.set_panel_icon(&state).await;
+                                    info!(accepted, visible = state.visible, paused = state.paused, "panel button state pushed");
                                     tray.use_bridge_button(accepted).await;
                                 });
                             })));
