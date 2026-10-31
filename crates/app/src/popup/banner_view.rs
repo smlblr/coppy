@@ -64,6 +64,9 @@ impl BannerView {
             return;
         };
         let title = banner::copy(&next_banner.condition);
+        // The title holds a path and translations, never markup; libadwaita ≤ 1.7 parses it by
+        // default (TASK-3.2.3-R2).
+        self.banner.set_use_markup(false);
         self.banner.set_title(&title);
         show_whole_title(&self.banner, &title);
         let label = match next_banner.button {
