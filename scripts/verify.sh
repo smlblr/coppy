@@ -13,6 +13,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 echo "== cargo test"
 dbus-run-session -- cargo test --workspace -- --test-threads=1
 
+echo "== cargo test (the CLI's spawn path, which needs its helper binary)"
+dbus-run-session -- cargo test -p coppy-cli --features test-app -- --test-threads=1
+
 echo "== extension shell API surface"
 scripts/check-extension-surface.sh
 
