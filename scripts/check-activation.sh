@@ -42,7 +42,8 @@ fail() { echo "CHECK FAILED: $*" >&2; [[ -f "$APP_LOG" ]] && tail -30 "$APP_LOG"
 bus() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method "org.freedesktop.DBus.$1" "${@:2}"; }
 owned() { [[ "$(bus NameHasOwner "$APP_NAME")" == "(true,)" ]]; }
 ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.$1" "${@:2}"; }
-now_ms() { date +%s%3N; }
+# Monotonic (a wall clock stepped backwards once during a run).
+now_ms() { awk '{print int($1 * 1000)}' /proc/uptime; }
 
 # `Exec=` is a wrapper: the activated app keeps the log, the schemas and the data dir of this run.
 cat >"$OUT/coppy-wrapper.sh" <<WRAP
