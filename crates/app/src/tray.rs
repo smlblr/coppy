@@ -104,6 +104,9 @@ pub struct Tray {
     connection: zbus::Connection,
     events: Sender<TrayEvent>,
     host_available: Arc<AtomicBool>,
+    /// A registration is under way: the start-up refresh and `serve` both reach `register` within
+    /// microseconds, and the watcher saw the item twice (TASK-3.2.4-R5).
+    registering: Arc<AtomicBool>,
     host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
     bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
     item_name: Arc<str>,
@@ -146,6 +149,7 @@ impl Tray {
             connection,
             events,
             host_available: Arc::new(AtomicBool::new(false)),
+            registering: Arc::new(AtomicBool::new(false)),
             host_owner: Arc::new(Mutex::new(None)),
             bridge_owner: Arc::new(Mutex::new(None)),
             item_name: item_name().into(),
@@ -383,6 +387,14 @@ impl Tray {
     }
 
     async fn register(&self) {
+        if self.registering.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.register_once().await;
+        self.registering.store(false, Ordering::Release);
+    }
+
+    async fn register_once(&self) {
         // A plain `Properties.Get`, not a `zbus::Proxy`: the proxy's property cache registers a
         // `PropertiesChanged` match first, and a tray registration must not depend on that path.
         let answer = self
