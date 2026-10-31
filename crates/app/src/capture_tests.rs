@@ -2895,6 +2895,55 @@ fn app1_read_content_leaves_the_callers_fd_flags_alone() {
     .unwrap();
 }
 
+/// The real handler, not the contract's stand-in: a number outside the history is `NotFound`, a
+/// type the item does not hold is `NoSuchType`, and neither writes a byte (M3 gate review).
+#[test]
+fn app1_read_content_names_a_missing_item_and_a_missing_type() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let rig = app1_rig(&ctx, |_| {});
+        seed_copy(
+            &ctx,
+            &rig.fake_conn,
+            &rig.fake_bridge,
+            &rig.store,
+            1,
+            "text/plain",
+            b"only text".to_vec(),
+        );
+        let _ = views_by_number(&ctx, &rig.app, &rig.handler, 1);
+        let mut readers = Vec::new();
+        let mut read = |number: u32, mime: &str| {
+            let (read_end, write_end) = std::io::pipe().unwrap();
+            readers.push(read_end);
+            run_on(
+                &ctx,
+                rig.handler.read_content(
+                    number,
+                    mime.to_string(),
+                    std::fs::File::from(std::os::fd::OwnedFd::from(write_end)),
+                ),
+            )
+        };
+        for number in [0, 2, u32::MAX] {
+            assert!(
+                matches!(
+                    read(number, "text/plain"),
+                    Err(coppy_core::app1::App1Error::NotFound(_))
+                ),
+                "number {number}"
+            );
+        }
+        assert!(matches!(
+            read(1, "image/png"),
+            Err(coppy_core::app1::App1Error::NoSuchType(_))
+        ));
+        assert_eq!(read(1, "text/plain").unwrap(), 9);
+    })
+    .unwrap();
+}
+
 #[test]
 fn app1_get_selected_mirrors_the_closed_popups_first_unpinned_row() {
     let _lock = bus_lock();

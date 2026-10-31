@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration check for the GNOME Shell bridge extension inside the isolated headless shell (TASK-0.2.4, TASK-1.3.1, TASK-2.2.1, TASK-2.2.2).
-# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection (exactly twelve).
+# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated (exactly fifteen: M2's ten, the two M3 methods, the panel button's three).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -57,13 +57,13 @@ const methodNames = iface.methods.map(m => m.name);
 for (const name of ["ProtocolVersion", "ShellVersion"]) {
     if (!propNames.includes(name)) { printerr(`Missing property ${name}`); System.exit(1); }
 }
-for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved"]) {
+for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved", "PanelIconActivated", "PanelMenuActivated"]) {
     if (!signalNames.includes(name)) { printerr(`Missing signal ${name}`); System.exit(1); }
 }
-for (const name of ["ReadSelection", "PresentPopup", "ReturnFocusAndPaste", "TargetIsTerminal", "SlidePopup", "FocusTarget", "WriteSelection"]) {
+for (const name of ["ReadSelection", "PresentPopup", "ReturnFocusAndPaste", "TargetIsTerminal", "SlidePopup", "FocusTarget", "WriteSelection", "SetPanelIcon"]) {
     if (!methodNames.includes(name)) { printerr(`Missing method ${name}`); System.exit(1); }
 }
-print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection verified (exactly twelve members)");
+print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated verified (exactly fifteen members)");
 '\'' "$xml"
 
 # Screen lock disables and re-enables the extension; disable() must release the name and object.
