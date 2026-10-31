@@ -45,14 +45,14 @@ Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C 
 | `/usr/share/applications/io.github.smlblr.Coppy.desktop` | the entry, translated by `msgfmt --desktop` | `crates/app/data/` |
 | `/usr/share/icons/hicolor/{scalable,symbolic}/apps/` | the app icon and the ten glyphs | `crates/app/data/icons/` |
 | `/usr/share/glib-2.0/schemas/io.github.smlblr.Coppy.gschema.xml` | the app's schema | `crates/app/data/` |
-| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
+| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `compat.js`, `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
 | `/usr/share/locale/<code>/LC_MESSAGES/coppy.mo` | 42 catalogues | `po/` |
 | `/usr/share/doc/coppy/{copyright,changelog.Debian.gz}` | Coppy's MIT notice and one paragraph per file of `LICENSES/`; the changelog | `scripts/package/copyright.sh`, `packaging/changelog` |
 | `/usr/lib/systemd/user/coppy.service` | the user unit: `Type=dbus`, `BusName=io.github.smlblr.Coppy`, `Restart=on-failure`, no `[Install]` | `packaging/systemd/` |
 | `/usr/share/dbus-1/services/io.github.smlblr.Coppy.service` | D-Bus activation: `Exec=/usr/bin/coppy`, `SystemdService=coppy.service` | `packaging/dbus/` |
 | `/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop` (a conffile) | starts the unit at every login: `systemctl --user start coppy.service` | `packaging/autostart/` |
 
-`packaging/files.list` is the allow-list of exactly these 67 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
+`packaging/files.list` is the allow-list of exactly these 68 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
 
 `Depends` is `$auto` (`dpkg-shlibdeps` inside the target's container); `Recommends: tesseract-ocr`; no `gnome-shell` (KDE installs the same package in M5). The three packages name the same libraries and floors — `libgtk-4-1 (>= 4.13.8)`, `libadwaita-1-0 (>= 1.5~beta)`, `libglib2.0-0t64 (>= 2.64.0)`, `libc6 (>= 2.39)` — because `$auto` reads the symbols the binary uses, and the code stays on the 4.14 / 1.5 floor.
 

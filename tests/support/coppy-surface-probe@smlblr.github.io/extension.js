@@ -17,7 +17,7 @@ const READY_NAME = 'io.github.smlblr.Coppy.SurfaceProbe';
 const ROOTS = {Clutter, Gio, GioUnix, GLib, GObject, IBus, Meta, Shell, St, Main, global};
 const OBJECT_CLASSES = [
     Meta.Window, Meta.Display, Meta.Selection, Meta.WindowActor, Meta.Context, Meta.Backend, Shell.Global,
-    Clutter.Actor, Clutter.Seat, Clutter.VirtualInputDevice, Clutter.Backend, Clutter.ClickGesture,
+    Clutter.Actor, Clutter.Event, Clutter.Seat, Clutter.VirtualInputDevice, Clutter.Backend, Clutter.ClickGesture,
     Gio.DBusMethodInvocation, Gio.DBusExportedObject, Gio.DBusConnection, Gio.Cancellable, Gio.OutputStream,
     Gio.UnixFDList, GioUnix.OutputStream, GioUnix.FDList, GLib.Variant, GLib.Bytes, GObject.Object,
     St.Widget, St.Icon, St.BoxLayout, St.Label,

@@ -12,6 +12,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import * as compat from './compat.js';
 import {clampToWorkArea, computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
 import {
     ACCESS_DENIED_ERROR,
@@ -206,11 +207,11 @@ export default class CoppyExtension extends Extension {
     _hideAppWindowUntilShown(window) {
         if (this._appPid === null || window.is_override_redirect() || window.get_pid() !== this._appPid)
             return;
-        window.hide_from_window_list();
+        compat.hideFromWindowList(window);
         const id = window.connect('shown', () => {
             window.disconnect(id);
             if (!this._isPopup(window))
-                window.show_in_window_list();
+                compat.showInWindowList(window);
         });
     }
 
@@ -524,7 +525,7 @@ export default class CoppyExtension extends Extension {
                 if (this._present !== state || !this._isPopup(window))
                     return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
-                window.hide_from_window_list();
+                compat.hideFromWindowList(window);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
                 const result = this._place(window, state.request);
                 if (this._debugTiming) {
@@ -1039,8 +1040,7 @@ export default class CoppyExtension extends Extension {
     }
 
     /// Left click opens the popup, right click the menu, middle click pauses (user decision
-    /// 2026-10-29): GNOME 50's `PanelMenu.Button` opens its menu from one stock click gesture, so
-    /// that gesture is limited to the secondary button and the other two get their own.
+    /// 2026-10-29); how the stock button is made to leave the other two clicks alone is `compat.js`.
     _createPanel() {
         const button = new PanelMenu.Button(0.5, 'Coppy', false);
         button.style = '-natural-hpadding: 10px;';
@@ -1054,15 +1054,10 @@ export default class CoppyExtension extends Extension {
         box.add_child(label);
         button.add_child(box);
 
-        button._clickGesture.required_button = Clutter.BUTTON_SECONDARY;
-        const onButton = (required, handler) => {
-            const gesture = new Clutter.ClickGesture({required_button: required});
-            gesture.set_recognize_on_press(true);
-            gesture.connect('recognize', handler);
-            button.add_action(gesture);
-        };
-        onButton(Clutter.BUTTON_PRIMARY, () => this._panelActivate());
-        onButton(Clutter.BUTTON_MIDDLE, () => this._panelMenuAction('pause'));
+        compat.connectPanelClicks(button, {
+            primary: () => this._panelActivate(),
+            middle: () => this._panelMenuAction('pause'),
+        });
 
         const row = (action, onActivate) => {
             // NONE reserves the check mark's column on every row: only the checked row would

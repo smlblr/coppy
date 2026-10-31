@@ -79,8 +79,8 @@ method:get_sender
 method:get_title
 method:get_type_string
 method:get_wm_class
-method:hide_from_window_list
-method:show_in_window_list
+method:hide_from_window_list  # 50+
+method:show_in_window_list  # 50+
 method:is_override_redirect
 method:list_all_windows
 method:move_frame
@@ -103,11 +103,17 @@ signal:unmanaged
 signal:window-created
 
 # TASK-3.2.4-R3: the panel button (left click opens the popup, right click the menu).
+# TASK-4.3.2: `# 50+` marks a symbol older shells lack; only compat.js may use it, and the 46 and 48 route
+# for the same job (the `event` signal) is listed unmarked.
 Clutter.ActorAlign.CENTER
 Clutter.BUTTON_MIDDLE
 Clutter.BUTTON_PRIMARY
 Clutter.BUTTON_SECONDARY
-Clutter.ClickGesture
+Clutter.EVENT_PROPAGATE
+Clutter.EVENT_STOP
+Clutter.EventType.BUTTON_PRESS
+Clutter.EventType.TOUCH_BEGIN
+Clutter.ClickGesture  # 50+
 Main.panel.addToStatusArea
 St.BoxLayout
 St.Icon
@@ -117,8 +123,10 @@ import:resource:///org/gnome/shell/ui/panelMenu.js
 import:resource:///org/gnome/shell/ui/popupMenu.js
 method:add_action
 method:add_child
+method:get_button
 method:get_height
 method:get_transformed_position
-method:set_recognize_on_press
+method:set_recognize_on_press  # 50+
 signal:activate
-signal:recognize
+signal:event
+signal:recognize  # 50+

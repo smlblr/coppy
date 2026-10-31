@@ -7,6 +7,9 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
 
+EXT_DIR="gnome-extension/coppy@smlblr.github.io"
+LIST="gnome-extension/shell-api-surface.txt"
+
 if [[ "${1:-}" == --report ]]; then
     shift
     [[ $# -gt 0 ]] || { echo "usage: $0 --report ubuntu-24.04|debian-13|host ..." >&2; exit 2; }
@@ -27,15 +30,35 @@ if [[ "${1:-}" == --report ]]; then
           "|---|" + ($majors | map("---") | join("|")) + "|",
           ($keys[] as $k | "| `\($k)` | " + ([.[] | .results[$k] | if . == true then "yes" elif . == false then "**no**" else tostring end] | join(" | ")) + " |")
     ' "${results[@]}"
+    # The markers must say what each shell reported: a `# 50+` symbol absent before 50 and present from it,
+    # an unmarked one present everywhere (a JS-only signal reports "js" and is skipped).
+    python3 - "$LIST" "${results[@]}" <<'PY' || { rm -f "${results[@]}"; exit 1; }
+import json, re, sys
+first = {}
+for line in open(sys.argv[1]):
+    m = re.match(r"^(\S+)(?:\s+#\s*(\d+)\+)?", line)
+    if m and not line.lstrip().startswith("#"):
+        first[m.group(1)] = int(m.group(2)) if m.group(2) else 0
+bad = []
+for path in sys.argv[2:]:
+    data = json.load(open(path))
+    major = int(data["version"].split(".")[0])
+    for symbol, found in data["results"].items():
+        if found == "js":
+            continue
+        if found != (major >= first.get(symbol, 0)):
+            bad.append(f"{symbol} on GNOME {major}: found={found}, marker says from {first.get(symbol, 0) or 'every version'}")
+for line in bad:
+    print("FAIL: " + line, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
     rm -f "${results[@]}"
     exit 0
 fi
 
-EXT_DIR="gnome-extension/coppy@smlblr.github.io"
-LIST="gnome-extension/shell-api-surface.txt"
 
-# All three modules count: the pure ones get shell objects passed in. Comment lines carry addresses, not API use.
-code="$(cat "$EXT_DIR"/{extension,protocol,placement}.js | grep -vE '^\s*(//|\*|/\*)' || true)"
+# All four modules count: the pure ones get shell objects passed in. Comment lines carry addresses, not API use.
+code="$(cat "$EXT_DIR"/{extension,protocol,placement,compat}.js | grep -vE '^\s*(//|\*|/\*)' || true)"
 namespaces='Meta|Clutter|Shell|St|IBus|Gio|GioUnix|GLib|GObject|Gdk|Mtk'
 
 used="$(
@@ -50,7 +73,8 @@ used="$(
         true
     } | sort -u
 )"
-listed="$(grep -vE '^\s*(#|$)' "$LIST" | sort -u || true)"
+# `symbol  # 50+` names the first major that has it (TASK-4.3.2): the marker is not part of the symbol.
+listed="$(grep -vE '^\s*(#|$)' "$LIST" | sed -E 's/\s+#.*$//' | sort -u || true)"
 
 status=0
 unlisted="$(comm -23 <(printf '%s\n' "$used") <(printf '%s\n' "$listed"))"
@@ -65,6 +89,19 @@ if [[ -n "$stale" ]]; then
     printf '  %s\n' $stale >&2
     status=1
 fi
+# A marked symbol may be used by compat.js alone: extension.js reads no version (TASK-4.3.2).
+ext_code="$(grep -vE '^\s*(//|\*|/\*)' "$EXT_DIR/extension.js" || true)"
+while read -r symbol; do
+    case "$symbol" in
+        method:*) pattern="\.${symbol#method:}\(" ;;
+        signal:*) pattern="'${symbol#signal:}'" ;;
+        *) pattern="\b${symbol//./\\.}\b" ;;
+    esac
+    if grep -qE "$pattern" <<<"$ext_code"; then
+        echo "FAIL: extension.js uses $symbol, which older shells lack: call it through compat.js" >&2
+        status=1
+    fi
+done < <(sed -nE 's/^(\S+)\s+#\s*[0-9]+\+.*$/\1/p' "$LIST")
 for pure in protocol.js placement.js; do
     if grep -qE '^\s*import\b' "$EXT_DIR/$pure"; then
         echo "FAIL: $pure must stay pure (no imports), it is unit-tested under plain gjs" >&2
