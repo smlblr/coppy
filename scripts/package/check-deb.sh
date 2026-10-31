@@ -27,7 +27,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 echo "== control fields"
 version_tag="${target//-/}"
 [[ "$(dpkg-deb -f "$deb" Package)" == coppy ]] || fail "Package is not coppy"
-[[ "$(dpkg-deb -f "$deb" Version)" == *"~$version_tag" ]] || fail "Version $(dpkg-deb -f "$deb" Version) does not end in ~$version_tag"
+workspace_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO_ROOT/Cargo.toml" | head -n 1)"
+[[ "$(dpkg-deb -f "$deb" Version)" == "$workspace_version~$version_tag" ]] || fail "Version $(dpkg-deb -f "$deb" Version) is not $workspace_version~$version_tag"
+head -n 1 "$REPO_ROOT/packaging/changelog" | grep -qF "($workspace_version)" || fail "packaging/changelog's first entry is not $workspace_version"
 [[ "$(dpkg-deb -f "$deb" Architecture)" == amd64 ]] || fail "Architecture is not amd64"
 dpkg-deb -f "$deb" Recommends | grep -qw tesseract-ocr || fail "Recommends does not name tesseract-ocr"
 if dpkg-deb -f "$deb" Depends | grep -q gnome-shell; then fail "Depends names gnome-shell (KDE installs the same package)"; fi

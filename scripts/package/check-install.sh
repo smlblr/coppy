@@ -10,7 +10,7 @@ failed=0
 fail() { echo "FAIL: $*" >&2; failed=1; }
 step() { echo "== $*"; }
 
-snapshot() { find / -xdev -type f -not -path '/proc/*' -not -path '/sys/*' -not -path '/var/cache/apt/*' \
+snapshot() { find / -xdev \( -type f -o -type d -o -type l \) -not -path '/proc/*' -not -path '/sys/*' -not -path '/var/cache/apt/*' \
     -not -path '/var/lib/apt/*' -not -path '/var/lib/dpkg/*' -not -path '/var/log/*' -not -path '/tmp/*' | sort; }
 
 # Container images drop locales and docs at install (dpkg path-exclude); a real machine does not.
@@ -20,6 +20,7 @@ apt-get update -qq >/dev/null || { echo "FAIL: apt-get update (no network?)" >&2
 # gsettings and strings are tools of this check, not dependencies of the package.
 apt-get install -y -qq --no-install-recommends libglib2.0-bin binutils >/dev/null || { echo "FAIL: check tools" >&2; exit 1; }
 snapshot >/tmp/before.txt
+command -v gsettings >/dev/null || { echo "FAIL: gsettings is not installed in the base image" >&2; exit 1; }
 
 step "apt install ./coppy.deb (--no-install-recommends: tesseract-ocr is a Recommends)"
 cp /pkg/coppy.deb /tmp/coppy.deb && chmod 644 /tmp/coppy.deb
@@ -46,6 +47,12 @@ mo=$(ls /usr/share/locale/*/LC_MESSAGES/coppy.mo | wc -l)
 [[ "$mo" -eq 42 ]] || fail "$mo catalogues, expected 42"
 
 step "no build-tree path in the installed binary"
+# A positive control: the script must fail on a file that names a forbidden prefix.
+echo "/src/crates/probe" >/tmp/probe.bin
+if /repo/scripts/release-paths.sh /tmp/probe.bin /src/crates/ >/dev/null 2>&1; then fail "release-paths.sh passed a file that names /src/crates/"; fi
+# Into a file first: `grep -q` closing the pipe early makes `strings` fail under pipefail.
+strings -a /usr/bin/coppy >/tmp/binary-strings.txt
+grep -qF /usr/share/icons/hicolor/symbolic/apps /tmp/binary-strings.txt || fail "the binary does not name the installed icon directory"
 # shellcheck disable=SC2086
 /repo/scripts/release-paths.sh /usr/bin/coppy $FORBIDDEN || fail "release-paths.sh"
 
@@ -58,13 +65,16 @@ if command -v gtk-update-icon-cache >/dev/null; then
         fail "gtk-update-icon-cache is installed but $cache is missing or older than the icons"
     fi
 else
-    echo "gtk-update-icon-cache is not installed in the base image: its trigger is not exercised here"
+    fail "gtk-update-icon-cache is not installed: the icon-cache trigger was not exercised"
 fi
 
 step "apt purge coppy"
 apt-get purge -y -qq coppy 2>&1 | grep -E "^(Removing|Processing triggers|E:)"
 [[ ${PIPESTATUS[0]} -eq 0 ]] || fail "apt purge failed"
 while read -r path; do [[ -e "$path" ]] && fail "left after purge: $path"; done </pkg/files.txt
+# "No such schema" is gsettings' own answer; any other failure means the check cannot tell.
+gone=$(gsettings list-keys io.github.smlblr.Coppy 2>&1) && fail "gsettings still knows the Coppy schema after purge"
+grep -q "No such schema" <<<"$gone" || fail "gsettings answered something else after purge: $gone"
 left=$(gsettings list-schemas 2>/dev/null | grep -c Coppy)
 [[ "$left" -eq 0 ]] || fail "gsettings still lists $left Coppy schema(s) after purge"
 echo "gsettings list-schemas | grep -c Coppy: $left"

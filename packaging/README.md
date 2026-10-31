@@ -10,7 +10,7 @@ One package per target, each built inside that target's container so it compiles
 | `debian-13` | `debian:13` | 4.18.6 | 1.7.6 | 1.79 GB |
 | `ubuntu-26.04` | `ubuntu:26.04` | 4.22.4 | 1.9.1 | 1.73 GB |
 
-The three Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and `lintian`, `rustup` with the `stable` channel `rust-toolchain.toml` names, and `cargo-deb` 3.8.0. The toolchain lives in `/opt` (read-only at build time), `CARGO_HOME` is the named volume `coppy-cargo-home-<target>`, and the build user has the host user's ids so the target dir is not root-owned. `RUSTUP_TOOLCHAIN` is set so rustup never reads `rust-toolchain.toml`, whose extra components the minimal profile lacks.
+The three Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and `lintian`, `rustup` with the exact toolchain 1.99.1 (`rustup-init` 1.29.2, downloaded from its versioned URL and checked against its published sha256; `rust-toolchain.toml` says `stable` for development, so raise both together), and `cargo-deb` 3.8.0. The base images are the distributions' tags, not digests. The toolchain lives in `/opt` (read-only at build time), `CARGO_HOME` is the named volume `coppy-cargo-home-<target>`, and the build user has the host user's ids so the target dir is not root-owned. The container runs with `--cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048`. `RUSTUP_TOOLCHAIN` is set so rustup never reads `rust-toolchain.toml`, whose extra components the minimal profile lacks.
 
 ## `scripts/package/build.sh <target>`
 
@@ -78,3 +78,5 @@ Exit 0 means all of this held; any failure prints a `FAIL:` line and the script 
 - **A purge:** `apt purge coppy` leaves none of the package's files, `gsettings list-schemas | grep -c Coppy` prints 0, and a before/after file snapshot holds no Coppy path. The packages it pulled in remain installed (the purge does not own them), so the snapshot's other differences are only counted.
 
 The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
+
+What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in Phase-4.4's VMs. The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.

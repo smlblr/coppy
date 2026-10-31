@@ -22,12 +22,16 @@ fi
 strings=$(strings -a "$binary")
 status=0
 for prefix in "${forbidden[@]}"; do
-    # grep exits 1 for "no match", which is the pass. A prefix is a literal string, so give one
-    # specific enough not to be a piece of a relative path: "/src/crates", not "/src".
-    if hits=$(grep -F -e "$prefix" <<<"$strings"); then
+    # grep exits 1 for "no match", which is the pass; 2 is an error, which is not.
+    rc=0
+    hits=$(grep -F -e "$prefix" <<<"$strings") || rc=$?
+    if [[ $rc -eq 0 ]]; then
         echo "release-paths.sh: $binary holds a path under $prefix:" >&2
         sort -u <<<"$hits" | cut -c1-300 | head -20 >&2
         status=1
+    elif [[ $rc -ne 1 ]]; then
+        echo "release-paths.sh: grep failed ($rc) on $binary" >&2
+        status=2
     fi
 done
 [[ $status -eq 0 ]] && echo "release-paths.sh: $binary holds no path under ${forbidden[*]}"

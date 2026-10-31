@@ -34,6 +34,7 @@ fi
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO_ROOT/Cargo.toml" | head -n 1)~${target//-/}"
 echo "== release build, package and lintian ($jobs jobs, --cpus=$jobs), version $version"
 nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_BUILD_MEMORY:-8g}" \
+    --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048 \
     -v "$REPO_ROOT:/src:ro" -v "$target_dir:/target" -v "coppy-cargo-home-$target:/cargo-home" \
     -e "CARGO_BUILD_JOBS=$jobs" -e "DEB_VERSION=$version" \
     "$image" /src/scripts/package/container-build.sh
@@ -42,5 +43,8 @@ nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_BUILD_MEMORY:-8g}" \
 out="$REPO_ROOT/target-packages/$target"
 mkdir -p "$out"
 rm -f -- "$out"/coppy_*.deb
-cp "$target_dir"/debian/coppy_*.deb "$out/"
+debs=("$target_dir"/debian/coppy_*.deb)
+# A build script could leave a symlink where the package should be: copy a regular file only.
+[[ ${#debs[@]} -eq 1 && -f "${debs[0]}" && ! -L "${debs[0]}" ]] || { echo "build.sh: expected exactly one regular .deb in $target_dir/debian" >&2; exit 1; }
+cp -- "${debs[0]}" "$out/"
 ls -l "$out"

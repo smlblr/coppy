@@ -9,13 +9,22 @@ RUN apt-get update \
         lintian pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
-# rust-toolchain.toml names the channel; cargo-deb is the version this machine uses. The toolchain
-# lives in /opt so a read-only /src and a per-target CARGO_HOME volume at /cargo-home both work.
-ARG RUST_CHANNEL=stable
+# The toolchain is an exact release and rustup-init is a versioned download checked against its
+# published sha256, so two builds of one commit use the same compiler (rust-toolchain.toml says
+# `stable` for development: raise the two together). cargo-deb is the version this machine uses.
+# The toolchain lives in /opt so a read-only /src and a per-target CARGO_HOME volume both work.
+ARG RUST_CHANNEL=1.99.1
+ARG RUSTUP_VERSION=1.29.2
+ARG RUSTUP_SHA256=5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4
 ARG CARGO_DEB_VERSION=3.8.0
 ARG BUILD_JOBS=4
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH CARGO_BUILD_JOBS=$BUILD_JOBS
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain $RUST_CHANNEL \
+RUN curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/rustup-init \
+        "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" \
+    && echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c - \
+    && chmod +x /tmp/rustup-init \
+    && /tmp/rustup-init -y --profile minimal --default-toolchain $RUST_CHANNEL \
+    && rm /tmp/rustup-init \
     && nice -n 10 cargo install cargo-deb --locked --version $CARGO_DEB_VERSION \
     && rm -rf /opt/cargo/registry /opt/cargo/git
 

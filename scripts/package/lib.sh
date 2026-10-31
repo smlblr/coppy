@@ -3,7 +3,8 @@
 # disk guards (the external disk the target dirs need, the root disk Docker fills).
 
 # `COPPY_PACKAGE_TARGET_ROOT` is where the per-target target dirs go; the default is the external disk.
-EXTERNAL_DISK="/run/media/smlblr/SSD128/linux-offload"
+# `COPPY_EXTERNAL_DISK` is this machine's mount of the offload folder; the default is the udisks mount of SSD128.
+EXTERNAL_DISK="${COPPY_EXTERNAL_DISK:-/run/media/${USER:-$(id -un)}/SSD128/linux-offload}"
 PACKAGE_TARGET_ROOT="${COPPY_PACKAGE_TARGET_ROOT:-$EXTERNAL_DISK/cargo-target}"
 
 package_target_dir() {
