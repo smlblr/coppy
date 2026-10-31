@@ -63,3 +63,18 @@ Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C 
 | `W: wrong-name-for-changelog-of-native-package` | `cargo-deb` always names the changelog `changelog.Debian.gz`; the version has no Debian revision, so lintian takes the package as native. The planned version scheme (`<version>~<target>`) wins over lintian's naming. |
 
 Information tags, not warnings: `desktop-entry-lacks-keywords-entry`, `no-md5sums-control-file`, and on Ubuntu 24.04 and Debian 13 `hardening-no-fortify-functions` (Rust's std, not Coppy's C), plus on 24.04 `spelling-error-in-binary` (a dependency's string).
+
+## `scripts/package/check-deb.sh <target> <deb>`
+
+```bash
+python3 .agents/scripts/bounded.py --jobs 4 -- project-code/coppy/scripts/package/check-deb.sh ubuntu-24.04 project-code/coppy/target-packages/ubuntu-24.04/coppy_0.1.0~ubuntu24.04_amd64.deb
+```
+
+Exit 0 means all of this held; any failure prints a `FAIL:` line and the script exits 1.
+
+- **Control fields:** `Package: coppy`, a `Version` ending in `~<target tag>`, `amd64`, `Recommends` names `tesseract-ocr`, `Depends` does not name `gnome-shell`, no maintainer script in the archive.
+- **Contents**, from `dpkg-deb -c`: the file list equals `packaging/files.list` (`<` lines are in the list only, `>` lines in the package only); every owner is `0/0`; no setuid, setgid, sticky or world-writable mode; nothing under `/usr/local`, `/home`, `/root`, `/tmp` or `/var`; none of `examples`, `coppy-fixture`, `read_history`, `serve_app1`, `coppy-test-source` or `tests/` in a path. A change to what ships is a change to `files.list` in the same commit.
+- **A clean install** in a fresh container of the target's *plain base image* (`apt-get install -y --no-install-recommends ./coppy.deb`; the build image would hide a missing runtime dependency). Container images drop locales and docs through `dpkg`'s `path-exclude`, so the check removes `/etc/dpkg/dpkg.cfg.d/excludes` first: a real machine has no such file. Then every listed file exists, `coppy --help` prints usage, `gsettings list-keys io.github.smlblr.Coppy` lists the keys (the glib trigger compiled the schema), the extension's `gschemas.compiled` exists, 42 `.mo` files are installed, `scripts/release-paths.sh` finds no build-tree path in `/usr/bin/coppy`, and `icon-theme.cache` is newer than the icons (the `hicolor-icon-theme` trigger).
+- **A purge:** `apt purge coppy` leaves none of the package's files, `gsettings list-schemas | grep -c Coppy` prints 0, and a before/after file snapshot holds no Coppy path. The packages it pulled in remain installed (the purge does not own them), so the snapshot's other differences are only counted.
+
+The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
