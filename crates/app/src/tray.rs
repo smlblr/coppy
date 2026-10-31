@@ -677,6 +677,20 @@ fn separator(id: i32) -> MenuNode {
     menu_item(id, "", "separator", false, None)
 }
 
+/// Any caller may ask for any number of ids: answer the menu's own, at most `GROUP_IDS_MAX`
+/// (TASK-3.2.4-R6).
+const GROUP_IDS_MAX: usize = 16;
+
+fn group_ids(ids: Vec<i32>) -> Vec<i32> {
+    if ids.is_empty() {
+        return vec![0];
+    }
+    ids.into_iter()
+        .filter(|id| (0..=ID_OPEN_SEPARATOR).contains(id))
+        .take(GROUP_IDS_MAX)
+        .collect()
+}
+
 fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     let pause = i32::from(state.paused);
     let labels = menu_labels();
@@ -886,8 +900,7 @@ impl TrayMenu {
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let requested = if ids.is_empty() { vec![0] } else { ids };
-        requested
+        group_ids(ids)
             .into_iter()
             .map(|id| {
                 let (_, mut props, _) = menu_layout(&state, id);
@@ -934,6 +947,14 @@ impl TrayMenu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_group_request_is_bounded_and_answers_only_the_menus_own_ids() {
+        assert_eq!(group_ids(Vec::new()), vec![0]);
+        assert_eq!(group_ids(vec![6, -4, 99, 1]), vec![6, 1]);
+        let flood: Vec<i32> = (0..100_000).map(|n| n % 8).collect();
+        assert_eq!(group_ids(flood).len(), GROUP_IDS_MAX);
+    }
 
     #[test]
     fn the_panel_label_cuts_and_normalises_the_unpinned_title() {
