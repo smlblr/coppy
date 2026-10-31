@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Coppy
+Exec=systemctl --user start coppy.service
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

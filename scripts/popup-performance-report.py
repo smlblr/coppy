@@ -77,6 +77,12 @@ if live:
 else:
     lines.append("| Return → paste delivered | app span: selection → `ReturnFocusAndPaste` reply | live GNOME 50 "
                  "| 0 | — | — | — | ≤ 80 / ≤ 150 ms | 52.24 / 59.56 | not measured yet |")
+cold = load("cold-start.json")
+if cold:
+    pb = cold["private_bus"]
+    lines.append(f"| App cold start → D-Bus name owned | `StartServiceByName` sent → `NameOwnerChanged`, `scripts/measure-cold-start.sh` | "
+                 f"private session bus, release build | {pb['runs']} | {pb['p50']:.2f} | {pb['p95']:.2f} | {pb['max']:.2f} "
+                 f"| ≤ 300 / ≤ 500 ms | — | **{cold['verdict']}** |")
 lines.append("")
 if h:
     (never_rss, never_anon), (one_rss, one_anon), (after_rss, after_anon) = [

@@ -130,6 +130,20 @@ pub enum Anchor {
     PanelIcon(i32, i32),
 }
 
+/// Owns [`coppy_core::app1::READY_BUS_NAME`] once the shell's shortcut signal is subscribed. It is
+/// only ever a flag for the extension (`C-061`), so a refusal is logged and nothing else.
+async fn announce_ready(connection: &zbus::Connection) {
+    if let Err(err) = connection
+        .request_name_with_flags(
+            coppy_core::app1::READY_BUS_NAME,
+            zbus::fdo::RequestNameFlags::DoNotQueue.into(),
+        )
+        .await
+    {
+        warn!("could not announce readiness: {err}");
+    }
+}
+
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -325,6 +339,7 @@ impl CoppyApp {
         let worker_cell_for_startup = active_worker.clone();
         app.connect_startup(move |_| {
             crate::color_scheme::follow(&gsettings_for_startup);
+            crate::autostart::follow(&gsettings_for_startup);
             if popup_ctrl_for_startup.borrow().is_none() && gtk4::is_initialized() {
                 let p = PopupController::new(&app_for_startup, &gsettings_for_startup);
                 if let Some(ref snap) = *snap_cell_for_startup.borrow() {
@@ -1023,9 +1038,11 @@ impl CoppyApp {
                         let snap_for_shortcut = snap_for_tracking.clone();
                         let ensure_for_shortcut = ensure_popup.clone();
                         let ctx_shortcut = ctx_for_sub.clone();
+                        let conn_for_ready = connection.clone();
                         let task = ctx_shortcut.spawn_local(async move {
+                            let stream = b_for_shortcut.subscribed_shortcut_events().await;
                             info!("shortcut stream subscribed for {unique}");
-                            let stream = b_for_shortcut.shortcut_events();
+                            announce_ready(&conn_for_ready).await;
                             futures_lite::pin!(stream);
                             while let Some(event) = stream.next().await {
                                 info!("shortcut event received: target={:?}", event.target);

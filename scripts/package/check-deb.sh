@@ -16,6 +16,8 @@ esac
 [[ -f "$deb" ]] || { echo "check-deb.sh: no package at $deb" >&2; exit 2; }
 deb="$(realpath "$deb")"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# `docker -v` splits its value at ':'; a newline would split FORBIDDEN below (TASK-4.1.4-R1).
+case "$REPO_ROOT" in *:* | *$'\n'*) echo "check-deb.sh: the checkout path must not hold ':' or a newline" >&2; exit 2 ;; esac
 # shellcheck source=lib.sh
 source "$REPO_ROOT/scripts/package/lib.sh"
 failed=0
@@ -60,10 +62,18 @@ if grep -E 'examples|coppy-fixture|read_history|serve_app1|coppy-test-source|tes
 fi
 echo "$(wc -l <"$tmp/files.txt") files, $(wc -l <"$tmp/allowed.txt") allowed"
 
+forbidden="$(printf '%s\n' /src/crates/ /src/gnome-extension/ /src/po/ /src/scripts/ /src/Cargo /target/release/ /target/debug/ "$REPO_ROOT")"
+echo "== start files (the unit, the D-Bus service file, the autostart entry)"
+mkdir "$tmp/root"
+dpkg-deb -x "$deb" "$tmp/root"
+"$REPO_ROOT/scripts/package/check-start-files.sh" "$tmp/root" || fail "the start files"
+grep -qxF /etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop "$tmp/control/conffiles" || fail "the autostart entry is not a conffile"
+[[ "$(wc -l <"$tmp/control/conffiles")" -eq 1 ]] || fail "conffiles lists more than the autostart entry"
+
 echo "== clean install and purge in a plain $base container"
 nice -n 10 docker run --rm \
     -v "$deb:/pkg/coppy.deb:ro" -v "$tmp/files.txt:/pkg/files.txt:ro" -v "$REPO_ROOT:/repo:ro" \
-    -e "FORBIDDEN=/src/crates/ /src/gnome-extension/ /src/po/ /src/scripts/ /src/Cargo /target/release/ /target/debug/ $REPO_ROOT" \
+    -e "FORBIDDEN=$forbidden" \
     "$base" /repo/scripts/package/check-install.sh || fail "the install and purge run"
 
 if [[ $failed -eq 0 ]]; then echo "check-deb.sh: $target OK"; else echo "check-deb.sh: $target FAILED" >&2; fi

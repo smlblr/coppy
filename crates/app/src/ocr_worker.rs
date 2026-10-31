@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
@@ -210,6 +211,22 @@ const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_OUTPUT_CAP: u64 = 64 * 1024;
 /// The recognised text of one image; `prlimit` bounds the child's memory, not our copy of its output.
 const OCR_OUTPUT_CAP: u64 = 1024 * 1024;
+/// How long a collector may outlive its child: a grandchild that inherited the pipe keeps it
+/// open after the kill, and the thread then waits for an EOF that never comes (TASK-4.1.4-R1).
+const COLLECT_GRACE: Duration = Duration::from_secs(1);
+
+/// Reads at most `cap` bytes of `pipe` on its own thread; the result arrives on the channel.
+fn collect_capped(pipe: Option<impl Read + Send + 'static>, cap: u64) -> mpsc::Receiver<Vec<u8>> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut out = Vec::new();
+        if let Some(pipe) = pipe {
+            let _ = pipe.take(cap).read_to_end(&mut out);
+        }
+        let _ = tx.send(out);
+    });
+    rx
+}
 
 /// Runs the tools: blocks for tens of milliseconds, so never on the GTK thread.
 pub fn status(path: &OsStr) -> OcrStatus {
@@ -247,17 +264,8 @@ fn tesseract_text(tesseract: &Path, arg: &str, timeout: Duration) -> Option<Stri
         .stderr(std::process::Stdio::piped())
         .spawn()
         .ok()?;
-    let collect = |pipe: Option<Box<dyn Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut out = Vec::new();
-            if let Some(pipe) = pipe {
-                let _ = pipe.take(STATUS_OUTPUT_CAP).read_to_end(&mut out);
-            }
-            out
-        })
-    };
-    let stdout = collect(child.stdout.take().map(|p| Box::new(p) as _));
-    let stderr = collect(child.stderr.take().map(|p| Box::new(p) as _));
+    let stdout = collect_capped(child.stdout.take(), STATUS_OUTPUT_CAP);
+    let stderr = collect_capped(child.stderr.take(), STATUS_OUTPUT_CAP);
     let deadline = Instant::now() + timeout;
     let finished = loop {
         match child.try_wait() {
@@ -270,7 +278,8 @@ fn tesseract_text(tesseract: &Path, arg: &str, timeout: Duration) -> Option<Stri
             }
         }
     };
-    let (stdout, stderr) = (stdout.join().ok()?, stderr.join().ok()?);
+    let stdout = stdout.recv_timeout(COLLECT_GRACE).ok()?;
+    let stderr = stderr.recv_timeout(COLLECT_GRACE).ok()?;
     finished.then(|| {
         format!(
             "{}{}",
@@ -307,16 +316,12 @@ fn run_tesseract(words: &[String], png: &[u8]) -> Option<String> {
         .spawn()
         .ok()?;
     let mut stdin = child.stdin.take()?;
-    let stdout = child.stdout.take()?;
     let png = png.to_vec();
-    let writer = std::thread::spawn(move || {
+    // Not joined: a grandchild holding the pipe's read end would keep the writer blocked.
+    std::thread::spawn(move || {
         let _ = stdin.write_all(&png);
     });
-    let collector = std::thread::spawn(move || {
-        let mut out = Vec::new();
-        let _ = stdout.take(OCR_OUTPUT_CAP).read_to_end(&mut out);
-        out
-    });
+    let collector = collect_capped(child.stdout.take(), OCR_OUTPUT_CAP);
 
     let deadline = Instant::now() + TIMEOUT;
     let status = loop {
@@ -331,9 +336,12 @@ fn run_tesseract(words: &[String], png: &[u8]) -> Option<String> {
             }
         }
     };
-    let _ = writer.join();
-    let out = collector.join().ok()?;
+    let out = collector.recv_timeout(COLLECT_GRACE).ok()?;
     if !status?.success() {
+        return None;
+    }
+    // Output that fills the cap may be cut off by it: a truncated text is not stored.
+    if out.len() as u64 >= OCR_OUTPUT_CAP {
         return None;
     }
     ocr::clean(&out)

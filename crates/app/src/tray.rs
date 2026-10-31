@@ -702,10 +702,32 @@ fn group_ids(ids: Vec<i32>) -> Vec<i32> {
     if ids.is_empty() {
         return vec![0];
     }
-    ids.into_iter()
-        .filter(|id| (0..=ID_OPEN_SEPARATOR).contains(id))
-        .take(GROUP_IDS_MAX)
-        .collect()
+    let mut seen = Vec::new();
+    for id in ids {
+        if (0..=ID_OPEN_SEPARATOR).contains(&id) && !seen.contains(&id) {
+            seen.push(id);
+            if seen.len() == GROUP_IDS_MAX {
+                break;
+            }
+        }
+    }
+    seen
+}
+
+/// The same bound for the property names of a `GetGroupProperties` call (TASK-4.1.4-R1).
+const PROPERTY_NAMES_MAX: usize = 32;
+
+fn property_filter(names: Vec<String>) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    for name in names {
+        if !kept.contains(&name) {
+            kept.push(name);
+            if kept.len() == PROPERTY_NAMES_MAX {
+                break;
+            }
+        }
+    }
+    kept
 }
 
 fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
@@ -913,6 +935,7 @@ impl TrayMenu {
         ids: Vec<i32>,
         property_names: Vec<String>,
     ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+        let property_names = property_filter(property_names);
         let state = self
             .state
             .lock()
@@ -990,7 +1013,19 @@ mod tests {
         assert_eq!(group_ids(Vec::new()), vec![0]);
         assert_eq!(group_ids(vec![6, -4, 99, 1]), vec![6, 1]);
         let flood: Vec<i32> = (0..100_000).map(|n| n % 8).collect();
-        assert_eq!(group_ids(flood).len(), GROUP_IDS_MAX);
+        assert_eq!(group_ids(flood), (0..8).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_property_name_list_is_deduplicated_and_capped() {
+        let flood: Vec<String> = (0..100_000).map(|n| format!("p{}", n % 50)).collect();
+        let kept = property_filter(flood);
+        assert_eq!(kept.len(), PROPERTY_NAMES_MAX);
+        assert_eq!(kept[..2], ["p0", "p1"]);
+        assert_eq!(
+            property_filter(vec!["label".into(), "label".into()]),
+            ["label"]
+        );
     }
 
     #[test]

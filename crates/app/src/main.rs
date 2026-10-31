@@ -1,6 +1,7 @@
 mod about;
 mod app1_handler;
 mod application;
+mod autostart;
 mod banner;
 mod bridge_settle;
 mod capture_settings;

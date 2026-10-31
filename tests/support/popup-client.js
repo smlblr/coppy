@@ -71,8 +71,23 @@ function main() {
     const command = positional.shift();
 
     if (!command) {
-        printerr('usage: popup-client.js [--foreign] [--no-window] present [mode] [key=value...] [--call-focus-target] | window <title> | app-window <title> --when=PATH | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width> | focus-target | write-selection <mime> <nbytes> [--ref=PATH] | read-clipboard <mime> [--out=PATH] | clipboard-mimetypes');
+        printerr('usage: popup-client.js [--foreign] [--no-window] hold-name | present [mode] [key=value...] [--call-focus-target] | window <title> | app-window <title> --when=PATH | monitor | paste <token> <combo> | canary-paste <token> <combo> <text> | terminal <token> | slide <extra_width> | focus-target | write-selection <mime> <nbytes> [--ref=PATH] | read-clipboard <mime> [--out=PATH] | clipboard-mimetypes');
         system.exit(2);
+    }
+
+    if (command === 'hold-name') {
+        // An app stand-in for checks that only press the shortcut: with no owner of the app name the
+        // extension starts the app instead of emitting (TASK-4.2.2). Replaceable by `present` clients.
+        const loop = GLib.MainLoop.new(null, false);
+        for (const name of [APP_BUS_NAME, `${APP_BUS_NAME}.Ready`]) {
+            Gio.bus_own_name_on_connection(
+                Gio.DBus.session, name, Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
+                () => print(`name-held ${name}`), null
+            );
+        }
+        quitLater(loop, stayMs);
+        loop.run();
+        return;
     }
 
     if (command === 'monitor') {

@@ -18,6 +18,7 @@ import {
     TOO_LARGE_ERROR,
     WRITE_SELECTION_MAX_BYTES,
     WRITE_SELECTION_TYPES,
+    PendingPress,
     SerialCounter,
     TokenCounter,
     callerAllowed,
@@ -475,6 +476,62 @@ export default [
             assertEq(first.wmClass, 'FocusOne', 'wmClass from the window');
             const second = focusTargetFor({focusWindow: win, isAppWindow: false, tokens});
             assertEq(second.token, 2, 'the next call mints a newer token');
+        },
+    },
+    {
+        name: 'PendingPress replays the kept press when the app is ready in time',
+        fn() {
+            const pending = new PendingPress();
+            const press = {token: 7, x: 10, y: 20, appId: 'org.gnome.TextEditor', wmClass: 'gedit'};
+            assertEq(pending.start(press, 1000), true, 'kept');
+            assertEq(pending.pending, true, 'pending');
+            assertEq(JSON.stringify(pending.nameAppeared(1000 + 4999, 7)), JSON.stringify(press), 'replayed whole');
+            assertEq(pending.pending, false, 'cleared by the replay');
+            assertEq(pending.nameAppeared(1000 + 5000, 7), null, 'nothing left to replay');
+        },
+    },
+    {
+        name: 'PendingPress drops a press that the app answers after the limit, even before the timer ran',
+        fn() {
+            const pending = new PendingPress();
+            pending.start({token: 1, x: 0, y: 0, appId: '', wmClass: ''}, 0);
+            assertEq(pending.nameAppeared(5001, 1), null, 'late');
+            assertEq(pending.pending, false, 'late press is gone');
+        },
+    },
+    {
+        name: 'PendingPress ignores a press while one waits and keeps the first',
+        fn() {
+            const pending = new PendingPress();
+            assertEq(pending.start({token: 1, x: 1, y: 1, appId: 'a', wmClass: 'a'}, 0), true, 'first kept');
+            assertEq(pending.start({token: 2, x: 2, y: 2, appId: 'b', wmClass: 'b'}, 10), false, 'second ignored');
+            assertEq(pending.nameAppeared(20, 1).x, 1, 'the first press is the one replayed');
+        },
+    },
+    {
+        name: 'PendingPress clear and timedOut empty it, and timedOut says whether it dropped one',
+        fn() {
+            const pending = new PendingPress();
+            pending.start({token: 1, x: 0, y: 0, appId: '', wmClass: ''}, 0);
+            pending.clear();
+            assertEq(pending.nameAppeared(1, 1), null, 'cleared press never replays');
+            assertEq(pending.timedOut(), false, 'nothing to drop');
+            pending.start({token: 1, x: 0, y: 0, appId: '', wmClass: ''}, 0);
+            assertEq(pending.timedOut(), true, 'dropped one');
+            assertEq(pending.pending, false, 'empty after timedOut');
+            assertEq(pending.start({token: 2, x: 0, y: 0, appId: '', wmClass: ''}, 9), true, 'free again');
+        },
+    },
+    {
+        name: 'PendingPress sends token 0 and no identity when the press\'s window went away meanwhile',
+        fn() {
+            const pending = new PendingPress();
+            pending.start({token: 7, x: 30, y: 40, appId: 'org.gnome.TextEditor', wmClass: 'gedit'}, 0);
+            const out = pending.nameAppeared(100, 0);
+            assertEq(JSON.stringify(out), JSON.stringify({token: 0, x: 30, y: 40, appId: '', wmClass: ''}),
+                'pointer kept, target forgotten');
+            pending.start({token: 0, x: 1, y: 2, appId: '', wmClass: ''}, 0);
+            assertEq(pending.nameAppeared(100, 0).token, 0, 'a press with no focus stays 0');
         },
     },
 ];

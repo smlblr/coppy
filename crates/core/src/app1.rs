@@ -15,6 +15,10 @@ use zbus::{DBusError, interface};
 /// application runs `NON_UNIQUE` and zbus holds the name (PHASE-0.1-PLAN §2).
 pub const BUS_NAME: &str = "io.github.smlblr.Coppy";
 
+/// Owned once the app listens for the shell's `ShortcutActivated`: the extension replays a press it
+/// kept while it started the app only then (ADR-023, `C-061`).
+pub const READY_BUS_NAME: &str = "io.github.smlblr.Coppy.Ready";
+
 /// The `App1` interface name. `#[interface]` needs a literal, so `tests/app1.rs` asserts the
 /// served interface carries this constant; every caller uses it instead of its own copy.
 pub const INTERFACE: &str = "io.github.smlblr.Coppy.App1";

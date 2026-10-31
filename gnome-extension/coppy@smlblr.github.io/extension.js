@@ -16,6 +16,7 @@ import {clampToWorkArea, computePopupPosition, computeSlide, relativeAnchor} fro
 import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
+    APP_READY_BUS_NAME,
     BUS_NAME,
     FOCUS_TIMEOUT_MS,
     INTERFACE_XML,
@@ -27,9 +28,11 @@ import {
     POPUP_TITLE,
     PRESENT_TIMEOUT_MS,
     PROTOCOL_VERSION,
+    START_TIMEOUT_SECONDS,
     STALE_ERROR,
     TOO_LARGE_ERROR,
     TRANSFER_TIMEOUT_SECONDS,
+    PendingPress,
     SerialCounter,
     TokenCounter,
     callerAllowed,
@@ -67,6 +70,10 @@ export default class CoppyExtension extends Extension {
         this._serial = new SerialCounter();
         this._debugTiming = GLib.getenv('COPPY_DEBUG_TIMING') === '1';
         this._appOwner = null;
+        this._readyOwner = null;
+        this._appSeenMs = 0;
+        this._pending = new PendingPress();
+        this._pendingTimer = 0;
         this._appAlive = false;
         this._transfers = new Set();
         this._tokens = TOKENS;
@@ -141,14 +148,30 @@ export default class CoppyExtension extends Extension {
             Gio.BusNameWatcherFlags.NONE,
             (_conn, _name, nameOwner) => {
                 this._appOwner = nameOwner;
+                this._appSeenMs = GLib.get_monotonic_time() / 1000;
                 this._appPid = null;
                 this._learnAppPid(nameOwner);
                 this._setAppAlive(true);
+                this._replayPending();
             },
             () => {
                 this._appOwner = null;
                 this._appPid = null;
                 this._setAppAlive(false);
+            }
+        );
+
+        // The app owns this name once it listens for ShortcutActivated (C-061).
+        this._readyWatchId = Gio.bus_watch_name_on_connection(
+            Gio.DBus.session,
+            APP_READY_BUS_NAME,
+            Gio.BusNameWatcherFlags.NONE,
+            (_conn, _name, nameOwner) => {
+                this._readyOwner = nameOwner;
+                this._replayPending();
+            },
+            () => {
+                this._readyOwner = null;
             }
         );
 
@@ -227,6 +250,15 @@ export default class CoppyExtension extends Extension {
             Gio.bus_unwatch_name(this._appWatchId);
             this._appWatchId = null;
         }
+        // A kept press must not fire after the unlock that follows this disable() (screen lock).
+        this._stopPendingTimer();
+        this._pending.clear();
+        this._pending = null;
+        if (this._readyWatchId) {
+            Gio.bus_unwatch_name(this._readyWatchId);
+            this._readyWatchId = null;
+        }
+        this._readyOwner = null;
         this._appOwner = null;
         this._appAlive = false;
 
@@ -294,6 +326,9 @@ export default class CoppyExtension extends Extension {
      * when the popup itself is focused, §5.10 — a second press means "next item" or "close").
      */
     _onShortcut() {
+        // Opening and then toggling would close the popup the first press opened (ADR-023).
+        if (this._pending.pending)
+            return;
         const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
         const focus = global.display.focus_window;
         let token = 0;
@@ -313,13 +348,84 @@ export default class CoppyExtension extends Extension {
         }
 
         const [x, y] = global.get_pointer();
+        const press = {token, x, y, appId, wmClass};
+        if (this._appIsStarting()) {
+            this._startApp(press);
+            return;
+        }
+        this._emitShortcut(press);
+        if (this._debugTiming) {
+            const dt = GLib.get_monotonic_time() - t0;
+            console.log(`coppy: timing ShortcutActivated token=${token} us=${dt}`);
+        }
+    }
+
+    /// No owner, or an owner that appeared less than the start limit ago and has not said it listens
+    /// (an autostart or a CLI start in progress). An app that never owns the Ready name, one from
+    /// before this was added, is waited for once, for that limit, and then gets presses as before.
+    _appIsStarting() {
+        if (this._appOwner === null)
+            return true;
+        return this._readyOwner === null &&
+            GLib.get_monotonic_time() / 1000 - this._appSeenMs < START_TIMEOUT_SECONDS * 1000;
+    }
+
+    _emitShortcut({token, x, y, appId, wmClass}) {
         this._dbus.emit_signal(
             'ShortcutActivated',
             new GLib.Variant('(uiiss)', [token, x, y, appId, wmClass])
         );
-        if (this._debugTiming) {
-            const dt = GLib.get_monotonic_time() - t0;
-            console.log(`coppy: timing ShortcutActivated token=${token} us=${dt}`);
+    }
+
+    /// Nobody owns the app's name: ask the bus to start it (ADR-023) and keep the press until the
+    /// app says it is ready. The call goes to the bus daemon, not the app, so no caller check
+    /// applies (ADR-005). Async only: the shell's main loop must not wait on a start.
+    _startApp(press) {
+        const pending = this._pending;
+        if (!pending.start(press, GLib.get_monotonic_time() / 1000))
+            return;
+        this._pendingTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, START_TIMEOUT_SECONDS, () => {
+            this._pendingTimer = 0;
+            if (this._pending === pending && pending.timedOut())
+                console.log('coppy: start timed out');
+            return GLib.SOURCE_REMOVE;
+        });
+        console.log('coppy: starting the app for a shortcut press');
+        Gio.DBus.session.call(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'StartServiceByName', new GLib.Variant('(su)', [APP_BUS_NAME, 0]),
+            new GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, START_TIMEOUT_SECONDS * 1000 + 1000, null,
+            (conn, res) => {
+                try {
+                    conn.call_finish(res);
+                } catch (e) {
+                    if (this._pending === pending && pending.timedOut()) {
+                        this._stopPendingTimer();
+                        console.log(`coppy: start failed ${Gio.DBusError.get_remote_error(e) ?? 'unknown'}`);
+                    }
+                    return;
+                }
+                // Already running and ready (the name watch had not fired yet at the press).
+                this._replayPending();
+            }
+        );
+    }
+
+    /// Emits the kept press once the app owns its name and has said it listens. A token whose window
+    /// went away meanwhile goes out as 0 (PendingPress).
+    _replayPending() {
+        if (!this._pending?.pending || this._appOwner === null || this._readyOwner !== this._appOwner)
+            return;
+        this._stopPendingTimer();
+        const press = this._pending.nameAppeared(GLib.get_monotonic_time() / 1000, this._target?.token ?? 0);
+        if (press)
+            this._emitShortcut(press);
+    }
+
+    _stopPendingTimer() {
+        if (this._pendingTimer) {
+            GLib.source_remove(this._pendingTimer);
+            this._pendingTimer = 0;
         }
     }
 

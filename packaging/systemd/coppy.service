@@ -1,0 +1,11 @@
+[Unit]
+Description=Coppy clipboard history
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=io.github.smlblr.Coppy
+ExecStart=/usr/bin/coppy
+Restart=on-failure
+RestartSec=1

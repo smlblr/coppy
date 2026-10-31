@@ -15,7 +15,10 @@ use coppy_core::app1::{BUS_NAME, INTERFACE, OBJECT_PATH};
 use zbus::zvariant::OwnedValue;
 
 pub use args::USAGE;
-pub use client::{CliEnv, Failure, failure, is_no_owner, session_bus_path_from};
+pub use client::{
+    CliEnv, Failure, failure, is_no_owner, session_bus_path_from, start_the_app,
+    start_the_app_within,
+};
 pub use output::rfc3339_utc;
 
 /// Runs one CLI invocation. `None` means "no subcommand": the app's own start-up path continues.

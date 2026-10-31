@@ -260,7 +260,10 @@ kill_client() {
 SIGNALS="$TEST_DIR/signals.jsonl"
 gjs -m "$CLIENT_JS" monitor --stay-ms=0 > "$SIGNALS" 2>&1 &
 MONITOR_PID=$!
-sleep 0.3
+# With no owner of the app name the extension starts the app instead of emitting (TASK-4.2.2).
+gjs -m "$CLIENT_JS" hold-name --stay-ms=0 > "$TEST_DIR/hold-name.log" 2>&1 &
+HOLDER_PID=$!
+sleep 0.5
 
 echo '  Criterion 5a: the shortcut is bound in Shell.ActionMode.NORMAL'
 mode="$(ts_str ShortcutActionMode)"
@@ -973,6 +976,8 @@ wait "$FOCUS_FT_PID" 2>/dev/null || true
 wait_for_no_window focus-ft
 echo '  Criterion 8: OK'
 
+kill -TERM "$HOLDER_PID" 2>/dev/null || true
+wait "$HOLDER_PID" 2>/dev/null || true
 kill -TERM "$MONITOR_PID" 2>/dev/null || true
 wait "$MONITOR_PID" 2>/dev/null || true
 echo '  Criterion R3 (TASK-2.2.1-R3): the popup stays on screen when the pointer is at the bottom edge'

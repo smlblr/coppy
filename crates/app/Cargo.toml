@@ -60,4 +60,8 @@ assets = [
     ["target/release/package-stage/locale/**/*", "usr/share/locale/", "644"],
     ["target/release/package-stage/extension/**/*", "usr/share/gnome-shell/extensions/coppy@smlblr.github.io/", "644"],
     ["target/release/package-stage/copyright", "usr/share/doc/coppy/copyright", "644"],
+    ["../../packaging/systemd/coppy.service", "usr/lib/systemd/user/", "644"],
+    ["../../packaging/dbus/io.github.smlblr.Coppy.service", "usr/share/dbus-1/services/", "644"],
+    ["../../packaging/autostart/io.github.smlblr.Coppy-autostart.desktop", "etc/xdg/autostart/", "644"],
 ]
+conf-files = ["/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop"]
