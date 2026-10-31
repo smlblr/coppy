@@ -8,9 +8,11 @@ the committed .pot, so a new call without its 42 translations cannot pass. One l
 locale; exit status 1 when there is any.
 """
 
+import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from extract import extract_tree, pot_text
@@ -18,13 +20,16 @@ from pofile import parse
 from translate import tokens
 
 REPO = Path(__file__).resolve().parents[2]
+# msgfmt translates the statistics sentence this check parses.
+C_LOCALE = {**os.environ, "LC_ALL": "C"}
 
 
 def locale_problems(code, root=REPO):
     po = root / "po" / f"{code}.po"
     problems = []
     fmt = subprocess.run(
-        ["msgfmt", "--check", "--statistics", "-o", "/dev/null", str(po)], capture_output=True, text=True
+        ["msgfmt", "--check", "--statistics", "-o", "/dev/null", str(po)],
+        capture_output=True, text=True, env=C_LOCALE,
     )
     if fmt.returncode != 0:
         detail = [line for line in fmt.stderr.splitlines() if not re.match(r"\d+ translated", line)]
@@ -33,7 +38,7 @@ def locale_problems(code, root=REPO):
         found = re.search(rf"(\d+) {word}", fmt.stderr)
         if found:
             problems.append(f"{found.group(1)} {word} message(s)")
-    cmp = subprocess.run(["msgcmp", str(po), str(root / "po" / "coppy.pot")], capture_output=True, text=True)
+    cmp = subprocess.run(["msgcmp", str(po), str(root / "po" / "coppy.pot")], capture_output=True, text=True, env=C_LOCALE)
     if cmp.returncode != 0:
         problems.append("msgcmp: " + cmp.stderr.strip().splitlines()[0])
     _, entries = parse(po.read_text(encoding="utf-8"))
@@ -42,9 +47,10 @@ def locale_problems(code, root=REPO):
             problems.append(f"fuzzy entry {entry.msgid[:40]!r}")
         for text in entry.msgstr:
             if not text:
+                problems.append(f"empty form of {entry.msgid[:40]!r}")
                 continue
             c_format = "c-format" in entry.flags
-            ours, theirs = set(tokens(text, c_format)), set(tokens(entry.msgid, c_format))
+            ours, theirs = Counter(tokens(text, c_format)), Counter(tokens(entry.msgid, c_format))
             if entry.msgid_plural is None and ours != theirs or ours - theirs:
                 problems.append(f"placeholders of {entry.msgid[:40]!r}: {sorted(ours)} vs {sorted(theirs)}")
     return problems

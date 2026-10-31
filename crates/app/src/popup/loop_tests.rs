@@ -27,8 +27,6 @@ const TS_PATH: &str = "/io/github/smlblr/CoppyTestSource";
 const TS_IFACE: &str = "io.github.smlblr.CoppyTestSource1";
 const MARKER: &str = "application/x-coppy";
 const PLAIN: &str = "text/plain;charset=utf-8";
-/// PROJECT-PLAN §5.5: the base set minus `p` with the default shortcuts.
-const PIN_ALPHABET: &str = "bcdefghijklmnorstuxy";
 
 fn result(line: &str) {
     println!("RESULT {line}");
@@ -302,7 +300,19 @@ impl Loop {
 }
 
 fn key_for(c: char) -> gdk::Key {
-    gdk::Key::from_name(c.to_string()).expect("key")
+    let name = match c {
+        '\'' => "apostrophe".to_string(),
+        '-' => "minus".to_string(),
+        '.' => "period".to_string(),
+        '/' => "slash".to_string(),
+        ';' => "semicolon".to_string(),
+        '=' => "equal".to_string(),
+        '[' => "bracketleft".to_string(),
+        '\\' => "backslash".to_string(),
+        ']' => "bracketright".to_string(),
+        _ => c.to_string(),
+    };
+    gdk::Key::from_name(name).expect("key")
 }
 
 fn flow_roundtrip(l: &Loop) {
@@ -681,8 +691,10 @@ fn flow_e7(l: &Loop) {
     let snapshot = l.refresh(|s| s.rows.iter().any(|r| r.pin.is_some()));
     let pinned = snapshot.rows.iter().find(|r| r.pin.is_some()).unwrap();
     let letter = pinned.pin.clone().unwrap();
+    // Letters and Maccy's symbol keys alike (C-051): the pick is random.
+    let alphabet = coppy_core::order::pin_alphabet(&coppy_core::order::DEFAULT_RESERVED_SHORTCUTS);
     assert!(
-        letter.len() == 1 && PIN_ALPHABET.contains(&letter),
+        letter.chars().count() == 1 && alphabet.contains(&letter.chars().next().unwrap()),
         "pin letter {letter:?}"
     );
     result(&format!("e7 alt+p id={} letter={letter}", pinned.id));

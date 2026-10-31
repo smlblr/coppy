@@ -31,8 +31,13 @@ run() { # description, env assignments...
     local what="$1"
     shift
     echo "=== $what ==="
+    local log
+    log="$(mktemp -t check-translations-log.XXXXXX)"
     "$SCRIPT_DIR/headless-shell.sh" --extension coppy-test-source@smlblr.github.io -- \
-        "$INNER" _ "$SCHEMA_DIR" env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 "$@" "$TEST_BIN"
+        "$INNER" _ "$SCHEMA_DIR" env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 "$@" "$TEST_BIN" | tee "$log"
+    # A renamed test runs zero tests and exits 0.
+    grep -q '1 passed' "$log" || { echo "check-translations: the labels test did not run" >&2; rm -f "$log"; exit 1; }
+    rm -f "$log"
 }
 run "English: LANGUAGE=de but no catalogue on the path" LANGUAGE=de
 run "German: LANGUAGE=de with the built catalogues" LANGUAGE=de COPPY_LOCALEDIR="$LOCALE_DIR"

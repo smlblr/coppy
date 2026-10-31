@@ -117,11 +117,14 @@ cli get_json_unpinned 0 get "$IMG_N" --json
 
 # --- select ------------------------------------------------------------------------------------
 BEFORE="$("$READ_HIST_BIN" count "$STORE")"
+CLIPBOARD_BEFORE="$(ts_call ReadClipboard 'text/plain;charset=utf-8' | sha256sum)"
 cli select_text 0 select 1
 [[ "$(cat "$TMP_DIR/select_text.out")" == *"$FIRST_TITLE"* ]] || fail "select did not print the title"
 sleep 1
 SELECTED_BYTES="$(ts_call ReadClipboard 'text/plain;charset=utf-8')"
 [[ "$SELECTED_BYTES" != "([],)" && -n "$SELECTED_BYTES" ]] || fail "the clipboard is empty after select: $SELECTED_BYTES"
+# The 1 MiB item copied above is still there if select wrote nothing.
+[[ "$(ts_call ReadClipboard 'text/plain;charset=utf-8' | sha256sum)" != "$CLIPBOARD_BEFORE" ]] || fail "select 1 left the clipboard as it was"
 AFTER="$("$READ_HIST_BIN" count "$STORE")"
 [[ "$BEFORE" == "$AFTER" ]] || fail "select changed the item count $BEFORE → $AFTER (the echo must merge, §5.2)"
 echo "- select 1: clipboard written, count $BEFORE → $AFTER" >>"$RESULTS"

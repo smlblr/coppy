@@ -51,6 +51,8 @@ class Check(unittest.TestCase):
             (lambda e: e[1].flags.append("fuzzy"), "fuzzy"),
             (lambda e: setattr(e[0], "msgstr", ["Hallo"]), "placeholders"),
             (lambda e: setattr(e[0], "msgstr", ["Hallo %d"]), "placeholders"),
+            (lambda e: setattr(e[2], "msgstr", ["{} Ergebnis", ""]), "empty form"),
+            (lambda e: setattr(e[2], "msgstr", ["{} und {} Ergebnis", "{} Ergebnisse"]), "placeholders"),
         ]:
             entries = good()
             mutate(entries)

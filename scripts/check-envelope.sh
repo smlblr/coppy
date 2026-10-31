@@ -12,7 +12,9 @@ LOCALE_CODE=""
 POINT_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --locale) LOCALE_CODE="${2:?--locale needs a code}"; shift 2 ;;
+        --locale)
+            LOCALE_CODE="${2:?--locale needs a code}"; shift 2
+            [[ "$LOCALE_CODE" =~ ^[a-z]{2,3}(_[A-Z]{2})?$ ]] || { echo "check-envelope: bad locale code $LOCALE_CODE" >&2; exit 2; } ;;
         *) POINT_ARGS+=("$1"); shift ;;
     esac
 done
@@ -84,5 +86,6 @@ for point in "${POINTS[@]}"; do
     frames="$(find "$out" -name '*.png' | wc -l)"
     echo "envelope $point: monitor $monitor scale $scale text $text${size:+ window-size $size}: exit $code, $frames frames → $out"
     [[ "$code" -eq 0 ]] || failed=1
+    [[ "$frames" -gt 0 ]] || { echo "check-envelope: $point produced no frames (is the test filter still named $FILTER?)" >&2; failed=1; }
 done
 exit "$failed"

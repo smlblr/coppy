@@ -26,7 +26,10 @@ INFO="$(gdbus call --session --dest org.gnome.Shell.Extensions --object-path /or
     --method org.gnome.Shell.Extensions.GetExtensionInfo coppy@smlblr.github.io 2>&1 || true)"
 echo "- GetExtensionInfo: \`${INFO:0:300}\`" >>"$RESULTS"
 
-# The recording SessionManager stand-in (never the real one).
+# The recording SessionManager stand-in (never the real one): refuse to run where one already exists.
+[[ "$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.NameHasOwner org.gnome.SessionManager 2>/dev/null)" != "(true,)" ]] \
+    || fail "org.gnome.SessionManager is already owned: this is not an isolated headless session"
 gjs -m "$REPO_ROOT/tests/support/session-manager.js" "$TMP_DIR/session.log" >/dev/null 2>&1 &
 SM_PID=$!
 for _ in $(seq 1 50); do
