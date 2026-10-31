@@ -9,10 +9,13 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="coppy@smlblr.github.io"
 WAYLAND_SOCKET="coppy-test"
 
-USAGE="usage: $0 [--log FILE] [--no-extension] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
+USAGE="usage: $0 [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
 NO_DESKTOP_ENTRY=0
+INSTALL_DISABLED=0
+EXTENSION_SOURCE=""
+READY_NAME_OVERRIDE=""
 X11=0
 EXTENSIONS=()
 VIRTUAL_MONITORS=()
@@ -55,6 +58,25 @@ while [[ $# -gt 0 ]]; do
         --no-desktop-entry)
             NO_DESKTOP_ENTRY=1
             shift
+            ;;
+        --install-disabled)
+            # The extension is installed but not in `enabled-extensions` (E10's "turned off").
+            INSTALL_DISABLED=1
+            NO_EXTENSION=1
+            shift
+            ;;
+        --extension-source)
+            # An extension taken from a directory (E10's protocol-skew and unsupported-shell copies):
+            # installed and enabled under the uuid its metadata.json names.
+            [[ $# -ge 2 && -d "$2" ]] || { echo "$USAGE" >&2; exit 125; }
+            EXTENSION_SOURCE="$(cd "$2" && pwd)"
+            NO_EXTENSION=1
+            shift 2
+            ;;
+        --ready-name)
+            [[ $# -ge 2 && -n "$2" ]] || { echo "$USAGE" >&2; exit 125; }
+            READY_NAME_OVERRIDE="$2"
+            shift 2
             ;;
         --)
             shift
@@ -211,6 +233,13 @@ if [[ "$NO_EXTENSION" -eq 0 ]]; then
     "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
     ENABLED_UUIDS+=("$UUID")
 fi
+if [[ "$INSTALL_DISABLED" -eq 1 ]]; then
+    "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null
+fi
+if [[ -n "$EXTENSION_SOURCE" ]]; then
+    "$REPO_ROOT/scripts/install-extension.sh" --source "$EXTENSION_SOURCE" --data-dir "$XDG_DATA_HOME" >/dev/null
+    ENABLED_UUIDS+=("$(jq -r .uuid "$EXTENSION_SOURCE/metadata.json")")
+fi
 if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" ]]; then
     mkdir -p "$XDG_DATA_HOME/applications"
     cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" "$XDG_DATA_HOME/applications/"
@@ -233,6 +262,7 @@ done
 export COPPY_ENABLED_EXTENSIONS="[$enabled_extensions]"
 export COPPY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
 export COPPY_X11="$X11"
+export COPPY_READY_NAME="$READY_NAME_OVERRIDE"
 
 exec 3>&1 4>&2
 set +e
@@ -259,6 +289,7 @@ env -i \
     COPPY_ENABLED_EXTENSIONS="$COPPY_ENABLED_EXTENSIONS" \
     COPPY_VIRTUAL_MONITORS="$COPPY_VIRTUAL_MONITORS" \
     COPPY_X11="$COPPY_X11" \
+    COPPY_READY_NAME="$COPPY_READY_NAME" \
     COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
@@ -307,7 +338,9 @@ gnome-shell --headless --wayland "${x11_args[@]}" "${monitor_args[@]}" --wayland
 SHELL_PID=$!
 echo "$SHELL_PID" > "$COPPY_PID_FILE"
 
-if [[ "$COPPY_NO_EXTENSION" -eq 1 ]]; then
+if [[ -n "$COPPY_READY_NAME" ]]; then
+    READY_NAME="$COPPY_READY_NAME"
+elif [[ "$COPPY_NO_EXTENSION" -eq 1 ]]; then
     READY_NAME="org.gnome.Shell"
 else
     READY_NAME="io.github.smlblr.Coppy.GnomeBridge"

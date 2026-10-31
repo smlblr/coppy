@@ -17,6 +17,8 @@ use crate::ocr_worker::OcrStatus;
 use crate::shortcut_row::ShortcutActions;
 
 mod advanced;
+#[cfg(test)]
+pub(crate) use advanced::bridge_title;
 mod app_picker;
 mod appearance;
 mod general;

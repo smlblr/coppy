@@ -5520,7 +5520,7 @@ fn popup_ui_full_suite() {
 }
 
 /// `msgstr` of one `po/<code>.po` entry; the files are one quoted line per string.
-fn po_msgstr(code: &str, context: Option<&str>, msgid: &str) -> String {
+pub(super) fn po_msgstr(code: &str, context: Option<&str>, msgid: &str) -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{code}.po"));
     let text = std::fs::read_to_string(&path).expect("the catalogue");
     let unquote = |line: &str, prefix: &str| {
