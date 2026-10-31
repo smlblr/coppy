@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         eprintln!(
-            "Usage: read_history <count|types|read|read_first|wait_for_count|print_e1_text|verify_e1|verify_blobs> <data_dir> [args...]"
+            "Usage: read_history <count|types|ocr|read|read_first|wait_for_count|print_e1_text|verify_e1|verify_blobs> <data_dir> [args...]"
         );
         std::process::exit(1);
     }
@@ -94,6 +94,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     item.title.replace(['\t', '\n'], " "),
                     mimes.join(",")
                 );
+            }
+        }
+        "ocr" => {
+            // One line per item, id ascending: id, `items.ocr_state` (0 pending, 1 recognised, 2
+            // given up), title — what the E3 flow reads to know the worker finished (TASK-3.4.4).
+            let db = data_dir.join("history.sqlite3");
+            let connection = rusqlite::Connection::open_with_flags(
+                &db,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            let mut statement =
+                connection.prepare("SELECT id, ocr_state, title FROM items ORDER BY id")?;
+            let rows = statement.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?;
+            for row in rows {
+                let (id, state, title) = row?;
+                println!("{id}\t{state}\t{}", title.replace(['\t', '\n'], " "));
             }
         }
         "read_first" => {

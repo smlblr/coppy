@@ -1,0 +1,877 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ta\n"
+"Language: ta\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y, %-I:%M %p"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "Maccy கிளிப்போர்டு மேலாளரின் Linux பதிப்பு."
+
+msgid "About"
+msgstr "பற்றி"
+
+# machine-translated
+msgid "Active screen"
+msgstr "செயலில் உள்ள திரை"
+
+# machine-translated
+msgid "Add"
+msgstr "சேர்"
+
+# machine-translated
+msgid "Add Application"
+msgstr "பயன்பாட்டைச் சேர்"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "பயன்பாட்டைச் சேர்…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "உள்ளடக்க வகையைச் சேர்"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl அல்லது Alt ஐச் சேர்க்கவும்: சாதாரண விசை தேடல் புலத்திற்குச் செல்லும்"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "வழக்கமான வெளிப்பாட்டைச் சேர்"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "வகையைச் சேர்…"
+
+msgid "Advanced"
+msgstr "மேம்பட்ட"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "coppy select --paste ஐ அனுமதி"
+
+# machine-translated
+msgid "Always"
+msgstr "எப்போதும்"
+
+# machine-translated
+msgid "Appearance"
+msgstr "தோற்றம்"
+
+msgid "Application:"
+msgstr "பயன்பாடு:"
+
+msgid "Applications"
+msgstr "பயன்பாடுகள்"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "வரலாற்றை அழிக்க விரும்புகிறீர்களா?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "பயன்பாட்டிலிருந்து விலகுவதற்கு முன் தானாகவே இணைக்கப்படாத அனைத்து பொருட்களையும் தானாக அகற்றவும்."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "நடத்தை:"
+
+# machine-translated
+msgid "Bold"
+msgstr "தடித்த"
+
+# machine-translated
+msgid "Bottom"
+msgstr "கீழே"
+
+# machine-translated
+msgid "Built on"
+msgstr "உருவாக்கப்பட்ட அடிப்படை"
+
+msgid "Cancel"
+msgstr "ரத்துசெய்"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "பதிவு செய்தல் இயக்கத்தில் உள்ளது"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "பதிவு செய்தல் இடைநிறுத்தப்பட்டுள்ளது"
+
+# machine-translated
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "தேடல் பொருத்தங்களை முன்னிலைப்படுத்தும் பாணியை மாற்றவும்.\nஇயல்புநிலை: தடித்த."
+
+# machine-translated
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "பின் செய்யப்பட்ட உருப்படிகளின் இடத்தை மாற்றவும்.\nஇயல்புநிலை: மேலே."
+
+# machine-translated
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "பாப்அப் தோன்றும் இடத்தை மாற்றவும்.\nஇயல்புநிலை: சுட்டி."
+
+msgid "Change what types of copied content should be stored."
+msgstr "நகலெடுக்கப்பட்ட உள்ளடக்கத்தை எந்த வகையான சேமிக்க வேண்டும் என்பதை மாற்றவும்."
+
+# machine-translated
+msgid "Checking…"
+msgstr "சரிபார்க்கிறது…"
+
+msgid "Clear all"
+msgstr "அனைத்தையும் அழிக்கவும்"
+
+msgid "Clear history on quit"
+msgstr "வெளியேறுவது குறித்த வரலாறு"
+
+msgid "Clear the system clipboard too"
+msgstr "கணினி கிளிப்போர்டையும் அழிக்கவும்"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "அழிக்க --yes தேவை (அல்லது அழி உரையாடலில் \"மீண்டும் கேட்க வேண்டாம்\")"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "கிளிப்போர்டு"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "கிளிப்போர்டு பதிவு"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு இந்த GNOME பதிப்பை ஆதரிக்கவில்லை"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு நிறுவப்படவில்லை. இதைக் கொண்டு மீண்டும் நிறுவவும்: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு அணைக்கப்பட்டுள்ளது"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு பிழையுடன் நின்றுவிட்டது"
+
+# machine-translated
+msgid "Close"
+msgstr "மூடு"
+
+# machine-translated
+msgid "Color"
+msgstr "நிறம்"
+
+# machine-translated
+msgid "Command line"
+msgstr "கட்டளை வரி"
+
+# machine-translated
+msgid "Connected"
+msgstr "இணைக்கப்பட்டுள்ளது"
+
+msgid "Content"
+msgstr "உள்ளடக்கம்"
+
+# machine-translated
+msgid "Content type"
+msgstr "உள்ளடக்க வகை"
+
+# machine-translated
+msgid "Content types"
+msgstr "உள்ளடக்க வகைகள்"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "நகலெடுக்கப்பட்டது — ஒட்ட Ctrl+V ஐ அழுத்தவும்"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy ஐத் தொடங்க முடியவில்லை"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy இயங்கவில்லை, அதைத் தொடங்கவும் முடியவில்லை"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "நீங்கள் நகலெடுக்கும் அனைத்தையும் Coppy இந்தக் கணினியில் ஒரு வரலாற்றில் வைத்திருக்கும். கடவுச்சொல் மேலாளர்கள் ரகசியமாகக் குறிக்கும் நகல்கள் தவிர்க்கப்படும்."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy, Shift+Insert மூலமும், முனையங்களில் Ctrl+Shift+Insert மூலமும் ஒட்டுகிறது. வேறு விசை தேவைப்படும் பயன்பாட்டுக்கு மற்றொரு விசையைத் தேர்ந்தெடுக்கவும்."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — கிளிப்போர்டு வரலாறு"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — கிளிப்போர்டு வரலாறு — இடைநிறுத்தப்பட்டது"
+
+# machine-translated
+msgid "Copy text"
+msgstr "உரையை நகலெடு"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+# machine-translated
+msgid "Cursor"
+msgstr "சுட்டி"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "இந்த டெஸ்க்டாப்பில் சுட்டி, சாளரத்தின் மையம், கடைசி நிலை ஆகியவை திரையின் மையத்தில் திறக்கும்"
+
+# machine-translated
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "உருப்படியைத் தேர்ந்தெடுக்கும்போதான நடத்தையை தனிப்பயனாக்கவும்:\n• உருப்படியை நகலெடுக்க %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்.\n• உருப்படியை நகலெடுத்து ஒட்ட %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்.\n• உருப்படியை நகலெடுத்து, வடிவமைப்பை நீக்கி, ஒட்ட %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்."
+
+# machine-translated
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "முன்னோட்ட பாப்அப் காட்டப்படும் வரையிலான தாமதம், மில்லி விநாடிகளில்.\nஇயல்புநிலை: 1500."
+
+msgid "Delete"
+msgstr "நீக்கு"
+
+msgid "Delete:"
+msgstr "நீக்கு:"
+
+msgid "Dimensions:"
+msgstr "பரிமாணங்கள்:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "மீண்டும் கேட்க வேண்டாம்"
+
+# machine-translated
+msgid "During search"
+msgstr "தேடும்போது"
+
+msgid "Edit item"
+msgstr "உருப்படியைத் திருத்து"
+
+msgid "Editing will discard all formatting."
+msgstr "திருத்துதல் அனைத்து வடிவமைப்பையும் நிராகரிக்கும்."
+
+# machine-translated
+msgid "Enable"
+msgstr "இயக்கு"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME நீட்சியை இயக்கு"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "புறக்கணிக்க வேண்டிய MIME வகையை உள்ளிடவும், எ.கா. text/html."
+
+msgid "Exact"
+msgstr "சரியான"
+
+msgid "Files"
+msgstr "கோப்புகள்"
+
+msgid "First copy time:"
+msgstr "முதல் நகல் நேரம்:"
+
+msgid "Fuzzy"
+msgstr "தெளிவில்லாமல்"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME பாலம்"
+
+msgid "General"
+msgstr "பொது"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "பயன்பாட்டைத் திறக்கும் உலகளாவிய குறுக்குவழி விசை.\nமாற்றி விசைகளைப் பிடித்தபடி முதன்மை விசையை மீண்டும் அழுத்தினால் பட்டியலில் அடுத்த உருப்படி தேர்ந்தெடுக்கப்படும். இந்த முறையில் மாற்றி விசைகளை விட்டால் தேர்வு உறுதிசெய்யப்பட்டு பாப்அப் மூடப்படும்.\nஇயல்புநிலை: Alt+V."
+
+# machine-translated
+msgid "Highlight matches:"
+msgstr "பொருத்தங்களை முன்னிலைப்படுத்து:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "வரலாற்றைச் சேமிக்க முடியவில்லை — வட்டு நிரம்பியுள்ளது"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "வரலாற்றைச் சேமிக்க முடியவில்லை — வரலாற்றுக் கோப்பில் எழுத முடியவில்லை"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "வரலாறு சேதமடைந்ததால் புதிய வரலாறு தொடங்கப்பட்டது. முந்தைய வரலாறு இன்னும் %s இல் வைக்கப்பட்டுள்ளது"
+
+# machine-translated
+msgid "Icon"
+msgstr "சின்னம்"
+
+msgid "Ignore"
+msgstr "புறக்கணிக்கவும்"
+
+msgid "Ignore all applications except listed"
+msgstr "பட்டியலிடப்பட்டதைத் தவிர அனைத்து பயன்பாடுகளையும் புறக்கணிக்கவும்"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "அடுத்த நகலைப் புறக்கணி"
+
+msgid "Image"
+msgstr "படம்"
+
+# machine-translated
+msgid "Image height:"
+msgstr "படத்தின் உயரம்:"
+
+msgid "Images"
+msgstr "படங்கள்"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "நகலெடுக்கப்பட்ட படங்களை அவற்றிலுள்ள உரையால் தேட tesseract-ocr தொகுப்பை நிறுவவும்"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "சில உள்ளடக்க வகைகளை நினைவில் வைத்துக்கொள்ளாமல் புறக்கணிக்கலாம்.\nஇயல்பாக எதுவும் இல்லை. தவிர்க்க விரும்பும் MIME வகைகளைச் சேர்க்கவும், எ.கா. text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "வரையறுக்கப்பட்ட வழக்கமான வெளிப்பாடுகளின் அடிப்படையில் சில நகல்களை நினைவில் கொள்வதிலிருந்து புறக்கணிக்க முடியும்."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "சில பயன்பாடுகளிலிருந்து வரும் நகல்களைப் புறக்கணிக்கலாம்.\nஇந்த முறை முழுமையாக நம்பகமானது அல்ல என்பதைக் கவனிக்கவும்; முடிந்தால் உள்ளடக்க வகைகளைப் பயன்படுத்துவது சிறந்தது."
+
+# machine-translated
+msgid "Italic"
+msgstr "சாய்வு"
+
+msgid "Key"
+msgstr "விசை"
+
+msgid "Last copy time:"
+msgstr "கடைசி நகல் நேரம்:"
+
+# machine-translated
+msgid "Last position"
+msgstr "கடைசி நிலை"
+
+# machine-translated
+msgid "Later"
+msgstr "பிறகு"
+
+msgid "Launch at login"
+msgstr "உள்நுழைவில் தொடங்கவும்"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "ஸ்கிரிப்ட்கள் செயலில் உள்ள சாளரத்தில் ஒட்ட அனுமதிக்கிறது. அணைத்தால் அவை நகலெடுக்க மட்டுமே செய்யும்."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "அமைப்பை முடிக்க ஒருமுறை வெளியேறி மீண்டும் உள்நுழையவும்"
+
+# machine-translated
+msgid "Log out now"
+msgstr "இப்போது வெளியேறு"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "புதுப்பிப்பை முடிக்க வெளியேறவும்"
+
+# machine-translated
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "படத்தின் முன்னோட்டத்தின் அதிகபட்ச உயரம்.\nஇயல்புநிலை: 40.\nகுறிப்பு: உரை உருப்படிகளைப் போலத் தெரிய 16 என அமைக்கவும்."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "வரலாறு பயன்படுத்தக்கூடிய மெகாபைட்கள்; பின் செய்யப்படாத பழமையான உருப்படிகள் முதலில் நீக்கப்படும்"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "மில்லி விநாடிகள்"
+
+msgid "Mixed"
+msgstr "கலப்பு"
+
+# machine-translated
+msgid "Move selection"
+msgstr "தேர்வை நகர்த்து"
+
+# machine-translated
+msgid "No applications"
+msgstr "பயன்பாடுகள் இல்லை"
+
+# machine-translated
+msgid "No content types"
+msgstr "உள்ளடக்க வகைகள் இல்லை"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "பேனல் தட்டு எதுவும் இல்லை"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "வழக்கமான வெளிப்பாடுகள் இல்லை"
+
+# machine-translated
+msgid "No such item"
+msgstr "அப்படிப்பட்ட உருப்படி இல்லை"
+
+msgid "Non-editable content (image or file)"
+msgstr "திருத்த முடியாத உள்ளடக்கம் (படம் அல்லது கோப்பு)"
+
+# machine-translated
+msgid "None"
+msgstr "எதுவுமில்லை"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "கோப்புகள், படங்கள், உரை ஆகிய அனைத்தும் அணைக்கப்பட்டிருக்கும் வரை எதுவும் பதிவு செய்யப்படாது."
+
+# machine-translated
+msgid "Notifications"
+msgstr "அறிவிப்புகள்"
+
+msgid "Number of copies"
+msgstr "பிரதிகளின் எண்ணிக்கை"
+
+msgid "Number of copies:"
+msgstr "பிரதிகளின் எண்ணிக்கை:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "வைத்திருக்க வேண்டிய வரலாற்று உருப்படிகளின் எண்ணிக்கை.\n இயல்புநிலை: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "கீழே உள்ள பயன்பாடுகளிலிருந்து எடுக்கப்படும் நகல்கள் மட்டுமே பதிவு செய்யப்படும்."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "கீழே உள்ள பயன்பாடுகளிலிருந்து எடுக்கப்படும் நகல்கள் மட்டுமே பதிவு செய்யப்படும். பட்டியல் காலியாக உள்ளதால் எதுவும் பதிவு செய்யப்படாது."
+
+# machine-translated
+msgid "Open"
+msgstr "திற"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Coppy ஐத் திற"
+
+msgid "Open Preview automatically"
+msgstr "முன்னோட்டத்தை தானாகத் திற"
+
+msgid "Open:"
+msgstr "திறந்த:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "அல்லது பயன்பாட்டு அடையாளத்தைத் தட்டச்சு செய்யவும்"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "பலகச் சின்னம்"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "காகிதக் கிளிப்"
+
+msgid "Paste automatically"
+msgstr "தானாக ஒட்டவும்"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "ஒவ்வொரு பயன்பாட்டுக்குமான ஒட்டும் விசை"
+
+msgid "Paste without formatting"
+msgstr "வடிவமைக்காமல் ஒட்டவும்"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "கட்டளை வரியிலிருந்து ஒட்டுதல் அணைக்கப்பட்டுள்ளது — விருப்பத்தேர்வுகள் → மேம்பட்ட என்பதில் இயக்கவும்."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "பதிவு செய்தலை இடைநிறுத்து"
+
+msgid "Pin"
+msgstr "பின் செய்"
+
+# machine-translated
+msgid "Pin to:"
+msgstr "பின் செய்யும் இடம்:"
+
+msgid "Pin:"
+msgstr "முள்:"
+
+# machine-translated
+msgid "Popup at:"
+msgstr "பாப்அப் இடம்:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "விருப்பத்தேர்வுகள்"
+
+msgid "Preferences…"
+msgstr "விருப்பத்தேர்வுகள்…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "விருப்பத்தேர்வுகளைத் திறக்க Ctrl+, ஐ அழுத்தவும்"
+
+msgid "Press {deleteKey} to delete."
+msgstr "நீக்க {deleteKey} ஐ அழுத்தவும்."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "பிரித்தெடுக்கப்பட்ட உரையை நகலெடுக்க {key} ஐ அழுத்தவும்."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "உருப்படியைத் திருத்த {key} ஐ அழுத்தவும்."
+
+msgid "Press {pinKey} to pin."
+msgstr "{pinKey} பெறுநர் முள் அழுத்தவும்."
+
+msgid "Press {pinKey} to unpin."
+msgstr "முள்ளை அகற்ற {pinKey} ஐ அழுத்தவும்."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "முன்னோட்டத்தை மறைக்க {previewKey} அழுத்தவும்."
+
+msgid "Press {previewKey} to show preview."
+msgstr "முன்னோட்டத்தைக் காட்ட {previewKey} அழுத்தவும்."
+
+# machine-translated
+msgid "Preview delay:"
+msgstr "முன்னோட்டத் தாமதம்:"
+
+msgid "Preview:"
+msgstr "முன்னோட்டம்:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "நெறிமுறை"
+
+msgid "Quit"
+msgstr "வெளியேறு"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "ஒரு குறுக்குவழியைப் பதிவு செய்"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "வழக்கமான வெளிப்பாடு"
+
+# machine-translated
+msgid "Remove"
+msgstr "அகற்று"
+
+msgid "Reset"
+msgstr "மீட்டமை"
+
+# machine-translated
+msgid "Reset position"
+msgstr "நிலையை மீட்டமை"
+
+# machine-translated
+msgid "Save"
+msgstr "சேமி"
+
+msgid "Save:"
+msgstr "சேமி:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "கத்தரிக்கோல்"
+
+# machine-translated
+msgid "Screen"
+msgstr "திரை"
+
+# machine-translated
+msgid "Screen center"
+msgstr "திரையின் மையம்"
+
+# machine-translated
+msgid "Search applications"
+msgstr "பயன்பாடுகளைத் தேடு"
+
+# machine-translated
+msgid "Search field"
+msgstr "தேடல் புலம்"
+
+msgid "Search:"
+msgstr "தேடல்:"
+
+# machine-translated
+msgid "Select"
+msgstr "தேர்ந்தெடு"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "குறுக்குவழி"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "வரலாற்று உருப்படியை நீக்கும் குறுக்குவழி விசை.\nஇயல்புநிலை: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "வரலாற்று உருப்படியை பின் செய்யும் குறுக்குவழி விசை.\nஇயல்புநிலை: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "ஏதேனும் நகலெடுக்கப்படும்போது அறிவிப்பைக் காட்டு"
+
+# machine-translated
+msgid "Show application icons"
+msgstr "பயன்பாட்டுச் சின்னங்களைக் காட்டு"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "ஹெக்ஸ் நிறக் குறியீடுகளுக்கு அருகில் நிற மாதிரியைக் காட்டு."
+
+# machine-translated
+msgid "Show footer"
+msgstr "அடிக்குறிப்பைக் காட்டு"
+
+msgid "Show hex color swatch"
+msgstr "ஹெக்ஸ் நிற மாதிரி காட்டு"
+
+# machine-translated
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "புதிய வரிகள், தத்தல்கள், முன் மற்றும் பின் இடைவெளிகளை சிறப்புக் குறியீடுகளாகக் காட்டு."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "பலகச் சின்னத்தைக் காட்டு"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "கூடுதல் தகவலுடன் முன்னோட்டத்தைக் காட்டு.\nஇயல்புநிலை: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "பலகச் சின்னத்தின் அருகில் சமீபத்திய நகலைக் காட்டு"
+
+# machine-translated
+msgid "Show search field"
+msgstr "தேடல் புலத்தைக் காட்டு"
+
+# machine-translated
+msgid "Show special symbols"
+msgstr "சிறப்புக் குறியீடுகளைக் காட்டு"
+
+# machine-translated
+msgid "Show title before search field"
+msgstr "தேடல் புலத்திற்கு முன் தலைப்பைக் காட்டு"
+
+msgid "Sort by:"
+msgstr "வழங்கியவர்:"
+
+msgid "Storage"
+msgstr "சேமிப்பு"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "சேமிப்பு வரம்பு"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "“{}” இடமிருந்து எடு"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "அனைத்து புதிய நகல்களையும் தற்காலிகமாகப் புறக்கணி. இதையே செய்ய பலகச் சின்னத்தை நடுவில் கிளிக் செய்யவும்; அதன் பட்டி அடுத்த நகலை மட்டுமே புறக்கணிக்க முடியும்."
+
+msgid "Text"
+msgstr "உரை"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "உரையில் திருத்த முடியாத அளவுக்கு நீளமான பத்திகள் உள்ளன."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "நகலெடுக்கப்பட்ட படங்களிலுள்ள உரை Tesseract %s மூலம் அடையாளம் காணப்படுகிறது (மொழிகள்: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "உரை அடையாளம் காணல்"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME பாலம் கிடைக்கவில்லை — விருப்பத்தேர்வுகள் → மேம்பட்ட என்பதைப் பார்க்கவும்"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "இந்தக் குறுக்குவழிக்கு GNOME நீட்சி தேவை"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME நீட்சி நிறுவப்படவில்லை"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "பயன்பாடு எதிர்பாராத பதிலை அளித்தது"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "பயன்பாடு கோரிக்கையை நிராகரித்தது (தவறான அளவுரு)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "உருப்படிக்கு அப்படிப்பட்ட வகை இல்லை"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "கவனம் இல்லாமல் அமைக்க இந்த உருப்படி மிகப் பெரியது (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "முதல் நகலின் நேரம்"
+
+msgid "Time of last copy"
+msgstr "கடைசி நகலின் நேரம்"
+
+msgid "Title"
+msgstr "தலைப்பு"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "முன்னோட்டத்தை மாற்று"
+
+# machine-translated
+msgid "Top"
+msgstr "மேலே"
+
+# machine-translated
+msgid "Translations"
+msgstr "மொழிபெயர்ப்புகள்"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "மொழிபெயர்ப்புகள் Maccy மொழிபெயர்ப்பாளர்களிடமிருந்து; மற்ற உரைகள் இயந்திர மொழிபெயர்ப்பு"
+
+msgid "Turn off"
+msgstr "அணைக்கவும்"
+
+# machine-translated
+msgid "Underline"
+msgstr "அடிக்கோடு"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "அறியப்படாத திரைக்கருவி"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V ஐப் பயன்படுத்து"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{} பயன்படுத்துகிறது"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "“{}” பயன்படுத்துகிறது"
+
+# machine-translated
+msgid "Visibility"
+msgstr "தெரிவுநிலை"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy க்கு வரவேற்கிறோம்"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "இயக்கப்பட்டால், வரலாற்றை அழிப்பது தற்போதைய கணினி கிளிப்போர்டையும் அழிக்கும்."
+
+# machine-translated
+msgid "Window center"
+msgstr "சாளரத்தின் மையம்"
+
+msgid "You can't undo this action."
+msgstr "இந்த செயலை நீங்கள் செயல்தவிர்க்க முடியாது."
+
+# machine-translated
+msgid "image"
+msgstr "படம்"
+
+# machine-translated
+msgid "pinned"
+msgstr "பின் செய்யப்பட்டது"
+
+msgid "type to search…"
+msgstr "தேட தட்டச்சு செய்யுங்கள்…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} முடிவு"
+msgstr[1] "{} முடிவுகள்"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "அளவு:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "வழக்கமான வெளிப்பாடுகள்"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "வழக்கமான வெளிப்பாடுகள்"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "அளவு:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "தெளிவான"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "தெளிவான"

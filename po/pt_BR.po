@@ -1,0 +1,845 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: pt_BR\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d/%m/%Y %H:%M"
+
+# machine-translated
+msgid ","
+msgstr "."
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "Uma versão para Linux do gerenciador de área de transferência Maccy."
+
+msgid "About"
+msgstr "Sobre"
+
+msgid "Active screen"
+msgstr "Tela ativa"
+
+# machine-translated
+msgid "Add"
+msgstr "Adicionar"
+
+# machine-translated
+msgid "Add Application"
+msgstr "Adicionar aplicativo"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "Adicionar aplicativo…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "Adicionar tipo de conteúdo"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Adicione Ctrl ou Alt: uma tecla simples vai para o campo de busca"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "Adicionar expressão regular"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "Adicionar tipo…"
+
+msgid "Advanced"
+msgstr "Avançado"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "Permitir coppy select --paste"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "Appearance"
+msgstr "Aparência"
+
+msgid "Application:"
+msgstr "Aplicação:"
+
+msgid "Applications"
+msgstr "Aplicativos"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Tem certeza de que deseja limpar o histórico?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Remova automaticamente todos os itens não fixados antes de sair do aplicativo."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "Comportamento:"
+
+msgid "Bold"
+msgstr "Negrito"
+
+msgid "Bottom"
+msgstr "Final"
+
+# machine-translated
+msgid "Built on"
+msgstr "Construído sobre"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "A captura está ativada"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "A captura está pausada"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Mude o estilo de destaque para resultados da busca.\nPadrão: Negrito."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Altera a localização de itens fixados.\nPadrão: Topo."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Altere o local onde o pop-up aparece.\nPadrão: Cursor."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Alterar que tipos de conteúdo copiados devem ser armazenados."
+
+# machine-translated
+msgid "Checking…"
+msgstr "Verificando…"
+
+msgid "Clear all"
+msgstr "Limpar tudo"
+
+msgid "Clear history on quit"
+msgstr "Limpar histórico ao sair"
+
+msgid "Clear the system clipboard too"
+msgstr "Limpar também a área de transferência do sistema"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "Para limpar, é preciso usar --yes (ou marcar “Não perguntar novamente” na caixa de diálogo Limpar)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "Área de transferência"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Captura da área de transferência"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "A captura da área de transferência está desativada — a extensão do GNOME do Coppy não é compatível com esta versão do GNOME"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "A captura da área de transferência está desativada — a extensão do GNOME do Coppy não está instalada. Reinstale-a com: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "A captura da área de transferência está desativada — a extensão do GNOME do Coppy está desativada"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "A captura da área de transferência está desativada — a extensão do GNOME do Coppy parou com um erro"
+
+# machine-translated
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Color"
+msgstr "Cor"
+
+# machine-translated
+msgid "Command line"
+msgstr "Linha de comando"
+
+# machine-translated
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "Content"
+msgstr "Conteúdo"
+
+# machine-translated
+msgid "Content type"
+msgstr "Tipo de conteúdo"
+
+# machine-translated
+msgid "Content types"
+msgstr "Tipos de conteúdo"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "Copiado — pressione Ctrl+V para colar"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Não foi possível iniciar o Coppy"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "O Coppy não está em execução e não foi possível iniciá-lo"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "O Coppy mantém tudo o que você copia em um histórico neste computador. Cópias que os gerenciadores de senhas marcam como secretas são ignoradas."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "O Coppy cola com Shift+Insert, e com Ctrl+Shift+Insert em terminais. Escolha outra tecla para um aplicativo que precise de uma."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — histórico da área de transferência"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — histórico da área de transferência — pausado"
+
+# machine-translated
+msgid "Copy text"
+msgstr "Copiar texto"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Neste desktop, Cursor, Centro da janela e Última posição abrem no centro da tela"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Personalize o comportamento ao selecionar o item:\n• Selecione com %s pressionado para copiar o item.\n• Selecione com %s pressionado para copiar e colar o item.\n• Selecionar com %s pressionado para copiar, limpar a formatação e colar o item."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Atraso em milissegundos até que um popup de pré-visualização seja mostrado.\nPadrão: 1500."
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "Delete:"
+msgstr "Excluir:"
+
+msgid "Dimensions:"
+msgstr "Dimensões:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "Não perguntar novamente"
+
+msgid "During search"
+msgstr "Durante a pesquisa"
+
+msgid "Edit item"
+msgstr "Editar item"
+
+msgid "Editing will discard all formatting."
+msgstr "A edição elimina toda a formatação."
+
+# machine-translated
+msgid "Enable"
+msgstr "Ativar"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Ativar a extensão do GNOME"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "Digite um tipo MIME para ignorar, como text/html."
+
+msgid "Exact"
+msgstr "Exata"
+
+msgid "Files"
+msgstr "Arquivos"
+
+msgid "First copy time:"
+msgstr "Data da primeira cópia:"
+
+msgid "Fuzzy"
+msgstr "Aproximada"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "Ponte do GNOME"
+
+msgid "General"
+msgstr "Geral"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "Atalho de teclado global para abrir o aplicativo.\nPressionar repetidamente a tecla principal enquanto mantém os modificadores pressionados seleciona o próximo item da lista. Nesse modo, soltar as teclas modificadoras confirma a seleção e fecha o pop-up.\nPadrão: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "Destacar resultados:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "Não foi possível salvar o histórico — disco cheio"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "Não foi possível salvar o histórico — não é possível gravar no arquivo do histórico"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "O histórico estava danificado, então um novo foi iniciado. O histórico anterior continua guardado em %s"
+
+# machine-translated
+msgid "Icon"
+msgstr "Ícone"
+
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgid "Ignore all applications except listed"
+msgstr "Ignorar todos os aplicativos exceto os listados"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Ignorar a próxima cópia"
+
+msgid "Image"
+msgstr "Imagem"
+
+msgid "Image height:"
+msgstr "Altura da imagem:"
+
+msgid "Images"
+msgstr "Imagens"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "Instale o pacote tesseract-ocr para pesquisar imagens copiadas pelo texto delas"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "É possível ignorar certos tipos de conteúdo para que não sejam lembrados.\nNão há nenhum por padrão. Adicione os tipos MIME que deseja ignorar, como text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "É possível ignorar certas cópias para não lembrar com base em expressões regulares definidas."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "É possível ignorar cópias vindas de certos aplicativos.\nObserve que isso não é infalível, então é melhor usar tipos de conteúdo sempre que possível."
+
+msgid "Italic"
+msgstr "Itálico"
+
+msgid "Key"
+msgstr "Tecla"
+
+msgid "Last copy time:"
+msgstr "Data da última cópia:"
+
+msgid "Last position"
+msgstr "Última posição"
+
+# machine-translated
+msgid "Later"
+msgstr "Mais tarde"
+
+msgid "Launch at login"
+msgstr "Iniciar no login"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "Permite que scripts colem na janela em foco. Desativado, eles apenas copiam."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "Saia da sessão e entre novamente uma vez para concluir a configuração"
+
+# machine-translated
+msgid "Log out now"
+msgstr "Sair da sessão agora"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "Saia da sessão para concluir a atualização"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Altura máxima da pré-visualização de imagem.\nPadrão: 40.\nDica: Defina 16 para parecer itens de texto."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "Megabytes que o histórico pode usar; os itens não fixados mais antigos saem primeiro"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "Milissegundos"
+
+msgid "Mixed"
+msgstr "Mista"
+
+# machine-translated
+msgid "Move selection"
+msgstr "Mover seleção"
+
+# machine-translated
+msgid "No applications"
+msgstr "Nenhum aplicativo"
+
+# machine-translated
+msgid "No content types"
+msgstr "Nenhum tipo de conteúdo"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "Nenhuma bandeja do painel disponível"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "Nenhuma expressão regular"
+
+# machine-translated
+msgid "No such item"
+msgstr "Item inexistente"
+
+msgid "Non-editable content (image or file)"
+msgstr "Conteúdo não editável (imagem ou ficheiro)"
+
+# machine-translated
+msgid "None"
+msgstr "Nenhum"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "Nada será gravado enquanto Arquivos, Imagens e Texto estiverem todos desativados."
+
+# machine-translated
+msgid "Notifications"
+msgstr "Notificações"
+
+msgid "Number of copies"
+msgstr "Número de cópias"
+
+msgid "Number of copies:"
+msgstr "Número de cópias:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Número de itens do histórico para manter.\nPadrão: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "Somente cópias dos aplicativos abaixo são gravadas."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "Somente cópias dos aplicativos abaixo são gravadas. A lista está vazia, então nada é gravado."
+
+# machine-translated
+msgid "Open"
+msgstr "Abrir"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Abrir o Coppy"
+
+msgid "Open Preview automatically"
+msgstr "Abrir pré-visualização automaticamente"
+
+msgid "Open:"
+msgstr "Abrir:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "Ou digite um ID de aplicativo"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "Ícone do painel"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "Clipe de papel"
+
+msgid "Paste automatically"
+msgstr "Colar automaticamente"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "Tecla de colar por aplicativo"
+
+msgid "Paste without formatting"
+msgstr "Colar sem formatação"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "Colar pela linha de comando está desativado — ative em Preferências → Avançado."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Pausar captura"
+
+msgid "Pin"
+msgstr "Fixar"
+
+msgid "Pin to:"
+msgstr "Fixar em:"
+
+msgid "Pin:"
+msgstr "Fixar:"
+
+msgid "Popup at:"
+msgstr "Popup em:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "Preferências"
+
+msgid "Preferences…"
+msgstr "Preferências…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Pressione Ctrl+, para abrir as Preferências"
+
+msgid "Press {deleteKey} to delete."
+msgstr "Pressione {deleteKey} para excluir."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "Pressione {key} para copiar o texto extraído."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "Pressione {key} para editar o item."
+
+msgid "Press {pinKey} to pin."
+msgstr "Pressione {pinKey} para fixar."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Pressione {pinKey} para desafixar."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Pressione {previewKey} para ocultar a pré-visualização."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Pressione {previewKey} para mostrar a pré-visualização."
+
+msgid "Preview delay:"
+msgstr "Atraso de pré-visualização:"
+
+msgid "Preview:"
+msgstr "Pré-visualizar:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "Protocolo"
+
+msgid "Quit"
+msgstr "Sair"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Gravar um atalho"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "Expressão regular"
+
+# machine-translated
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Reset"
+msgstr "Reiniciar"
+
+msgid "Reset position"
+msgstr "Redefinir posição"
+
+# machine-translated
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Save:"
+msgstr "Salvar:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "Tesoura"
+
+# machine-translated
+msgid "Screen"
+msgstr "Tela"
+
+msgid "Screen center"
+msgstr "Centro da tela"
+
+# machine-translated
+msgid "Search applications"
+msgstr "Pesquisar aplicativos"
+
+# machine-translated
+msgid "Search field"
+msgstr "Campo de busca"
+
+msgid "Search:"
+msgstr "Busca:"
+
+# machine-translated
+msgid "Select"
+msgstr "Selecionar"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "Atalho"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "Atalho de teclado para excluir o item do histórico.\nPadrão: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "Atalho de teclado para fixar o item do histórico.\nPadrão: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "Mostrar uma notificação quando algo for copiado"
+
+msgid "Show application icons"
+msgstr "Mostrar ícones de aplicações"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Mostrar amostra de cor ao lado dos códigos de cor hexadecimais."
+
+msgid "Show footer"
+msgstr "Mostrar rodapé"
+
+msgid "Show hex color swatch"
+msgstr "Mostrar amostra de cor hexadecimal"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Mostrar novas linhas, tabulações, e espaços iniciais e finais através de símbolos especiais."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "Mostrar ícone do painel"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "Mostrar pré-visualização com informações adicionais.\nPadrão: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "Mostrar a cópia recente ao lado do ícone do painel"
+
+msgid "Show search field"
+msgstr "Mostrar campo de busca"
+
+msgid "Show special symbols"
+msgstr "Mostrar símbolos especiais"
+
+msgid "Show title before search field"
+msgstr "Mostrar título antes do campo de pesquisa"
+
+msgid "Sort by:"
+msgstr "Ordenar por:"
+
+msgid "Storage"
+msgstr "Armazenamento"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "Limite de armazenamento"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Tomar de “{}”"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "Ignora temporariamente todas as novas cópias. Clique com o botão do meio no ícone do painel para fazer o mesmo; o menu dele pode ignorar apenas a próxima cópia."
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "O texto contém parágrafos longos demais para serem editados."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "O texto em imagens copiadas é reconhecido com o Tesseract %s (idiomas: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "Reconhecimento de texto"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "A ponte do GNOME não está disponível — veja Preferências → Avançado"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "A extensão do GNOME é necessária para este atalho"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "A extensão do GNOME não está instalada"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "O aplicativo respondeu com uma resposta inesperada"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "O aplicativo recusou a solicitação (argumento inválido)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "O item não tem esse tipo"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "Este item é grande demais para ser definido sem foco (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "Data da primeira cópia"
+
+msgid "Time of last copy"
+msgstr "Data da última cópia"
+
+msgid "Title"
+msgstr "Título"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "Alternar pré-visualização"
+
+msgid "Top"
+msgstr "Topo"
+
+# machine-translated
+msgid "Translations"
+msgstr "Traduções"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "Traduções dos tradutores do Maccy; demais textos traduzidos por máquina"
+
+msgid "Turn off"
+msgstr "Desativar"
+
+msgid "Underline"
+msgstr "Sublinhado"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "Monitor desconhecido"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Usar Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Em uso por {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Em uso por “{}”"
+
+# machine-translated
+msgid "Visibility"
+msgstr "Visibilidade"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Bem-vindo ao Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Quando ativado, limpar o histórico também limparia a área de transferência atual do sistema."
+
+msgid "Window center"
+msgstr "Centro da janela"
+
+msgid "You can't undo this action."
+msgstr "Você não pode desfazer esta ação."
+
+# machine-translated
+msgid "image"
+msgstr "imagem"
+
+# machine-translated
+msgid "pinned"
+msgstr "fixado"
+
+msgid "type to search…"
+msgstr "digite para pesquisar…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} resultado"
+msgstr[1] "{} resultados"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Tamanho:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Expressões regulares"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Expressões regulares"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Tamanho:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Limpar"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Limpar"

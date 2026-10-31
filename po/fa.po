@@ -1,0 +1,890 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: fa\n"
+"Language: fa\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y، %H:%M"
+
+# machine-translated
+msgid ","
+msgstr "٬"
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "یک نسخه‌ی لینوکسی از مدیر کلیپ‌بورد Maccy."
+
+# machine-translated
+msgid "About"
+msgstr "درباره"
+
+# machine-translated
+msgid "Active screen"
+msgstr "صفحه‌ی فعال"
+
+# machine-translated
+msgid "Add"
+msgstr "افزودن"
+
+# machine-translated
+msgid "Add Application"
+msgstr "افزودن برنامه"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "افزودن برنامه…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "افزودن نوع محتوا"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl یا Alt را اضافه کنید: کلید ساده به فیلد جستجو می‌رود"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "افزودن عبارت منظم"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "افزودن نوع…"
+
+msgid "Advanced"
+msgstr "پیشرفته"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "مجاز کردن coppy select --paste"
+
+# machine-translated
+msgid "Always"
+msgstr "همیشه"
+
+msgid "Appearance"
+msgstr "ظاهر"
+
+msgid "Application:"
+msgstr "اپلیکیشن:"
+
+msgid "Applications"
+msgstr "اپلیکیشن"
+
+# machine-translated
+msgid "Are you sure you want to clear the history?"
+msgstr "آیا مطمئن هستید که می‌خواهید تاریخچه را پاک کنید؟"
+
+# machine-translated
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "حذف خودکار همه‌ی موردهای سنجاق‌نشده پیش از خروج از برنامه."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "رفتار:"
+
+# machine-translated
+msgid "Bold"
+msgstr "پررنگ"
+
+# machine-translated
+msgid "Bottom"
+msgstr "پایین"
+
+# machine-translated
+msgid "Built on"
+msgstr "ساخته‌شده بر پایه‌ی"
+
+# machine-translated
+msgid "Cancel"
+msgstr "لغو"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "ثبت روشن است"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "ثبت متوقف شده است"
+
+# machine-translated
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "سبک برجسته‌سازی تطابق‌های جستجو را تغییر دهید.\nپیش‌فرض: پررنگ."
+
+# machine-translated
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "جای موردهای سنجاق‌شده را تغییر دهید.\nپیش‌فرض: بالا."
+
+# machine-translated
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "جایی را که پنجره‌ی بازشو ظاهر می‌شود تغییر دهید.\nپیش‌فرض: مکان‌نما."
+
+msgid "Change what types of copied content should be stored."
+msgstr "تعیین کنید کدام نوع از محتوای کپی‌شده باید ذخیره شود."
+
+# machine-translated
+msgid "Checking…"
+msgstr "در حال بررسی…"
+
+# machine-translated
+msgid "Clear all"
+msgstr "پاک کردن همه"
+
+# machine-translated
+msgid "Clear history on quit"
+msgstr "پاک کردن تاریخچه هنگام خروج"
+
+# machine-translated
+msgid "Clear the system clipboard too"
+msgstr "پاک کردن کلیپ‌بورد سیستم هم"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "پاک کردن به --yes نیاز دارد (یا «دیگر نپرس» در پنجره‌ی پاک کردن)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "کلیپ‌بورد"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "ثبت کلیپ‌بورد"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy از این نسخه‌ی GNOME پشتیبانی نمی‌کند"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy نصب نشده است. آن را دوباره نصب کنید: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy خاموش است"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy با خطا متوقف شد"
+
+# machine-translated
+msgid "Close"
+msgstr "بستن"
+
+# machine-translated
+msgid "Color"
+msgstr "رنگ"
+
+# machine-translated
+msgid "Command line"
+msgstr "خط فرمان"
+
+# machine-translated
+msgid "Connected"
+msgstr "متصل"
+
+msgid "Content"
+msgstr "محتوا"
+
+# machine-translated
+msgid "Content type"
+msgstr "نوع محتوا"
+
+# machine-translated
+msgid "Content types"
+msgstr "انواع محتوا"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "کپی شد — برای چسباندن Ctrl+V را فشار دهید"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "اجرای Coppy ممکن نبود"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy در حال اجرا نیست و اجرای آن ممکن نبود"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy هر چیزی را که کپی می‌کنید در یک تاریخچه روی این رایانه نگه می‌دارد. کپی‌هایی که مدیران گذرواژه آن‌ها را محرمانه علامت‌گذاری می‌کنند نادیده گرفته می‌شوند."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy با Shift+Insert و در ترمینال‌ها با Ctrl+Shift+Insert می‌چسباند. برای برنامه‌ای که به کلید دیگری نیاز دارد، کلید دیگری انتخاب کنید."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — تاریخچه کلیپ‌بورد"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — تاریخچه کلیپ‌بورد — متوقف"
+
+# machine-translated
+msgid "Copy text"
+msgstr "کپی متن"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "مکان‌نما (Cursor)"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "در این دسکتاپ، مکان‌نما، مرکز پنجره و آخرین موقعیت در مرکز صفحه‌نمایش باز می‌شوند"
+
+# machine-translated
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "رفتار هنگام انتخاب مورد را سفارشی کنید:\n• انتخاب با نگه داشتن %s برای کپی مورد.\n• انتخاب با نگه داشتن %s برای کپی و چسباندن مورد.\n• انتخاب با نگه داشتن %s برای کپی، حذف قالب‌بندی و چسباندن مورد."
+
+# machine-translated
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "تأخیر به میلی‌ثانیه تا نمایش پنجره‌ی پیش‌نمایش.\nپیش‌فرض: 1500."
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Delete:"
+msgstr "حذف:"
+
+msgid "Dimensions:"
+msgstr "ابعاد:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "دیگر نپرس"
+
+# machine-translated
+msgid "During search"
+msgstr "هنگام جستجو"
+
+msgid "Edit item"
+msgstr "ویرایش مورد"
+
+msgid "Editing will discard all formatting."
+msgstr "ویرایش باعث دور انداختن همه فرمت‌ها می‌شود."
+
+# machine-translated
+msgid "Enable"
+msgstr "فعال کردن"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "فعال کردن افزونه‌ی GNOME"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "یک نوع MIME برای نادیده گرفتن وارد کنید، مثلاً text/html."
+
+msgid "Exact"
+msgstr "دقیق"
+
+msgid "Files"
+msgstr "فایل‌ها"
+
+msgid "First copy time:"
+msgstr "زمان اولین کپی:"
+
+msgid "Fuzzy"
+msgstr "تقریبی"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "پل GNOME"
+
+msgid "General"
+msgstr "عمومی"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "میان‌بر سراسری برای باز کردن برنامه.\nفشردن مکرر کلید اصلی هنگام نگه داشتن کلیدهای تغییردهنده، مورد بعدی فهرست را انتخاب می‌کند. در این حالت، رها کردن کلیدهای تغییردهنده انتخاب را تأیید می‌کند و پنجره را می‌بندد.\nپیش‌فرض: Alt+V."
+
+# machine-translated
+msgid "Highlight matches:"
+msgstr "برجسته کردن تطابق‌ها:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "تاریخچه ذخیره نمی‌شود — دیسک پر است"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "تاریخچه ذخیره نمی‌شود — نوشتن در فایل تاریخچه ممکن نیست"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "تاریخچه آسیب دیده بود، بنابراین تاریخچه‌ی جدیدی ساخته شد. تاریخچه‌ی قبلی هنوز در %s نگه داشته شده است"
+
+# machine-translated
+msgid "Icon"
+msgstr "نماد"
+
+msgid "Ignore"
+msgstr "نادیده گرفتن"
+
+msgid "Ignore all applications except listed"
+msgstr "تمام برنامه‌ها را نادیده بگیر، مگر آن‌هایی که در لیست هستند"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "نادیده گرفتن کپی بعدی"
+
+msgid "Image"
+msgstr "تصویر"
+
+# machine-translated
+msgid "Image height:"
+msgstr "ارتفاع تصویر:"
+
+msgid "Images"
+msgstr "تصاویر"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "برای جستجوی تصاویر کپی‌شده بر اساس متن آن‌ها، بسته‌ی tesseract-ocr را نصب کنید"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "می‌توان برخی انواع محتوا را از ذخیره شدن مستثنا کرد.\nبه‌طور پیش‌فرض هیچ نوعی مستثنا نیست. انواع MIME را که می‌خواهید نادیده گرفته شوند اضافه کنید، مثلاً text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "می‌توان بعضی کپی‌ها را بر اساس عبارت‌های منظم تعریف‌شده نادیده گرفت."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "می‌توان کپی‌هایی را که از برخی برنامه‌ها می‌آیند نادیده گرفت.\nتوجه کنید که این روش کاملاً مطمئن نیست؛ پس در صورت امکان بهتر است از انواع محتوا استفاده کنید."
+
+# machine-translated
+msgid "Italic"
+msgstr "کج"
+
+msgid "Key"
+msgstr "کلید"
+
+msgid "Last copy time:"
+msgstr "آخرین زمان کپی:"
+
+# machine-translated
+msgid "Last position"
+msgstr "آخرین موقعیت"
+
+# machine-translated
+msgid "Later"
+msgstr "بعداً"
+
+msgid "Launch at login"
+msgstr "باز شدن هنگام ورود"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "به اسکریپت‌ها اجازه می‌دهد در پنجره‌ی فعال بچسبانند. در حالت خاموش، فقط کپی می‌کنند."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "برای تکمیل راه‌اندازی، یک‌بار از سیستم خارج شوید و دوباره وارد شوید"
+
+# machine-translated
+msgid "Log out now"
+msgstr "اکنون خارج شو"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "برای تکمیل به‌روزرسانی از سیستم خارج شوید"
+
+# machine-translated
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "حداکثر ارتفاع پیش‌نمایش تصویر.\nپیش‌فرض: 40.\nنکته: برای شبیه شدن به موردهای متنی روی 16 بگذارید."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "مگابایتی که تاریخچه می‌تواند استفاده کند؛ قدیمی‌ترین موردهای سنجاق‌نشده ابتدا حذف می‌شوند"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "میلی‌ثانیه"
+
+msgid "Mixed"
+msgstr "ترکیبی"
+
+# machine-translated
+msgid "Move selection"
+msgstr "جابه‌جایی انتخاب"
+
+# machine-translated
+msgid "No applications"
+msgstr "هیچ برنامه‌ای نیست"
+
+# machine-translated
+msgid "No content types"
+msgstr "هیچ نوع محتوایی نیست"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "هیچ سینی پنلی در دسترس نیست"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "هیچ عبارت منظمی نیست"
+
+# machine-translated
+msgid "No such item"
+msgstr "چنین موردی وجود ندارد"
+
+msgid "Non-editable content (image or file)"
+msgstr "محتوای غیرقابل ویرایش(عکس یا فایل)"
+
+# machine-translated
+msgid "None"
+msgstr "هیچ‌کدام"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "تا زمانی که فایل‌ها، تصاویر و متن همگی خاموش باشند، چیزی ثبت نمی‌شود."
+
+# machine-translated
+msgid "Notifications"
+msgstr "اعلان‌ها"
+
+# machine-translated
+msgid "Number of copies"
+msgstr "تعداد کپی‌ها"
+
+msgid "Number of copies:"
+msgstr "تعداد کپی‌ها:"
+
+# machine-translated
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "تعداد موردهای تاریخچه برای نگه‌داری.\nپیش‌فرض: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "فقط کپی‌های برنامه‌های زیر ثبت می‌شود."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "فقط کپی‌های برنامه‌های زیر ثبت می‌شود. فهرست خالی است، پس چیزی ثبت نمی‌شود."
+
+# machine-translated
+msgid "Open"
+msgstr "باز کردن"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "باز کردن Coppy"
+
+msgid "Open Preview automatically"
+msgstr "باز کردن خودکار پیش‌نمایش"
+
+msgid "Open:"
+msgstr "باز:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "یا شناسه‌ی یک برنامه را وارد کنید"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "نماد پنل"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "گیره کاغذ"
+
+msgid "Paste automatically"
+msgstr "چسباندن خودکار"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "کلید چسباندن برای هر برنامه"
+
+msgid "Paste without formatting"
+msgstr "چسباندن بدون قالب‌بندی"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "چسباندن از خط فرمان خاموش است — آن را در تنظیمات → پیشرفته روشن کنید."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "توقف ثبت"
+
+msgid "Pin"
+msgstr "سنجاق کردن"
+
+# machine-translated
+msgid "Pin to:"
+msgstr "سنجاق به:"
+
+msgid "Pin:"
+msgstr "سنجاق:"
+
+msgid "Popup at:"
+msgstr "مکان باز شدن پنجره:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "تنظیمات"
+
+# machine-translated
+msgid "Preferences…"
+msgstr "تنظیمات…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "برای باز کردن تنظیمات، Ctrl+, را فشار دهید"
+
+msgid "Press {deleteKey} to delete."
+msgstr "برای حذف، کلید {deleteKey} را فشار دهید."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "برای کپی متن استخراج‌شده، {key} را فشار دهید."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "برای ویرایش مورد، {key} را فشار دهید."
+
+msgid "Press {pinKey} to pin."
+msgstr "برای سنجاق کردن، کلید {pinKey} را فشار دهید."
+
+msgid "Press {pinKey} to unpin."
+msgstr "برای برداشتن سنجاق، کلید {pinKey} را فشار دهید."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "برای پنهان کردن پیش‌نمایش، کلید {previewKey} را فشار دهید."
+
+msgid "Press {previewKey} to show preview."
+msgstr "برای نمایش پیش‌نمایش، کلید {previewKey} را فشار دهید."
+
+# machine-translated
+msgid "Preview delay:"
+msgstr "تأخیر پیش‌نمایش:"
+
+msgid "Preview:"
+msgstr "پیش‌نمایش:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "پروتکل"
+
+# machine-translated
+msgid "Quit"
+msgstr "خروج"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "ضبط یک میان‌بر"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "عبارت منظم"
+
+# machine-translated
+msgid "Remove"
+msgstr "برداشتن"
+
+msgid "Reset"
+msgstr "Reset"
+
+# machine-translated
+msgid "Reset position"
+msgstr "بازنشانی موقعیت"
+
+# machine-translated
+msgid "Save"
+msgstr "ذخیره"
+
+msgid "Save:"
+msgstr "ذخیره:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "قیچی"
+
+# machine-translated
+msgid "Screen"
+msgstr "صفحه نمایش"
+
+msgid "Screen center"
+msgstr "مرکز صفحه نمایش"
+
+# machine-translated
+msgid "Search applications"
+msgstr "جستجوی برنامه‌ها"
+
+# machine-translated
+msgid "Search field"
+msgstr "فیلد جستجو"
+
+msgid "Search:"
+msgstr "جستجو:"
+
+# machine-translated
+msgid "Select"
+msgstr "انتخاب"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "میان‌بر"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "میان‌بر حذف مورد تاریخچه.\nپیش‌فرض: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "میان‌بر سنجاق کردن مورد تاریخچه.\nپیش‌فرض: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "نمایش اعلان هنگام کپی شدن چیزی"
+
+# machine-translated
+msgid "Show application icons"
+msgstr "نمایش نمادهای برنامه‌ها"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "نمایش نمونه رنگ در کنار کدهای رنگ هگزادسیمال."
+
+# machine-translated
+msgid "Show footer"
+msgstr "نمایش پاورقی"
+
+msgid "Show hex color swatch"
+msgstr "نمایش نمونه رنگ هگزادسیمال"
+
+# machine-translated
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "نمایش خط‌های جدید، تب‌ها و فاصله‌های ابتدا و انتها با نمادهای ویژه."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "نمایش نماد پنل"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "نمایش پیش‌نمایش همراه با اطلاعات بیشتر.\nپیش‌فرض: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "نمایش کپی اخیر کنار نماد پنل"
+
+# machine-translated
+msgid "Show search field"
+msgstr "نمایش فیلد جستجو"
+
+# machine-translated
+msgid "Show special symbols"
+msgstr "نمایش نمادهای ویژه"
+
+# machine-translated
+msgid "Show title before search field"
+msgstr "نمایش عنوان قبل از فیلد جستجو"
+
+# machine-translated
+msgid "Sort by:"
+msgstr "مرتب‌سازی بر اساس:"
+
+msgid "Storage"
+msgstr "حافظه"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "حد حافظه"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "از «{}» بگیر"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "همه‌ی کپی‌های جدید را موقتاً نادیده بگیر. برای همین کار روی نماد پنل با دکمه‌ی وسط کلیک کنید؛ منوی آن فقط می‌تواند کپی بعدی را نادیده بگیرد."
+
+msgid "Text"
+msgstr "متن"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "متن دارای پاراگراف‌هایی است که برای ویرایش بیش از حد طولانی هستند."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "متن داخل تصاویر کپی‌شده با Tesseract %s شناسایی می‌شود (زبان‌ها: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "تشخیص متن"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "پل GNOME در دسترس نیست — تنظیمات → پیشرفته را ببینید"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "برای این میان‌بر افزونه‌ی GNOME لازم است"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "افزونه‌ی GNOME نصب نشده است"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "برنامه پاسخی غیرمنتظره داد"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "برنامه درخواست را رد کرد (آرگومان نامعتبر)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "مورد چنین نوعی ندارد"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "این مورد برای تنظیم بدون فوکوس بیش از حد بزرگ است (1 MiB)"
+
+# machine-translated
+msgid "Time of first copy"
+msgstr "زمان اولین کپی"
+
+# machine-translated
+msgid "Time of last copy"
+msgstr "زمان آخرین کپی"
+
+msgid "Title"
+msgstr "عنوان"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "نمایش/پنهان کردن پیش‌نمایش"
+
+# machine-translated
+msgid "Top"
+msgstr "بالا"
+
+# machine-translated
+msgid "Translations"
+msgstr "ترجمه‌ها"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "ترجمه‌ها از مترجمان Maccy؛ رشته‌های دیگر ماشینی ترجمه شده‌اند"
+
+msgid "Turn off"
+msgstr "خاموش کردن"
+
+# machine-translated
+msgid "Underline"
+msgstr "زیرخط‌دار"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "نمایشگر ناشناخته"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "استفاده از Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "توسط {} استفاده می‌شود"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "توسط «{}» استفاده می‌شود"
+
+# machine-translated
+msgid "Visibility"
+msgstr "نمایان بودن"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "به Coppy خوش آمدید"
+
+# machine-translated
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "در صورت فعال بودن، پاک کردن تاریخچه، کلیپ‌بورد فعلی سیستم را هم پاک می‌کند."
+
+msgid "Window center"
+msgstr "مرکز پنجره"
+
+# machine-translated
+msgid "You can't undo this action."
+msgstr "این کار قابل بازگرداندن نیست."
+
+# machine-translated
+msgid "image"
+msgstr "تصویر"
+
+# machine-translated
+msgid "pinned"
+msgstr "سنجاق‌شده"
+
+msgid "type to search…"
+msgstr "جستجو کنید…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} نتیجه"
+msgstr[1] "{} نتیجه"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "حجم:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "عبارات منظم"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "عبارت‌های منظم (Regular expressions)"
+
+# machine-translated
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "حجم:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "پاک کردن"
+
+# machine-translated
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "پاک کردن"

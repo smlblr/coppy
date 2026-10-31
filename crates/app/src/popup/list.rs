@@ -429,6 +429,8 @@ pub fn create_row_factory(
             .css_classes(["on-surface-dim"])
             .build();
         let hint_key = gtk4::Label::builder().width_request(12).xalign(0.5).build();
+        // "Ctrl+B" reads the same in every language: the modifier stays left of its key (RTL smoke).
+        hint_box.set_direction(gtk4::TextDirection::Ltr);
         hint_box.append(&hint_mod);
         hint_box.append(&hint_key);
         container.append(&hint_box);

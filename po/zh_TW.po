@@ -1,0 +1,844 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: zh_TW\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%Y年%-m月%-d日 %H:%M"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "剪貼簿管理程式 Maccy 的 Linux 移植版。"
+
+msgid "About"
+msgstr "關於"
+
+msgid "Active screen"
+msgstr "使用中的螢幕"
+
+# machine-translated
+msgid "Add"
+msgstr "新增"
+
+# machine-translated
+msgid "Add Application"
+msgstr "新增應用程式"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "新增應用程式…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "新增內容類型"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "請加上 Ctrl 或 Alt：一般按鍵會輸入到搜尋框"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "新增正規表示式"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "新增類型…"
+
+msgid "Advanced"
+msgstr "進階"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "允許 coppy select --paste"
+
+msgid "Always"
+msgstr "總是"
+
+msgid "Appearance"
+msgstr "外觀"
+
+msgid "Application:"
+msgstr "應用:"
+
+msgid "Applications"
+msgstr "應用程式"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "確定要清除歷史記錄嗎？"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "退出應用程式時自動移除所有未釘選的項目。"
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "行為："
+
+msgid "Bold"
+msgstr "粗體"
+
+msgid "Bottom"
+msgstr "置底"
+
+# machine-translated
+msgid "Built on"
+msgstr "建構於"
+
+msgid "Cancel"
+msgstr "取消"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "擷取已開啟"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "擷取已暫停"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "變更搜尋符合項目的凸顯樣式。\n預設：粗體。"
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "更改固定項目的位置。\n預設：置頂。"
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "更改彈窗顯示位置。\n預設：指標。"
+
+msgid "Change what types of copied content should be stored."
+msgstr "選擇應儲存的複製內容類型。"
+
+# machine-translated
+msgid "Checking…"
+msgstr "檢查中…"
+
+msgid "Clear all"
+msgstr "全部清除"
+
+msgid "Clear history on quit"
+msgstr "退出時清除歷史記錄"
+
+msgid "Clear the system clipboard too"
+msgstr "同時清除系統剪貼簿"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "清除需要 --yes（或在「清除」對話框中勾選「不再詢問」）"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "剪貼簿"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "剪貼簿擷取"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "剪貼簿擷取已關閉：Coppy GNOME 擴充功能不支援此版本的 GNOME"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "剪貼簿擷取已關閉：尚未安裝 Coppy GNOME 擴充功能。請以下列指令重新安裝：sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "剪貼簿擷取已關閉：Coppy GNOME 擴充功能已被關閉"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "剪貼簿擷取已關閉：Coppy GNOME 擴充功能因錯誤而停止"
+
+# machine-translated
+msgid "Close"
+msgstr "關閉"
+
+msgid "Color"
+msgstr "顏色"
+
+# machine-translated
+msgid "Command line"
+msgstr "命令列"
+
+# machine-translated
+msgid "Connected"
+msgstr "已連線"
+
+msgid "Content"
+msgstr "內容"
+
+# machine-translated
+msgid "Content type"
+msgstr "內容類型"
+
+# machine-translated
+msgid "Content types"
+msgstr "內容類型"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "已複製：按 Ctrl+V 貼上"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "無法啟動 Coppy"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy 未在執行，且無法啟動"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy 會將您複製的所有內容保留在這台電腦上的歷史記錄中。密碼管理員標示為機密的複製內容會被略過。"
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy 以 Shift+Insert 貼上，在終端機中則以 Ctrl+Shift+Insert 貼上。若某個應用程式需要其他按鍵，請另選一個。"
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — 剪貼簿歷史記錄"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — 剪貼簿歷史記錄 — 已暫停"
+
+# machine-translated
+msgid "Copy text"
+msgstr "複製文字"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "滑鼠指標"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "在此桌面環境中，滑鼠指標、窗口中心與最後位置都會在螢幕中央開啟"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "自訂選擇項目時的行為：\n• 按住 %s 並選取以複製項目。\n• 按住 %s 並選取以複製和貼上項目。\n• 按住 %s 並選取以複製，清除格式並貼上項目。"
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "顯示預覽彈出視窗的延遲，單位為毫秒。\n預設：1500。"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Delete:"
+msgstr "刪除："
+
+msgid "Dimensions:"
+msgstr "尺寸:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "不再詢問"
+
+msgid "During search"
+msgstr "搜尋期間"
+
+msgid "Edit item"
+msgstr "編輯項目"
+
+msgid "Editing will discard all formatting."
+msgstr "編輯時會捨棄所有格式。"
+
+# machine-translated
+msgid "Enable"
+msgstr "啟用"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "啟用 GNOME 擴充功能"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "輸入要忽略的 MIME 類型，例如 text/html。"
+
+msgid "Exact"
+msgstr "精確"
+
+msgid "Files"
+msgstr "檔案"
+
+msgid "First copy time:"
+msgstr "首次拷貝時間:"
+
+msgid "Fuzzy"
+msgstr "模糊"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME 橋接"
+
+msgid "General"
+msgstr "一般"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "開啟應用程式的全域快捷鍵。\n按住修飾鍵並重複按主鍵，會選取清單中的下一個項目。在此模式下，放開修飾鍵會確認選取並關閉彈窗。\n預設：Alt+V。"
+
+msgid "Highlight matches:"
+msgstr "凸顯相符項目："
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "無法儲存歷史記錄：磁碟已滿"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "無法儲存歷史記錄：無法寫入歷史記錄檔案"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "歷史記錄已損毀，因此已建立新的歷史記錄。先前的歷史記錄仍保留在 %s"
+
+# machine-translated
+msgid "Icon"
+msgstr "圖示"
+
+msgid "Ignore"
+msgstr "忽略"
+
+msgid "Ignore all applications except listed"
+msgstr "忽略除了列表中的所有應用程式"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "忽略下一次複製"
+
+msgid "Image"
+msgstr "影像"
+
+msgid "Image height:"
+msgstr "圖片高度："
+
+msgid "Images"
+msgstr "圖片"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "安裝 tesseract-ocr 套件，即可依文字搜尋已複製的圖片"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "可以忽略特定內容類型，不予記錄。\n預設沒有任何類型。請加入要略過的 MIME 類型，例如 text/html。"
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "可以根據所設的正規表示式來忽略特定的拷貝。"
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "可以忽略來自特定應用程式的複製內容。\n請注意，此方式並非萬無一失，因此建議盡可能使用內容類型。"
+
+msgid "Italic"
+msgstr "斜體"
+
+msgid "Key"
+msgstr "快捷鍵"
+
+msgid "Last copy time:"
+msgstr "上次拷貝時間:"
+
+msgid "Last position"
+msgstr "最後位置"
+
+# machine-translated
+msgid "Later"
+msgstr "稍後"
+
+msgid "Launch at login"
+msgstr "登入時啟動"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "讓指令碼可貼上到目前焦點所在的視窗。關閉時，指令碼只會複製。"
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "請登出後重新登入一次，以完成設定"
+
+# machine-translated
+msgid "Log out now"
+msgstr "立即登出"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "請登出以完成更新"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "圖片預覽最高。\n預設：40\n提示：設定 16 可符合文字項目大小。"
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "歷史記錄可使用的 MB 數；最舊的未固定項目會先被移除"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "毫秒"
+
+msgid "Mixed"
+msgstr "混合"
+
+# machine-translated
+msgid "Move selection"
+msgstr "移動選取項目"
+
+# machine-translated
+msgid "No applications"
+msgstr "沒有應用程式"
+
+# machine-translated
+msgid "No content types"
+msgstr "沒有內容類型"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "沒有可用的面板系統匣"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "沒有正規表示式"
+
+# machine-translated
+msgid "No such item"
+msgstr "沒有這個項目"
+
+msgid "Non-editable content (image or file)"
+msgstr "不可編輯的內容（影像或檔案）"
+
+# machine-translated
+msgid "None"
+msgstr "無"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "當檔案、圖片和文字全部關閉時，不會記錄任何內容。"
+
+# machine-translated
+msgid "Notifications"
+msgstr "通知"
+
+msgid "Number of copies"
+msgstr "拷貝次數"
+
+msgid "Number of copies:"
+msgstr "拷貝次數:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "要保留的歷史記錄項目數量。\n預設：200。"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "只會記錄來自下列應用程式的複製內容。"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "只會記錄來自下列應用程式的複製內容。清單是空的，因此不會記錄任何內容。"
+
+# machine-translated
+msgid "Open"
+msgstr "開啟"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "開啟 Coppy"
+
+msgid "Open Preview automatically"
+msgstr "自動開啟預覽"
+
+msgid "Open:"
+msgstr "開啟："
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "或輸入應用程式 ID"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "面板圖示"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "迴紋針"
+
+msgid "Paste automatically"
+msgstr "自動貼上"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "各應用程式的貼上按鍵"
+
+msgid "Paste without formatting"
+msgstr "純文字貼上"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "命令列貼上已關閉：請在「偏好設定 → 進階」中開啟。"
+
+# machine-translated
+msgid "Pause capture"
+msgstr "暫停擷取"
+
+msgid "Pin"
+msgstr "固定"
+
+msgid "Pin to:"
+msgstr "固定項目位置："
+
+msgid "Pin:"
+msgstr "釘選："
+
+msgid "Popup at:"
+msgstr "彈窗位置："
+
+# machine-translated
+msgid "Preferences"
+msgstr "偏好設定"
+
+msgid "Preferences…"
+msgstr "偏好設定…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "按 Ctrl+, 開啟偏好設定"
+
+msgid "Press {deleteKey} to delete."
+msgstr "按 {deleteKey} 刪除。"
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "按 {key} 複製擷取的文字。"
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "按 {key} 編輯項目。"
+
+msgid "Press {pinKey} to pin."
+msgstr "按 {pinKey} 固定。"
+
+msgid "Press {pinKey} to unpin."
+msgstr "按 {pinKey} (取消)固定。"
+
+msgid "Press {previewKey} to hide preview."
+msgstr "按 {previewKey} 隱藏預覽。"
+
+msgid "Press {previewKey} to show preview."
+msgstr "按 {previewKey} 顯示預覽。"
+
+msgid "Preview delay:"
+msgstr "預覽延遲:"
+
+msgid "Preview:"
+msgstr "預覽："
+
+# machine-translated
+msgid "Protocol"
+msgstr "通訊協定"
+
+msgid "Quit"
+msgstr "結束"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "錄製快捷鍵"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "正規表示式"
+
+# machine-translated
+msgid "Remove"
+msgstr "移除"
+
+msgid "Reset"
+msgstr "重設"
+
+msgid "Reset position"
+msgstr "重設位置"
+
+# machine-translated
+msgid "Save"
+msgstr "儲存"
+
+msgid "Save:"
+msgstr "儲存："
+
+# machine-translated
+msgid "Scissors"
+msgstr "剪刀"
+
+# machine-translated
+msgid "Screen"
+msgstr "螢幕"
+
+msgid "Screen center"
+msgstr "螢幕中央"
+
+# machine-translated
+msgid "Search applications"
+msgstr "搜尋應用程式"
+
+# machine-translated
+msgid "Search field"
+msgstr "搜尋框"
+
+msgid "Search:"
+msgstr "搜尋："
+
+# machine-translated
+msgid "Select"
+msgstr "選取"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "快捷鍵"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "刪除歷史記錄項目的快捷鍵。\n預設：Alt+Backspace。"
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "固定歷史記錄項目的快捷鍵。\n預設：Alt+P。"
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "複製內容時顯示通知"
+
+msgid "Show application icons"
+msgstr "顯示應用程式圖示"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "在十六進位顏色代碼旁邊顯示顏色色塊。"
+
+msgid "Show footer"
+msgstr "顯示底部操作選單"
+
+msgid "Show hex color swatch"
+msgstr "顯示十六進位顏色色塊"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "透過特殊符號顯示換行符、製表符、前導和尾隨空格。"
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "顯示面板圖示"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "顯示含額外資訊的預覽。\n預設：Ctrl+Space。"
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "在面板圖示旁顯示最近一次複製的內容"
+
+msgid "Show search field"
+msgstr "顯示搜尋框"
+
+msgid "Show special symbols"
+msgstr "顯示特殊符號"
+
+msgid "Show title before search field"
+msgstr "搜尋列旁顯示 Maccy"
+
+msgid "Sort by:"
+msgstr "排序方式："
+
+msgid "Storage"
+msgstr "儲存"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "儲存上限"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "從「{}」取得"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "暫時忽略所有新的複製內容。以滑鼠中鍵按一下面板圖示也有相同效果；其選單只能忽略下一次複製。"
+
+msgid "Text"
+msgstr "文字"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "文字包含過長的段落，無法編輯。"
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "已複製圖片中的文字由 Tesseract %s 辨識（語言：%s）"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "文字辨識"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME 橋接無法使用：請參閱「偏好設定 → 進階」"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "此快捷鍵需要 GNOME 擴充功能"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "尚未安裝 GNOME 擴充功能"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "應用程式回覆了非預期的內容"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "應用程式拒絕了請求（引數無效）"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "此項目沒有這種類型"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "此項目過大，無法在沒有焦點時設定（1 MiB）"
+
+msgid "Time of first copy"
+msgstr "首次拷貝時間"
+
+msgid "Time of last copy"
+msgstr "上次拷貝時間"
+
+msgid "Title"
+msgstr "標題"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "切換預覽"
+
+msgid "Top"
+msgstr "置頂"
+
+# machine-translated
+msgid "Translations"
+msgstr "翻譯"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "翻譯來自 Maccy 的譯者；其他字串為機器翻譯"
+
+msgid "Turn off"
+msgstr "關閉"
+
+msgid "Underline"
+msgstr "底線"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "未知的螢幕"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "使用 Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "已被 {} 使用"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "已被「{}」使用"
+
+# machine-translated
+msgid "Visibility"
+msgstr "可見性"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "歡迎使用 Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "啟用後，清除歷史記錄也會清除系統目前的剪貼簿。"
+
+msgid "Window center"
+msgstr "窗口中心"
+
+msgid "You can't undo this action."
+msgstr "您無法還原此操作。"
+
+# machine-translated
+msgid "image"
+msgstr "圖片"
+
+# machine-translated
+msgid "pinned"
+msgstr "已固定"
+
+msgid "type to search…"
+msgstr "搜尋…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} 筆結果"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "檔案大小:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "正規表示式"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "正規表示式"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "大小："
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "清除"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "清除"

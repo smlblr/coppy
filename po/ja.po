@@ -1,0 +1,844 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ja\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%Y年%-m月%-d日 %H:%M"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "クリップボードマネージャー Maccy の Linux 移植版です。"
+
+msgid "About"
+msgstr "Maccyについて"
+
+msgid "Active screen"
+msgstr "アクティブスクリーン"
+
+# machine-translated
+msgid "Add"
+msgstr "追加"
+
+# machine-translated
+msgid "Add Application"
+msgstr "アプリケーションを追加"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "アプリケーションを追加…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "コンテンツタイプを追加"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl または Alt を併用してください：通常のキーは検索フィールドに入力されます"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "正規表現を追加"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "タイプを追加…"
+
+msgid "Advanced"
+msgstr "詳細"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "coppy select --paste を許可"
+
+msgid "Always"
+msgstr "常に"
+
+msgid "Appearance"
+msgstr "外見"
+
+msgid "Application:"
+msgstr "アプリケーション:"
+
+msgid "Applications"
+msgstr "アプリケーション"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "履歴をクリアしますか？"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "アプリケーションを終了する前に、ピン留めされていない項目をすべて自動的に削除します。"
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "動作:"
+
+msgid "Bold"
+msgstr "太字"
+
+msgid "Bottom"
+msgstr "下段"
+
+# machine-translated
+msgid "Built on"
+msgstr "使用技術"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "取り込みはオンです"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "取り込みは一時停止中です"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "検索一致の強調表示スタイルを変更します。\nデフォルト: 太字。"
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "ピン留め項目の場所を変更します。\nデフォルト：上段。"
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "ポップアップが表れる場所を変更します。\nデフォルト：カーソル。"
+
+msgid "Change what types of copied content should be stored."
+msgstr "保管するコピーコンテンツタイプを変更します。"
+
+# machine-translated
+msgid "Checking…"
+msgstr "確認中…"
+
+msgid "Clear all"
+msgstr "全てクリア"
+
+msgid "Clear history on quit"
+msgstr "終了時、履歴をクリアする"
+
+msgid "Clear the system clipboard too"
+msgstr "システムのクリップボードもクリア"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "クリアには --yes が必要です（または「今後確認しない」をクリアのダイアログで選択）"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "クリップボード"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "クリップボードの取り込み"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能はこのバージョンの GNOME に対応していません"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能がインストールされていません。次のコマンドで再インストールしてください：sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能が無効になっています"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能がエラーで停止しました"
+
+# machine-translated
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Color"
+msgstr "カラー"
+
+# machine-translated
+msgid "Command line"
+msgstr "コマンドライン"
+
+# machine-translated
+msgid "Connected"
+msgstr "接続済み"
+
+msgid "Content"
+msgstr "内容"
+
+# machine-translated
+msgid "Content type"
+msgstr "コンテンツタイプ"
+
+# machine-translated
+msgid "Content types"
+msgstr "コンテンツタイプ"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "コピーしました — Ctrl+V で貼り付けできます"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy を起動できませんでした"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy が実行されておらず、起動もできませんでした"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy はコピーしたすべての内容を、このコンピューター上の履歴に保存します。パスワードマネージャーが機密として指定したコピーは保存されません。"
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy は Shift+Insert で貼り付け、ターミナルでは Ctrl+Shift+Insert で貼り付けます。別のキーが必要なアプリケーションには、そのキーを選択してください。"
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — クリップボード履歴"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — クリップボード履歴 — 一時停止中"
+
+# machine-translated
+msgid "Copy text"
+msgstr "テキストをコピー"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "カーソル"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "このデスクトップでは、カーソル、窓の中央、最終位置は画面の中央に開きます"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "項目選択時の動作カスタマイズ：\n• %sを押しながら選択すると項目をコピーします。\n• %sを押しながら選択すると項目をコピーして貼り付けます。\n• %sを押しながら選択すると項目をコピーし、 書式なしで貼り付けます。"
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "プレビュー ポップアップが表示されるまでのミリ秒単位の遅延。\nデフォルト：1500。"
+
+msgid "Delete"
+msgstr "削除"
+
+msgid "Delete:"
+msgstr "デリート:"
+
+msgid "Dimensions:"
+msgstr "サイズ:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "今後確認しない"
+
+msgid "During search"
+msgstr "検索中"
+
+msgid "Edit item"
+msgstr "項目を編集"
+
+msgid "Editing will discard all formatting."
+msgstr "編集すると、すべてのフォーマットが破棄されます。"
+
+# machine-translated
+msgid "Enable"
+msgstr "有効にする"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME 拡張機能を有効にする"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "無視する MIME タイプを入力してください（例：text/html）。"
+
+msgid "Exact"
+msgstr "精密"
+
+msgid "Files"
+msgstr "ファイル"
+
+msgid "First copy time:"
+msgstr "最初にコピーした日時:"
+
+msgid "Fuzzy"
+msgstr "あいまい"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME ブリッジ"
+
+msgid "General"
+msgstr "一般"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "アプリケーションを開くグローバルショートカットキー。\n修飾キーを押したままメインキーを繰り返し押すと、リストの次の項目を選択します。このモードでは、修飾キーを離すと選択が確定し、ポップアップが閉じます。\nデフォルト：Alt+V。"
+
+msgid "Highlight matches:"
+msgstr "一致を強調表示する:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "履歴を保存できません — ディスクの空き容量がありません"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "履歴を保存できません — 履歴ファイルに書き込めません"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "履歴が破損していたため、新しい履歴を作成しました。以前の履歴は %s に保管されています"
+
+# machine-translated
+msgid "Icon"
+msgstr "アイコン"
+
+msgid "Ignore"
+msgstr "無視"
+
+msgid "Ignore all applications except listed"
+msgstr "リストされているものを除くすべてのアプリケーションを無視する"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "次のコピーを無視"
+
+msgid "Image"
+msgstr "画像"
+
+msgid "Image height:"
+msgstr "画像の高さ："
+
+msgid "Images"
+msgstr "画像"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "コピーした画像をテキストで検索するには、tesseract-ocr パッケージをインストールしてください"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "特定のコンテンツタイプを記憶から無視することができます。\nデフォルトでは何も設定されていません。除外したい MIME タイプ（例：text/html）を追加してください。"
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "定義された正規表現に基づいて、特定のコピーを記憶から無視することができます。"
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "特定のアプリケーションからのコピーを無視することができます。\nこの方法は完全ではないため、可能な場合はコンテンツタイプを使うことをおすすめします。"
+
+msgid "Italic"
+msgstr "イタリック"
+
+msgid "Key"
+msgstr "キー"
+
+msgid "Last copy time:"
+msgstr "最後にコピーした日時:"
+
+msgid "Last position"
+msgstr "最終位置"
+
+# machine-translated
+msgid "Later"
+msgstr "後で"
+
+msgid "Launch at login"
+msgstr "ログイン時に実行"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "スクリプトがフォーカス中のウインドウへ貼り付けできるようにします。オフの場合、スクリプトはコピーのみ行います。"
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "セットアップを完了するには、一度ログアウトして再度ログインしてください"
+
+# machine-translated
+msgid "Log out now"
+msgstr "今すぐログアウト"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "アップデートを完了するにはログアウトしてください"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "プレビュー時の画像の最大の高さ。\nデフォルト：40。\nヒント：16に設定するとテキスト項目と同じように見えます。"
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "履歴が使用できるメガバイト数。ピン留めされていない古い項目から削除されます"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "ミリ秒"
+
+msgid "Mixed"
+msgstr "混合"
+
+# machine-translated
+msgid "Move selection"
+msgstr "選択を移動"
+
+# machine-translated
+msgid "No applications"
+msgstr "アプリケーションなし"
+
+# machine-translated
+msgid "No content types"
+msgstr "コンテンツタイプなし"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "使用できるパネルトレイがありません"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "正規表現なし"
+
+# machine-translated
+msgid "No such item"
+msgstr "該当する項目がありません"
+
+msgid "Non-editable content (image or file)"
+msgstr "編集不可能なコンテンツ（画像またはファイル）"
+
+# machine-translated
+msgid "None"
+msgstr "なし"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "ファイル、画像、テキストがすべてオフの間は、何も記録されません。"
+
+# machine-translated
+msgid "Notifications"
+msgstr "通知"
+
+msgid "Number of copies"
+msgstr "コピー回数"
+
+msgid "Number of copies:"
+msgstr "コピー回数:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "保管する履歴の項目数。\nデフォルト：200。"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "以下のアプリケーションからのコピーのみが記録されます。"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "以下のアプリケーションからのコピーのみが記録されます。リストが空のため、何も記録されません。"
+
+# machine-translated
+msgid "Open"
+msgstr "開く"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Coppy を開く"
+
+msgid "Open Preview automatically"
+msgstr "プレビューを自動的に開く"
+
+msgid "Open:"
+msgstr "開く:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "またはアプリケーション ID を入力"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "パネルアイコン"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "クリップ"
+
+msgid "Paste automatically"
+msgstr "自動的に貼り付け"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "アプリケーションごとの貼り付けキー"
+
+msgid "Paste without formatting"
+msgstr "書式なしで貼り付け"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "コマンドラインからの貼り付けはオフです — 設定 → 詳細 でオンにしてください。"
+
+# machine-translated
+msgid "Pause capture"
+msgstr "取り込みを一時停止"
+
+msgid "Pin"
+msgstr "ピン留め"
+
+msgid "Pin to:"
+msgstr "ピン留め場所:"
+
+msgid "Pin:"
+msgstr "ピン:"
+
+msgid "Popup at:"
+msgstr "ポップアップ場所："
+
+# machine-translated
+msgid "Preferences"
+msgstr "設定"
+
+msgid "Preferences…"
+msgstr "設定…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Ctrl+, で設定を開きます"
+
+msgid "Press {deleteKey} to delete."
+msgstr "{deleteKey}で削除します。"
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "{key}で抽出したテキストをコピーします。"
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "{key}で項目を編集します。"
+
+msgid "Press {pinKey} to pin."
+msgstr "{pinKey}でピン留めします。"
+
+msgid "Press {pinKey} to unpin."
+msgstr "{pinKey}でピン留めを外します。"
+
+msgid "Press {previewKey} to hide preview."
+msgstr "{previewKey}でプレビューを非表示にします。"
+
+msgid "Press {previewKey} to show preview."
+msgstr "{previewKey}でプレビューを表示します。"
+
+msgid "Preview delay:"
+msgstr "プレビューの遅延："
+
+msgid "Preview:"
+msgstr "プレビュー:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "プロトコル"
+
+msgid "Quit"
+msgstr "終了"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "ショートカットを記録"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "正規表現"
+
+# machine-translated
+msgid "Remove"
+msgstr "削除"
+
+msgid "Reset"
+msgstr "リセット"
+
+msgid "Reset position"
+msgstr "リセット位置"
+
+# machine-translated
+msgid "Save"
+msgstr "保存"
+
+msgid "Save:"
+msgstr "保存："
+
+# machine-translated
+msgid "Scissors"
+msgstr "はさみ"
+
+# machine-translated
+msgid "Screen"
+msgstr "スクリーン"
+
+msgid "Screen center"
+msgstr "画面の中央"
+
+# machine-translated
+msgid "Search applications"
+msgstr "アプリケーションを検索"
+
+# machine-translated
+msgid "Search field"
+msgstr "検索フィールド"
+
+msgid "Search:"
+msgstr "検索："
+
+# machine-translated
+msgid "Select"
+msgstr "選択"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "ショートカット"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "履歴項目を削除するショートカットキー。\nデフォルト：Alt+Backspace。"
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "履歴項目をピン留めするショートカットキー。\nデフォルト：Alt+P。"
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "コピーしたときに通知を表示する"
+
+msgid "Show application icons"
+msgstr "アプリケーションのアイコンを表示する"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "16進カラーコードの横にカラースウォッチを表示します。"
+
+msgid "Show footer"
+msgstr "フッター表示"
+
+msgid "Show hex color swatch"
+msgstr "16進カラースウォッチを表示"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "改行、タブ、先頭および末尾のスペースを特殊記号で表示します。"
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "パネルアイコンを表示する"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "追加情報付きのプレビューを表示します。\nデフォルト：Ctrl+Space。"
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "パネルアイコンの横に最新のコピーを表示する"
+
+msgid "Show search field"
+msgstr "検索フィールド表示"
+
+msgid "Show special symbols"
+msgstr "特殊な記号を表示する"
+
+msgid "Show title before search field"
+msgstr "検索フィールドの前にタイトル表示"
+
+msgid "Sort by:"
+msgstr "並び替え:"
+
+msgid "Storage"
+msgstr "保管"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "保管容量の上限"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "「{}」から取得"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "新しいコピーをすべて一時的に無視します。パネルアイコンを中クリックしても同じ操作ができます。メニューからは次の1回のコピーのみ無視できます。"
+
+msgid "Text"
+msgstr "テキスト"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "テキストに編集できないほど長い段落が含まれています。"
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "コピーした画像内のテキストは Tesseract %s で認識されます（言語：%s）"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "テキスト認識"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME ブリッジを利用できません — 設定 → 詳細 を確認してください"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "このショートカットには GNOME 拡張機能が必要です"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME 拡張機能がインストールされていません"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "アプリから予期しない応答が返されました"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "アプリがリクエストを拒否しました（無効な引数）"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "項目にそのタイプはありません"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "この項目は大きすぎるため、フォーカスなしでは設定できません（1 MiB）"
+
+msgid "Time of first copy"
+msgstr "最初にコピーした日時"
+
+msgid "Time of last copy"
+msgstr "最後にコピーした日時"
+
+msgid "Title"
+msgstr "タイトル"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "プレビューの表示を切り替え"
+
+msgid "Top"
+msgstr "上段"
+
+# machine-translated
+msgid "Translations"
+msgstr "翻訳"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "翻訳は Maccy の翻訳者によるものです。その他の文字列は機械翻訳です"
+
+msgid "Turn off"
+msgstr "オフにする"
+
+msgid "Underline"
+msgstr "下線"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "不明なモニター"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V を使う"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{} が使用中"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "「{}」が使用中"
+
+# machine-translated
+msgid "Visibility"
+msgstr "表示"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy へようこそ"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "有効にすると、履歴をクリアすると現在のシステム クリップボードもクリアされます。"
+
+msgid "Window center"
+msgstr "窓の中央"
+
+msgid "You can't undo this action."
+msgstr "このアクションは元に戻すことができません。"
+
+# machine-translated
+msgid "image"
+msgstr "画像"
+
+# machine-translated
+msgid "pinned"
+msgstr "ピン留め済み"
+
+msgid "type to search…"
+msgstr "入力して検索…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{}件の結果"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "ファイルサイズ:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "正規表現"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "正規表現"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "サイズ:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "クリア"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "クリア"

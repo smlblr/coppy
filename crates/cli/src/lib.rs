@@ -46,14 +46,8 @@ pub fn dispatch(args: impl IntoIterator<Item = OsString>, env: CliEnv) -> Option
 async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
     use gettextrs::gettext;
     match command {
-        args::Command::Help => {
-            println!("{USAGE}");
-            Ok(())
-        }
-        args::Command::Version => {
-            println!("coppy {}", env!("CARGO_PKG_VERSION"));
-            Ok(())
-        }
+        args::Command::Help => say(USAGE),
+        args::Command::Version => say(format!("coppy {}", env!("CARGO_PKG_VERSION"))),
         args::Command::Toggle => client::call_with_start(env, "TogglePopup", &())
             .await
             .map(|_| ()),
@@ -64,7 +58,7 @@ async fn run(command: args::Command, env: &CliEnv) -> Result<(), Failure> {
                 .body()
                 .deserialize()
                 .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
-            println!("{}", for_terminal(&title, std::io::stdout().is_terminal()));
+            say(for_terminal(&title, std::io::stdout().is_terminal()))?;
             // ADR-017: the app copied without pasting; the CLI reads the same key it gated on.
             if paste && (env.cli_paste)() != Some(true) {
                 eprintln!(
@@ -104,8 +98,7 @@ async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Res
         .deserialize()
         .map_err(|_| Failure::new(5, gettext("The app answered an unexpected reply")))?;
     if json {
-        println!("{}", output::json_line(&item));
-        return Ok(());
+        return say(output::json_line(&item));
     }
     match item
         .get("text")
@@ -114,19 +107,33 @@ async fn get(env: &CliEnv, number: u32, mime: Option<String>, json: bool) -> Res
         // A script piping `coppy get` must get the clipboard text itself: no added newline.
         Some(text) => {
             let mut stdout = std::io::stdout().lock();
-            stdout
-                .write_all(text.as_bytes())
-                .map_err(|error| Failure::new(5, error.to_string()))?;
+            match stdout.write_all(text.as_bytes()) {
+                Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+                    return Err(Failure::new(5, error.to_string()));
+                }
+                _ => {}
+            }
         }
         None => {
             let title = item
                 .get("title")
                 .and_then(|value| String::try_from(value.clone()).ok())
                 .unwrap_or_default();
-            println!("{}", for_terminal(&title, std::io::stdout().is_terminal()));
+            say(for_terminal(&title, std::io::stdout().is_terminal()))?;
         }
     }
     Ok(())
+}
+
+/// One line on stdout. A reader that went away (`coppy get | head -n 1`) is not a failure of ours:
+/// `println!` would panic with exit 101, a code the CLI does not document (TASK-3.1.3-R3).
+fn say(line: impl std::fmt::Display) -> Result<(), Failure> {
+    match writeln!(std::io::stdout().lock(), "{line}") {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(Failure::new(5, error.to_string()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Security LOW 6 (TASK-3.1.3-R1): a title or an app's error text is not trusted to drive the

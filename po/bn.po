@@ -1,0 +1,898 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: bn\n"
+"Language: bn\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y, %-I:%M %p"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "Maccy ক্লিপবোর্ড ম্যানেজারের একটি লিনাক্স পোর্ট।"
+
+msgid "About"
+msgstr "সম্পর্ক"
+
+# machine-translated
+msgid "Active screen"
+msgstr "সক্রিয় স্ক্রিন"
+
+# machine-translated
+msgid "Add"
+msgstr "যোগ করুন"
+
+# machine-translated
+msgid "Add Application"
+msgstr "অ্যাপ্লিকেশন যোগ করুন"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "অ্যাপ্লিকেশন যোগ করুন…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "কনটেন্টের ধরন যোগ করুন"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl বা Alt যোগ করুন: সাধারণ কী অনুসন্ধান ক্ষেত্রে যায়"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "নিয়মিত অভিব্যক্তি যোগ করুন"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "ধরন যোগ করুন…"
+
+msgid "Advanced"
+msgstr "অত্যাধুনিক উন্নত"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "coppy select --paste অনুমোদন করুন"
+
+# machine-translated
+msgid "Always"
+msgstr "সবসময়"
+
+# machine-translated
+msgid "Appearance"
+msgstr "চেহারা"
+
+# machine-translated
+msgid "Application:"
+msgstr "অ্যাপ্লিকেশন:"
+
+msgid "Applications"
+msgstr "অ্যাপ্লিকেশন"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "আপনি কি নিশ্চিত আপনি ইতিহাস মুছে ফেলতে চান?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "অ্যাপ্লিকেশনটি ছাড়ার আগে সমস্ত আনপিন করা আইটেম স্বয়ংক্রিয়ভাবে সরিয়ে ফেলুন।"
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "আচরণ:"
+
+# machine-translated
+msgid "Bold"
+msgstr "গাঢ়"
+
+# machine-translated
+msgid "Bottom"
+msgstr "নিচে"
+
+# machine-translated
+msgid "Built on"
+msgstr "এর উপর ভিত্তি করে নির্মিত"
+
+msgid "Cancel"
+msgstr "বাতিল করুন"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "ক্যাপচার চালু আছে"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "ক্যাপচার বিরতিতে আছে"
+
+# machine-translated
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "অনুসন্ধানের মিলগুলোর হাইলাইট করার ধরন পরিবর্তন করুন।\nডিফল্ট: গাঢ়।"
+
+# machine-translated
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "পিন করা আইটেমগুলোর অবস্থান পরিবর্তন করুন।\nডিফল্ট: উপরে।"
+
+# machine-translated
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "পপআপ যেখানে দেখা যায় সেই অবস্থান পরিবর্তন করুন।\nডিফল্ট: কার্সার।"
+
+# machine-translated
+msgid "Change what types of copied content should be stored."
+msgstr "কোন ধরনের কপি করা কনটেন্ট সংরক্ষণ করা হবে তা পরিবর্তন করুন।"
+
+# machine-translated
+msgid "Checking…"
+msgstr "যাচাই করা হচ্ছে…"
+
+msgid "Clear all"
+msgstr "সবগুলো মুছুন"
+
+msgid "Clear history on quit"
+msgstr "বন্ধ করে ছেড়ে যাওয়ার সময় ইতিহাস সাফ করুন"
+
+msgid "Clear the system clipboard too"
+msgstr "সিস্টেম ক্লিপবোর্ডটিও সাফ করুন"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "মুছতে --yes লাগবে (অথবা মুছে ফেলার ডায়ালগে \"আর জিজ্ঞাসা করবেন না\")"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "ক্লিপবোর্ড"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "ক্লিপবোর্ড ক্যাপচার"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন এই GNOME সংস্করণ সমর্থন করে না"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন ইনস্টল করা নেই। এটি আবার ইনস্টল করুন: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন বন্ধ করা আছে"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন একটি ত্রুটির কারণে থেমে গেছে"
+
+# machine-translated
+msgid "Close"
+msgstr "বন্ধ করুন"
+
+# machine-translated
+msgid "Color"
+msgstr "রং"
+
+# machine-translated
+msgid "Command line"
+msgstr "কমান্ড লাইন"
+
+# machine-translated
+msgid "Connected"
+msgstr "সংযুক্ত"
+
+# machine-translated
+msgid "Content"
+msgstr "কনটেন্ট"
+
+# machine-translated
+msgid "Content type"
+msgstr "কনটেন্টের ধরন"
+
+# machine-translated
+msgid "Content types"
+msgstr "কনটেন্টের ধরনসমূহ"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "কপি হয়েছে — পেস্ট করতে Ctrl+V চাপুন"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy চালু করা যায়নি"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy চলছে না এবং চালু করা যায়নি"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy আপনার কপি করা সবকিছু এই কম্পিউটারে একটি ইতিহাসে রাখে। পাসওয়ার্ড ম্যানেজার যেসব কপি গোপন হিসেবে চিহ্নিত করে সেগুলো বাদ দেওয়া হয়।"
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy Shift+Insert দিয়ে পেস্ট করে, আর টার্মিনালে Ctrl+Shift+Insert দিয়ে। যে অ্যাপ্লিকেশনের জন্য প্রয়োজন, তার জন্য অন্য একটি কী বেছে নিন।"
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — ক্লিপবোর্ড ইতিহাস"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — ক্লিপবোর্ড ইতিহাস — বিরতিতে"
+
+# machine-translated
+msgid "Copy text"
+msgstr "টেক্সট কপি করুন"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+# machine-translated
+msgid "Cursor"
+msgstr "কার্সার"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "এই ডেস্কটপে কার্সার, উইন্ডোর কেন্দ্র এবং শেষ অবস্থান স্ক্রিনের কেন্দ্রে খোলে"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "আইটেম নির্বাচন করার সময় আচরণটি কাস্টমাইজ করুন:\n• আইটেমটি কপি করতে %s টিপে নির্বাচন করুন।\n• আইটেমটি কপি এবং পেস্ট করতে %s টিপে নির্বাচন করুন।\n• কপি করতে %s টিপে নির্বাচন করুন, ফর্ম্যাটিং সাফ করুন এবং আইটেমটি পেস্ট করুন।"
+
+# machine-translated
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "পূর্বরূপ পপআপ দেখানোর আগের বিলম্ব, মিলিসেকেন্ডে।\nডিফল্ট: 1500।"
+
+msgid "Delete"
+msgstr "মুছুন"
+
+msgid "Delete:"
+msgstr "মুছে ফেলুন:"
+
+msgid "Dimensions:"
+msgstr "মাত্রা:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "আর জিজ্ঞাসা করবেন না"
+
+# machine-translated
+msgid "During search"
+msgstr "অনুসন্ধানের সময়"
+
+msgid "Edit item"
+msgstr "আইটেম সম্পাদনা করুন"
+
+# machine-translated
+msgid "Editing will discard all formatting."
+msgstr "সম্পাদনা করলে সব ফরম্যাটিং মুছে যাবে।"
+
+# machine-translated
+msgid "Enable"
+msgstr "চালু করুন"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME এক্সটেনশন চালু করুন"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "উপেক্ষা করার জন্য একটি MIME টাইপ লিখুন, যেমন text/html।"
+
+msgid "Exact"
+msgstr "হুবহু"
+
+# machine-translated
+msgid "Files"
+msgstr "ফাইল"
+
+# machine-translated
+msgid "First copy time:"
+msgstr "প্রথম কপির সময়:"
+
+msgid "Fuzzy"
+msgstr "ঝাপসা"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME ব্রিজ"
+
+msgid "General"
+msgstr "সাধারণ"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "অ্যাপ্লিকেশন খোলার জন্য গ্লোবাল শর্টকাট কী।\nমডিফায়ার কী চেপে ধরে রেখে মূল কী বারবার চাপলে তালিকার পরবর্তী আইটেম নির্বাচিত হবে। এই মোডে মডিফায়ার কী ছেড়ে দিলে নির্বাচন নিশ্চিত হয় এবং পপআপ বন্ধ হয়ে যায়।\nডিফল্ট: Alt+V।"
+
+# machine-translated
+msgid "Highlight matches:"
+msgstr "মিল হাইলাইট করুন:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "ইতিহাস সংরক্ষণ করা যাচ্ছে না — ডিস্ক পূর্ণ"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "ইতিহাস সংরক্ষণ করা যাচ্ছে না — ইতিহাসের ফাইলে লেখা যাচ্ছে না"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "ইতিহাস ক্ষতিগ্রস্ত হয়েছিল, তাই একটি নতুন ইতিহাস শুরু করা হয়েছে। আগের ইতিহাস এখনও %s-এ রাখা আছে"
+
+# machine-translated
+msgid "Icon"
+msgstr "আইকন"
+
+msgid "Ignore"
+msgstr "উপেক্ষা করুন"
+
+msgid "Ignore all applications except listed"
+msgstr "তালিকাভুক্ত ছাড়া সকল অ্যাপ্লিকেশন উপেক্ষা করুন"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "পরবর্তী কপি উপেক্ষা করুন"
+
+msgid "Image"
+msgstr "ছবি"
+
+# machine-translated
+msgid "Image height:"
+msgstr "ছবির উচ্চতা:"
+
+# machine-translated
+msgid "Images"
+msgstr "ছবি"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "কপি করা ছবির লেখা দিয়ে খুঁজতে tesseract-ocr প্যাকেজটি ইনস্টল করুন"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "কিছু কনটেন্টের ধরন মনে রাখা থেকে বাদ দেওয়া সম্ভব।\nডিফল্টভাবে কোনোটিই বাদ দেওয়া নেই। যে MIME টাইপগুলো এড়িয়ে যেতে চান সেগুলো যোগ করুন, যেমন text/html।"
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "সংজ্ঞায়িত নিয়মিত অভিব্যক্তির উপর ভিত্তি করে কিছু কপি মনে রাখা থেকে উপেক্ষা করা সম্ভব।"
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "নির্দিষ্ট অ্যাপ্লিকেশন থেকে আসা কপি উপেক্ষা করা সম্ভব।\nঅনুগ্রহ করে মনে রাখবেন, এটি পুরোপুরি নির্ভুল নয়, তাই সম্ভব হলে কনটেন্টের ধরন ব্যবহার করাই ভালো।"
+
+# machine-translated
+msgid "Italic"
+msgstr "ইটালিক"
+
+msgid "Key"
+msgstr "মূল শব্দ"
+
+# machine-translated
+msgid "Last copy time:"
+msgstr "শেষ কপির সময়:"
+
+# machine-translated
+msgid "Last position"
+msgstr "শেষ অবস্থান"
+
+# machine-translated
+msgid "Later"
+msgstr "পরে"
+
+msgid "Launch at login"
+msgstr "লগইন করার সময় চালু করুন"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "স্ক্রিপ্টকে ফোকাসে থাকা উইন্ডোতে পেস্ট করতে দেয়। বন্ধ থাকলে তারা শুধু কপি করে।"
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "সেটআপ শেষ করতে একবার লগ আউট করে আবার লগ ইন করুন"
+
+# machine-translated
+msgid "Log out now"
+msgstr "এখনই লগ আউট করুন"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "আপডেট শেষ করতে লগ আউট করুন"
+
+# machine-translated
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "ছবির পূর্বরূপের সর্বোচ্চ উচ্চতা।\nডিফল্ট: 40।\nপরামর্শ: টেক্সট আইটেমের মতো দেখাতে 16 সেট করুন।"
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "ইতিহাস সর্বোচ্চ কত মেগাবাইট ব্যবহার করতে পারবে; সবচেয়ে পুরোনো আনপিন করা আইটেমগুলো আগে মুছে যাবে"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "মিলিসেকেন্ড"
+
+msgid "Mixed"
+msgstr "মিশ্রিত"
+
+# machine-translated
+msgid "Move selection"
+msgstr "নির্বাচন সরান"
+
+# machine-translated
+msgid "No applications"
+msgstr "কোনো অ্যাপ্লিকেশন নেই"
+
+# machine-translated
+msgid "No content types"
+msgstr "কোনো কনটেন্টের ধরন নেই"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "কোনো প্যানেল ট্রে উপলব্ধ নেই"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "কোনো নিয়মিত অভিব্যক্তি নেই"
+
+# machine-translated
+msgid "No such item"
+msgstr "এমন কোনো আইটেম নেই"
+
+# machine-translated
+msgid "Non-editable content (image or file)"
+msgstr "সম্পাদনার অযোগ্য কনটেন্ট (ছবি বা ফাইল)"
+
+# machine-translated
+msgid "None"
+msgstr "কোনোটিই নয়"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "ফাইল, ছবি ও পাঠ্য সবগুলো বন্ধ থাকলে কিছুই রেকর্ড করা হবে না।"
+
+# machine-translated
+msgid "Notifications"
+msgstr "বিজ্ঞপ্তি"
+
+# machine-translated
+msgid "Number of copies"
+msgstr "কপির সংখ্যা"
+
+# machine-translated
+msgid "Number of copies:"
+msgstr "কপির সংখ্যা:"
+
+# machine-translated
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "ইতিহাসে রাখার আইটেমের সংখ্যা।\nডিফল্ট: 200।"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "শুধু নিচের অ্যাপ্লিকেশনগুলো থেকে করা কপি রেকর্ড করা হয়।"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "শুধু নিচের অ্যাপ্লিকেশনগুলো থেকে করা কপি রেকর্ড করা হয়। তালিকাটি খালি, তাই কিছুই রেকর্ড করা হচ্ছে না।"
+
+# machine-translated
+msgid "Open"
+msgstr "খুলুন"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Coppy খুলুন"
+
+msgid "Open Preview automatically"
+msgstr "পূর্বরূপ স্বয়ংক্রিয়ভাবে খুলুন"
+
+msgid "Open:"
+msgstr "খুলুন:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "অথবা অ্যাপ্লিকেশনের আইডি লিখুন"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "প্যানেল আইকন"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "পেপারক্লিপ"
+
+msgid "Paste automatically"
+msgstr "স্বয়ংক্রিয়ভাবে পেস্ট করুন"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "অ্যাপ্লিকেশন অনুযায়ী পেস্ট কী"
+
+msgid "Paste without formatting"
+msgstr "ফর্ম্যাটিং ছাড়াই পেস্ট করুন"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "কমান্ড লাইন থেকে পেস্ট করা বন্ধ আছে — পছন্দসমূহ → অত্যাধুনিক উন্নত থেকে এটি চালু করুন।"
+
+# machine-translated
+msgid "Pause capture"
+msgstr "ক্যাপচার বিরতি দিন"
+
+msgid "Pin"
+msgstr "পিন করুন"
+
+# machine-translated
+msgid "Pin to:"
+msgstr "পিনের অবস্থান:"
+
+msgid "Pin:"
+msgstr "আলপিন:"
+
+# machine-translated
+msgid "Popup at:"
+msgstr "পপআপ দেখান:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "পছন্দসমূহ"
+
+msgid "Preferences…"
+msgstr "পছন্দসমূহ…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "পছন্দসমূহ খুলতে Ctrl+, চাপুন"
+
+# machine-translated
+msgid "Press {deleteKey} to delete."
+msgstr "মুছতে {deleteKey} চাপুন।"
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "নিষ্কাশিত লেখা কপি করতে {key} চাপুন।"
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "আইটেমটি সম্পাদনা করতে {key} চাপুন।"
+
+# machine-translated
+msgid "Press {pinKey} to pin."
+msgstr "পিন করতে {pinKey} চাপুন।"
+
+# machine-translated
+msgid "Press {pinKey} to unpin."
+msgstr "আনপিন করতে {pinKey} চাপুন।"
+
+msgid "Press {previewKey} to hide preview."
+msgstr "প্রিভিউ লুকাতে {previewKey} চাপুন।"
+
+msgid "Press {previewKey} to show preview."
+msgstr "প্রিভিউ দেখাতে {previewKey} চাপুন।"
+
+# machine-translated
+msgid "Preview delay:"
+msgstr "পূর্বরূপের বিলম্ব:"
+
+msgid "Preview:"
+msgstr "পূর্বরূপ:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "প্রটোকল"
+
+msgid "Quit"
+msgstr "বন্ধ"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "একটি শর্টকাট রেকর্ড করুন"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "নিয়মিত অভিব্যক্তি"
+
+# machine-translated
+msgid "Remove"
+msgstr "সরান"
+
+msgid "Reset"
+msgstr "পুন:স্থাপন করুন"
+
+# machine-translated
+msgid "Reset position"
+msgstr "অবস্থান রিসেট করুন"
+
+# machine-translated
+msgid "Save"
+msgstr "সংরক্ষণ করুন"
+
+# machine-translated
+msgid "Save:"
+msgstr "সংরক্ষণ:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "কাঁচি"
+
+# machine-translated
+msgid "Screen"
+msgstr "স্ক্রিন"
+
+# machine-translated
+msgid "Screen center"
+msgstr "স্ক্রিনের কেন্দ্র"
+
+# machine-translated
+msgid "Search applications"
+msgstr "অ্যাপ্লিকেশন খুঁজুন"
+
+# machine-translated
+msgid "Search field"
+msgstr "অনুসন্ধান ক্ষেত্র"
+
+msgid "Search:"
+msgstr "অনুসন্ধান:"
+
+# machine-translated
+msgid "Select"
+msgstr "নির্বাচন করুন"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "শর্টকাট"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "ইতিহাসের আইটেম মুছতে শর্টকাট কী।\nডিফল্ট: Alt+Backspace।"
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "ইতিহাসের আইটেম পিন করতে শর্টকাট কী।\nডিফল্ট: Alt+P।"
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "কিছু কপি করা হলে একটি বিজ্ঞপ্তি দেখান"
+
+# machine-translated
+msgid "Show application icons"
+msgstr "অ্যাপ্লিকেশনের আইকন দেখান"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "হেক্স রঙ কোডের পাশে রঙের নমুনা দেখান।"
+
+# machine-translated
+msgid "Show footer"
+msgstr "ফুটার দেখান"
+
+msgid "Show hex color swatch"
+msgstr "হেক্স রঙের নমুনা দেখান"
+
+# machine-translated
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "বিশেষ চিহ্নের মাধ্যমে নতুন লাইন, ট্যাব এবং শুরু ও শেষের স্পেস দেখান।"
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "প্যানেল আইকন দেখান"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "অতিরিক্ত তথ্যসহ পূর্বরূপ দেখান।\nডিফল্ট: Ctrl+Space।"
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "প্যানেল আইকনের পাশে সাম্প্রতিক কপি দেখান"
+
+# machine-translated
+msgid "Show search field"
+msgstr "অনুসন্ধান ক্ষেত্র দেখান"
+
+# machine-translated
+msgid "Show special symbols"
+msgstr "বিশেষ চিহ্ন দেখান"
+
+# machine-translated
+msgid "Show title before search field"
+msgstr "অনুসন্ধান ক্ষেত্রের আগে শিরোনাম দেখান"
+
+# machine-translated
+msgid "Sort by:"
+msgstr "এভাবে সাজান:"
+
+# machine-translated
+msgid "Storage"
+msgstr "স্টোরেজ"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "স্টোরেজ সীমা"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "“{}” থেকে নিন"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "সব নতুন কপি সাময়িকভাবে উপেক্ষা করুন। একই কাজ করতে প্যানেল আইকনে মিডল-ক্লিক করুন; এর মেনু শুধু পরের কপিটি উপেক্ষা করতে পারে।"
+
+# machine-translated
+msgid "Text"
+msgstr "পাঠ্য"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "পাঠ্যে এমন অনুচ্ছেদ রয়েছে যা সম্পাদনার জন্য খুব দীর্ঘ।"
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "কপি করা ছবির লেখা Tesseract %s দিয়ে শনাক্ত করা হয় (ভাষা: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "লেখা শনাক্তকরণ"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME ব্রিজ পাওয়া যাচ্ছে না — পছন্দসমূহ → অত্যাধুনিক উন্নত দেখুন"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "এই শর্টকাটের জন্য GNOME এক্সটেনশন প্রয়োজন"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME এক্সটেনশন ইনস্টল করা নেই"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "অ্যাপটি অপ্রত্যাশিত উত্তর দিয়েছে"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "অ্যাপটি অনুরোধ প্রত্যাখ্যান করেছে (অবৈধ আর্গুমেন্ট)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "আইটেমটির এমন কোনো ধরন নেই"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "এই আইটেমটি ফোকাস ছাড়া সেট করার জন্য খুব বড় (1 MiB)"
+
+# machine-translated
+msgid "Time of first copy"
+msgstr "প্রথম কপির সময়"
+
+# machine-translated
+msgid "Time of last copy"
+msgstr "শেষ কপির সময়"
+
+msgid "Title"
+msgstr "শিরোনাম"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "পূর্বরূপ দেখান/লুকান"
+
+# machine-translated
+msgid "Top"
+msgstr "উপরে"
+
+# machine-translated
+msgid "Translations"
+msgstr "অনুবাদ"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "অনুবাদ Maccy-র অনুবাদকদের; অন্য লেখাগুলো যন্ত্র-অনুবাদিত"
+
+msgid "Turn off"
+msgstr "বন্ধ করো"
+
+# machine-translated
+msgid "Underline"
+msgstr "আন্ডারলাইন"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "অজানা মনিটর"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V ব্যবহার করুন"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{} ব্যবহার করছে"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "“{}” ব্যবহার করছে"
+
+# machine-translated
+msgid "Visibility"
+msgstr "দৃশ্যমানতা"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy-তে স্বাগতম"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "সক্রিয় থাকাকালীন, ইতিহাস সাফ করলে বর্তমান সিস্টেম ক্লিপবোর্ডও সাফ হয়ে যাবে।"
+
+# machine-translated
+msgid "Window center"
+msgstr "উইন্ডোর কেন্দ্র"
+
+msgid "You can't undo this action."
+msgstr "আপনি এই কাজটি করতে পারবেন না।"
+
+# machine-translated
+msgid "image"
+msgstr "ছবি"
+
+# machine-translated
+msgid "pinned"
+msgstr "পিন করা"
+
+msgid "type to search…"
+msgstr "খুঁজতে টাইপ করুন…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{}টি ফলাফল"
+msgstr[1] "{}টি ফলাফল"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "আকার:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "স্বাভাবিক অভিব্যক্তি"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "নিয়মিত অভিব্যক্তি"
+
+# machine-translated
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "আকার:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "মুছুন"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "মুছুন"

@@ -1,0 +1,845 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: th\n"
+"Language: th\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y, %H:%M"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "ตัวจัดการคลิปบอร์ด Maccy เวอร์ชัน Linux"
+
+msgid "About"
+msgstr "เกี่ยวกับเรา"
+
+msgid "Active screen"
+msgstr "หน้าจอที่ใช้งานอยู่"
+
+# machine-translated
+msgid "Add"
+msgstr "เพิ่ม"
+
+# machine-translated
+msgid "Add Application"
+msgstr "เพิ่มแอปพลิเคชัน"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "เพิ่มแอปพลิเคชัน…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "เพิ่มประเภทเนื้อหา"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "เพิ่ม Ctrl หรือ Alt: แป้นธรรมดาจะไปที่ช่องค้นหา"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "เพิ่มนิพจน์ทั่วไป"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "เพิ่มประเภท…"
+
+msgid "Advanced"
+msgstr "ขั้นสูง"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "อนุญาต coppy select --paste"
+
+msgid "Always"
+msgstr "เสมอ"
+
+msgid "Appearance"
+msgstr "หน้าตา"
+
+msgid "Application:"
+msgstr "แอปพลิเคชัน:"
+
+msgid "Applications"
+msgstr "แอปพลิเคชัน"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "คุณต้องการล้างประวัติหรือไม่?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "ลบรายการที่เลิกปักหมุดทั้งหมดออกโดยอัตโนมัติก่อนออกจากแอปพลิเคชัน"
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "พฤติกรรม:"
+
+msgid "Bold"
+msgstr "ตัวหนา"
+
+msgid "Bottom"
+msgstr "ข้างล่าง"
+
+# machine-translated
+msgid "Built on"
+msgstr "สร้างบน"
+
+msgid "Cancel"
+msgstr "ยกเลิก"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "เปิดการเก็บข้อมูลอยู่"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "หยุดการเก็บข้อมูลชั่วคราว"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "เปลี่ยนรูปแบบการไฮไลต์สำหรับการค้นหาที่ตรงกัน\nค่าเริ่มต้น: ตัวหนา"
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "เปลี่ยนตำแหน่งรายการปักหมุด\nค่าเริ่มต้น: ข้างบน"
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "เปลี่ยนตำแหน่งที่ popup แสดง.\nค่าเริ่มต้น: Cursor"
+
+msgid "Change what types of copied content should be stored."
+msgstr "เปลี่ยนประเภทการคัดลอก ที่ต้องการเก็บ"
+
+# machine-translated
+msgid "Checking…"
+msgstr "กำลังตรวจสอบ…"
+
+msgid "Clear all"
+msgstr "ล้างทั้งหมด"
+
+msgid "Clear history on quit"
+msgstr "ล้างประวัติเมื่อออก"
+
+msgid "Clear the system clipboard too"
+msgstr "ล้างคลิปบอร์ดของระบบด้วย"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "การล้างต้องใช้ --yes (หรือ \"ไม่ต้องถามอีก\" ในกล่องโต้ตอบล้าง)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "คลิปบอร์ด"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "การเก็บข้อมูลคลิปบอร์ด"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ส่วนขยาย Coppy GNOME ไม่รองรับ GNOME เวอร์ชันนี้"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ยังไม่ได้ติดตั้งส่วนขยาย Coppy GNOME ติดตั้งใหม่ด้วยคำสั่ง: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ส่วนขยาย Coppy GNOME ถูกปิดอยู่"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ส่วนขยาย Coppy GNOME หยุดทำงานเนื่องจากเกิดข้อผิดพลาด"
+
+# machine-translated
+msgid "Close"
+msgstr "ปิด"
+
+msgid "Color"
+msgstr "สี"
+
+# machine-translated
+msgid "Command line"
+msgstr "บรรทัดคำสั่ง"
+
+# machine-translated
+msgid "Connected"
+msgstr "เชื่อมต่อแล้ว"
+
+msgid "Content"
+msgstr "เนื้อหา"
+
+# machine-translated
+msgid "Content type"
+msgstr "ประเภทเนื้อหา"
+
+# machine-translated
+msgid "Content types"
+msgstr "ประเภทเนื้อหา"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "คัดลอกแล้ว — กด Ctrl+V เพื่อวาง"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "ไม่สามารถเริ่ม Coppy ได้"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy ไม่ได้ทำงานอยู่และไม่สามารถเริ่มได้"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy เก็บทุกอย่างที่คุณคัดลอกไว้ในประวัติบนคอมพิวเตอร์เครื่องนี้ รายการที่ตัวจัดการรหัสผ่านทำเครื่องหมายว่าเป็นความลับจะถูกข้าม"
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy วางด้วย Shift+Insert และใช้ Ctrl+Shift+Insert ในเทอร์มินัล เลือกปุ่มอื่นสำหรับแอปพลิเคชันที่ต้องการ"
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — ประวัติคลิปบอร์ด"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — ประวัติคลิปบอร์ด — หยุดชั่วคราว"
+
+# machine-translated
+msgid "Copy text"
+msgstr "คัดลอกข้อความ"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Cursor, ตรงกลางหน้าต่าง และตำแหน่งสุดท้าย จะเปิดที่ตรงกลางหน้าจอบนเดสก์ท็อปนี้"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "ปรับแต่งพฤติกรรมเมื่อเลือกรายการ:\n• เลือกแล้วกด %s เพื่อคัดลอก\n• เลือกแล้วกด %s เพื่อคัดลอกและวางรายการ\n• เลือกแล้วกด %s เพื่อคัดลอก, ล้างรูปแบบและวางรายการ"
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "หน่วงเวลาเป็นมิลลิวินาทีจนกว่าจะแสดงตัวอย่างป๊อปอัป.\nค่าเริ่มต้น: 1500"
+
+msgid "Delete"
+msgstr "ลบ"
+
+msgid "Delete:"
+msgstr "อลบ:"
+
+msgid "Dimensions:"
+msgstr "ขนาด:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "ไม่ต้องถามอีก"
+
+msgid "During search"
+msgstr "ระหว่างการค้นหา"
+
+msgid "Edit item"
+msgstr "แก้ไขรายการ"
+
+msgid "Editing will discard all formatting."
+msgstr "การแก้ไขจะลบการจัดรูปแบบทั้งหมด"
+
+# machine-translated
+msgid "Enable"
+msgstr "เปิดใช้งาน"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "เปิดใช้งานส่วนขยาย GNOME"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "ป้อนประเภท MIME ที่ต้องการไม่สนใจ เช่น text/html"
+
+msgid "Exact"
+msgstr "แม่นยำ"
+
+msgid "Files"
+msgstr "ไฟล์"
+
+msgid "First copy time:"
+msgstr "เวลาคัดลอกครั้งแรก:"
+
+msgid "Fuzzy"
+msgstr "เลือน"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "บริดจ์ GNOME"
+
+msgid "General"
+msgstr "ทั่วไป"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "แป้นพิมพ์ลัดส่วนกลางสำหรับเปิดแอปพลิเคชัน\nการกดปุ่มหลักซ้ำขณะกดปุ่มปรับแต่งค้างไว้ จะเลือกรายการถัดไปในรายการ ในโหมดนี้ การปล่อยปุ่มปรับแต่งจะยืนยันการเลือกและปิดป๊อปอัป\nค่าเริ่มต้น: Alt+V"
+
+msgid "Highlight matches:"
+msgstr "ไฮไลท์การแข่งขัน:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "ไม่สามารถบันทึกประวัติได้ — ดิสก์เต็ม"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "ไม่สามารถบันทึกประวัติได้ — ไม่สามารถเขียนไฟล์ประวัติได้"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "ประวัติเสียหาย จึงเริ่มประวัติใหม่ ประวัติเดิมยังเก็บไว้ที่ %s"
+
+# machine-translated
+msgid "Icon"
+msgstr "ไอคอน"
+
+msgid "Ignore"
+msgstr "ไม่สนใจ"
+
+msgid "Ignore all applications except listed"
+msgstr "ละเว้นแอปพลิเคชันทั้งหมดยกเว้นในรายการ"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "ไม่สนใจการคัดลอกครั้งถัดไป"
+
+msgid "Image"
+msgstr "รูปภาพ"
+
+msgid "Image height:"
+msgstr "ความสูงของรูป:"
+
+msgid "Images"
+msgstr "รูปภาพ"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "ติดตั้งแพ็กเกจ tesseract-ocr เพื่อค้นหารูปภาพที่คัดลอกจากข้อความในรูป"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "สามารถเลือกไม่จดจำเนื้อหาบางประเภทได้\nโดยค่าเริ่มต้นไม่มี เพิ่มประเภท MIME ที่ต้องการข้าม เช่น text/html"
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "เป็นไปได้ที่จะเพิกเฉยต่อสำเนาบางสำเนาจากการจดจำตามนิพจน์ทั่วไปที่กำหนดไว้"
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "สามารถเลือกไม่สนใจการคัดลอกจากแอปพลิเคชันบางตัวได้\nโปรดทราบว่าวิธีนี้ไม่รับประกันผลได้ทั้งหมด จึงควรใช้ประเภทเนื้อหาแทนเมื่อเป็นไปได้"
+
+msgid "Italic"
+msgstr "ตัวเอียง"
+
+msgid "Key"
+msgstr "คีย์"
+
+msgid "Last copy time:"
+msgstr "เวลาคัดลอกสุดท้าย:"
+
+msgid "Last position"
+msgstr "ตำแหน่งสุดท้าย"
+
+# machine-translated
+msgid "Later"
+msgstr "ภายหลัง"
+
+msgid "Launch at login"
+msgstr "เปิดเมื่อเข้าสู่ระบบ"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "ให้สคริปต์วางลงในหน้าต่างที่กำลังใช้งานอยู่ เมื่อปิด สคริปต์จะคัดลอกได้อย่างเดียว"
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "ออกจากระบบแล้วเข้าสู่ระบบใหม่หนึ่งครั้งเพื่อตั้งค่าให้เสร็จสมบูรณ์"
+
+# machine-translated
+msgid "Log out now"
+msgstr "ออกจากระบบทันที"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "ออกจากระบบเพื่ออัปเดตให้เสร็จสมบูรณ์"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "ความสูงสุดของตัวอย่างรูป.\nค่าเริ่มต้น: 40.\nHint: ตั้งเป็น 16 ขนาดรายการข้อความ"
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "จำนวนเมกะไบต์ที่ประวัติใช้ได้ รายการเก่าที่สุดที่ไม่ได้ปักหมุดจะถูกลบก่อน"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "มิลลิวินาที"
+
+msgid "Mixed"
+msgstr "ผสม"
+
+# machine-translated
+msgid "Move selection"
+msgstr "เลื่อนการเลือก"
+
+# machine-translated
+msgid "No applications"
+msgstr "ไม่มีแอปพลิเคชัน"
+
+# machine-translated
+msgid "No content types"
+msgstr "ไม่มีประเภทเนื้อหา"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "ไม่มีถาดบนแผงให้ใช้งาน"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "ไม่มีนิพจน์ทั่วไป"
+
+# machine-translated
+msgid "No such item"
+msgstr "ไม่มีรายการดังกล่าว"
+
+msgid "Non-editable content (image or file)"
+msgstr "เนื้อหาที่ไม่สามารถแก้ไขได้ (รูปภาพหรือไฟล์)"
+
+# machine-translated
+msgid "None"
+msgstr "ไม่มี"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "จะไม่มีการบันทึกใด ๆ เมื่อปิดไฟล์ รูปภาพ และข้อความทั้งหมด"
+
+# machine-translated
+msgid "Notifications"
+msgstr "การแจ้งเตือน"
+
+msgid "Number of copies"
+msgstr "จำนวนการคัดลอก"
+
+msgid "Number of copies:"
+msgstr "จำนวนการคัดลอก:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "จำนวนประวัติรายการที่ต้องการเก็บ.\nค่าเริ่มต้น: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "บันทึกเฉพาะการคัดลอกจากแอปพลิเคชันด้านล่างเท่านั้น"
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "บันทึกเฉพาะการคัดลอกจากแอปพลิเคชันด้านล่างเท่านั้น รายการว่างเปล่า จึงไม่มีการบันทึกใด ๆ"
+
+# machine-translated
+msgid "Open"
+msgstr "เปิด"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "เปิด Coppy"
+
+msgid "Open Preview automatically"
+msgstr "เปิดตัวอย่างโดยอัตโนมัติ"
+
+msgid "Open:"
+msgstr "เปิด:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "หรือพิมพ์รหัสแอปพลิเคชัน"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "ไอคอนบนแผง"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "คลิปหนีบกระดาษ"
+
+msgid "Paste automatically"
+msgstr "วางอัตโนมัติ"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "ปุ่มวางสำหรับแต่ละแอปพลิเคชัน"
+
+msgid "Paste without formatting"
+msgstr "วางโดยไม่จัดรูปแบบ"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "การวางจากบรรทัดคำสั่งปิดอยู่ — เปิดได้ที่ ตั้งค่า → ขั้นสูง"
+
+# machine-translated
+msgid "Pause capture"
+msgstr "หยุดการเก็บข้อมูลชั่วคราว"
+
+msgid "Pin"
+msgstr "ปักหมุด"
+
+msgid "Pin to:"
+msgstr "ปักหมุดไปยัง:"
+
+msgid "Pin:"
+msgstr "ปักหมุด:"
+
+msgid "Popup at:"
+msgstr "แสดงที่:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "ตั้งค่า"
+
+msgid "Preferences…"
+msgstr "ตั้งค่า…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "กด Ctrl+, เพื่อเปิดการตั้งค่า"
+
+msgid "Press {deleteKey} to delete."
+msgstr "กด {deleteKey} เพื่อลบ"
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "กด {key} เพื่อคัดลอกข้อความที่ดึงออกมา"
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "กด {key} เพื่อแก้ไขรายการ"
+
+msgid "Press {pinKey} to pin."
+msgstr "กด {pinKey} เพื่อปักหมุด"
+
+# machine-translated
+msgid "Press {pinKey} to unpin."
+msgstr "กด {pinKey} เพื่อเลิกปักหมุด"
+
+msgid "Press {previewKey} to hide preview."
+msgstr "กด {previewKey} เพื่อซ่อนตัวอย่าง"
+
+msgid "Press {previewKey} to show preview."
+msgstr "กด {previewKey} เพื่อแสดงตัวอย่าง"
+
+msgid "Preview delay:"
+msgstr "ความล่าช้าในการดูตัวอย่าง:"
+
+msgid "Preview:"
+msgstr "แสดงตัวอย่าง:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "โปรโตคอล"
+
+msgid "Quit"
+msgstr "ออก"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "บันทึกทางลัด"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "นิพจน์ทั่วไป"
+
+# machine-translated
+msgid "Remove"
+msgstr "ลบออก"
+
+msgid "Reset"
+msgstr "รีเซ็ต"
+
+msgid "Reset position"
+msgstr "รีเซ็ตตำแหน่ง"
+
+# machine-translated
+msgid "Save"
+msgstr "บันทึก"
+
+msgid "Save:"
+msgstr "บันทึก:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "กรรไกร"
+
+# machine-translated
+msgid "Screen"
+msgstr "หน้าจอ"
+
+msgid "Screen center"
+msgstr "ตรงกลางจอภาพ"
+
+# machine-translated
+msgid "Search applications"
+msgstr "ค้นหาแอปพลิเคชัน"
+
+# machine-translated
+msgid "Search field"
+msgstr "ช่องค้นหา"
+
+msgid "Search:"
+msgstr "ค้นหา:"
+
+# machine-translated
+msgid "Select"
+msgstr "เลือก"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "ทางลัด"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "แป้นพิมพ์ลัดสำหรับลบรายการประวัติ\nค่าเริ่มต้น: Alt+Backspace"
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "แป้นพิมพ์ลัดสำหรับปักหมุดรายการประวัติ\nค่าเริ่มต้น: Alt+P"
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "แสดงการแจ้งเตือนเมื่อมีการคัดลอก"
+
+msgid "Show application icons"
+msgstr "แสดงไอคอนแอปพลิเคชั่น"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "แสดงตัวอย่างสีถัดจากรหัสสีเลขฐานสิบหก"
+
+msgid "Show footer"
+msgstr "แสดงส่วนท้าย"
+
+msgid "Show hex color swatch"
+msgstr "แสดงตัวอย่างสีเลขฐานสิบหก"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "แสดงการขึ้นบรรทัดใหม่ แท็บ ช่องว่างนำหน้าและต่อท้ายด้วยสัญลักษณ์พิเศษ"
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "แสดงไอคอนบนแผง"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "แสดงตัวอย่างพร้อมข้อมูลเพิ่มเติม\nค่าเริ่มต้น: Ctrl+Space"
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "แสดงรายการที่คัดลอกล่าสุดข้างไอคอนบนแผง"
+
+msgid "Show search field"
+msgstr "แสดงช่องค้นหา"
+
+msgid "Show special symbols"
+msgstr "แสดงสัญลักษณ์พิเศษ"
+
+msgid "Show title before search field"
+msgstr "แสดงหัวข้อก่อนช่องค้นหา"
+
+msgid "Sort by:"
+msgstr "เรียงตาม:"
+
+msgid "Storage"
+msgstr "พื้นที่"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "ขีดจำกัดพื้นที่จัดเก็บ"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "ดึงมาจาก “{}”"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "ไม่สนใจการคัดลอกใหม่ทั้งหมดชั่วคราว คลิกกลางที่ไอคอนบนแผงเพื่อทำเช่นเดียวกัน ส่วนเมนูของไอคอนสามารถข้ามได้เฉพาะการคัดลอกครั้งถัดไป"
+
+msgid "Text"
+msgstr "ข้อความ"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "ข้อความมีย่อหน้าที่ยาวเกินกว่าจะแก้ไขได้"
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "ข้อความในรูปภาพที่คัดลอกถูกจดจำด้วย Tesseract %s (ภาษา: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "การจดจำข้อความ"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "บริดจ์ GNOME ไม่พร้อมใช้งาน — ดูที่ ตั้งค่า → ขั้นสูง"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "ต้องใช้ส่วนขยาย GNOME สำหรับทางลัดนี้"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "ยังไม่ได้ติดตั้งส่วนขยาย GNOME"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "แอปตอบกลับมาโดยไม่คาดคิด"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "แอปปฏิเสธคำขอ (อาร์กิวเมนต์ไม่ถูกต้อง)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "รายการไม่มีประเภทดังกล่าว"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "รายการนี้ใหญ่เกินกว่าจะตั้งค่าโดยไม่มีโฟกัส (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "เวลาคัดลอกครั้งแรก"
+
+msgid "Time of last copy"
+msgstr "เวลาคัดลอกสุดท้าย"
+
+msgid "Title"
+msgstr "หัวข้อ"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "สลับการแสดงตัวอย่าง"
+
+msgid "Top"
+msgstr "ข้างบน"
+
+# machine-translated
+msgid "Translations"
+msgstr "คำแปล"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "คำแปลจากผู้แปลของ Maccy ส่วนข้อความอื่นแปลด้วยเครื่อง"
+
+msgid "Turn off"
+msgstr "ปิด"
+
+msgid "Underline"
+msgstr "ขีดเส้นใต้"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "จอภาพที่ไม่รู้จัก"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "ใช้ Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "ใช้โดย {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "ใช้โดย “{}”"
+
+# machine-translated
+msgid "Visibility"
+msgstr "การมองเห็น"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "ยินดีต้อนรับสู่ Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "เมื่อเปิดใช้งาน การล้างประวัติจะเป็นการล้างคลิปบอร์ดของระบบปัจจุบันด้วย"
+
+msgid "Window center"
+msgstr "ตรงกลางหน้าต่าง"
+
+msgid "You can't undo this action."
+msgstr "คุณไม่สามารถย้อนกลับการกระทำนี้ได้"
+
+# machine-translated
+msgid "image"
+msgstr "รูปภาพ"
+
+# machine-translated
+msgid "pinned"
+msgstr "ปักหมุดแล้ว"
+
+msgid "type to search…"
+msgstr "พิมพ์เพื่อค้นหา…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} ผลลัพธ์"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "ขนาดไฟล์:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "นิพจน์ทั่วไป"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "การแสดงออกปกติ"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "ขนาด:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "ล้าง"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "ล้าง"

@@ -23,6 +23,7 @@ COPPY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test -p coppy --bin coppy --no-run --
 [[ -x "$COPPY_TEST_BIN" ]] || { echo "run.sh: the coppy test binary was not built" >&2; exit 1; }
 (cd "$REPO_ROOT" && cargo build -p coppy-core --example coppy-fixture)
 GSETTINGS_SCHEMA_DIR="$(dirname "$(find -L "$COPPY_TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
+export COPPY_TEST_BIN GSETTINGS_SCHEMA_DIR
 # The harness passes an allow-list only; these reach the flow through its command line.
 
 FLOWS=("$@")
@@ -41,6 +42,7 @@ for flow in "${FLOWS[@]}"; do
 
     case "$flow" in
         e1 | e5 | e9) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3" ;;
+        e3 | e10 | cli) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_TASK-3.4.4" ;;
         *) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-2.4" ;;
     esac
     export E2E_ARCHIVE_DIR
@@ -51,13 +53,19 @@ for flow in "${FLOWS[@]}"; do
     echo "------------------------------------------------------------------"
 
     set +e
-    COPPY_DEBUG_TIMING=1 "$REPO_ROOT/scripts/headless-shell.sh" \
-        --extension coppy-test-source@smlblr.github.io \
-        --x11 \
-        --log "$SHELL_LOG" \
-        -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" COPPY_TEST_BIN="$COPPY_TEST_BIN" \
-        GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$flow_script"
-    FLOW_CODE=$?
+    if [[ "$flow" == e10 ]]; then
+        # A driver of five headless shells (the conditions differ in how the shell starts).
+        bash "$flow_script"
+        FLOW_CODE=$?
+    else
+        COPPY_DEBUG_TIMING=1 "$REPO_ROOT/scripts/headless-shell.sh" \
+            --extension coppy-test-source@smlblr.github.io \
+            --x11 \
+            --log "$SHELL_LOG" \
+            -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" COPPY_TEST_BIN="$COPPY_TEST_BIN" \
+            GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$flow_script"
+        FLOW_CODE=$?
+    fi
     set -e
 
     if [[ "$FLOW_CODE" -eq 125 ]]; then

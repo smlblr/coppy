@@ -27,8 +27,6 @@ const TS_PATH: &str = "/io/github/smlblr/CoppyTestSource";
 const TS_IFACE: &str = "io.github.smlblr.CoppyTestSource1";
 const MARKER: &str = "application/x-coppy";
 const PLAIN: &str = "text/plain;charset=utf-8";
-/// PROJECT-PLAN §5.5: the base set minus `p` with the default shortcuts.
-const PIN_ALPHABET: &str = "bcdefghijklmnorstuxy";
 
 fn result(line: &str) {
     println!("RESULT {line}");
@@ -302,7 +300,19 @@ impl Loop {
 }
 
 fn key_for(c: char) -> gdk::Key {
-    gdk::Key::from_name(c.to_string()).expect("key")
+    let name = match c {
+        '\'' => "apostrophe".to_string(),
+        '-' => "minus".to_string(),
+        '.' => "period".to_string(),
+        '/' => "slash".to_string(),
+        ';' => "semicolon".to_string(),
+        '=' => "equal".to_string(),
+        '[' => "bracketleft".to_string(),
+        '\\' => "backslash".to_string(),
+        ']' => "bracketright".to_string(),
+        _ => c.to_string(),
+    };
+    gdk::Key::from_name(name).expect("key")
 }
 
 fn flow_roundtrip(l: &Loop) {
@@ -403,6 +413,227 @@ fn flow_e3(l: &Loop) {
     ));
 }
 
+/// E3's OCR half (TASK-3.4.4): the recognised title is what a search finds, and the preview's
+/// *Copy text* puts exactly that title on the clipboard (read back through the shell).
+fn flow_e3_ocr(l: &Loop) {
+    let word = std::env::var("COPPY_E2E_E3_OCR_WORD").expect("COPPY_E2E_E3_OCR_WORD");
+    let id = *l.rows_by_kind("image/png").last().expect("an image item");
+    l.open(false);
+    let entry = l.controller.search_entry();
+    entry.set_text(&word);
+    wait_until("the search to find the image", || {
+        l.controller.history_count() == 1
+            && l.displayed_titles()
+                .iter()
+                .any(|title| title.to_uppercase().contains(&word.to_uppercase()))
+    });
+    let title = l
+        .displayed_titles()
+        .into_iter()
+        .find(|title| title.to_uppercase().contains(&word.to_uppercase()))
+        .expect("the recognised row");
+    result(&format!("e3-ocr id={id} search={word} found title={title}"));
+
+    select_id(&l.controller, id);
+    l.controller.open_preview();
+    let preview = l.controller.0.borrow().preview.clone();
+    wait_until("the pane revealed", || {
+        preview.revealer().is_child_revealed()
+    });
+    let button = preview.toolbar_buttons()[0]
+        .clone()
+        .downcast::<gtk4::Button>()
+        .expect("the Copy text button");
+    wait_until("the Copy text button", || button.is_visible());
+    button.emit_clicked();
+    let copied = loop {
+        let bytes = shell_bytes(PLAIN);
+        if !bytes.is_empty() {
+            break bytes;
+        }
+        drain_main_context(5);
+    };
+    assert_eq!(
+        String::from_utf8(copied).expect("utf-8"),
+        title,
+        "Copy text puts the recognised title on the clipboard"
+    );
+    result(&format!("e3-ocr id={id} copy-text clipboard=title"));
+}
+
+/// E10 (PROJECT-PLAN §17.2, C-038), one case per headless shell: the real shell's answer to the
+/// extension probe becomes the banner, SCR-10's bridge row and the panel icon's paused glyph, read
+/// where the app reads them. `Log out now` goes to a recording `org.gnome.SessionManager` stand-in.
+fn flow_e10(l: &Loop) {
+    use crate::banner::{self, BannerButton, BannerInputs, BridgeView};
+    use crate::popup::banner_view::BannerActions;
+    let case = std::env::var("COPPY_E10_CASE").expect("COPPY_E10_CASE");
+    let (expected, button, english) = match case.as_str() {
+        "not-installed" => (
+            BridgeView::NotInstalled,
+            None,
+            "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy",
+        ),
+        // GNOME 50 registers an extension copied in after the shell started at once (state 6,
+        // INITIALIZED, not enabled), so §15 item 2's answer never arrives for it: this is item 3 (C-058).
+        "installed-this-session" | "disabled" => (
+            BridgeView::Disabled,
+            Some(BannerButton::Enable),
+            "Clipboard capture is off — the Coppy GNOME extension is turned off",
+        ),
+        "protocol-skew" => (
+            BridgeView::ProtocolSkew { protocol: 3 },
+            Some(BannerButton::LogOut),
+            "Log out to finish the update",
+        ),
+        "not-runnable" => (
+            BridgeView::OutOfDate,
+            None,
+            "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version",
+        ),
+        other => panic!("unknown E10 case {other}"),
+    };
+    let language = std::env::var("COPPY_E10_LANGUAGE").ok();
+    if language.is_some() {
+        crate::init_gettext();
+    }
+    let wanted_text = match &language {
+        Some(code) => super::ui_tests::po_msgstr(code, None, english),
+        None => english.to_string(),
+    };
+    let connection = futures_lite::future::block_on(zbus::Connection::session()).expect("bus");
+    let roots = coppy_desktop::gnome::XdgRoots::from_env();
+    let probe_view = || {
+        let probe =
+            futures_lite::future::block_on(coppy_desktop::gnome::probe(&connection, &roots));
+        banner::bridge_view(&probe, true)
+    };
+    let mut view = probe_view();
+    for _ in 0..75 {
+        if view == expected {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        view = probe_view();
+    }
+    assert_eq!(view, expected, "E10 {case}: what GNOME 50 reported (§15)");
+    result(&format!("e10 {case}: the shell's answer is {view:?}"));
+
+    let inputs = BannerInputs {
+        bridge: view.clone(),
+        capture_pause: None,
+        set_aside: None,
+        ignore_events: false,
+    };
+    let shown = banner::banner_for(&inputs).expect("a banner");
+    assert_eq!(shown.button, button, "{case}: the banner's button");
+    assert_eq!(
+        banner::copy(&shown.condition),
+        wanted_text,
+        "{case}: the banner's copy"
+    );
+
+    let logouts = Rc::new(std::cell::Cell::new(0));
+    let enables = Rc::new(std::cell::Cell::new(0));
+    let actions = BannerActions {
+        enable: {
+            let (connection, enables) = (connection.clone(), enables.clone());
+            Rc::new(move || {
+                enables.set(enables.get() + 1);
+                let _ = futures_lite::future::block_on(coppy_desktop::gnome::enable_extension(
+                    &connection,
+                ));
+            })
+        },
+        logout: {
+            let (connection, logouts) = (connection.clone(), logouts.clone());
+            Rc::new(move || {
+                logouts.set(logouts.get() + 1);
+                let _ = futures_lite::future::block_on(coppy_desktop::gnome::log_out(&connection));
+            })
+        },
+        delete: Rc::new(|| {}),
+    };
+    l.open(false);
+    l.controller
+        .apply_banner(Some(shown.clone()), actions.clone());
+    drain_main_context(5);
+    let widget = l.controller.banner();
+    assert!(widget.is_revealed(), "{case}: the popup banner is shown");
+    assert_eq!(
+        widget.title().as_str(),
+        wanted_text,
+        "{case}: the popup banner's text"
+    );
+    let button_text = widget.button_label().map(|label| label.to_string());
+    result(&format!(
+        "e10 {case}: popup banner text=\"{}\" button={button_text:?}",
+        widget.title()
+    ));
+    let (row_text, row_button) = crate::preferences::bridge_title(&view).expect("SCR-10's row");
+    assert_eq!(
+        (row_text.as_str(), row_button),
+        (wanted_text.as_str(), button),
+        "{case}: SCR-10's row"
+    );
+    let settings = crate::settings::settings();
+    assert!(
+        crate::application::tray_paused(&view, &settings)
+            == !matches!(view, BridgeView::ProtocolSkew { .. }),
+        "{case}: the panel icon's paused state"
+    );
+    result(&format!(
+        "e10 {case}: SCR-10 row=\"{row_text}\" panel icon paused={}",
+        crate::application::tray_paused(&view, &settings)
+    ));
+
+    match case.as_str() {
+        "disabled" | "installed-this-session" => {
+            // §15's ranking: the row higher in SCR-01's table wins over a pause, a set-aside file
+            // and ignored events together.
+            let crowded = BannerInputs {
+                bridge: BridgeView::Disabled,
+                capture_pause: Some(crate::application::PauseKind::DiskFull),
+                set_aside: Some(PathBuf::from("/tmp/history.sqlite3.corrupt-1")),
+                ignore_events: true,
+            };
+            assert_eq!(
+                banner::banner_for(&crowded).map(|b| b.condition),
+                Some(banner::Condition::Disabled),
+                "condition 3 wins over 10, 11 and the pause"
+            );
+            result(&format!(
+                "e10 {case}: ranking — condition 3 beats a pause, a set-aside file and ignore-events"
+            ));
+            widget.emit_by_name::<()>("button-clicked", &[]);
+            assert_eq!(enables.get(), 1, "Enable was pressed once");
+            let mut after = probe_view();
+            for _ in 0..75 {
+                if after == BridgeView::Ok {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                after = probe_view();
+            }
+            assert_eq!(after, BridgeView::Ok, "Enable brought the bridge up");
+            l.controller.apply_banner(None, actions);
+            drain_main_context(5);
+            assert!(!l.controller.banner().is_revealed(), "the banner left");
+            result(&format!(
+                "e10 {case}: Enable pressed → the bridge is Ok and the banner left"
+            ));
+        }
+        "protocol-skew" => {
+            widget.emit_by_name::<()>("button-clicked", &[]);
+            assert_eq!(logouts.get(), 1, "Log out now was pressed once");
+            result(&format!(
+                "e10 {case}: Log out now pressed once (the stand-in counts the call)"
+            ));
+        }
+        _ => {}
+    }
+}
+
 fn flow_e4(l: &Loop) {
     let id = *l
         .rows_by_kind("text/uri-list")
@@ -460,8 +691,10 @@ fn flow_e7(l: &Loop) {
     let snapshot = l.refresh(|s| s.rows.iter().any(|r| r.pin.is_some()));
     let pinned = snapshot.rows.iter().find(|r| r.pin.is_some()).unwrap();
     let letter = pinned.pin.clone().unwrap();
+    // Letters and Maccy's symbol keys alike (C-051): the pick is random.
+    let alphabet = coppy_core::order::pin_alphabet(&coppy_core::order::DEFAULT_RESERVED_SHORTCUTS);
     assert!(
-        letter.len() == 1 && PIN_ALPHABET.contains(&letter),
+        letter.chars().count() == 1 && alphabet.contains(&letter.chars().next().unwrap()),
         "pin letter {letter:?}"
     );
     result(&format!("e7 alt+p id={} letter={letter}", pinned.id));
@@ -663,6 +896,8 @@ fn popup_loop_e2e() {
             "roundtrip" => flow_roundtrip(&l),
             "e2" => flow_e2(&l),
             "e3" => flow_e3(&l),
+            "e3ocr" => flow_e3_ocr(&l),
+            "e10" => flow_e10(&l),
             "e4" => flow_e4(&l),
             "e7" => flow_e7(&l),
             "e8" => flow_e8(&l),

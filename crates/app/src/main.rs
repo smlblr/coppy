@@ -26,7 +26,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use futures_lite::future;
-use gettextrs::{LocaleCategory, bind_textdomain_codeset, setlocale, textdomain};
+use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setlocale, textdomain};
 use gtk4::{gio, glib};
 
 use application::CoppyApp;
@@ -182,6 +182,9 @@ async fn owner_serves_app1(connection: &zbus::Connection) -> bool {
 // setlocale reads the environment unsynchronised (RUSTSEC-2026-0244): call it before any thread starts.
 fn init_gettext() {
     setlocale(LocaleCategory::LcAll, "");
+    let directory =
+        std::env::var_os("COPPY_LOCALEDIR").unwrap_or_else(|| "/usr/share/locale".into());
+    let _ = bindtextdomain("coppy", directory);
     let _ = textdomain("coppy");
     let _ = bind_textdomain_codeset("coppy", "UTF-8");
 }

@@ -340,18 +340,22 @@ pub fn page(
             let available = (environment.panel_available)();
             let on = settings.boolean("show-in-panel");
             show_panel.set_sensitive(available);
-            show_panel.set_subtitle(if available {
-                ""
+            let missing = if available {
+                String::new()
             } else {
-                "No panel tray available"
-            });
+                gettext("No panel tray available")
+            };
+            show_panel.set_subtitle(&missing);
             icon.set_sensitive(available && on);
             recent.set_sensitive(available && on);
-            popup_at.set_subtitle(if (environment.placement_degraded)() {
-                "Cursor, Window center and Last position open at the screen centre on this desktop"
+            let degraded = if (environment.placement_degraded)() {
+                gettext(
+                    "Cursor, Window center and Last position open at the screen centre on this desktop",
+                )
             } else {
-                ""
-            });
+                String::new()
+            };
+            popup_at.set_subtitle(&degraded);
         })
     };
     refresh_state(settings);
@@ -389,6 +393,7 @@ fn spin_row(
 ) -> adw::SpinRow {
     let row = adw::SpinRow::with_range(min, max, step);
     row.set_title(title);
+    super::note_bound(key);
     settings.bind(key, &row, "value").build();
     row
 }

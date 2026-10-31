@@ -1,6 +1,6 @@
 //! SCR-04 Clear confirmation dialog and clear execution (TASK-2.3.6).
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::prelude::*;
 use libadwaita as adw;
@@ -65,7 +65,7 @@ pub fn build_clear_alert() -> (adw::AlertDialog, gtk4::CheckButton) {
         .build();
 
     alert.add_response("cancel", &gettext("Cancel"));
-    alert.add_response("clear", &gettext("Clear"));
+    alert.add_response("clear", &pgettext("clear_alert_confirm", "Clear"));
     alert.set_response_appearance("clear", adw::ResponseAppearance::Destructive);
     alert.set_default_response(Some("cancel"));
     alert.set_close_response("cancel");

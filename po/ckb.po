@@ -1,0 +1,845 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ckb\n"
+"Language: ckb\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y، %-I:%M %p"
+
+# machine-translated
+msgid ","
+msgstr "٬"
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "پۆرتێکی لینوکس بۆ بەڕێوەبەری کلیپبۆردی Maccy."
+
+msgid "About"
+msgstr "دەربارە"
+
+msgid "Active screen"
+msgstr "شاشەی چالاک"
+
+# machine-translated
+msgid "Add"
+msgstr "زیادکردن"
+
+# machine-translated
+msgid "Add Application"
+msgstr "زیادکردنی بەرنامە"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "زیادکردنی بەرنامە…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "زیادکردنی جۆری ناوەڕۆک"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl یان Alt زیاد بکە: دوگمەی ئاسایی دەچێتە خانەی گەڕان"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "زیادکردنی ڕێجێکس"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "زیادکردنی جۆر…"
+
+msgid "Advanced"
+msgstr "پێشکەوتوو"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "ڕێگەپێدان بە coppy select --paste"
+
+msgid "Always"
+msgstr "هەمیشە"
+
+msgid "Appearance"
+msgstr "ڕووکار"
+
+msgid "Application:"
+msgstr "بەرنامە:"
+
+msgid "Applications"
+msgstr "بەرنامەکان"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "دڵنیایت دەتەوێت مێژووەکە پاک بکەیتەوە؟"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "بەشێوەیەکی خۆکارانە هەموو ئایتەمە نەچەسپێنراوەکان لادەبات پێش داخستنی بەرنامەکە."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "ڕەفتار:"
+
+msgid "Bold"
+msgstr "تۆخ"
+
+msgid "Bottom"
+msgstr "خوارەوە"
+
+# machine-translated
+msgid "Built on"
+msgstr "دروستکراوە لەسەر"
+
+msgid "Cancel"
+msgstr "هەڵوەشاندنەوە"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "گرتن چالاکە"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "گرتن ڕاگیراوە"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "شێوازی دیاریکردنی ئەنجامە هاوشێوەکانی گەڕان بگۆڕە.\nبنەڕەت: تۆخ."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "شوێنی ئایتەمە چەسپێنراوەکان بگۆڕە.\nبنەڕەت: سەرەوە."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "شوێنی دەرکەوتنی پۆپئەپەکە بگۆڕە.\nبنەڕەت: نیشاندەر."
+
+msgid "Change what types of copied content should be stored."
+msgstr "دیاریبکە کام جۆرە ناوەڕۆکی کۆپیکراو پاشەکەوت بکرێت."
+
+# machine-translated
+msgid "Checking…"
+msgstr "پشکنین…"
+
+msgid "Clear all"
+msgstr "پاککردنەوەی هەموو"
+
+msgid "Clear history on quit"
+msgstr "سڕینەوەی مێژوو لەکاتی داخستندا"
+
+msgid "Clear the system clipboard too"
+msgstr "سڕینەوەی کلیپبۆردی سیستەمیش"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "پاککردنەوە پێویستی بە --yes هەیە (یان «دووبارە مەپرسەوە» لە دیالۆگی پاککردنەوە)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "کلیپبۆرد"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "گرتنی کلیپبۆرد"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy پشتگیری ئەم وەشانەی GNOME ناکات"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy دامەزراو نییە. دووبارە دایبمەزرێنەوە بە: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy ناچالاک کراوە"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy بە هەڵەوە ڕاوەستا"
+
+# machine-translated
+msgid "Close"
+msgstr "داخستن"
+
+msgid "Color"
+msgstr "ڕەنگ"
+
+# machine-translated
+msgid "Command line"
+msgstr "هێڵی فەرمان"
+
+# machine-translated
+msgid "Connected"
+msgstr "پەیوەستە"
+
+msgid "Content"
+msgstr "ناوەڕۆک"
+
+# machine-translated
+msgid "Content type"
+msgstr "جۆری ناوەڕۆک"
+
+# machine-translated
+msgid "Content types"
+msgstr "جۆرەکانی ناوەڕۆک"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "کۆپی کرا — Ctrl+V دابگرە بۆ پەیستکردن"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy نەتوانرا دەستپێبکات"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy کارا نییە و نەتوانرا دەستپێبکات"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy هەموو ئەو شتانەی کۆپییان دەکەیت لە مێژوویەکدا لەسەر ئەم کۆمپیوتەرە دەپارێزێت. ئەو کۆپییانەی بەڕێوەبەرانی تێپەڕەوشە وەک نهێنی نیشانەیان دەکەن بەجێدەهێڵرێن."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy بە Shift+Insert پەیست دەکات، و لە تێرمیناڵەکاندا بە Ctrl+Shift+Insert. بۆ ئەو بەرنامەیەی کە پێویستی بە دوگمەیەکی تر هەیە، دوگمەیەکی دیکە هەڵبژێرە."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — مێژووی کلیپبۆرد"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — مێژووی کلیپبۆرد — ڕاگیراوە"
+
+# machine-translated
+msgid "Copy text"
+msgstr "کۆپیکردنی دەق"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "نیشاندەر"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "لەم دێسکتۆپەدا نیشاندەر، ناوەڕاستی پەنجەرە و دوایین شوێن لە ناوەڕاستی شاشە دەکرێنەوە"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "ڕەفتاری بەرنامەکە لە کاتی دیاریکردنی ئایتەمدا بگۆڕە:\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن و پەیستکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن، سڕینەوەی فۆرمات، و پەیستکردنی ئایتەم."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "دواکەوتن بە میلی چرکە تاوەکو پۆپئەپی پێشبینی پیشان دەدرێت.\nبنەڕەت: ١٥٠٠."
+
+msgid "Delete"
+msgstr "سڕینەوە"
+
+msgid "Delete:"
+msgstr "سڕینەوە:"
+
+msgid "Dimensions:"
+msgstr "قەبارە:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "دووبارە مەپرسەوە"
+
+msgid "During search"
+msgstr "لەکاتی گەڕاندا"
+
+msgid "Edit item"
+msgstr "دەستکاری بڕگە"
+
+msgid "Editing will discard all formatting."
+msgstr "دەستکاریکردن هەموو فۆرماتەکە لادەبات."
+
+# machine-translated
+msgid "Enable"
+msgstr "چالاککردن"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "ئێکستێنشنی GNOME چالاک بکە"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "جۆرێکی MIME بنووسە بۆ پشتگوێخستن، وەک text/html."
+
+msgid "Exact"
+msgstr "تەواو"
+
+msgid "Files"
+msgstr "فایلەکان"
+
+msgid "First copy time:"
+msgstr "کاتی یەکەم کۆپی:"
+
+msgid "Fuzzy"
+msgstr "لێکچوو"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "پردی GNOME"
+
+msgid "General"
+msgstr "گشتی"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "دوگمەی کورتبڕی گشتی بۆ کردنەوەی بەرنامەکە.\nدووبارە داگرتنی دوگمە سەرەکییەکە لە کاتی داگرتنی مۆدیفایەرەکاندا ئایتەمی دواتر لە لیستەکەدا دیاری دەکات. لەم دۆخەدا، بەربوونەوەی مۆدیفایەرەکان دیاریکردنەکە پشتڕاست دەکاتەوە و پۆپئەپەکە دادەخات.\nبنەڕەت: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "دیاریکردنی هاوشێوەکان:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "مێژوو پاشەکەوت ناکرێت — دیسکەکە پڕە"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "مێژوو پاشەکەوت ناکرێت — فایلی مێژوو نانووسرێت"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "مێژووەکە زیانی پێگەیشتبوو، بۆیە یەکێکی نوێ دەستی پێکرد. مێژووی پێشوو هێشتا لە %s ماوەتەوە"
+
+# machine-translated
+msgid "Icon"
+msgstr "ئایکۆن"
+
+msgid "Ignore"
+msgstr "پشتگوێخستن"
+
+msgid "Ignore all applications except listed"
+msgstr "پشتگوێخستنی هەموو بەرنامەکان جگە لەوانەی لیستکراون"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "کۆپیی داهاتوو پشتگوێ بخە"
+
+msgid "Image"
+msgstr "وێنە"
+
+msgid "Image height:"
+msgstr "بەرزیی وێنە:"
+
+msgid "Images"
+msgstr "وێنەکان"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "پاکێجی tesseract-ocr دابمەزرێنە بۆ گەڕان لە وێنە کۆپیکراوەکان بەپێی دەقەکەیان"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "دەکرێت هەندێک جۆری ناوەڕۆک پشتگوێ بخرێن و نەکرێن بە مێژوو.\nبە شێوەی بنەڕەت هیچ نییە. ئەو جۆرە MIMEانە زیاد بکە کە دەتەوێت بیانبازێنیت، وەک text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "دەکرێت هەندێک کۆپی دیاریکراو پشتگوێ بخرێن لە پاشەکەوتکردن، ئەمەش بەپێی ئەو ڕێجێکسانەی کە پێناسە کراون."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "دەکرێت ئەو کۆپییانە پشتگوێ بخرێن کە لە هەندێک بەرنامەوە دێن.\nتکایە ئاگاداربە کە شێوازی کارکردنەکەی بێکەموکوڕی نییە، بۆیە باشترە کاتێک دەکرێت جۆری ناوەڕۆک بەکاربهێنرێت."
+
+msgid "Italic"
+msgstr "لار"
+
+msgid "Key"
+msgstr "دوگمە"
+
+msgid "Last copy time:"
+msgstr "دوایین کاتی کۆپی:"
+
+msgid "Last position"
+msgstr "دوایین شوێن"
+
+# machine-translated
+msgid "Later"
+msgstr "دواتر"
+
+msgid "Launch at login"
+msgstr "کارپێکردن لەکاتی چوونەژوورەوەدا"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "ڕێگە بە سکریپتەکان دەدات لە پەنجەرەی چالاکدا پەیست بکەن. کاتێک کوژاوەیە، تەنها کۆپی دەکەن."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "یەک جار بچۆ دەرەوە و دووبارە بچۆرەوە ژوورەوە بۆ تەواوکردنی ڕێکخستن"
+
+# machine-translated
+msgid "Log out now"
+msgstr "ئێستا بچۆ دەرەوە"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "بچۆ دەرەوە بۆ تەواوکردنی نوێکردنەوەکە"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "بەرزترین بەرزیی پێشبینیی وێنە.\nبنەڕەت: ٤٠.\nئاماژە: بیکە بە ١٦ بۆ ئەوەی لە ئایتەمی دەقی بچێت."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "ئەو مێگابایتانەی مێژوو دەتوانێت بەکاریان بهێنێت؛ کۆنترین ئایتەمە نەچەسپێنراوەکان یەکەم دەسڕێنەوە"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "میلی چرکە"
+
+msgid "Mixed"
+msgstr "تێکەڵ"
+
+# machine-translated
+msgid "Move selection"
+msgstr "گواستنەوەی هەڵبژاردن"
+
+# machine-translated
+msgid "No applications"
+msgstr "هیچ بەرنامەیەک نییە"
+
+# machine-translated
+msgid "No content types"
+msgstr "هیچ جۆری ناوەڕۆکێک نییە"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "هیچ ترەیەکی پانێڵ بەردەست نییە"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "هیچ ڕێجێکسێک نییە"
+
+# machine-translated
+msgid "No such item"
+msgstr "ئایتەمی وا نییە"
+
+msgid "Non-editable content (image or file)"
+msgstr "ناوەڕۆکی دەستکارینەکراو (وێنە یان فایل)"
+
+# machine-translated
+msgid "None"
+msgstr "هیچ"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "کاتێک فایلەکان، وێنەکان و دەق هەموویان کوژاونەتەوە هیچ تۆمار ناکرێت."
+
+# machine-translated
+msgid "Notifications"
+msgstr "ئاگادارکردنەوەکان"
+
+msgid "Number of copies"
+msgstr "ژمارەی کۆپییەکان"
+
+msgid "Number of copies:"
+msgstr "ژمارەی کۆپییەکان:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "ژمارەی ئەو ئایتەمە مێژووییانەی کە دەهێڵرێنەوە.\nبنەڕەت: ٢٠٠."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "تەنها ئەو کۆپییانە تۆمار دەکرێن کە لە بەرنامەکانی خوارەوەن."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "تەنها ئەو کۆپییانە تۆمار دەکرێن کە لە بەرنامەکانی خوارەوەن. لیستەکە بەتاڵە، بۆیە هیچ تۆمار ناکرێت."
+
+# machine-translated
+msgid "Open"
+msgstr "کردنەوە"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "کردنەوەی Coppy"
+
+msgid "Open Preview automatically"
+msgstr "پێشبینین بە شێوەی خۆکار بکەرەوە"
+
+msgid "Open:"
+msgstr "کردنەوە:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "یان ناسنامەی بەرنامەیەک بنووسە"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "ئایکۆنی پانێڵ"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "کاغەزگر"
+
+msgid "Paste automatically"
+msgstr "پەیستکردنی خۆکارانە"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "دوگمەی پەیستکردن بۆ هەر بەرنامەیەک"
+
+msgid "Paste without formatting"
+msgstr "پەیستکردن بەبێ فۆرمات"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "پەیستکردن لە هێڵی فەرمانەوە کوژاوەتەوە — لە ڕێکخستنەکان → پێشکەوتوو چالاکی بکە."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "ڕاگرتنی گرتن"
+
+msgid "Pin"
+msgstr "چەسپاندن"
+
+msgid "Pin to:"
+msgstr "چەسپاندن بۆ:"
+
+msgid "Pin:"
+msgstr "چەسپاندن:"
+
+msgid "Popup at:"
+msgstr "شوێنی دەرکەوتنی پۆپئەپ:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "رێکخستنەکان"
+
+msgid "Preferences…"
+msgstr "رێکخستنەکان…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Ctrl+, دابگرە بۆ کردنەوەی ڕێکخستنەکان"
+
+msgid "Press {deleteKey} to delete."
+msgstr "دوگمەی {deleteKey} دابگرە بۆ سڕینەوە."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "{key} دابگرە بۆ کۆپیکردنی دەقە دەرهێنراوەکە."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "{key} دابگرە بۆ دەستکاریکردنی ئایتەمەکە."
+
+msgid "Press {pinKey} to pin."
+msgstr "دوگمەی {pinKey} دابگرە بۆ چەسپاندن."
+
+msgid "Press {pinKey} to unpin."
+msgstr "دوگمەی {pinKey} دابگرە بۆ لابردنی چەسپاندن."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "{previewKey} دابگرە بۆ شاردنەوەی پێشبینین."
+
+msgid "Press {previewKey} to show preview."
+msgstr "{previewKey} دابگرە بۆ پیشاندانی پێشبینین."
+
+msgid "Preview delay:"
+msgstr "دواکەوتنی پێشبینی:"
+
+msgid "Preview:"
+msgstr "پێشبینین:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "پڕۆتۆکۆڵ"
+
+msgid "Quit"
+msgstr "چوونە دەرەوە"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "تۆمارکردنی کورتبڕێک"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "ڕێجێکس"
+
+# machine-translated
+msgid "Remove"
+msgstr "لابردن"
+
+msgid "Reset"
+msgstr "ڕێکخستنەوە"
+
+msgid "Reset position"
+msgstr "ڕێکخستنەوەی شوێن"
+
+# machine-translated
+msgid "Save"
+msgstr "پاشەکەوتکردن"
+
+msgid "Save:"
+msgstr "پاشەکەوتکردن:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "مقەست"
+
+# machine-translated
+msgid "Screen"
+msgstr "شاشە"
+
+msgid "Screen center"
+msgstr "ناوەڕاستی شاشە"
+
+# machine-translated
+msgid "Search applications"
+msgstr "گەڕان لە بەرنامەکان"
+
+# machine-translated
+msgid "Search field"
+msgstr "خانەی گەڕان"
+
+msgid "Search:"
+msgstr "گەڕان:"
+
+# machine-translated
+msgid "Select"
+msgstr "هەڵبژاردن"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "کورتبڕ"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "دوگمەی کورتبڕ بۆ سڕینەوەی ئایتەمی مێژوو.\nبنەڕەت: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "دوگمەی کورتبڕ بۆ چەسپاندنی ئایتەمی مێژوو.\nبنەڕەت: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "کاتێک شتێک کۆپی دەکرێت ئاگادارکردنەوەیەک پیشان بدە"
+
+msgid "Show application icons"
+msgstr "پیشاندانی ئایکۆنی بەرنامەکان"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "نموونەی ڕەنگ لەتەنیشت کۆدەکانی ڕەنگی شانزەیی پیشان بدە."
+
+msgid "Show footer"
+msgstr "پیشاندانی فووتەر"
+
+msgid "Show hex color swatch"
+msgstr "پیشاندانی نموونەی ڕەنگی شانزەیی"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "پیشاندانی دێڕی نوێ، تاب، و بۆشاییە سەرەتا و کۆتاییەکان لەرێگەی هێمای تایبەتەوە."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "پیشاندانی ئایکۆنی پانێڵ"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "پێشبینین لەگەڵ زانیاریی زیاتر پیشان بدە.\nبنەڕەت: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "پیشاندانی دوایین کۆپی لەتەنیشت ئایکۆنی پانێڵ"
+
+msgid "Show search field"
+msgstr "پیشاندانی خانەی گەڕان"
+
+msgid "Show special symbols"
+msgstr "پیشاندانی هێما تایبەتەکان"
+
+msgid "Show title before search field"
+msgstr "پیشاندانی ناونیشان پێش خانەی گەڕان"
+
+msgid "Sort by:"
+msgstr "ڕیزکردن بەپێی:"
+
+msgid "Storage"
+msgstr "کۆگا"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "سنووری کۆگا"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "لە “{}” وەریبگرە"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "بۆ ماوەیەک هەموو کۆپییە نوێیەکان پشتگوێ بخە. کلیکی ناوەڕاست لەسەر ئایکۆنی پانێڵ بکە بۆ ئەنجامدانی هەمان شت؛ مینیوەکەی تەنها دەتوانێت کۆپیی داهاتوو پشتگوێ بخات."
+
+msgid "Text"
+msgstr "دەق"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "دەقەکە پەڕەگرافی تێدایە کە زۆر درێژن بۆ دەستکاریکردن."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "دەقی ناو وێنە کۆپیکراوەکان بە Tesseract %s دەناسرێتەوە (زمانەکان: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "ناسینەوەی دەق"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "پردی GNOME بەردەست نییە — بڕوانە ڕێکخستنەکان → پێشکەوتوو"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "ئێکستێنشنی GNOME بۆ ئەم کورتبڕە پێویستە"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "ئێکستێنشنی GNOME دامەزراو نییە"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "بەرنامەکە وەڵامێکی چاوەڕواننەکراوی دایەوە"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "بەرنامەکە داواکارییەکەی ڕەتکردەوە (ئارگومێنتی نادروست)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "ئایتەمەکە ئەو جۆرەی نییە"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "ئەم ئایتەمە زۆر گەورەیە بۆ دانان بەبێ فۆکەس (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "کاتی یەکەم کۆپی"
+
+msgid "Time of last copy"
+msgstr "کاتی دوایین کۆپی"
+
+msgid "Title"
+msgstr "ناونیشان"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "گۆڕینی پێشبینین"
+
+msgid "Top"
+msgstr "سەرەوە"
+
+# machine-translated
+msgid "Translations"
+msgstr "وەرگێڕانەکان"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "وەرگێڕانەکان لە وەرگێڕانی Maccy؛ دەقەکانی تر بە ماشین وەرگێڕدراون"
+
+msgid "Turn off"
+msgstr "ناچالاککردن"
+
+msgid "Underline"
+msgstr "ژێرهێڵ"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "شاشەی نەناسراو"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V بەکاربهێنە"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "لەلایەن {} بەکاردێت"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "لەلایەن “{}” بەکاردێت"
+
+# machine-translated
+msgid "Visibility"
+msgstr "دەرکەوتن"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "بەخێربێیت بۆ Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "کاتێک کارا دەکرێت، سڕینەوەی مێژوو، کلیپبۆردی ئێستای سیستەمیش دەسڕێتەوە."
+
+msgid "Window center"
+msgstr "ناوەڕاستی پەنجەرە"
+
+msgid "You can't undo this action."
+msgstr "ناتوانیت ئەم کردەوەیە بگەڕێنیتەوە."
+
+# machine-translated
+msgid "image"
+msgstr "وێنە"
+
+# machine-translated
+msgid "pinned"
+msgstr "چەسپێنراو"
+
+msgid "type to search…"
+msgstr "بنووسە بۆ گەڕان…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} ئەنجام"
+msgstr[1] "{} ئەنجام"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "قەبارەی فایل:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "ڕێجێکسەکان"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "ڕێجێکسەکان"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "قەبارە:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "پاککردنەوە"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "پاککردنەوە"

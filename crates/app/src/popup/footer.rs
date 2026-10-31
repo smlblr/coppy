@@ -1,6 +1,6 @@
 //! Footer rows, actions, shortcuts, and narrow rule (TASK-2.3.2; SCR-01).
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::prelude::*;
 
@@ -174,6 +174,8 @@ impl FooterItemWidget {
 
         let hint_key = gtk4::Label::builder().width_request(12).xalign(0.5).build();
 
+        // "Ctrl+B" reads the same in every language: the modifier stays left of its key (RTL smoke).
+        hint_box.set_direction(gtk4::TextDirection::Ltr);
         hint_box.append(&hint_mod);
         hint_box.append(&hint_key);
 
@@ -205,7 +207,10 @@ impl FooterItemWidget {
                     ctrl_alt | gdk::ModifierType::SHIFT_MASK,
                 )),
             ),
-            FooterItemId::Clear => (gettext("Clear"), Some((gdk::Key::BackSpace, ctrl_alt))),
+            FooterItemId::Clear => (
+                pgettext("clear", "Clear"),
+                Some((gdk::Key::BackSpace, ctrl_alt)),
+            ),
             FooterItemId::Preferences => (gettext("Preferences…"), Some((gdk::Key::comma, ctrl))),
             FooterItemId::About => (gettext("About"), None),
             FooterItemId::Quit => (gettext("Quit"), Some((gdk::Key::q, ctrl))),

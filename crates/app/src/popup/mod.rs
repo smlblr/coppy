@@ -139,6 +139,9 @@ struct PopupState {
     preview_toggle: gtk4::Button,
     content_box: gtk4::Box,
     list_column_box: gtk4::Box,
+    /// Holds the list at the width it had when the pane opened: a box beside the pane takes its
+    /// natural width, which is wider than the 200 px floor (DR-36 item 8).
+    list_clamp: adw::Clamp,
     preview_divider: gtk4::Separator,
     preview: PreviewWidget,
     preview_side: Cell<PreviewSide>,
@@ -277,10 +280,15 @@ fn copy_to_clipboard(text: &str) {
     }
 }
 
+/// No width cap on the list: the largest a window can offer.
+const UNCLAMPED: i32 = 100_000;
+
 /// The pane is gone: the list follows the window again (TASK-2.3.4-R6).
 fn release_list_width(s: &PopupState) {
     s.preview_divider.set_visible(false);
-    s.list_column_box.set_hexpand_set(false);
+    s.list_clamp.set_maximum_size(UNCLAMPED);
+    s.list_clamp.set_tightening_threshold(UNCLAMPED);
+    s.list_clamp.set_hexpand_set(false);
     s.content_box.set_halign(gtk4::Align::Fill);
 }
 
@@ -302,6 +310,10 @@ impl PopupController {
         // AdwApplicationWindow's own minimum is 360×200; the popup's floor is 200 px (SCR-01).
         window.set_size_request(MIN_POPUP_WIDTH, 200);
 
+        let list_clamp = adw::Clamp::builder()
+            .maximum_size(UNCLAMPED)
+            .tightening_threshold(UNCLAMPED)
+            .build();
         let list_column_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .spacing(5)
@@ -332,7 +344,7 @@ impl PopupController {
 
         let search_entry = gtk4::SearchEntry::builder()
             .hexpand(true)
-            .placeholder_text(gettext("Search …"))
+            .placeholder_text(gettext("type to search…"))
             .css_classes(["search-field"])
             .build();
         search_entry.set_key_capture_widget(Some(&window));
@@ -586,7 +598,8 @@ impl PopupController {
         let on_copy_text = Rc::new(move |title: String| copy_to_clipboard(&title));
         let preview = PreviewWidget::new(on_pin_toggle, on_delete, on_copy_text);
 
-        content_box.append(&list_column_box);
+        list_clamp.set_child(Some(&list_column_box));
+        content_box.append(&list_clamp);
         content_box.append(&preview_divider);
         content_box.append(preview.revealer());
 
@@ -692,6 +705,7 @@ impl PopupController {
             preview_toggle: preview_toggle.clone(),
             content_box,
             list_column_box,
+            list_clamp,
             preview_divider,
             preview,
             preview_side: Cell::new(PreviewSide::Right),
@@ -1501,7 +1515,10 @@ impl PopupController {
                 return;
             }
             // The list keeps its width while the window grows around it (TASK-2.3.4-R6).
-            s.list_column_box.set_hexpand(false);
+            let list_width = s.list_column_box.width().max(1);
+            s.list_clamp.set_maximum_size(list_width);
+            s.list_clamp.set_tightening_threshold(list_width);
+            s.list_clamp.set_hexpand(false);
             s.preview.set_width(s.current_settings.preview_width);
             // Visible only to be measured: it joins the layout once the side is known.
             s.preview_divider.set_visible(true);
@@ -1547,9 +1564,9 @@ impl PopupController {
                 match side {
                     PreviewSide::Right => {
                         s.content_box
-                            .reorder_child_after(&s.list_column_box, None::<&gtk4::Widget>);
+                            .reorder_child_after(&s.list_clamp, None::<&gtk4::Widget>);
                         s.content_box
-                            .reorder_child_after(&s.preview_divider, Some(&s.list_column_box));
+                            .reorder_child_after(&s.preview_divider, Some(&s.list_clamp));
                         s.content_box
                             .reorder_child_after(s.preview.revealer(), Some(&s.preview_divider));
                     }
@@ -1559,7 +1576,7 @@ impl PopupController {
                         s.content_box
                             .reorder_child_after(&s.preview_divider, Some(s.preview.revealer()));
                         s.content_box
-                            .reorder_child_after(&s.list_column_box, Some(&s.preview_divider));
+                            .reorder_child_after(&s.list_clamp, Some(&s.preview_divider));
                     }
                 }
 

@@ -15,7 +15,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use super::app_picker::{self, AppEntry};
-use super::{Environment, Watch, page_named, switch_row};
+use super::{Environment, Watch, gettext_noop, page_named, switch_row};
 use crate::banner::{self, BannerButton, BannerInputs, BridgeView};
 use crate::ocr_worker::OcrStatus;
 
@@ -188,14 +188,14 @@ fn paste_keys(
             let overrides = read_overrides(&settings);
             for (app, value) in &overrides {
                 let labels: Vec<String> = [
-                    "Shift+Insert",
-                    "Ctrl+Shift+Insert",
-                    "Ctrl+V",
-                    "Ctrl+Shift+V",
-                    "None",
+                    gettext_noop("Shift+Insert"),
+                    gettext_noop("Ctrl+Shift+Insert"),
+                    gettext_noop("Ctrl+V"),
+                    gettext_noop("Ctrl+Shift+V"),
+                    gettext_noop("None"),
                 ]
                 .iter()
-                .map(|label| gettext(*label))
+                .map(|label| gettext(*label)) // i18n-dynamic: `gettext_noop` above
                 .collect();
                 let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let row = adw::ComboRow::builder()
@@ -218,7 +218,7 @@ fn paste_keys(
                     });
                 }
                 let remove = gtk4::Button::builder()
-                    .icon_name("user-trash-symbolic")
+                    .icon_name(crate::preferences::REMOVE_ICON)
                     .valign(gtk4::Align::Center)
                     .css_classes(["flat"])
                     .tooltip_text(gettext("Remove"))
@@ -253,8 +253,27 @@ fn paste_keys(
     rebuild();
     {
         let weak = list.downgrade();
-        watch.on(settings, "paste-key-overrides", move |_| {
-            if weak.upgrade().is_some() {
+        let rows = rows.clone();
+        watch.on(settings, "paste-key-overrides", move |settings| {
+            if weak.upgrade().is_none() {
+                return;
+            }
+            // A changed key alone moves the combo; rebuilding would drop the focus it holds (DR-36).
+            let overrides = read_overrides(settings);
+            let same_applications = {
+                let rows = rows.borrow();
+                !rows.is_empty()
+                    && rows.len() == overrides.len()
+                    && rows.iter().all(|(app, _)| overrides.contains_key(app))
+            };
+            if same_applications {
+                for (app, row) in rows.borrow().iter() {
+                    let wanted = paste_key_index(&overrides[app]).unwrap_or(0) as u32;
+                    if row.selected() != wanted {
+                        row.set_selected(wanted);
+                    }
+                }
+            } else {
                 rebuild();
             }
         });

@@ -1774,6 +1774,21 @@ fn popup_ui_preview_keeps_its_width(app: &adw::Application) {
 /// TASK-2.3.4-R9: while the shell has not yet narrowed the window, the closed pane's list must
 /// not fill the wide frame and shrink back.
 fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
+    list_keeps_its_width_while_the_preview_closes(app);
+}
+
+/// DR-36 item 8: at the 200 px floor the list's natural width (315) beats its allocation, so it
+/// grew while the pane slid out — in the default width nothing shows it.
+fn popup_ui_preview_close_keeps_the_list_width_at_the_floor(app: &adw::Application) {
+    let gsettings = crate::settings::settings();
+    let _reset = ResetOnDrop(gsettings.clone(), "window-size");
+    gsettings
+        .set_value("window-size", &(200i32, 800i32).to_variant())
+        .expect("the floor");
+    list_keeps_its_width_while_the_preview_closes(app);
+}
+
+fn list_keeps_its_width_while_the_preview_closes(app: &adw::Application) {
     use coppy_desktop::popup::SlideOutcome;
     test_with_controller(app, |_, controller| {
         let fixture = StoreFixture::new(vec![new_item(
@@ -1818,11 +1833,14 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
         // its natural width (the 200 px floor) it already grows while the pane slides out.
         let gone = Rc::new(std::cell::Cell::new(None::<i32>));
         let widest_after = Rc::new(std::cell::Cell::new(0));
+        let widest_ever = Rc::new(std::cell::Cell::new(0));
         let sampler = {
             let (gone, widest_after) = (gone.clone(), widest_after.clone());
+            let widest_ever = widest_ever.clone();
             let controller = controller.clone();
             glib::timeout_add_local(Duration::from_millis(8), move || {
                 let s = controller.0.borrow();
+                widest_ever.set(widest_ever.get().max(s.list_column_box.width()));
                 if !s.preview_open.get() && !s.preview.revealer().is_child_revealed() {
                     let width = s.list_column_box.width();
                     gone.set(Some(gone.get().unwrap_or(width)));
@@ -1840,6 +1858,11 @@ fn popup_ui_preview_close_keeps_the_list_width(app: &adw::Application) {
         sampler.remove();
         assert!(window.width() <= closed_width + 24, "the window narrowed");
         assert_eq!(list_width(), before, "the list is back at its width");
+        assert!(
+            widest_ever.get() <= before,
+            "the list was {} px wide while the pane closed, {before} when it opened",
+            widest_ever.get()
+        );
         let gone = gone.get().expect("the pane went");
         assert!(
             widest_after.get() <= gone,
@@ -1872,6 +1895,7 @@ fn popup_ui_preview_resize(app: &adw::Application) {
             backend
         };
         let gsettings = controller.0.borrow().gsettings.clone();
+        let _reset = ResetOnDrop(gsettings.clone(), "preview-width");
         let writes = Rc::new(std::cell::Cell::new(0));
         let watch = {
             let writes = writes.clone();
@@ -1962,9 +1986,27 @@ fn popup_ui_preview_resize(app: &adw::Application) {
         controller.end_preview_resize();
         assert_eq!(writes.get(), 1, "an ended drag writes nothing more");
 
+        // DR-36: a drag far past the work area stops at what it leaves beside the list and divider.
+        assert!(controller.begin_preview_resize());
+        controller.drag_preview_by(5000);
+        let monitor = window
+            .surface()
+            .and_then(|surface| {
+                gtk4::prelude::WidgetExt::display(&window).monitor_at_surface(&surface)
+            })
+            .map(|monitor| monitor.geometry().width())
+            .expect("the window is on a monitor");
+        let list_width = controller.0.borrow().current_settings.window_size.0;
+        assert_eq!(
+            asked(),
+            monitor - list_width - divider_width(),
+            "the maximum holds"
+        );
+        controller.end_preview_resize();
+
         // A drag past the minimum stops at it; the next opening uses the saved width.
         assert!(controller.begin_preview_resize());
-        controller.drag_preview_by(-1000);
+        controller.drag_preview_by(-10_000);
         assert_eq!(asked(), 200, "the minimum holds");
         controller.end_preview_resize();
         controller.close_preview_now();
@@ -2001,17 +2043,29 @@ fn popup_ui_preview_resize(app: &adw::Application) {
         let extra = controller.0.borrow().preview_extra.get();
         // The pane decides what the close gives back, not the setting.
         controller.0.borrow_mut().current_settings.preview_width = 999;
+        // A window the stand-in never narrows: the shell's part of the close is missing.
+        window.set_size_request(closed_width + extra, 200);
+        drain_main_context(10);
         controller.close_preview(true);
+        wait_until("the slide", || !slides.borrow().is_empty());
+        let slid = std::time::Instant::now();
         wait_until("the close", || {
-            !slides.borrow().is_empty() && !controller.0.borrow().preview_settling.get()
+            !controller.0.borrow().preview_settling.get()
         });
+        // DR-36: no shell narrows this window, so the list is released by the 300 ms cap, not
+        // before it and not much after.
+        let waited = slid.elapsed();
+        assert!(
+            waited >= Duration::from_millis(250) && waited < Duration::from_millis(1500),
+            "released after {waited:?}"
+        );
+        window.set_size_request(super::MIN_POPUP_WIDTH, 200);
         assert_eq!(
             slides.borrow()[0],
             -extra,
             "the close narrows by the current width"
         );
         gsettings.disconnect(watch);
-        gsettings.reset("preview-width");
         fixture.worker.stop_and_join();
     });
 }
@@ -2425,6 +2479,14 @@ fn popup_ui_preview_toolbar_glyphs(app: &adw::Application) {
                 "{name} glyph"
             );
         }
+        // *Copy text* is hidden for a plain item, so its glyph is checked by name (C-055).
+        let copy_text = "io.github.smlblr.Coppy-preview-copy-text-symbolic";
+        assert!(
+            theme.has_icon(copy_text),
+            "{copy_text} is not on the icon path"
+        );
+        let image: gtk4::Image = descendants(&toolbar[0]).pop().expect("the glyph");
+        assert_eq!(image.icon_name().as_deref(), Some(copy_text));
         let style_manager = adw::StyleManager::default();
         for (mode, scheme) in [
             ("light", adw::ColorScheme::ForceLight),
@@ -3764,13 +3826,14 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         assert!(!controller.window().is_visible(), "the popup closes first");
         let dialog = preferences::open_dialog().expect("the dialog is open");
         assert_eq!(dialog.visible_page_name().as_deref(), Some("general"));
+        // From the popup the window is made anew (DR-36 item 9): the old one is closed, one is open.
         open_page("ignore");
-        assert_eq!(
-            preferences::open_dialog().as_ref(),
-            Some(&dialog),
-            "one dialog"
+        let fresh = preferences::open_dialog().expect("one dialog is open");
+        assert_ne!(
+            fresh, dialog,
+            "the dialog behind another window is not reused"
         );
-        assert_eq!(dialog.visible_page_name().as_deref(), Some("ignore"));
+        assert_eq!(fresh.visible_page_name().as_deref(), Some("ignore"));
         open_page("general");
 
         // Ctrl+, from the open popup does the same.
@@ -4315,25 +4378,33 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
         }
 
         // Combo rows: the last entry of each table, then an external change back.
-        for (title, key, index, value, back) in [
-            ("Popup at", "popup-position", 2, "window", "cursor"),
-            ("Pin to", "pin-to", 1, "bottom", "top"),
-            ("Highlight matches", "highlight-match", 0, "color", "bold"),
+        for (title, key, index, value, back, back_index) in [
+            ("Popup at", "popup-position", 2, "window", "cursor", 0),
+            ("Pin to", "pin-to", 1, "bottom", "top", 0),
+            (
+                "Highlight matches",
+                "highlight-match",
+                0,
+                "color",
+                "bold",
+                1,
+            ),
             (
                 "Visibility",
                 "search-visibility",
                 1,
                 "during-search",
                 "always",
+                0,
             ),
-            ("Icon", "menu-icon", 2, "scissors", "coppy"),
+            ("Icon", "menu-icon", 2, "scissors", "coppy", 0),
         ] {
             let row = combo_titled(&dialog, title);
             let (changes, id) = count_changes(&settings, key);
             row.set_selected(index);
             assert_eq!(settings.string(key), value, "{title} writes {value}");
             settings.set_string(key, back).expect("external");
-            assert_ne!(row.selected(), index, "{title} follows the key");
+            assert_eq!(row.selected(), back_index, "{title} follows the key");
             assert_eq!(changes.get(), 2, "{title}: the mirror wrote nothing back");
             settings.disconnect(id);
         }
@@ -4616,6 +4687,15 @@ fn popup_ui_preferences_ignore(app: &adw::Application) {
                     .is_some_and(|n| n == "application-x-executable-symbolic")),
             "the generic icon"
         );
+        let remove = descendants::<gtk4::Button>(&unknown)
+            .into_iter()
+            .last()
+            .expect("remove");
+        assert_eq!(
+            remove.icon_name().as_deref(),
+            Some("io.github.smlblr.Coppy-preview-delete-symbolic"),
+            "the remove button is Coppy's filled trash, not the theme's outline"
+        );
         save_preferences(&dialog, "TASK-3.3.4", "scr-09", "applications-populated");
 
         // Removing, and an external change rebuilding the list.
@@ -4701,6 +4781,32 @@ fn popup_ui_preferences_ignore(app: &adw::Application) {
         assert_eq!(strv("ignore-regexp"), ["(?<=a)b", "^[a-zA-Z0-9]{50}$"]);
         assert!(entry_row_with_text(&dialog, "(?<=a)b").has_css_class("error"));
         assert!(!entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$").has_css_class("error"));
+        // DR-36: applying one row rebuilds the list; text typed in another row and its focus stay.
+        let second = entry_row_with_text(&dialog, "^[a-zA-Z0-9]{50}$");
+        second.set_text("typed, not applied");
+        second.grab_focus();
+        drain_main_context(5);
+        let first = entry_row_with_text(&dialog, "(?<=a)b");
+        first.set_text("(?<=a)bb");
+        first.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["(?<=a)bb", "^[a-zA-Z0-9]{50}$"]);
+        let kept = entry_row_with_text(&dialog, "typed, not applied");
+        assert!(
+            kept.is_mapped(),
+            "unapplied text survives another row's apply"
+        );
+        let focused = kept.root().and_then(|root| root.focus());
+        assert!(
+            focused.is_some_and(|w| w.is_ancestor(&kept)),
+            "the focus stays in the row it was in"
+        );
+        kept.set_text("^[a-zA-Z0-9]{50}$");
+        let first = entry_row_with_text(&dialog, "(?<=a)bb");
+        first.set_text("(?<=a)b");
+        first.emit_by_name::<()>("apply", &[]);
+        drain_main_context(10);
+        assert_eq!(strv("ignore-regexp"), ["(?<=a)b", "^[a-zA-Z0-9]{50}$"]);
         let messages: Vec<_> = crate::preferences::descendant_labels(&dialog)
             .into_iter()
             .filter(|label| label.has_css_class("error") && label.is_mapped())
@@ -4853,6 +4959,24 @@ fn popup_ui_preferences_advanced(app: &adw::Application) {
         assert_eq!(combo_titled(&dialog, "Test Editor").selected(), 4);
         assert_eq!(changes.get(), 1, "the mirror wrote nothing back");
         settings.disconnect(id);
+        // DR-36: choosing another key moves the combo in place, so the focus it holds stays.
+        let combo = combo_titled(&dialog, "Test Editor");
+        combo.grab_focus();
+        drain_main_context(5);
+        combo.set_selected(2);
+        drain_main_context(10);
+        assert_eq!(paste_overrides(&settings), expected("ctrl-v"));
+        assert!(
+            combo_titled(&dialog, "Test Editor") == combo,
+            "the row was not rebuilt"
+        );
+        assert!(
+            combo
+                .root()
+                .and_then(|root| root.focus())
+                .is_some_and(|focus| focus.is_ancestor(&combo) || focus == combo),
+            "the focus stays on the combo"
+        );
         descendants::<gtk4::Button>(&combo_titled(&dialog, "Test Editor"))
             .into_iter()
             .last()
@@ -5143,6 +5267,83 @@ fn popup_ui_preferences_opening_writes_nothing(app: &adw::Application) {
     });
 }
 
+/// DR-36: the keys the rows show are recorded where rows bind, so deleting a row fails here
+/// instead of passing on a hand-kept list.
+fn popup_ui_preferences_every_key_has_a_row(app: &adw::Application) {
+    use crate::preferences;
+    use std::collections::BTreeSet;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
+        preferences::take_bound();
+        preferences::show(&settings, &environment, "general");
+        drain_main_context(20);
+        preferences::close_open();
+        drain_main_context(10);
+        let shown = preferences::take_bound();
+        // Appearance's *Reset position* row watches `window-position`, which no page lists.
+        let listed: BTreeSet<String> = preferences::PAGE_KEYS
+            .iter()
+            .flat_map(|(_, keys)| keys.iter().map(|key| key.to_string()))
+            .chain(["window-position".to_string()])
+            .collect();
+        assert_eq!(
+            shown, listed,
+            "rows built differ from the pages' KEYS lists (left: shown, right: listed)"
+        );
+    });
+}
+
+/// Puts a key back to its default when dropped, so a failing assertion leaves no value behind.
+struct ResetOnDrop(gtk4::gio::Settings, &'static str);
+
+impl Drop for ResetOnDrop {
+    fn drop(&mut self) {
+        self.0.reset(self.1);
+    }
+}
+
+/// C-057: at the 200 px floor Turkish's placeholder only shows whole once the toggle yields too;
+/// wide enough, both the title and the toggle are there.
+fn popup_ui_header_toggle_yields_to_the_placeholder(_app: &adw::Application) {
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    row.set_layout_manager(Some(super::header::HeaderLayout::default()));
+    let title = gtk4::Label::new(Some("Coppy"));
+    let entry = gtk4::SearchEntry::builder()
+        .placeholder_text(po_msgstr("tr", None, "type to search…"))
+        .build();
+    let toggle = gtk4::Button::from_icon_name("sidebar-show-right-symbolic");
+    for part in [
+        title.upcast_ref::<gtk4::Widget>(),
+        entry.upcast_ref(),
+        toggle.upcast_ref(),
+    ] {
+        row.append(part);
+    }
+    let window = gtk4::Window::builder().child(&row).build();
+    for (width, toggle_shown) in [(450, true), (190, false)] {
+        window.set_default_size(width, 40);
+        window.set_size_request(width, -1);
+        window.present();
+        drain_main_context(10);
+        assert_eq!(row.width(), width, "the header is {width} px wide");
+        assert!(
+            ellipsized_labels(&entry).is_empty(),
+            "{width} px: the placeholder is cut: {:?}",
+            ellipsized_labels(&entry)
+        );
+        assert_eq!(
+            toggle.is_child_visible(),
+            toggle_shown,
+            "{width} px: toggle"
+        );
+    }
+    window.close();
+}
+
 fn popup_ui_preferences_envelope(app: &adw::Application) {
     use crate::{about, preferences};
     test_with_controller(app, |_, _| {
@@ -5303,6 +5504,9 @@ fn popup_ui_full_suite() {
         popup_ui_about(application);
         popup_ui_preferences_envelope(application);
         popup_ui_preferences_opening_writes_nothing(application);
+        popup_ui_preferences_every_key_has_a_row(application);
+        popup_ui_preview_close_keeps_the_list_width_at_the_floor(application);
+        popup_ui_header_toggle_yields_to_the_placeholder(application);
         popup_ui_footer_disabled_rows_and_focus(application);
         popup_ui_loop_edge_cases(application);
         popup_ui_paste_failed_notifies(application);
@@ -5313,6 +5517,461 @@ fn popup_ui_full_suite() {
     let empty_args: [&str; 0] = [];
     app.run_with_args(&empty_args);
     assert!(activated.get(), "app activate must have run for test suite");
+}
+
+/// `msgstr` of one `po/<code>.po` entry; the files are one quoted line per string.
+pub(super) fn po_msgstr(code: &str, context: Option<&str>, msgid: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{code}.po"));
+    let text = std::fs::read_to_string(&path).expect("the catalogue");
+    let unquote = |line: &str, prefix: &str| {
+        let body = line
+            .strip_prefix(prefix)?
+            .strip_prefix(" \"")?
+            .strip_suffix('"')?;
+        Some(body.replace("\\n", "\n").replace("\\\"", "\""))
+    };
+    for block in text.split("\n\n") {
+        let lines: Vec<&str> = block.lines().collect();
+        let ctx = lines.iter().find_map(|l| unquote(l, "msgctxt"));
+        let id = lines.iter().find_map(|l| unquote(l, "msgid"));
+        if id.as_deref() == Some(msgid) && ctx.as_deref() == context {
+            return lines
+                .iter()
+                .find_map(|l| unquote(l, "msgstr"))
+                .expect("a msgstr");
+        }
+    }
+    panic!("{code}.po has no entry for {context:?} {msgid:?}");
+}
+
+/// The popup's own strings in the process language (TASK-3.4.1): Maccy's text from the built
+/// catalogues when `COPPY_LOCALEDIR` names them, the msgids otherwise. Run by
+/// `scripts/check-translations.sh` with `LANGUAGE=de` and without.
+#[test]
+#[ignore = "needs a display: scripts/check-translations.sh"]
+fn popup_translations_labels() {
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
+    crate::init_gettext();
+    let translated = std::env::var_os("COPPY_LOCALEDIR").is_some();
+    let language = std::env::var("LANGUAGE").unwrap_or_default();
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Coppy.TranslationsTest")
+        .resource_base_path("/io/github/smlblr/Coppy")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let ran_in = ran.clone();
+    app.connect_activate(move |application| {
+        ran_in.set(true);
+        test_with_controller(application, |_, controller| {
+            let window = controller.window();
+            let labels: Vec<String> = descendants::<gtk4::Label>(&window)
+                .iter()
+                .map(|l| l.text().to_string())
+                .collect();
+            let placeholder = descendants::<gtk4::SearchEntry>(&window)
+                .first()
+                .and_then(|e| e.placeholder_text())
+                .map(|t| t.to_string());
+            let alert = crate::popup::clear::build_clear_alert().0;
+            let confirm = alert.response_label("clear").to_string();
+            let (preferences, clear, placeholder_expected) = if translated && language == "de" {
+                (
+                    po_msgstr("de", None, "Preferences…"),
+                    po_msgstr("de", Some("clear"), "Clear"),
+                    po_msgstr("de", None, "type to search…"),
+                )
+            } else {
+                (
+                    "Preferences…".into(),
+                    "Clear".into(),
+                    "type to search…".into(),
+                )
+            };
+            let confirm_expected = if translated && language == "de" {
+                po_msgstr("de", Some("clear_alert_confirm"), "Clear")
+            } else {
+                "Clear".into()
+            };
+            assert!(
+                labels.contains(&preferences),
+                "footer: {preferences:?} not in {labels:?}"
+            );
+            assert!(
+                labels.contains(&clear),
+                "footer: {clear:?} not in {labels:?}"
+            );
+            assert_eq!(placeholder.as_deref(), Some(placeholder_expected.as_str()));
+            assert_eq!(confirm, confirm_expected, "the alert's confirm response");
+            if translated && language == "de" {
+                assert_ne!(
+                    clear, confirm,
+                    "pgettext keeps the footer's and the alert's Clear apart"
+                );
+                assert_ne!(preferences, "Preferences…", "German was not loaded");
+            }
+        });
+    });
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
+    assert!(ran.get(), "activate must have run");
+}
+
+/// Every mapped label of `root` whose text the layout cut with an ellipsis.
+fn ellipsized_labels(root: &impl IsA<gtk4::Widget>) -> Vec<String> {
+    descendants::<gtk4::Label>(root)
+        .iter()
+        .filter(|label| label.is_mapped() && label.layout().is_ellipsized())
+        .map(|label| label.text().to_string())
+        .collect()
+}
+
+/// Saves a frame of `window` in both colour schemes under `<archive>/locale/<name>-<mode>.png`.
+fn shoot_locale(window: &impl IsA<gtk4::Window>, name: &str) {
+    let style_manager = adw::StyleManager::default();
+    for (scheme, mode) in [
+        (adw::ColorScheme::ForceLight, "light"),
+        (adw::ColorScheme::ForceDark, "dark"),
+    ] {
+        style_manager.set_color_scheme(scheme);
+        save_window_screenshot(
+            window,
+            archive_dir("locale").join(format!("{name}-{mode}.png")),
+        )
+        .unwrap_or_else(|e| panic!("{name} {mode}: {e}"));
+    }
+    style_manager.set_color_scheme(adw::ColorScheme::Default);
+}
+
+/// What a screen cut with an ellipsis, for the review of the frames (TASK-3.4.3): printed, and
+/// asserted only where the spec forbids it (SCR-01 footer labels and banner).
+fn report_ellipses(screen: &str, root: &impl IsA<gtk4::Widget>) {
+    for text in ellipsized_labels(root) {
+        eprintln!("FINDING {screen}: label cut with an ellipsis: {text:?}");
+    }
+}
+
+/// SCR-01..11 in the process language: frames for the review by eye, the translated-string
+/// assertion first (an English frame must never pass as German), the spec's no-truncation rules
+/// asserted. `scripts/check-envelope.sh --locale <code>` runs it at each envelope point.
+#[test]
+#[ignore = "needs a display: scripts/check-envelope.sh --locale"]
+fn popup_locale_screens() {
+    use crate::application::PauseKind;
+    use crate::banner::{Banner, BannerButton, Condition};
+    use crate::popup::banner_view::BannerActions;
+    if !gtk4::is_initialized() {
+        let _ = gtk4::init();
+        let _ = libadwaita::init();
+    }
+    gtk4::gio::resources_register_include!("coppy.gresource").expect("register gresource");
+    crate::init_gettext();
+    let language = std::env::var("LANGUAGE").unwrap_or_default();
+    let code = language.split(':').next().unwrap_or("").to_string();
+    let translated =
+        !code.is_empty() && code != "en" && std::env::var_os("COPPY_LOCALEDIR").is_some();
+    // The `gtk40` catalogue that says a language is right to left is not installed here: say so.
+    if matches!(code.as_str(), "ar" | "fa" | "he" | "ckb") {
+        gtk4::Widget::set_default_direction(gtk4::TextDirection::Rtl);
+    }
+    let app = adw::Application::builder()
+        .application_id("io.github.smlblr.Coppy.LocaleScreens")
+        .resource_base_path("/io/github/smlblr/Coppy")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let ran = Rc::new(std::cell::Cell::new(false));
+    let ran_in = ran.clone();
+    app.connect_activate(move |application| {
+        ran_in.set(true);
+        // The on-screen assertion, before any frame is trusted.
+        test_with_controller(application, |_, controller| {
+            controller.set_snapshot(create_test_snapshot(30, 3));
+            drain_main_context(10);
+            let window = controller.window();
+            let labels: Vec<String> = descendants::<gtk4::Label>(&window)
+                .iter()
+                .map(|l| l.text().to_string())
+                .collect();
+            let preferences = if translated {
+                po_msgstr(&code, None, "Preferences…")
+            } else {
+                "Preferences…".to_string()
+            };
+            assert!(
+                labels.contains(&preferences),
+                "footer {preferences:?} not in {labels:?}"
+            );
+            if translated {
+                assert_ne!(preferences, "Preferences…", "{code} was not loaded");
+            }
+            // SCR-01: no footer label truncates, at any width (hints drop first, C-034).
+            let footer = controller.0.borrow().footer.container.clone();
+            assert!(
+                ellipsized_labels(&footer).is_empty(),
+                "footer labels: {:?}",
+                ellipsized_labels(&footer)
+            );
+            shoot_locale(&window, "scr-01-default");
+            report_ellipses("SCR-01 default", &window);
+
+            controller.search_entry().set_text("a");
+            drain_main_context(40);
+            shoot_locale(&window, "scr-01-searching");
+            controller.search_entry().set_text("");
+            drain_main_context(20);
+
+            // SCR-01 banners: every condition, the button beside or below the text, inside the window.
+            let actions = BannerActions {
+                enable: Rc::new(|| {}),
+                logout: Rc::new(|| {}),
+                delete: Rc::new(|| {}),
+            };
+            let conditions = [
+                (Condition::NotInstalled, None, "not-installed"),
+                (
+                    Condition::NeedsLogout,
+                    Some(BannerButton::LogOut),
+                    "needs-logout",
+                ),
+                (Condition::Disabled, Some(BannerButton::Enable), "disabled"),
+                (
+                    Condition::CannotRun { out_of_date: true },
+                    None,
+                    "out-of-date",
+                ),
+                (Condition::CannotRun { out_of_date: false }, None, "error"),
+                (Condition::ProtocolSkew, Some(BannerButton::LogOut), "skew"),
+                (
+                    Condition::CannotSave(PauseKind::DiskFull),
+                    None,
+                    "disk-full",
+                ),
+                (
+                    Condition::CannotSave(PauseKind::WriteFailed),
+                    None,
+                    "write-failed",
+                ),
+                (
+                    Condition::SetAside(PathBuf::from("/tmp/history.sqlite3.corrupt-1")),
+                    Some(BannerButton::DeleteSetAside),
+                    "set-aside",
+                ),
+                (Condition::CapturePaused, None, "paused"),
+            ];
+            for (condition, button, slug) in conditions {
+                controller.apply_banner(Some(Banner { condition, button }), actions.clone());
+                drain_main_context(5);
+                let banner = controller.banner();
+                assert!(banner.is_revealed(), "{slug}");
+                let cut = ellipsized_labels(banner.upcast_ref::<gtk4::Widget>());
+                if !cut.is_empty() {
+                    shoot_locale(&window, &format!("scr-01-banner-{slug}-CUT"));
+                }
+                assert!(
+                    cut.is_empty(),
+                    "banner {slug} cut with an ellipsis: {cut:?}"
+                );
+                if let Some(button) = descendants::<gtk4::Button>(&banner)
+                    .into_iter()
+                    .find(|b| b.is_mapped())
+                {
+                    let bounds = button
+                        .compute_bounds(&window)
+                        .unwrap_or_else(|| panic!("{slug}: the button has no bounds"));
+                    assert!(
+                        bounds.x() >= 0.0
+                            && bounds.x() + bounds.width() <= window.width() as f32 + 0.5,
+                        "banner {slug}: the button leaves the window: {bounds:?} in {}",
+                        window.width()
+                    );
+                    for label in descendants::<gtk4::Label>(&banner)
+                        .iter()
+                        .filter(|l| l.is_mapped() && !l.is_ancestor(&button))
+                    {
+                        if let Some(text) = label.compute_bounds(&window) {
+                            assert!(
+                                text.intersection(&bounds).is_none(),
+                                "banner {slug}: the button overlaps its text ({:?} / {text:?})",
+                                bounds
+                            );
+                        }
+                    }
+                }
+                shoot_locale(&window, &format!("scr-01-banner-{slug}"));
+            }
+            controller.apply_banner(None, actions);
+            drain_main_context(5);
+        });
+
+        // SCR-02 (text and image preview), SCR-03 (editor), SCR-04 (clear alert).
+        test_with_controller(application, |_, controller| {
+            let fixture = StoreFixture::new(vec![
+                new_item(
+                    "Standup notes",
+                    Some("b"),
+                    1_000,
+                    vec![(
+                        "text/plain;charset=utf-8",
+                        b"Standup notes for the whole team".to_vec(),
+                    )],
+                ),
+                new_item(
+                    "Image · 64×32",
+                    None,
+                    2_000,
+                    vec![("image/png", small_png(64, 32))],
+                ),
+            ]);
+            let snapshot = fixture.attach(controller);
+            let window = controller.window();
+            for (title, name) in [
+                ("Standup notes", "scr-02-text"),
+                ("Image · 64×32", "scr-02-image"),
+            ] {
+                let id = snapshot
+                    .rows
+                    .iter()
+                    .find(|r| r.title == title)
+                    .expect(title)
+                    .id;
+                select_id(controller, id);
+                controller.open_preview();
+                wait_until("the pane revealed", || {
+                    controller.0.borrow().preview.revealer().is_child_revealed()
+                });
+                drain_main_context(30);
+                report_ellipses(name, &window);
+                shoot_locale(&window, name);
+                controller.close_preview_now();
+                drain_main_context(10);
+            }
+            let id = snapshot
+                .rows
+                .iter()
+                .find(|r| r.title == "Standup notes")
+                .expect("row")
+                .id;
+            select_id(controller, id);
+            let _ = gtk4::prelude::WidgetExt::activate_action(&window, "win.edit-item", None);
+            wait_until("the editor", || visible_dialog(controller).is_some());
+            drain_main_context(10);
+            let editor = visible_dialog(controller).expect("editor");
+            report_ellipses("SCR-03 editor", &editor);
+            shoot_locale(&window, "scr-03-editor");
+            editor.force_close();
+            wait_until("the editor to close", || {
+                visible_dialog(controller).is_none()
+            });
+
+            let gsettings = crate::settings::settings();
+            gsettings
+                .set_boolean("suppress-clear-alert", false)
+                .unwrap();
+            controller.apply_settings(&gsettings);
+            let _ = gtk4::prelude::WidgetExt::activate_action(&window, "app.clear", None);
+            wait_until("the clear alert", || visible_dialog(controller).is_some());
+            drain_main_context(10);
+            let alert = visible_dialog(controller).expect("alert");
+            report_ellipses("SCR-04 clear alert", &alert);
+            shoot_locale(&window, "scr-04-clear");
+            alert.force_close();
+            wait_until("the alert to close", || {
+                visible_dialog(controller).is_none()
+            });
+            fixture.worker.stop_and_join();
+        });
+
+        // Headless `text-scaling-factor` does not reach the dialogs and windows beside the popup:
+        // give them the point's scale the way the English envelope does.
+        let scale =
+            gtk4::gio::Settings::new("org.gnome.desktop.interface").double("text-scaling-factor");
+        let _text = (scale > 1.4).then(TextScaleGuard::large);
+        drain_main_context(10);
+
+        // SCR-05 Welcome in each state it draws.
+        {
+            let settings = welcome_test_settings();
+            let actions = crate::welcome::WelcomeActions {
+                enable: Rc::new(|| {}),
+                logout: Rc::new(|| {}),
+            };
+            let welcome = crate::welcome::Welcome::new(
+                application,
+                settings,
+                actions,
+                no_shortcut_writes(),
+                Some(welcome_scan()),
+            );
+            welcome.present();
+            drain_main_context(10);
+            report_ellipses("SCR-05 Welcome", welcome.window());
+            shoot_locale(welcome.window(), "scr-05-welcome");
+            for (view, slug) in [
+                (crate::banner::BridgeView::Disabled, "disabled"),
+                (crate::banner::BridgeView::NeedsLogout, "needs-logout"),
+            ] {
+                welcome.set_bridge_view(view);
+                drain_main_context(10);
+                shoot_locale(welcome.window(), &format!("scr-05-welcome-{slug}"));
+            }
+            welcome.window().close();
+            drain_main_context(5);
+        }
+
+        // SCR-06..10 Preferences, SCR-11 About.
+        test_with_controller(application, |_, _| {
+            let PreferencesFixture {
+                settings,
+                environment,
+                apps,
+                ..
+            } = preferences_fixture();
+            apps.borrow_mut().push(crate::preferences::AppEntry {
+                id: "org.example.TestEditor".to_string(),
+                name: "Test Editor".to_string(),
+                icon: None,
+            });
+            settings
+                .set_strv("ignored-apps", ["org.example.TestEditor"])
+                .expect("a listed application");
+            settings
+                .set_strv("ignore-regexp", ["^[a-zA-Z0-9]{50}$"])
+                .expect("a pattern");
+            for (page, screen) in [
+                ("general", "scr-06"),
+                ("storage", "scr-07"),
+                ("appearance", "scr-08"),
+                ("ignore", "scr-09"),
+                ("advanced", "scr-10"),
+            ] {
+                let dialog = crate::preferences::show(&settings, &environment, page);
+                drain_main_context(20);
+                report_ellipses(screen, &dialog);
+                let window = gtk4::prelude::WidgetExt::root(&dialog)
+                    .and_downcast::<gtk4::Window>()
+                    .expect("the dialog's window");
+                shoot_locale(&window, &format!("{screen}-{page}"));
+            }
+            crate::preferences::close_open();
+            drain_main_context(10);
+            let about = crate::about::show();
+            drain_main_context(20);
+            report_ellipses("SCR-11 About", &about);
+            let window = gtk4::prelude::WidgetExt::root(&about)
+                .and_downcast::<gtk4::Window>()
+                .expect("the about window");
+            shoot_locale(&window, "scr-11-about");
+            about.force_close();
+            drain_main_context(10);
+        });
+    });
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
+    assert!(ran.get(), "activate must have run");
 }
 
 #[test]

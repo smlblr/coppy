@@ -192,7 +192,7 @@ impl PopupSettings {
         let raw_delay = settings.int("preview-delay");
         let preview_delay = (raw_delay as u32).clamp(200, 100_000);
         let raw_preview_width = settings.int("preview-width");
-        let preview_width = raw_preview_width.max(200);
+        let preview_width = raw_preview_width.clamp(200, 4096);
 
         let show_special_symbols = settings.boolean("show-special-symbols");
         let pin_key = settings.string("pin-shortcut");
@@ -319,6 +319,19 @@ mod tests {
         assert!(read.remove_formatting_by_default);
         assert!(read.suppress_clear_alert);
         assert!(read.clear_system_clipboard);
+    }
+
+    /// DR-36: `preview-width` has a range in the schema, so a value no window can hold is refused
+    /// on write instead of being floored only when read.
+    #[test]
+    fn preview_width_has_a_range() {
+        let schema = crate::settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None::<&str>);
+        assert!(settings.set_int("preview-width", 199).is_err());
+        assert!(settings.set_int("preview-width", 4097).is_err());
+        assert!(settings.set_int("preview-width", 4096).is_ok());
+        assert_eq!(PopupSettings::from_settings(&settings).preview_width, 4096);
     }
 
     #[test]

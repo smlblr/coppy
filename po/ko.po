@@ -1,0 +1,844 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: ko\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%Y년 %-m월 %-d일 %p %-I:%M"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "Maccy 클립보드 관리자의 Linux 포트입니다."
+
+msgid "About"
+msgstr "관하여"
+
+msgid "Active screen"
+msgstr "활성 화면"
+
+# machine-translated
+msgid "Add"
+msgstr "추가"
+
+# machine-translated
+msgid "Add Application"
+msgstr "애플리케이션 추가"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "애플리케이션 추가…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "콘텐츠 타입 추가"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Ctrl 또는 Alt를 함께 누르세요. 일반 키는 검색 필드로 입력됩니다"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "정규식 추가"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "타입 추가…"
+
+msgid "Advanced"
+msgstr "고급"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "coppy select --paste 허용"
+
+msgid "Always"
+msgstr "항상"
+
+msgid "Appearance"
+msgstr "모양"
+
+msgid "Application:"
+msgstr "어플리케이션:"
+
+msgid "Applications"
+msgstr "어플리케이션"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "기록을 지우시겠습니까?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "애플리케이션을 종료하기 전에 고정 해제된 모든 항목을 자동으로 제거합니다."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "동작:"
+
+msgid "Bold"
+msgstr "굵게"
+
+msgid "Bottom"
+msgstr "하단"
+
+# machine-translated
+msgid "Built on"
+msgstr "기반"
+
+msgid "Cancel"
+msgstr "취소"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "캡처가 켜져 있음"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "캡처가 일시 중지됨"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "검색 일치 항목의 강조 스타일을 변경합니다.\n기본값: 굵게."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "고정된 항목의 위치를 변경합니다.\n기본값: 상단."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "팝업이 나타나는 위치를 변경합니다.\n기본값: 커서."
+
+msgid "Change what types of copied content should be stored."
+msgstr "보관할 복사 컨텐츠 타입을 변경합니다."
+
+# machine-translated
+msgid "Checking…"
+msgstr "확인 중…"
+
+msgid "Clear all"
+msgstr "모두 지우기"
+
+msgid "Clear history on quit"
+msgstr "종료시 기록 지우기"
+
+msgid "Clear the system clipboard too"
+msgstr "시스템 클립보드도 지우기"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "지우려면 --yes가 필요합니다(또는 지우기 대화상자에서 \"다시 묻지 않기\" 선택)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "클립보드"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "클립보드 캡처"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy GNOME 확장 프로그램이 이 GNOME 버전을 지원하지 않습니다"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy GNOME 확장 프로그램이 설치되어 있지 않습니다. 다음 명령으로 다시 설치하세요: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy GNOME 확장 프로그램이 꺼져 있습니다"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy GNOME 확장 프로그램이 오류로 중지되었습니다"
+
+# machine-translated
+msgid "Close"
+msgstr "닫기"
+
+msgid "Color"
+msgstr "색상"
+
+# machine-translated
+msgid "Command line"
+msgstr "명령줄"
+
+# machine-translated
+msgid "Connected"
+msgstr "연결됨"
+
+msgid "Content"
+msgstr "콘텐츠"
+
+# machine-translated
+msgid "Content type"
+msgstr "콘텐츠 타입"
+
+# machine-translated
+msgid "Content types"
+msgstr "콘텐츠 타입"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "복사됨 — Ctrl+V를 눌러 붙여넣기"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy를 시작할 수 없습니다"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy가 실행 중이 아니며 시작할 수 없습니다"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy는 복사한 모든 내용을 이 컴퓨터의 기록에 보관합니다. 암호 관리자가 비밀로 표시한 복사본은 건너뜁니다."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy는 Shift+Insert로 붙여넣으며, 터미널에서는 Ctrl+Shift+Insert로 붙여넣습니다. 다른 키가 필요한 애플리케이션에는 다른 키를 선택하세요."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — 클립보드 기록"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — 클립보드 기록 — 일시 중지됨"
+
+# machine-translated
+msgid "Copy text"
+msgstr "텍스트 복사"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "커서"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "이 데스크톱에서는 커서, 창의 중앙, 마지막 위치 모두 화면 중앙에 열립니다"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "항목 선택시 동작 커스터마이즈:\n• %s와 함께 선택시 항목을 복사합니다.\n• %s와 함께 선택시 항복을 복사하여 붙여넣기 합니다.\n• %s와 함께 선택시 항목을 복사하여 서식없이 붙여넣기 합니다."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "미리보기 팝업이 표시될 때까지 밀리초 단위로 지연됩니다.\n기본값: 1500."
+
+msgid "Delete"
+msgstr "삭제"
+
+msgid "Delete:"
+msgstr "삭제:"
+
+msgid "Dimensions:"
+msgstr "크기:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "다시 묻지 않기"
+
+msgid "During search"
+msgstr "검색 중"
+
+msgid "Edit item"
+msgstr "항목 편집"
+
+msgid "Editing will discard all formatting."
+msgstr "편집하면 모든 서식이 삭제됩니다."
+
+# machine-translated
+msgid "Enable"
+msgstr "활성화"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "GNOME 확장 프로그램 활성화"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "무시할 MIME 타입을 입력하세요(예: text/html)."
+
+msgid "Exact"
+msgstr "정확한"
+
+msgid "Files"
+msgstr "파일"
+
+msgid "First copy time:"
+msgstr "처음 복사한 시간:"
+
+msgid "Fuzzy"
+msgstr "퍼지"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME 브리지"
+
+msgid "General"
+msgstr "일반"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "애플리케이션을 여는 전역 단축키입니다.\n수정자 키를 누른 채 주 키를 반복해서 누르면 목록의 다음 항목이 선택됩니다. 이 모드에서는 수정자 키를 놓으면 선택이 확정되고 팝업이 닫힙니다.\n기본값: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "매칭된 항목 하이라이트:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "기록을 저장할 수 없습니다 — 디스크가 가득 찼습니다"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "기록을 저장할 수 없습니다 — 기록 파일에 쓸 수 없습니다"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "기록이 손상되어 새 기록을 시작했습니다. 이전 기록은 %s에 그대로 보관되어 있습니다"
+
+# machine-translated
+msgid "Icon"
+msgstr "아이콘"
+
+msgid "Ignore"
+msgstr "제외"
+
+msgid "Ignore all applications except listed"
+msgstr "나열된 애플리케이션을 제외한 모든 애플리케이션 무시"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "다음 복사 제외"
+
+msgid "Image"
+msgstr "이미지"
+
+msgid "Image height:"
+msgstr "이미지 세로 높이:"
+
+msgid "Images"
+msgstr "이미지"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "복사한 이미지를 텍스트로 검색하려면 tesseract-ocr 패키지를 설치하세요"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "특정 콘텐츠 타입을 기억하지 않도록 무시할 수 있습니다.\n기본적으로는 없습니다. 건너뛰고 싶은 MIME 타입(예: text/html)을 추가하세요."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "정의된 정규식을 기반으로 특정 복사본을 기억하지 못하도록 무시할 수 있습니다."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "특정 애플리케이션에서 복사한 항목을 무시할 수 있습니다.\n이 방식은 완벽하지 않으므로 가능하면 콘텐츠 타입을 사용하는 것이 좋습니다."
+
+msgid "Italic"
+msgstr "이탤릭체"
+
+msgid "Key"
+msgstr "키"
+
+msgid "Last copy time:"
+msgstr "마지막 복사한 시간:"
+
+msgid "Last position"
+msgstr "마지막 위치"
+
+# machine-translated
+msgid "Later"
+msgstr "나중에"
+
+msgid "Launch at login"
+msgstr "로그인 시 실행"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "스크립트가 포커스된 창에 붙여넣을 수 있게 합니다. 끄면 복사만 합니다."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "설정을 마치려면 한 번 로그아웃했다가 다시 로그인하세요"
+
+# machine-translated
+msgid "Log out now"
+msgstr "지금 로그아웃"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "업데이트를 마치려면 로그아웃하세요"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "이미지 미리보기 최대 세로 높이.\n기본값: 40.\nHint: 16으로 설정하면 텍스트 항목과 같아 보입니다."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "기록이 사용할 수 있는 메가바이트 수입니다. 고정되지 않은 가장 오래된 항목부터 삭제됩니다"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "밀리초"
+
+msgid "Mixed"
+msgstr "혼합"
+
+# machine-translated
+msgid "Move selection"
+msgstr "선택 항목 이동"
+
+# machine-translated
+msgid "No applications"
+msgstr "애플리케이션 없음"
+
+# machine-translated
+msgid "No content types"
+msgstr "콘텐츠 타입 없음"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "사용할 수 있는 패널 트레이 없음"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "정규식 없음"
+
+# machine-translated
+msgid "No such item"
+msgstr "해당 항목이 없습니다"
+
+msgid "Non-editable content (image or file)"
+msgstr "편집할 수 없는 콘텐츠(이미지 또는 파일)"
+
+# machine-translated
+msgid "None"
+msgstr "없음"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "파일, 이미지, 텍스트가 모두 꺼져 있으면 아무것도 기록되지 않습니다."
+
+# machine-translated
+msgid "Notifications"
+msgstr "알림"
+
+msgid "Number of copies"
+msgstr "복사 횟수"
+
+msgid "Number of copies:"
+msgstr "복사 횟수:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "보관할 기록 항목 수.\n기본값: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "아래 애플리케이션에서 복사한 항목만 기록됩니다."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "아래 애플리케이션에서 복사한 항목만 기록됩니다. 목록이 비어 있으므로 아무것도 기록되지 않습니다."
+
+# machine-translated
+msgid "Open"
+msgstr "열기"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Coppy 열기"
+
+msgid "Open Preview automatically"
+msgstr "미리보기를 자동으로 열기"
+
+msgid "Open:"
+msgstr "열기:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "또는 애플리케이션 ID 입력"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "패널 아이콘"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "클립"
+
+msgid "Paste automatically"
+msgstr "자동으로 붙여넣기"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "애플리케이션별 붙여넣기 키"
+
+msgid "Paste without formatting"
+msgstr "서식없이 붙여넣기"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "명령줄에서 붙여넣기가 꺼져 있습니다 — 설정 → 고급에서 켜세요."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "캡처 일시 중지"
+
+msgid "Pin"
+msgstr "고정"
+
+msgid "Pin to:"
+msgstr "고정 위치:"
+
+msgid "Pin:"
+msgstr "핀:"
+
+msgid "Popup at:"
+msgstr "팝업 위치:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "설정"
+
+msgid "Preferences…"
+msgstr "설정…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Ctrl+,를 눌러 설정 열기"
+
+msgid "Press {deleteKey} to delete."
+msgstr "{deleteKey}를 눌러 제거합니다."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "{key}를 눌러 추출된 텍스트를 복사합니다."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "{key}를 눌러 항목을 편집합니다."
+
+msgid "Press {pinKey} to pin."
+msgstr "{pinKey}를 눌러 고정합니다."
+
+msgid "Press {pinKey} to unpin."
+msgstr "{pinKey}를 눌러 고정(해제)합니다."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "{previewKey}를 눌러 미리보기를 숨깁니다."
+
+msgid "Press {previewKey} to show preview."
+msgstr "{previewKey}를 눌러 미리보기를 표시합니다."
+
+msgid "Preview delay:"
+msgstr "미리보기 지연:"
+
+msgid "Preview:"
+msgstr "미리보기:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "프로토콜"
+
+msgid "Quit"
+msgstr "종료"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "단축키 기록"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "정규식"
+
+# machine-translated
+msgid "Remove"
+msgstr "제거"
+
+msgid "Reset"
+msgstr "초기화"
+
+msgid "Reset position"
+msgstr "위치 재설정"
+
+# machine-translated
+msgid "Save"
+msgstr "저장"
+
+msgid "Save:"
+msgstr "저장:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "가위"
+
+# machine-translated
+msgid "Screen"
+msgstr "화면"
+
+msgid "Screen center"
+msgstr "화면 중앙"
+
+# machine-translated
+msgid "Search applications"
+msgstr "애플리케이션 검색"
+
+# machine-translated
+msgid "Search field"
+msgstr "검색 필드"
+
+msgid "Search:"
+msgstr "검색:"
+
+# machine-translated
+msgid "Select"
+msgstr "선택"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "단축키"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "기록 항목을 삭제하는 단축키입니다.\n기본값: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "기록 항목을 고정하는 단축키입니다.\n기본값: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "무언가 복사될 때 알림 표시"
+
+msgid "Show application icons"
+msgstr "애플리케이션 아이콘 표시"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "16진수 색상 코드 옆에 색상 견본을 표시합니다."
+
+msgid "Show footer"
+msgstr "푸터 표시"
+
+msgid "Show hex color swatch"
+msgstr "16진수 색상 견본 표시"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "특수 기호를 통해 개행, 탭, 선행 및 후행 공백을 표시합니다."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "패널 아이콘 표시"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "추가 정보와 함께 미리보기를 표시합니다.\n기본값: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "패널 아이콘 옆에 최근 복사 항목 표시"
+
+msgid "Show search field"
+msgstr "검색 필드 표시"
+
+msgid "Show special symbols"
+msgstr "특수 기호 표시"
+
+msgid "Show title before search field"
+msgstr "검색 필드 앞에 타이틀 표시"
+
+msgid "Sort by:"
+msgstr "정렬 기준:"
+
+msgid "Storage"
+msgstr "보관"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "보관 한도"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "“{}”에서 가져오기"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "모든 새 복사를 일시적으로 무시합니다. 패널 아이콘을 가운데 클릭해도 같은 동작을 하며, 메뉴에서는 다음 복사 하나만 무시할 수 있습니다."
+
+msgid "Text"
+msgstr "텍스트"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "텍스트에 편집하기에 너무 긴 문단이 포함되어 있습니다."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "복사한 이미지 속 텍스트를 Tesseract %s(언어: %s)로 인식합니다"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "텍스트 인식"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME 브리지를 사용할 수 없습니다 — 설정 → 고급을 확인하세요"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "이 단축키에는 GNOME 확장 프로그램이 필요합니다"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME 확장 프로그램이 설치되어 있지 않습니다"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "앱이 예상하지 못한 응답을 보냈습니다"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "앱이 요청을 거부했습니다(잘못된 인수)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "항목에 해당 타입이 없습니다"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "이 항목은 포커스 없이 설정하기에는 너무 큽니다(1 MiB)"
+
+msgid "Time of first copy"
+msgstr "처음 복사한 시간"
+
+msgid "Time of last copy"
+msgstr "마지막 복사한 시간"
+
+msgid "Title"
+msgstr "타이틀"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "미리보기 전환"
+
+msgid "Top"
+msgstr "상단"
+
+# machine-translated
+msgid "Translations"
+msgstr "번역"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "번역: Maccy 번역자 제공, 나머지 문자열은 기계 번역"
+
+msgid "Turn off"
+msgstr "끄기"
+
+msgid "Underline"
+msgstr "밑줄"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "알 수 없는 모니터"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Alt+Shift+V 사용"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "{}에서 사용 중"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "“{}”에서 사용 중"
+
+# machine-translated
+msgid "Visibility"
+msgstr "표시"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Coppy에 오신 것을 환영합니다"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "활성화되면 기록을 지우면 현재 시스템 클립보드도 지워집니다."
+
+msgid "Window center"
+msgstr "창의 중앙"
+
+msgid "You can't undo this action."
+msgstr "이 작업은 되돌릴 수 없습니다."
+
+# machine-translated
+msgid "image"
+msgstr "이미지"
+
+# machine-translated
+msgid "pinned"
+msgstr "고정됨"
+
+msgid "type to search…"
+msgstr "검색어를 입력하세요…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{}개의 결과"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "파일 크기:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "정규식"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "정규식"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "크기:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "지우기"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "지우기"

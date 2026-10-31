@@ -1,0 +1,845 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: he\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d %b %Y, %H:%M"
+
+# machine-translated
+msgid ","
+msgstr ","
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "גרסת לינוקס של מנהל לוח הגזירים Maccy."
+
+msgid "About"
+msgstr "על אודות"
+
+msgid "Active screen"
+msgstr "מסך פעיל"
+
+# machine-translated
+msgid "Add"
+msgstr "הוספה"
+
+# machine-translated
+msgid "Add Application"
+msgstr "הוספת יישום"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "הוספת יישום…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "הוספת סוג תוכן"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "הוספת Ctrl או Alt: מקש רגיל עובר לשדה החיפוש"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "הוספת ביטוי רגולרי"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "הוספת סוג…"
+
+msgid "Advanced"
+msgstr "מתקדם"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "לאפשר coppy select --paste"
+
+msgid "Always"
+msgstr "תָמִיד"
+
+msgid "Appearance"
+msgstr "מראה"
+
+msgid "Application:"
+msgstr "יישום:"
+
+msgid "Applications"
+msgstr "יישומים"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "לפנות את ההיסטוריה?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "להסיר את כל הפריטים שאינם נעוצים בטרם יציאה מהיישום."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "התנהגות:"
+
+msgid "Bold"
+msgstr "מודגש"
+
+msgid "Bottom"
+msgstr "למטה"
+
+# machine-translated
+msgid "Built on"
+msgstr "בנוי על"
+
+msgid "Cancel"
+msgstr "ביטול"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "הלכידה פועלת"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "הלכידה מושהית"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "החלפת סגנון ההדגשה לתוצאות החיפוש.\nברירת המחדל: מודגש."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "החלפת מקום הפריטים הנעוצים.\nברירת מחדל: למעלה."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "החלפת מקום הופעת החלונית הצצה.\nברירת מחדל: סמן."
+
+msgid "Change what types of copied content should be stored."
+msgstr "לשנות אילו סוגים של תוכן מועתק יאוחסנו."
+
+# machine-translated
+msgid "Checking…"
+msgstr "בודק…"
+
+msgid "Clear all"
+msgstr "פינוי של הכול"
+
+msgid "Clear history on quit"
+msgstr "פינוי היסטוריה עם היציאה"
+
+msgid "Clear the system clipboard too"
+msgstr "פינוי לוח הגזירים של המערכת בנוסף"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "פינוי דורש --yes (או \"לא לשאול שוב\" בחלון הפינוי)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "לוח גזירים"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "לכידת לוח הגזירים"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME אינה תומכת בגרסה זו של GNOME"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME אינה מותקנת. אפשר להתקין אותה מחדש באמצעות: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME כבויה"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME נעצרה עקב שגיאה"
+
+# machine-translated
+msgid "Close"
+msgstr "סגירה"
+
+msgid "Color"
+msgstr "צֶבַע"
+
+# machine-translated
+msgid "Command line"
+msgstr "שורת פקודה"
+
+# machine-translated
+msgid "Connected"
+msgstr "מחובר"
+
+msgid "Content"
+msgstr "תוכן"
+
+# machine-translated
+msgid "Content type"
+msgstr "סוג תוכן"
+
+# machine-translated
+msgid "Content types"
+msgstr "סוגי תוכן"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "הועתק — יש ללחוץ על Ctrl+V כדי להדביק"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "לא ניתן היה להפעיל את Coppy"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy אינו פועל ולא ניתן היה להפעיל אותו"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy שומר בהיסטוריה במחשב הזה כל מה שמועתק. Coppy מדלג על העתקות שמנהלי סיסמאות מסמנים כסודיות."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy מדביק באמצעות Shift+Insert, ובמסופים באמצעות Ctrl+Shift+Insert. יש לבחור מקש אחר ליישום שזקוק לכך."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — היסטוריית לוח הגזירים"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — היסטוריית לוח הגזירים — מושהה"
+
+# machine-translated
+msgid "Copy text"
+msgstr "העתקת טקסט"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "סמן"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "בשולחן עבודה זה, סמן, מרכז החלון והמיקום האחרון נפתחים במרכז המסך"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "התאמת ההתנהגות בעת בחירת פריט:\n• יש לבחור תוך החזקה של %s כדי להעתיק פריט.\n• יש לבחור תוך החזקה של %s כדי להעתיק ולהדביק פריט.\n• יש לבחור תוך החזקה של %s כדי להעתיק, להסיר את העיצוב ולהדביק."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "השהיה באלפיות השנייה עד להופעת חלונית תצוגה מקדימה.\nברירת מחדל: 1500."
+
+msgid "Delete"
+msgstr "מחיקה"
+
+msgid "Delete:"
+msgstr "מחיקה:"
+
+msgid "Dimensions:"
+msgstr "ממדים:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "לא לשאול שוב"
+
+msgid "During search"
+msgstr "במהלך החיפוש"
+
+msgid "Edit item"
+msgstr "עריכת פריט"
+
+msgid "Editing will discard all formatting."
+msgstr "העריכה תבטל את כל העיצוב."
+
+# machine-translated
+msgid "Enable"
+msgstr "הפעלה"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "הפעלת הרחבת GNOME"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "יש להזין סוג MIME שיש להתעלם ממנו, למשל text/html."
+
+msgid "Exact"
+msgstr "מדויק"
+
+msgid "Files"
+msgstr "קבצים"
+
+msgid "First copy time:"
+msgstr "מועד ההעתקה הראשונה:"
+
+msgid "Fuzzy"
+msgstr "מעורפל"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "גשר GNOME"
+
+msgid "General"
+msgstr "כללי"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "מקש קיצור גלובלי לפתיחת היישום.\nלחיצה חוזרת על המקש הראשי בזמן החזקת מקשי השינוי תבחר את הפריט הבא ברשימה. במצב זה, שחרור מקשי השינוי יאשר את הבחירה ויסגור את החלונית.\nברירת מחדל: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "הדגשת תוצאות:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "לא ניתן לשמור את ההיסטוריה — הדיסק מלא"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "לא ניתן לשמור את ההיסטוריה — לא ניתן לכתוב לקובץ ההיסטוריה"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "ההיסטוריה ניזוקה ולכן התחילה היסטוריה חדשה. ההיסטוריה הקודמת עדיין שמורה ב־%s"
+
+# machine-translated
+msgid "Icon"
+msgstr "סמל"
+
+msgid "Ignore"
+msgstr "התעלמות"
+
+msgid "Ignore all applications except listed"
+msgstr "התעלמות מכל היישומים חוץ מאלו הרשומים"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "התעלמות מההעתקה הבאה"
+
+msgid "Image"
+msgstr "תמונה"
+
+msgid "Image height:"
+msgstr "גובה תמונה::"
+
+msgid "Images"
+msgstr "תמונות"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "יש להתקין את החבילה tesseract-ocr כדי לחפש בתמונות שהועתקו לפי הטקסט שבהן"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "אפשר להתעלם מסוגי תוכן מסוימים ולא לזכור אותם.\nכברירת מחדל אין כאלה. יש להוסיף את סוגי ה־MIME שברצונך לדלג עליהם, למשל text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "אפשר להתעלם מזכירת עותקים מסוימים לפי ביטויים רגולריים מוגדרים."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "אפשר להתעלם מהעתקות שמגיעות מיישומים מסוימים.\nיש לשים לב שהדרך שבה זה פועל אינה חסינת כשל, ולכן עדיף להשתמש בסוגי תוכן כשאפשר."
+
+msgid "Italic"
+msgstr "נטוי"
+
+msgid "Key"
+msgstr "מקש קישור"
+
+msgid "Last copy time:"
+msgstr "מועד ההעתקה האחרונה:"
+
+msgid "Last position"
+msgstr "תפקיד אחרון"
+
+# machine-translated
+msgid "Later"
+msgstr "אחר כך"
+
+msgid "Launch at login"
+msgstr "להפעיל עם הכניסה למערכת"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "מאפשר לסקריפטים להדביק לחלון הממוקד. כשהאפשרות כבויה, הם רק מעתיקים."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "יש להתנתק ולהתחבר שוב פעם אחת כדי לסיים את ההגדרה"
+
+# machine-translated
+msgid "Log out now"
+msgstr "התנתקות עכשיו"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "יש להתנתק כדי לסיים את העדכון"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "גודל מרבי לתצוגה מקדימה של תמונות.\nברירת מחדל: 40.\nעצה: יש להגדיר ל־16 כדי שייראו כמו פריטי טקסט."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "מספר המגה־בתים שההיסטוריה רשאית לנצל; הפריטים הלא נעוצים הישנים ביותר נמחקים ראשונים"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "אלפיות השנייה"
+
+msgid "Mixed"
+msgstr "מעורבב"
+
+# machine-translated
+msgid "Move selection"
+msgstr "הזזת הבחירה"
+
+# machine-translated
+msgid "No applications"
+msgstr "אין יישומים"
+
+# machine-translated
+msgid "No content types"
+msgstr "אין סוגי תוכן"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "אין מגש בלוח זמין"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "אין ביטויים רגולריים"
+
+# machine-translated
+msgid "No such item"
+msgstr "אין פריט כזה"
+
+msgid "Non-editable content (image or file)"
+msgstr "תוכן שאינו ניתן לעריכה (תמונה או קובץ)"
+
+# machine-translated
+msgid "None"
+msgstr "ללא"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "דבר לא יתועד כל עוד קבצים, תמונות וטקסט כבויים כולם."
+
+# machine-translated
+msgid "Notifications"
+msgstr "התראות"
+
+msgid "Number of copies"
+msgstr "מספר עותקים"
+
+msgid "Number of copies:"
+msgstr "מספר העותקים:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "מספר פריטי ההיסטוריה לשמירה.\nברירת מחדל: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "רק העתקות מהיישומים שלהלן מתועדות."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "רק העתקות מהיישומים שלהלן מתועדות. הרשימה ריקה ולכן דבר לא מתועד."
+
+# machine-translated
+msgid "Open"
+msgstr "פתיחה"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "פתיחת Coppy"
+
+msgid "Open Preview automatically"
+msgstr "פתח תצוגה מקדימה אוטומטית"
+
+msgid "Open:"
+msgstr "פתיחה:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "או להקליד מזהה יישום"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "סמל בלוח"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "מהדק נייר"
+
+msgid "Paste automatically"
+msgstr "להדביק אוטומטית"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "מקש הדבקה לכל יישום"
+
+msgid "Paste without formatting"
+msgstr "להדביק בלי עיצוב"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "ההדבקה משורת הפקודה כבויה — אפשר להפעיל אותה תחת העדפות → מתקדם."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "השהיית הלכידה"
+
+msgid "Pin"
+msgstr "נעיצה"
+
+msgid "Pin to:"
+msgstr "הצמדה אל:"
+
+msgid "Pin:"
+msgstr "נעיצה:"
+
+msgid "Popup at:"
+msgstr "הקפצת חלונית ב־:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "העדפות"
+
+msgid "Preferences…"
+msgstr "העדפות…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "יש ללחוץ על Ctrl+, כדי לפתוח את ההעדפות"
+
+msgid "Press {deleteKey} to delete."
+msgstr "יש ללחוץ על {deleteKey} כדי למחוק."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "יש ללחוץ על {key} כדי להעתיק את הטקסט שחולץ."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "יש ללחוץ על {key} כדי לערוך את הפריט."
+
+msgid "Press {pinKey} to pin."
+msgstr "יש ללחוץ על {pinKey} כדי לנעוץ."
+
+msgid "Press {pinKey} to unpin."
+msgstr "יש ללחוץ על {pinKey} כדי לנעוץ / לשחרר."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "יש ללחוץ על {previewKey} כדי להסתיר תצוגה מקדימה."
+
+msgid "Press {previewKey} to show preview."
+msgstr "יש ללחוץ על {previewKey} כדי להציג תצוגה מקדימה."
+
+msgid "Preview delay:"
+msgstr "השהיית תצוגה מקדימה:"
+
+msgid "Preview:"
+msgstr "תצוגה מקדימה:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "פרוטוקול"
+
+msgid "Quit"
+msgstr "יציאה"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "הקלטת קיצור דרך"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "ביטוי רגולרי"
+
+# machine-translated
+msgid "Remove"
+msgstr "הסרה"
+
+msgid "Reset"
+msgstr "אִתחוּל"
+
+msgid "Reset position"
+msgstr "אפס את המיקום"
+
+# machine-translated
+msgid "Save"
+msgstr "שמירה"
+
+msgid "Save:"
+msgstr "שמירה:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "מספריים"
+
+# machine-translated
+msgid "Screen"
+msgstr "מסך"
+
+msgid "Screen center"
+msgstr "מרכז המסך"
+
+# machine-translated
+msgid "Search applications"
+msgstr "חיפוש יישומים"
+
+# machine-translated
+msgid "Search field"
+msgstr "שדה חיפוש"
+
+msgid "Search:"
+msgstr "חיפוש:"
+
+# machine-translated
+msgid "Select"
+msgstr "בחירה"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "קיצור דרך"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "מקש קיצור למחיקת פריט היסטוריה.\nברירת מחדל: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "מקש קיצור לנעיצת פריט היסטוריה.\nברירת מחדל: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "הצגת התראה כשמשהו מועתק"
+
+msgid "Show application icons"
+msgstr "הצג סמלי יישומים"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "הצג דוגמית צבע ליד קודי צבע הקסדצימליים."
+
+msgid "Show footer"
+msgstr "הצגת כותרת תחתונה"
+
+msgid "Show hex color swatch"
+msgstr "הצג דוגמית צבע הקסדצימלי"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "הצגת שורות חדשות, טאבים, רווחים פותחים וסוגרים דרך סימנים מיוחדים."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "הצגת סמל בלוח"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "הצגת תצוגה מקדימה עם מידע נוסף.\nברירת מחדל: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "הצגת ההעתקה האחרונה ליד סמל הלוח"
+
+msgid "Show search field"
+msgstr "הצגת שדה חיפוש"
+
+msgid "Show special symbols"
+msgstr "הצגת סימנים מיוחדים"
+
+msgid "Show title before search field"
+msgstr "הצגת כותרת לפני שדה החיפוש"
+
+msgid "Sort by:"
+msgstr "סידור לפי:"
+
+msgid "Storage"
+msgstr "אחסון"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "מגבלת אחסון"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "קח מ־“{}”"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "התעלמות זמנית מכל ההעתקות החדשות. לחיצה אמצעית על סמל הלוח עושה אותו הדבר; התפריט שלו יכול להתעלם רק מההעתקה הבאה."
+
+msgid "Text"
+msgstr "טקסט"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "הטקסט מכיל פסקאות ארוכות מדי לעריכה."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "טקסט בתמונות שהועתקו מזוהה באמצעות Tesseract %s (שפות: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "זיהוי טקסט"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "גשר GNOME אינו זמין — ראו העדפות → מתקדם"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "הרחבת GNOME נדרשת לקיצור דרך זה"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "הרחבת GNOME אינה מותקנת"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "היישום השיב תשובה בלתי צפויה"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "היישום דחה את הבקשה (ארגומנט לא תקין)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "לפריט אין סוג כזה"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "הפריט גדול מדי להגדרה ללא מיקוד (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "מועד העותק הראשון"
+
+msgid "Time of last copy"
+msgstr "מועד העותק האחרון"
+
+msgid "Title"
+msgstr "כותרת"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "הצגה או הסתרה של התצוגה המקדימה"
+
+msgid "Top"
+msgstr "למעלה"
+
+# machine-translated
+msgid "Translations"
+msgstr "תרגומים"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "תרגומים של מתרגמי Maccy; שאר המחרוזות תורגמו במכונה"
+
+msgid "Turn off"
+msgstr "כיבוי"
+
+msgid "Underline"
+msgstr "קו תחתי"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "צג לא מוכר"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "שימוש ב־Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "בשימוש על ידי {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "בשימוש על ידי “{}”"
+
+# machine-translated
+msgid "Visibility"
+msgstr "נראות"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "ברוכים הבאים ל־Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "כאשר ההגדרה פעילה, פינוי ההיסטוריה יפנה גם את לוח הגזירים הנוכחי של המערכת."
+
+msgid "Window center"
+msgstr "מרכז החלון"
+
+msgid "You can't undo this action."
+msgstr "זו פעולה בלתי הפיכה."
+
+# machine-translated
+msgid "image"
+msgstr "תמונה"
+
+# machine-translated
+msgid "pinned"
+msgstr "נעוץ"
+
+msgid "type to search…"
+msgstr "הקלדה כאן תחפש…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} תוצאה"
+msgstr[1] "{} תוצאות"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "גודל:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "ביטויים רגולריים"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "ביטויים רגולריים"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "גודל:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "פינוי"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "פינוי"

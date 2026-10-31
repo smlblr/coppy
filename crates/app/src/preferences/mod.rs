@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gettextrs::gettext;
+use gettextrs::{gettext, pgettext};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -17,6 +17,8 @@ use crate::ocr_worker::OcrStatus;
 use crate::shortcut_row::ShortcutActions;
 
 mod advanced;
+#[cfg(test)]
+pub(crate) use advanced::bridge_title;
 mod app_picker;
 mod appearance;
 mod general;
@@ -67,6 +69,26 @@ pub const PAGE_KEYS: [(&str, &[&str]); 5] = [
     ("advanced", advanced::KEYS),
 ];
 
+#[cfg(test)]
+thread_local! {
+    static BOUND: RefCell<std::collections::BTreeSet<String>> = const { RefCell::new(std::collections::BTreeSet::new()) };
+}
+
+/// Records that a row now shows `key`, so a test can prove deleting a row is noticed (DR-36).
+#[cfg(test)]
+pub(crate) fn note_bound(key: &str) {
+    BOUND.with(|bound| bound.borrow_mut().insert(key.to_string()));
+}
+
+#[cfg(not(test))]
+pub(crate) fn note_bound(_key: &str) {}
+
+/// The keys every row built since the last `forget_bound` showed.
+#[cfg(test)]
+pub(crate) fn take_bound() -> std::collections::BTreeSet<String> {
+    BOUND.with(|bound| std::mem::take(&mut *bound.borrow_mut()))
+}
+
 thread_local! {
     static OPEN: RefCell<Option<adw::PreferencesDialog>> = const { RefCell::new(None) };
 }
@@ -83,6 +105,11 @@ pub fn install(
     action.connect_activate(move |_, parameter| {
         let page = parameter.and_then(|value| value.str()).unwrap_or("");
         hide_popup();
+        // A window already mapped behind another application cannot be raised without an
+        // activation the popup no longer has; a new one maps as the first opening does (DR-36).
+        if let Some(open) = OPEN.with(|open| open.borrow_mut().take()) {
+            open.force_close();
+        }
         show(&settings, &environment, page);
     });
     app.add_action(&action);
@@ -112,9 +139,15 @@ pub fn show(
     dialog.add(&ignore::page(settings, environment, &watch));
     dialog.add(&advanced::page(settings, environment, &watch));
     dialog.set_visible_page_name(page);
-    dialog.connect_closed(move |_| {
+    dialog.connect_closed(move |closed| {
         watch.clear();
-        OPEN.with(|open| *open.borrow_mut() = None);
+        // Only this dialog's own registration: a newer one may already stand in its place.
+        OPEN.with(|open| {
+            let mut open = open.borrow_mut();
+            if open.as_ref() == Some(closed) {
+                *open = None;
+            }
+        });
     });
     OPEN.with(|open| *open.borrow_mut() = Some(dialog.clone()));
     dialog.present(None::<&gtk4::Widget>);
@@ -145,6 +178,7 @@ pub(crate) struct Watch {
 impl Watch {
     /// Runs `f` when `key` changes, whoever changed it.
     pub fn on(&self, settings: &gio::Settings, key: &str, f: impl Fn(&gio::Settings) + 'static) {
+        note_bound(key);
         let id = settings.connect_changed(Some(key), move |settings, _| f(settings));
         self.handlers.borrow_mut().push((settings.clone(), id));
     }
@@ -183,6 +217,9 @@ impl Watch {
     }
 }
 
+/// The lists' remove button: Coppy's filled trash, the preview toolbar's delete glyph (C-055).
+pub(crate) const REMOVE_ICON: &str = "io.github.smlblr.Coppy-preview-delete-symbolic";
+
 /// The development build is not installed, so the theme does not know Coppy's own glyphs: its
 /// `data/icons` joins the search path once (the shipped package installs them).
 pub(crate) fn ensure_dev_icons() {
@@ -202,8 +239,21 @@ pub(crate) fn ensure_dev_icons() {
 /// Maccy's labels carry its colon (`"Size:"`); the row shows the label without it, whatever the
 /// translation's colon is (`:`, `：`, French ` :`) — the msgid keeps Maccy's translations (ADR-016).
 pub(crate) fn maccy_label(msgid: &str) -> String {
-    gettext(msgid)
-        .trim_end()
+    without_colon(&gettext(msgid)) // i18n-dynamic: every caller passes a literal or `gettext_noop`
+}
+
+/// `maccy_label` for the msgids Maccy translates twice, told apart by its key (ADR-016).
+pub(crate) fn maccy_plabel(context: &str, msgid: &str) -> String {
+    without_colon(&pgettext(context, msgid)) // i18n-dynamic: every caller passes literals
+}
+
+/// Marks a msgid that a table holds and a wrapper translates later, so the extractor finds it.
+pub(crate) const fn gettext_noop(msgid: &'static str) -> &'static str {
+    msgid
+}
+
+fn without_colon(text: &str) -> String {
+    text.trim_end()
         .trim_end_matches([':', '：'])
         .trim_end()
         .to_string()
@@ -244,6 +294,7 @@ pub(crate) fn switch_row(
     if let Some(subtitle) = subtitle {
         row.set_subtitle(subtitle);
     }
+    note_bound(key);
     settings.bind(key, &row, "active").build();
     row
 }
@@ -256,6 +307,9 @@ pub(crate) fn choice_index(values: &[&str], value: &str) -> Option<usize> {
 /// A combo row over a fixed index ↔ value table. Neither direction writes back what it just
 /// mirrored (the value is compared first), and an unknown stored value selects the first entry
 /// without touching the key.
+/// Characters beyond which a combo row shows its value under the title.
+const LONG_CHOICE: usize = 24;
+
 pub(crate) fn choice_row(
     settings: &gio::Settings,
     watch: &Watch,
@@ -264,10 +318,18 @@ pub(crate) fn choice_row(
     labels: &[String],
     values: &'static [&'static str],
 ) -> adw::ComboRow {
+    note_bound(key);
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let row = adw::ComboRow::builder()
         .title(title)
         .model(&gtk4::StringList::new(&labels))
+        // A value the right-hand slot would cut ("Zeitpunkt des letzten Eintrags") goes under the
+        // title, where it wraps (TASK-3.4.3).
+        .use_subtitle(
+            labels
+                .iter()
+                .any(|label| label.chars().count() > LONG_CHOICE),
+        )
         .build();
     let selected =
         |settings: &gio::Settings| choice_index(values, &settings.string(key)).unwrap_or(0) as u32;

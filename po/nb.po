@@ -1,0 +1,845 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: nb\n"
+"Language: nb\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%-d. %b %Y, %H:%M"
+
+# machine-translated
+msgid ","
+msgstr " "
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "En Linux-port av utklippstavlebehandleren Maccy."
+
+msgid "About"
+msgstr "Om"
+
+msgid "Active screen"
+msgstr "Aktiv skjerm"
+
+# machine-translated
+msgid "Add"
+msgstr "Legg til"
+
+# machine-translated
+msgid "Add Application"
+msgstr "Legg til applikasjon"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "Legg til applikasjon…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "Legg til innholdstype"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Legg til Ctrl eller Alt: en vanlig tast går til søkefeltet"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "Legg til vanlig uttrykk"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "Legg til type…"
+
+msgid "Advanced"
+msgstr "Avansert"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "Tillat coppy select --paste"
+
+msgid "Always"
+msgstr "Alltid"
+
+msgid "Appearance"
+msgstr "Utseende"
+
+msgid "Application:"
+msgstr "Applikasjon:"
+
+msgid "Applications"
+msgstr "Applikasjoner"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Er du sikker på at du vil tømme historikken?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Fjern alle ikke-festede elementer automatisk før du avslutter applikasjonen."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "Oppførsel:"
+
+msgid "Bold"
+msgstr "Fet"
+
+msgid "Bottom"
+msgstr "Nederst"
+
+# machine-translated
+msgid "Built on"
+msgstr "Bygget på"
+
+msgid "Cancel"
+msgstr "Avbryt"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "Registrering er på"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "Registrering er satt på pause"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Endre uthevingsstilen for søketreff.\nStandard: Fet."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Forandre plassering av festede elementer.\nStandard: Øverst."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Forandre plassering av hvor popup vises.\nStandard: Musepeker."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Endre hvilke typer kopiert innhold som skal lagres."
+
+# machine-translated
+msgid "Checking…"
+msgstr "Sjekker…"
+
+msgid "Clear all"
+msgstr "Slett alt"
+
+msgid "Clear history on quit"
+msgstr "Tøm historikk når du slutter"
+
+msgid "Clear the system clipboard too"
+msgstr "Tøm systemets utklippstavle også"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "Sletting krever --yes (eller «Ikke spør igjen» i Slett-dialogen)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "Utklippstavle"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Registrering av utklippstavlen"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "Registrering av utklippstavlen er av — GNOME-utvidelsen til Coppy støtter ikke denne GNOME-versjonen"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "Registrering av utklippstavlen er av — GNOME-utvidelsen til Coppy er ikke installert. Installer den på nytt med: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "Registrering av utklippstavlen er av — GNOME-utvidelsen til Coppy er slått av"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "Registrering av utklippstavlen er av — GNOME-utvidelsen til Coppy stoppet på grunn av en feil"
+
+# machine-translated
+msgid "Close"
+msgstr "Lukk"
+
+msgid "Color"
+msgstr "Farge"
+
+# machine-translated
+msgid "Command line"
+msgstr "Kommandolinje"
+
+# machine-translated
+msgid "Connected"
+msgstr "Tilkoblet"
+
+msgid "Content"
+msgstr "Innhold"
+
+# machine-translated
+msgid "Content type"
+msgstr "Innholdstype"
+
+# machine-translated
+msgid "Content types"
+msgstr "Innholdstyper"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "Kopiert — trykk Ctrl+V for å lime inn"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Coppy kunne ikke startes"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy kjører ikke og kunne ikke startes"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy lagrer alt du kopierer i en historikk på denne datamaskinen. Kopier som passordbehandlere merker som hemmelige, hoppes over."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy limer inn med Shift+Insert, og med Ctrl+Shift+Insert i terminaler. Velg en annen tast for en applikasjon som trenger det."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — utklippstavlehistorikk"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — utklippstavlehistorikk — på pause"
+
+# machine-translated
+msgid "Copy text"
+msgstr "Kopier tekst"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "Musepeker"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Musepeker, Vindussenter og Siste posisjon åpnes i midten av skjermen på dette skrivebordet"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Tilpass oppførsel ved valg av element:\n• Velg med %s nedtrykket for å kopiere element.\n• Velg med %s nedtrykket for å kopiere og lime inn element.\n• Velg med %s nedtrykket for å kopiere, slette formattering og lime inn element."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Utsett i millisekunder til en forhåndsvisningspopup vises.\nStandard: 1500."
+
+msgid "Delete"
+msgstr "Slett"
+
+msgid "Delete:"
+msgstr "Slett:"
+
+msgid "Dimensions:"
+msgstr "Dimensjoner:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "Ikke spør igjen"
+
+msgid "During search"
+msgstr "Under søk"
+
+msgid "Edit item"
+msgstr "Rediger element"
+
+msgid "Editing will discard all formatting."
+msgstr "Hvis du redigerer, slettes all formatering."
+
+# machine-translated
+msgid "Enable"
+msgstr "Aktiver"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Aktiver GNOME-utvidelsen"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "Skriv inn en MIME-type som skal ignoreres, for eksempel text/html."
+
+msgid "Exact"
+msgstr "Nøyaktig"
+
+msgid "Files"
+msgstr "Filer"
+
+msgid "First copy time:"
+msgstr "Tidspunkt første kopiering:"
+
+msgid "Fuzzy"
+msgstr "Fuzzy"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME-bro"
+
+msgid "General"
+msgstr "Generelt"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "Global hurtigtast for å åpne applikasjonen.\nHvis du trykker hovedtasten flere ganger mens du holder modifikatortastene nede, velges neste element i listen. I denne modusen bekrefter du valget og lukker popupen ved å slippe modifikatortastene.\nStandard: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "Fremhev kamper:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "Historikken kan ikke lagres — disken er full"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "Historikken kan ikke lagres — historikkfilen kan ikke skrives"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "Historikken var skadet, så en ny ble startet. Den tidligere historikken er fortsatt lagret i %s"
+
+# machine-translated
+msgid "Icon"
+msgstr "Ikon"
+
+msgid "Ignore"
+msgstr "Overse"
+
+msgid "Ignore all applications except listed"
+msgstr "Ignorer alle applikasjoner unntatt de oppførte"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Overse neste kopi"
+
+msgid "Image"
+msgstr "Bilde"
+
+msgid "Image height:"
+msgstr "Bildehøyde:"
+
+msgid "Images"
+msgstr "Bilder"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "Installer pakken tesseract-ocr for å søke i kopierte bilder etter teksten i dem"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "Det er mulig å ignorere visse innholdstyper slik at de ikke huskes.\nSom standard er det ingen. Legg til MIME-typene du vil hoppe over, for eksempel text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Det er mulig å ignorere visse kopier fra å huske basert på definerte regulære uttrykk."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "Det er mulig å ignorere kopier som kommer fra bestemte applikasjoner.\nMerk at dette ikke er idiotsikkert, så det er bedre å bruke innholdstyper når det er mulig."
+
+msgid "Italic"
+msgstr "Kursiv"
+
+msgid "Key"
+msgstr "Nøkkel"
+
+msgid "Last copy time:"
+msgstr "Tidspunkt siste kopiering:"
+
+msgid "Last position"
+msgstr "Siste posisjon"
+
+# machine-translated
+msgid "Later"
+msgstr "Senere"
+
+msgid "Launch at login"
+msgstr "Oppstart ved innlogging"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "Lar skript lime inn i vinduet som har fokus. Når dette er av, kopierer de bare."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "Logg ut og inn igjen én gang for å fullføre oppsettet"
+
+# machine-translated
+msgid "Log out now"
+msgstr "Logg ut nå"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "Logg ut for å fullføre oppdateringen"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Maximal bildehøyde forhåndsvisning.\nStandard: 40.\nTips: Satt til 16 for å se ut som tekst elementer."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "Megabyte historikken kan bruke; de eldste ikke-festede elementene fjernes først"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "Millisekunder"
+
+msgid "Mixed"
+msgstr "Blandet"
+
+# machine-translated
+msgid "Move selection"
+msgstr "Flytt markeringen"
+
+# machine-translated
+msgid "No applications"
+msgstr "Ingen applikasjoner"
+
+# machine-translated
+msgid "No content types"
+msgstr "Ingen innholdstyper"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "Ingen systemfelt tilgjengelig i panelet"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "Ingen vanlige uttrykk"
+
+# machine-translated
+msgid "No such item"
+msgstr "Elementet finnes ikke"
+
+msgid "Non-editable content (image or file)"
+msgstr "Ikke-redigerbart innhold (bilde eller fil)"
+
+# machine-translated
+msgid "None"
+msgstr "Ingen"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "Ingenting blir registrert så lenge Filer, Bilder og Tekst alle er av."
+
+# machine-translated
+msgid "Notifications"
+msgstr "Varsler"
+
+msgid "Number of copies"
+msgstr "Antall ganger kopiert"
+
+msgid "Number of copies:"
+msgstr "Antall ganger kopiert:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Antall ønskede elementer i historikk.\nStandard: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "Bare kopier fra applikasjonene nedenfor registreres."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "Bare kopier fra applikasjonene nedenfor registreres. Listen er tom, så ingenting registreres."
+
+# machine-translated
+msgid "Open"
+msgstr "Åpne"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Åpne Coppy"
+
+msgid "Open Preview automatically"
+msgstr "Åpne forhåndsvisning automatisk"
+
+msgid "Open:"
+msgstr "Åpen:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "Eller skriv inn en applikasjons-ID"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "Panelikon"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "Binders"
+
+msgid "Paste automatically"
+msgstr "Lim in automatisk"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "Limtast per applikasjon"
+
+msgid "Paste without formatting"
+msgstr "Lim inn uten formattering"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "Innliming fra kommandolinjen er av — slå det på i Valg → Avansert."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Sett registrering på pause"
+
+msgid "Pin"
+msgstr "Fest"
+
+msgid "Pin to:"
+msgstr "Fest til:"
+
+msgid "Pin:"
+msgstr "Merke:"
+
+msgid "Popup at:"
+msgstr "Popup ved:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "Valg"
+
+msgid "Preferences…"
+msgstr "Valg…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Trykk Ctrl+, for å åpne Valg"
+
+msgid "Press {deleteKey} to delete."
+msgstr "Trykk {deleteKey} for å slette."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "Trykk {key} for å kopiere den uthentede teksten."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "Trykk {key} for å redigere elementet."
+
+msgid "Press {pinKey} to pin."
+msgstr "Trykk {pinKey} for å merke."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Trykk {pinKey} for å avmerke."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Trykk {previewKey} for å skjule forhåndsvisningen."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Trykk {previewKey} for å vise forhåndsvisningen."
+
+msgid "Preview delay:"
+msgstr "Forsinkelse for forhåndsvisning:"
+
+msgid "Preview:"
+msgstr "Forhåndsvisning:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "Protokoll"
+
+msgid "Quit"
+msgstr "Avslutt"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Ta opp en hurtigtast"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "Vanlig uttrykk"
+
+# machine-translated
+msgid "Remove"
+msgstr "Fjern"
+
+msgid "Reset"
+msgstr "Tilbakestill"
+
+msgid "Reset position"
+msgstr "Tilbakestill posisjon"
+
+# machine-translated
+msgid "Save"
+msgstr "Lagre"
+
+msgid "Save:"
+msgstr "Lagre:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "Saks"
+
+# machine-translated
+msgid "Screen"
+msgstr "Skjerm"
+
+msgid "Screen center"
+msgstr "Skjermsenter"
+
+# machine-translated
+msgid "Search applications"
+msgstr "Søk i applikasjoner"
+
+# machine-translated
+msgid "Search field"
+msgstr "Søkefelt"
+
+msgid "Search:"
+msgstr "Søk:"
+
+# machine-translated
+msgid "Select"
+msgstr "Velg"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "Hurtigtast"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "Hurtigtast for å slette et historikkelement.\nStandard: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "Hurtigtast for å feste et historikkelement.\nStandard: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "Vis et varsel når noe kopieres"
+
+msgid "Show application icons"
+msgstr "Vis applikasjonsikoner"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Vis fargeprøve ved siden av heksadesimale fargekoder."
+
+msgid "Show footer"
+msgstr "Vis bunntekst"
+
+msgid "Show hex color swatch"
+msgstr "Vis heksadesimal fargeprøve"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Vis nylinjer, tabulatorer, innledende og etterfølgende mellomrom via spesielle symboler."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "Vis panelikon"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "Vis forhåndsvisning med tilleggsinformasjon.\nStandard: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "Vis siste kopi ved siden av panelikonet"
+
+msgid "Show search field"
+msgstr "Vis søkefelt"
+
+msgid "Show special symbols"
+msgstr "Vis spesielle symboler"
+
+msgid "Show title before search field"
+msgstr "Vis tittel før søkefelt"
+
+msgid "Sort by:"
+msgstr "Sorter etter:"
+
+msgid "Storage"
+msgstr "Lagring"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "Lagringsgrense"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Ta den fra «{}»"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "Ignorer alle nye kopier midlertidig. Midtklikk på panelikonet for å gjøre det samme; menyen kan bare ignorere neste kopi."
+
+msgid "Text"
+msgstr "Tekst"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Teksten inneholder avsnitt som er for lange til å redigeres."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "Tekst i kopierte bilder gjenkjennes med Tesseract %s (språk: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "Tekstgjenkjenning"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME-broen er utilgjengelig — se Valg → Avansert"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "GNOME-utvidelsen trengs for denne hurtigtasten"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME-utvidelsen er ikke installert"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "Appen svarte uventet"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "Appen avviste forespørselen (ugyldig argument)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "Elementet har ingen slik type"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "Dette elementet er for stort til å settes uten fokus (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "Tidspunkt første kopiering"
+
+msgid "Time of last copy"
+msgstr "Tidspunkt siste kopiering"
+
+msgid "Title"
+msgstr "Tittel"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "Vis/skjul forhåndsvisning"
+
+msgid "Top"
+msgstr "Øverst"
+
+# machine-translated
+msgid "Translations"
+msgstr "Oversettelser"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "Oversettelser fra Maccys oversettere; øvrige tekster er maskinoversatt"
+
+msgid "Turn off"
+msgstr "Deaktiver"
+
+msgid "Underline"
+msgstr "Understreke"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "Ukjent skjerm"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Bruk Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Brukes av {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Brukes av «{}»"
+
+# machine-translated
+msgid "Visibility"
+msgstr "Synlighet"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Velkommen til Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Når den er aktivert, vil tømming av loggen også tømme gjeldende systemutklippstavle."
+
+msgid "Window center"
+msgstr "Vindussenter"
+
+msgid "You can't undo this action."
+msgstr "Du kan ikke angre denne handlingen."
+
+# machine-translated
+msgid "image"
+msgstr "bilde"
+
+# machine-translated
+msgid "pinned"
+msgstr "festet"
+
+msgid "type to search…"
+msgstr "skriv for å søke…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} treff"
+msgstr[1] "{} treff"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Størrelse:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Vanlig uttrykk"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Vanlig uttrykk"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Størrelse:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Slett"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Slett"

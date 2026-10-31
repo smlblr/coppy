@@ -1,0 +1,846 @@
+# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
+msgid ""
+msgstr ""
+"Project-Id-Version: coppy\n"
+"PO-Revision-Date: 2026-10-31 00:00+0000\n"
+"Last-Translator: Maccy's translators, machine translation\n"
+"Language-Team: lt\n"
+"Language: lt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+# machine-translated
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M %p"
+msgstr "%Y %b %-d, %H:%M"
+
+# machine-translated
+msgid ","
+msgstr " "
+
+# machine-translated
+msgid "A Linux port of the Maccy clipboard manager."
+msgstr "Maccy iškarpinės tvarkyklės versija, skirta Linux."
+
+msgid "About"
+msgstr "Apie"
+
+msgid "Active screen"
+msgstr "Aktyvus ekranas"
+
+# machine-translated
+msgid "Add"
+msgstr "Pridėti"
+
+# machine-translated
+msgid "Add Application"
+msgstr "Pridėti programą"
+
+# machine-translated
+msgid "Add Application…"
+msgstr "Pridėti programą…"
+
+# machine-translated
+msgid "Add Content Type"
+msgstr "Pridėti turinio tipą"
+
+# machine-translated
+msgid "Add Ctrl or Alt: a plain key goes to the search field"
+msgstr "Pridėkite Ctrl arba Alt: paprastas klavišas patenka į paieškos laukelį"
+
+# machine-translated
+msgid "Add Regular Expression"
+msgstr "Pridėti reguliarią išraišką"
+
+# machine-translated
+msgid "Add Type…"
+msgstr "Pridėti tipą…"
+
+msgid "Advanced"
+msgstr "Išplėstiniai nustatymai"
+
+# machine-translated
+msgid "Allow coppy select --paste"
+msgstr "Leisti coppy select --paste"
+
+msgid "Always"
+msgstr "Visada"
+
+msgid "Appearance"
+msgstr "Išvaizda"
+
+msgid "Application:"
+msgstr "Programa:"
+
+msgid "Applications"
+msgstr "Programos"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Ar tikrai norite išvalyti istoriją?"
+
+msgid "Automatically remove all unpinned items before quitting the application."
+msgstr "Automatiškai pašalinti visus neprisegtus elementus prieš išjungiant programą."
+
+# machine-translated
+msgid "Backspace"
+msgstr "Backspace"
+
+msgid "Behavior:"
+msgstr "Elgsena:"
+
+msgid "Bold"
+msgstr "Paryškintu šriftu"
+
+msgid "Bottom"
+msgstr "Apačioje"
+
+# machine-translated
+msgid "Built on"
+msgstr "Sukurta naudojant"
+
+msgid "Cancel"
+msgstr "Atšaukti"
+
+# machine-translated
+msgid "Capture is on"
+msgstr "Fiksavimas įjungtas"
+
+# machine-translated
+msgid "Capture is paused"
+msgstr "Fiksavimas pristabdytas"
+
+msgid "Change the highlighting style for search matches.\nDefault: Bold."
+msgstr "Pakeiskite paieškos atitikmenų paryškinimo stilių.\nNumatytoji reikšmė: Paryškintu šriftu."
+
+msgid "Change the location of pinned items.\nDefault: Top."
+msgstr "Pakeiskite prisegtų elementų vietą.\nNumatytoji reikšmė: Viršuje."
+
+msgid "Change the location where popup appears.\nDefault: Cursor."
+msgstr "Pakeiskite vietą, kurioje rodomas iššokantis langas.\nNumatytoji reikšmė: Pelės žymeklis."
+
+msgid "Change what types of copied content should be stored."
+msgstr "Pakeiskite, kokių tipų nukopijuotas turinys turėtų būti išsaugomas."
+
+# machine-translated
+msgid "Checking…"
+msgstr "Tikrinama…"
+
+msgid "Clear all"
+msgstr "Išvalyti visus"
+
+msgid "Clear history on quit"
+msgstr "Ištrinti istoriją išjungiant"
+
+msgid "Clear the system clipboard too"
+msgstr "Taip pat išvalyti sistemos iškarpinę"
+
+# machine-translated
+msgid "Clearing needs --yes (or \"Don't ask again\" in the Clear dialog)"
+msgstr "Išvalymui reikia --yes (arba „Daugiau nebeklausti“ lange Išvalyti)"
+
+# machine-translated
+msgid "Clipboard"
+msgstr "Iškarpinė"
+
+# machine-translated
+msgid "Clipboard capture"
+msgstr "Iškarpinės fiksavimas"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys nepalaiko šios GNOME versijos"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy"
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys neįdiegtas. Įdiekite jį iš naujo: sudo apt install --reinstall coppy"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension is turned off"
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys išjungtas"
+
+# machine-translated
+msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys sustojo dėl klaidos"
+
+# machine-translated
+msgid "Close"
+msgstr "Uždaryti"
+
+msgid "Color"
+msgstr "Spalva"
+
+# machine-translated
+msgid "Command line"
+msgstr "Komandų eilutė"
+
+# machine-translated
+msgid "Connected"
+msgstr "Prisijungta"
+
+msgid "Content"
+msgstr "Turinys"
+
+# machine-translated
+msgid "Content type"
+msgstr "Turinio tipas"
+
+# machine-translated
+msgid "Content types"
+msgstr "Turinio tipai"
+
+# machine-translated
+msgid "Copied — press Ctrl+V to paste"
+msgstr "Nukopijuota — paspauskite Ctrl+V, kad įklijuotumėte"
+
+# machine-translated
+msgid "Coppy"
+msgstr "Coppy"
+
+# machine-translated
+msgid "Coppy could not be started"
+msgstr "Nepavyko paleisti Coppy"
+
+# machine-translated
+msgid "Coppy is not running and could not be started"
+msgstr "Coppy neveikia ir nepavyko jos paleisti"
+
+# machine-translated
+msgid "Coppy keeps everything you copy in a history on this computer. Copies that password managers mark as secret are skipped."
+msgstr "Coppy saugo viską, ką nukopijuojate, istorijoje šiame kompiuteryje. Kopijos, kurias slaptažodžių tvarkyklės pažymi kaip slaptas, praleidžiamos."
+
+# machine-translated
+msgid "Coppy pastes with Shift+Insert, and with Ctrl+Shift+Insert in terminals. Choose another key for an application that needs one."
+msgstr "Coppy įklijuoja naudodama Shift+Insert, o terminaluose — Ctrl+Shift+Insert. Programai, kuriai reikia kito klavišo, pasirinkite kitą klavišą."
+
+# machine-translated
+msgid "Coppy — clipboard history"
+msgstr "Coppy — iškarpinės istorija"
+
+# machine-translated
+msgid "Coppy — clipboard history — paused"
+msgstr "Coppy — iškarpinės istorija — pristabdyta"
+
+# machine-translated
+msgid "Copy text"
+msgstr "Kopijuoti tekstą"
+
+# machine-translated
+msgid "Ctrl+Shift+Insert"
+msgstr "Ctrl+Shift+Insert"
+
+# machine-translated
+msgid "Ctrl+Shift+V"
+msgstr "Ctrl+Shift+V"
+
+# machine-translated
+msgid "Ctrl+V"
+msgstr "Ctrl+V"
+
+msgid "Cursor"
+msgstr "Pelės žymeklis"
+
+# machine-translated
+msgid "Cursor, Window center and Last position open at the screen centre on this desktop"
+msgstr "Šiame darbalaukyje pelės žymeklis, lango centras ir paskutinė vieta atveria langą ekrano centre"
+
+#, c-format
+msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr "Pritaikykite elgseną, kai pasirenkamas elementas:\n• Pasirinkite paspaudę %s, kad nukopijuotumėte elementą.\n• Pasirinkite paspaudę %s, jei norite kopijuoti ir įklijuoti elementą.\n• Pasirinkite paspaudę %s, kad nukopijuotumėte, panaikintumėte formatavimą ir įklijuotumėte elementą."
+
+msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
+msgstr "Vėlavimas milisekundėmis, kol bus parodytas iškylantysis peržiūros langas.\nNumatytoji reikšmė: 1500."
+
+msgid "Delete"
+msgstr "Ištrinti"
+
+msgid "Delete:"
+msgstr "Ištrinti:"
+
+msgid "Dimensions:"
+msgstr "Matmenys:"
+
+# machine-translated
+msgid "Don't ask again"
+msgstr "Daugiau nebeklausti"
+
+msgid "During search"
+msgstr "Paieškos metu"
+
+msgid "Edit item"
+msgstr "Redaguoti elementą"
+
+msgid "Editing will discard all formatting."
+msgstr "Redaguojant bus panaikintas visas formatavimas."
+
+# machine-translated
+msgid "Enable"
+msgstr "Įjungti"
+
+# machine-translated
+msgid "Enable the GNOME extension"
+msgstr "Įjungti GNOME plėtinį"
+
+# machine-translated
+msgid "Enter a MIME type to ignore, such as text/html."
+msgstr "Įveskite MIME tipą, kurio reikia nepaisyti, pvz., text/html."
+
+msgid "Exact"
+msgstr "Tikslus"
+
+msgid "Files"
+msgstr "Failai"
+
+msgid "First copy time:"
+msgstr "Pirmojo kopijavimo laikas:"
+
+msgid "Fuzzy"
+msgstr "Apytikslis"
+
+# machine-translated
+msgid "GNOME bridge"
+msgstr "GNOME tiltas"
+
+msgid "General"
+msgstr "Bendra"
+
+# machine-translated
+msgid "Global shortcut key to open application.\nA repeated press of the main key while holding modifiers will select the next item in the list. In this mode, releasing modifier keys will confirm selection and close the popup.\nDefault: Alt+V."
+msgstr "Visuotinis spartusis klavišas programai atidaryti.\nKartotinis pagrindinio klavišo paspaudimas laikant nuspaustus modifikatorius pasirenka kitą sąrašo elementą. Šiuo režimu atleidus modifikatorius pasirinkimas patvirtinamas ir iššokantis langas užveriamas.\nNumatytoji reikšmė: Alt+V."
+
+msgid "Highlight matches:"
+msgstr "Paryškinti atitikimus:"
+
+# machine-translated
+msgid "History can't be saved — disk full"
+msgstr "Istorijos išsaugoti nepavyksta — diskas pilnas"
+
+# machine-translated
+msgid "History can't be saved — the history file can't be written"
+msgstr "Istorijos išsaugoti nepavyksta — į istorijos failą rašyti negalima"
+
+# machine-translated
+#, c-format
+msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr "Istorija buvo sugadinta, todėl pradėta nauja. Ankstesnė istorija vis dar saugoma čia: %s"
+
+# machine-translated
+msgid "Icon"
+msgstr "Piktograma"
+
+msgid "Ignore"
+msgstr "Nepaisyti"
+
+msgid "Ignore all applications except listed"
+msgstr "Nepaisyti visų programų, išskyrus įtrauktas"
+
+# machine-translated
+msgid "Ignore next copy"
+msgstr "Nepaisyti kitos kopijos"
+
+msgid "Image"
+msgstr "Vaizdas"
+
+msgid "Image height:"
+msgstr "Paveikslėlio aukštis:"
+
+msgid "Images"
+msgstr "Vaizdai"
+
+# machine-translated
+msgid "Install the tesseract-ocr package to search copied images by their text"
+msgstr "Įdiekite tesseract-ocr paketą, kad galėtumėte ieškoti nukopijuotų vaizdų pagal juose esantį tekstą"
+
+# machine-translated
+msgid "It's possible to ignore certain content types from remembering.\nThere are none by default. Add the MIME types you want to skip, such as text/html."
+msgstr "Tam tikrų turinio tipų galima nepaisyti ir jų neprisiminti.\nPagal numatymą jų nėra. Pridėkite MIME tipus, kuriuos norite praleisti, pvz., text/html."
+
+msgid "It's possible to ignore certain copies from remembering based on defined regular expressions."
+msgstr "Pagal apibrėžtas reguliarias išraiškas galima nepaisyti tam tikrų iškarpų."
+
+# machine-translated
+msgid "It's possible to ignore copies coming from certain applications.\nPlease note that the way it works is not bullet-proof, so it's better to use content types when possible."
+msgstr "Galima nepaisyti kopijų, gaunamų iš tam tikrų programų.\nAtkreipkite dėmesį, kad tai veikia nepatikimai, todėl, jei įmanoma, geriau naudoti turinio tipus."
+
+msgid "Italic"
+msgstr "Kursyvu"
+
+msgid "Key"
+msgstr "Klavišas"
+
+msgid "Last copy time:"
+msgstr "Paskutinio kopijavimo laikas:"
+
+msgid "Last position"
+msgstr "Paskutinė vieta"
+
+# machine-translated
+msgid "Later"
+msgstr "Vėliau"
+
+msgid "Launch at login"
+msgstr "Paleisti prisijungus"
+
+# machine-translated
+msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr "Leidžia scenarijams įklijuoti į aktyvų langą. Išjungus, jie tik kopijuoja."
+
+# machine-translated
+msgid "Log out and back in once to finish setup"
+msgstr "Atsijunkite ir vėl prisijunkite, kad užbaigtumėte sąranką"
+
+# machine-translated
+msgid "Log out now"
+msgstr "Atsijungti dabar"
+
+# machine-translated
+msgid "Log out to finish the update"
+msgstr "Atsijunkite, kad užbaigtumėte naujinimą"
+
+msgid "Maximum image preview height.\nDefault: 40.\nHint: Set to 16 to look like text items."
+msgstr "Didžiausias paveikslėlio peržiūros aukštis.\nNumatytoji reikšmė: 40.\nPatarimas: Nustatykite 16, kad atrodytų kaip teksto elementai."
+
+# machine-translated
+msgid "Megabytes the history may use; the oldest unpinned items go first"
+msgstr "Megabaitai, kuriuos gali naudoti istorija; pirmiausia pašalinami seniausi neprisegti elementai"
+
+# machine-translated
+msgid "Milliseconds"
+msgstr "Milisekundės"
+
+msgid "Mixed"
+msgstr "Mišrus"
+
+# machine-translated
+msgid "Move selection"
+msgstr "Perkelti pasirinkimą"
+
+# machine-translated
+msgid "No applications"
+msgstr "Nėra programų"
+
+# machine-translated
+msgid "No content types"
+msgstr "Nėra turinio tipų"
+
+# machine-translated
+msgid "No panel tray available"
+msgstr "Skydelio dėklas nepasiekiamas"
+
+# machine-translated
+msgid "No regular expressions"
+msgstr "Nėra reguliarių išraiškų"
+
+# machine-translated
+msgid "No such item"
+msgstr "Tokio elemento nėra"
+
+msgid "Non-editable content (image or file)"
+msgstr "Neredaguojamas turinys (vaizdas arba failas)"
+
+# machine-translated
+msgid "None"
+msgstr "Nėra"
+
+# machine-translated
+msgid "Nothing will be recorded while Files, Images and Text are all off."
+msgstr "Niekas nebus įrašoma, kol Failai, Vaizdai ir Tekstas visi išjungti."
+
+# machine-translated
+msgid "Notifications"
+msgstr "Pranešimai"
+
+msgid "Number of copies"
+msgstr "Kopijų skaičius"
+
+msgid "Number of copies:"
+msgstr "Kopijų skaičius:"
+
+msgid "Number of history items to keep.\nDefault: 200."
+msgstr "Išsaugotinų istorijos elementų skaičius.\nNumatytoji reikšmė: 200."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded."
+msgstr "Įrašomos tik kopijos iš žemiau nurodytų programų."
+
+# machine-translated
+msgid "Only copies from the applications below are recorded. The list is empty, so nothing is recorded."
+msgstr "Įrašomos tik kopijos iš žemiau nurodytų programų. Sąrašas tuščias, todėl niekas neįrašoma."
+
+# machine-translated
+msgid "Open"
+msgstr "Atidaryti"
+
+# machine-translated
+msgid "Open Coppy"
+msgstr "Atidaryti Coppy"
+
+msgid "Open Preview automatically"
+msgstr "Automatiškai atidaryti peržiūrą"
+
+msgid "Open:"
+msgstr "Atidaryti:"
+
+# machine-translated
+msgid "Or type an application id"
+msgstr "Arba įveskite programos ID"
+
+# machine-translated
+msgid "Panel icon"
+msgstr "Skydelio piktograma"
+
+# machine-translated
+msgid "Paperclip"
+msgstr "Sąvaržėlė"
+
+msgid "Paste automatically"
+msgstr "Įklijuoti automatiškai"
+
+# machine-translated
+msgid "Paste key per application"
+msgstr "Įklijavimo klavišas pagal programą"
+
+msgid "Paste without formatting"
+msgstr "Įklijuoti be formatavimo"
+
+# machine-translated
+msgid "Pasting from the command line is off — turn it on in Preferences → Advanced."
+msgstr "Įklijavimas iš komandų eilutės išjungtas — įjunkite jį skiltyje Parinktys → Išplėstiniai nustatymai."
+
+# machine-translated
+msgid "Pause capture"
+msgstr "Pristabdyti fiksavimą"
+
+msgid "Pin"
+msgstr "Prisegti"
+
+msgid "Pin to:"
+msgstr "Prisegti:"
+
+msgid "Pin:"
+msgstr "Prisegti:"
+
+msgid "Popup at:"
+msgstr "Iššokančio lango vieta:"
+
+# machine-translated
+msgid "Preferences"
+msgstr "Parinktys"
+
+msgid "Preferences…"
+msgstr "Parinktys…"
+
+# machine-translated
+msgid "Press Ctrl+, to open Preferences"
+msgstr "Paspauskite Ctrl+, kad atidarytumėte parinktis"
+
+msgid "Press {deleteKey} to delete."
+msgstr "Paspauskite {deleteKey}, kad ištrintumėte."
+
+# machine-translated
+msgid "Press {key} to copy the extracted text."
+msgstr "Paspauskite {key}, kad nukopijuotumėte išgautą tekstą."
+
+# machine-translated
+msgid "Press {key} to edit the item."
+msgstr "Paspauskite {key}, kad redaguotumėte elementą."
+
+msgid "Press {pinKey} to pin."
+msgstr "Paspauskite {pinKey}, kad prisegtumėte."
+
+msgid "Press {pinKey} to unpin."
+msgstr "Paspauskite {pinKey}, kad neprisegtumėte."
+
+msgid "Press {previewKey} to hide preview."
+msgstr "Paspauskite {previewKey}, kad paslėptumėte peržiūrą."
+
+msgid "Press {previewKey} to show preview."
+msgstr "Paspauskite {previewKey}, kad parodytumėte peržiūrą."
+
+msgid "Preview delay:"
+msgstr "Peržiūros vėlavimas:"
+
+msgid "Preview:"
+msgstr "Peržiūra:"
+
+# machine-translated
+msgid "Protocol"
+msgstr "Protokolas"
+
+msgid "Quit"
+msgstr "Uždaryti"
+
+# machine-translated
+msgid "Record a shortcut"
+msgstr "Įrašyti spartųjį klavišą"
+
+# machine-translated
+msgid "Regular expression"
+msgstr "Reguliarioji išraiška"
+
+# machine-translated
+msgid "Remove"
+msgstr "Pašalinti"
+
+msgid "Reset"
+msgstr "Nustatyti iš naujo"
+
+msgid "Reset position"
+msgstr "Iš naujo nustatyti vietą"
+
+# machine-translated
+msgid "Save"
+msgstr "Išsaugoti"
+
+msgid "Save:"
+msgstr "Išsaugoti:"
+
+# machine-translated
+msgid "Scissors"
+msgstr "Žirklės"
+
+# machine-translated
+msgid "Screen"
+msgstr "Ekranas"
+
+msgid "Screen center"
+msgstr "Ekrano centras"
+
+# machine-translated
+msgid "Search applications"
+msgstr "Ieškoti programų"
+
+# machine-translated
+msgid "Search field"
+msgstr "Paieškos laukelis"
+
+msgid "Search:"
+msgstr "Paieška:"
+
+# machine-translated
+msgid "Select"
+msgstr "Pasirinkti"
+
+# machine-translated
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+# machine-translated
+msgid "Shortcut"
+msgstr "Spartusis klavišas"
+
+# machine-translated
+msgid "Shortcut key to delete history item.\nDefault: Alt+Backspace."
+msgstr "Spartusis klavišas istorijos elementui ištrinti.\nNumatytoji reikšmė: Alt+Backspace."
+
+# machine-translated
+msgid "Shortcut key to pin history item.\nDefault: Alt+P."
+msgstr "Spartusis klavišas istorijos elementui prisegti.\nNumatytoji reikšmė: Alt+P."
+
+# machine-translated
+msgid "Show a notification when something is copied"
+msgstr "Rodyti pranešimą, kai kas nors nukopijuojama"
+
+msgid "Show application icons"
+msgstr "Rodyti programų piktogramas"
+
+msgid "Show color swatch next to hex color codes."
+msgstr "Rodyti spalvos pavyzdį šalia šešioliktainių spalvų kodų."
+
+msgid "Show footer"
+msgstr "Rodyti paraštę"
+
+msgid "Show hex color swatch"
+msgstr "Rodyti šešioliktainės spalvos pavyzdį"
+
+msgid "Show newlines, tabs, leading and trailing spaces via special symbols."
+msgstr "Rodyti naujas eilutes, skirtukus, pradinius ir galinius tarpus naudojant specialius simbolius."
+
+# machine-translated
+msgid "Show panel icon"
+msgstr "Rodyti skydelio piktogramą"
+
+# machine-translated
+msgid "Show preview with additional information.\nDefault: Ctrl+Space."
+msgstr "Rodyti peržiūrą su papildoma informacija.\nNumatytoji reikšmė: Ctrl+Space."
+
+# machine-translated
+msgid "Show recent copy next to panel icon"
+msgstr "Rodyti paskutinę kopiją šalia skydelio piktogramos"
+
+msgid "Show search field"
+msgstr "Rodyti paieškos laukelį"
+
+msgid "Show special symbols"
+msgstr "Rodyti specialiuosius simbolius"
+
+msgid "Show title before search field"
+msgstr "Rodyti pavadinimą prieš paieškos laukelį"
+
+msgid "Sort by:"
+msgstr "Rikiuoti pagal:"
+
+msgid "Storage"
+msgstr "Išsaugojimas"
+
+# machine-translated
+msgid "Storage limit"
+msgstr "Saugyklos riba"
+
+# machine-translated
+msgid "Take it from “{}”"
+msgstr "Paimti iš „{}“"
+
+# machine-translated
+msgid "Temporarily ignore all new copies. Middle-click the panel icon to do the same; its menu can ignore only the next copy."
+msgstr "Laikinai nepaisyti visų naujų kopijų. Spustelėjus skydelio piktogramą vidurinuoju pelės mygtuku daroma tas pats; jos meniu gali nepaisyti tik kitos kopijos."
+
+msgid "Text"
+msgstr "Tekstas"
+
+msgid "Text contains paragraphs that are too long to edit."
+msgstr "Tekste yra pastraipų, kurios per ilgos redaguoti."
+
+# machine-translated
+#, c-format
+msgid "Text in copied images is recognised with Tesseract %s (languages: %s)"
+msgstr "Tekstas nukopijuotuose vaizduose atpažįstamas naudojant Tesseract %s (kalbos: %s)"
+
+# machine-translated
+msgid "Text recognition"
+msgstr "Teksto atpažinimas"
+
+# machine-translated
+msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
+msgstr "GNOME tiltas nepasiekiamas — žr. Parinktys → Išplėstiniai nustatymai"
+
+# machine-translated
+msgid "The GNOME extension is needed for this shortcut"
+msgstr "Šiam sparčiajam klavišui reikalingas GNOME plėtinys"
+
+# machine-translated
+msgid "The GNOME extension is not installed"
+msgstr "GNOME plėtinys neįdiegtas"
+
+# machine-translated
+msgid "The app answered an unexpected reply"
+msgstr "Programa atsakė netikėtu atsakymu"
+
+# machine-translated
+msgid "The app refused the request (invalid argument)"
+msgstr "Programa atmetė užklausą (netinkamas argumentas)"
+
+# machine-translated
+msgid "The item has no such type"
+msgstr "Elementas tokio tipo neturi"
+
+# machine-translated
+msgid "This item is too large to set without focus (1 MiB)"
+msgstr "Šis elementas per didelis, kad būtų nustatytas be fokuso (1 MiB)"
+
+msgid "Time of first copy"
+msgstr "Pirmosios kopijos laikas"
+
+msgid "Time of last copy"
+msgstr "Paskutinės kopijos padarymo laikas"
+
+msgid "Title"
+msgstr "Pavadinimas"
+
+# machine-translated
+msgid "Toggle preview"
+msgstr "Perjungti peržiūrą"
+
+msgid "Top"
+msgstr "Viršuje"
+
+# machine-translated
+msgid "Translations"
+msgstr "Vertimai"
+
+# machine-translated
+msgid "Translations from Maccy's translators; other strings machine-translated"
+msgstr "Vertimai iš Maccy vertėjų; kiti tekstai išversti automatiškai"
+
+msgid "Turn off"
+msgstr "Išjungti"
+
+msgid "Underline"
+msgstr "Pabraukimu"
+
+# machine-translated
+msgid "Unknown monitor"
+msgstr "Nežinomas monitorius"
+
+# machine-translated
+msgid "Use Alt+Shift+V"
+msgstr "Naudoti Alt+Shift+V"
+
+# machine-translated
+msgid "Used by {}"
+msgstr "Naudoja {}"
+
+# machine-translated
+msgid "Used by “{}”"
+msgstr "Naudoja „{}“"
+
+# machine-translated
+msgid "Visibility"
+msgstr "Matomumas"
+
+# machine-translated
+msgid "Welcome to Coppy"
+msgstr "Sveiki atvykę į Coppy"
+
+msgid "When enabled, clearing the history would also clear the current system clipboard."
+msgstr "Jei ši funkcija įjungta, istorijos ištrynimas taip pat ištrina dabartinę sistemos iškarpinę."
+
+msgid "Window center"
+msgstr "Lango centras"
+
+msgid "You can't undo this action."
+msgstr "Šio veiksmo nebus galima atšaukti."
+
+# machine-translated
+msgid "image"
+msgstr "vaizdas"
+
+# machine-translated
+msgid "pinned"
+msgstr "prisegta"
+
+msgid "type to search…"
+msgstr "įveskite paiešką…"
+
+# machine-translated
+msgid "{} result"
+msgid_plural "{} results"
+msgstr[0] "{} rezultatas"
+msgstr[1] "{} rezultatai"
+msgstr[2] "{} rezultatų"
+
+msgctxt "PreviewItemView/Size"
+msgid "Size:"
+msgstr "Dydis:"
+
+msgctxt "Regex"
+msgid "Regular expressions"
+msgstr "Reguliarios išraiškos"
+
+msgctxt "RegexpTab"
+msgid "Regular expressions"
+msgstr "Reguliarios išraiškos"
+
+msgctxt "StorageSettings/Size"
+msgid "Size:"
+msgstr "Dydis:"
+
+msgctxt "clear"
+msgid "Clear"
+msgstr "Išvalyti"
+
+msgctxt "clear_alert_confirm"
+msgid "Clear"
+msgstr "Išvalyti"
