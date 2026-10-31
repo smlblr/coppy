@@ -76,6 +76,9 @@ const INTERFACE_XML = `<node>
       <arg name="title" type="s" direction="in"/>
       <arg name="listed" type="b" direction="out"/>
     </method>
+    <method name="WindowApps">
+      <arg name="apps" type="s" direction="out"/>
+    </method>
     <method name="SimulateInputPurpose">
       <arg name="clutter_purpose" type="u" direction="in"/>
       <arg name="focused" type="b" direction="in"/>
@@ -233,6 +236,14 @@ export default class CoppyTestSourceExtension extends Extension {
                 if (!window)
                     throw new Error(`no window titled ${title}`);
                 return !window.is_skip_taskbar();
+            },
+            // TASK-3.3.1-R1: the app the dock shows for each window, as `title|wm_class|app id`
+            // lines; a window the shell cannot match gets a `window:` app and the generic icon.
+            WindowApps: () => {
+                const tracker = Shell.WindowTracker.get_default();
+                return global.display.list_all_windows()
+                    .map(win => `${win.get_title()}|${win.get_wm_class()}|${tracker.get_window_app(win)?.get_id() ?? ''}`)
+                    .join('\n');
             },
             FocusWindow: (title) => {
                 // Sloppy-focus hover is unreliable in a headless shell; focus the window directly

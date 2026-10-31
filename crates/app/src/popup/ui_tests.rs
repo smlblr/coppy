@@ -5320,6 +5320,47 @@ fn popup_ui_preview_tall_short_text_scrolls(app: &adw::Application) {
     });
 }
 
+/// TASK-3.3.1-R1: the dialog opens at SCR-06's 640 × 600 content and its pages scroll, instead
+/// of growing to the tallest page.
+fn popup_ui_preferences_fits_and_scrolls(app: &adw::Application) {
+    use crate::preferences;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
+        for page in preferences::PAGE_NAMES {
+            let dialog = preferences::show(&settings, &environment, page);
+            drain_main_context(30);
+            let window = gtk4::prelude::WidgetExt::root(&dialog)
+                .and_downcast::<gtk4::Window>()
+                .expect("the dialog's window");
+            let (width, height) = (window.width(), window.height());
+            eprintln!("preferences {page}: window {width}×{height}");
+            assert_eq!(width, preferences::CONTENT_WIDTH, "{page}: window width");
+            assert_eq!(height, preferences::CONTENT_HEIGHT, "{page}: window height");
+            preferences::close_open();
+            wait_until("the dialog to close", || {
+                preferences::open_dialog().is_none()
+            });
+        }
+        let dialog = preferences::show(&settings, &environment, "general");
+        drain_main_context(30);
+        let scrolls = descendants::<gtk4::ScrolledWindow>(&dialog)
+            .into_iter()
+            .any(|scrolled| {
+                let adjustment = scrolled.vadjustment();
+                scrolled.is_mapped() && adjustment.upper() > adjustment.page_size() + 1.0
+            });
+        assert!(scrolls, "General is taller than 600 and scrolls");
+        preferences::close_open();
+        wait_until("the dialog to close", || {
+            preferences::open_dialog().is_none()
+        });
+    });
+}
+
 /// DR-36: the keys the rows show are recorded where rows bind, so deleting a row fails here
 /// instead of passing on a hand-kept list.
 fn popup_ui_preferences_every_key_has_a_row(app: &adw::Application) {
@@ -5559,6 +5600,7 @@ fn popup_ui_full_suite() {
         popup_ui_preferences_envelope(application);
         popup_ui_preferences_opening_writes_nothing(application);
         popup_ui_preferences_every_key_has_a_row(application);
+        popup_ui_preferences_fits_and_scrolls(application);
         popup_ui_preview_close_keeps_the_list_width_at_the_floor(application);
         popup_ui_header_toggle_yields_to_the_placeholder(application);
         popup_ui_footer_disabled_rows_and_focus(application);

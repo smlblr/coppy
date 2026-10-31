@@ -30,6 +30,10 @@ mod coverage_tests;
 
 pub const PAGE_NAMES: [&str; 5] = ["general", "storage", "appearance", "ignore", "advanced"];
 
+/// SCR-06 → Pinned at pre-flight: "drawn 640 × 600 with the page scrolling".
+pub const CONTENT_WIDTH: i32 = 640;
+pub const CONTENT_HEIGHT: i32 = 600;
+
 /// What the panes read from the running app; the later panes add to it.
 pub struct Environment {
     pub shortcuts: ShortcutActions,
@@ -133,6 +137,9 @@ pub fn show(
     }
     let watch = Watch::default();
     let dialog = adw::PreferencesDialog::new();
+    // Unset, the dialog takes its tallest page's height and fills the screen (TASK-3.3.1-R1).
+    dialog.set_content_width(CONTENT_WIDTH);
+    dialog.set_content_height(CONTENT_HEIGHT);
     dialog.add(&general::page(settings, environment, &watch));
     dialog.add(&storage::page(settings, &watch));
     dialog.add(&appearance::page(settings, environment, &watch));
