@@ -210,14 +210,17 @@ enum Activation {
 
 /// `StartServiceByName` first: the bus starts the packaged unit (ADR-023). Anything but "started",
 /// "already running" and "no such service" ends the command with the error's name.
-async fn ask_activation(dbus: &zbus::fdo::DBusProxy<'_>) -> Result<Activation, Failure> {
+async fn ask_activation(
+    dbus: &zbus::fdo::DBusProxy<'_>,
+    limit: Duration,
+) -> Result<Activation, Failure> {
     use zbus::DBusError;
     let name = zbus::names::WellKnownName::try_from(BUS_NAME)
         .map_err(|_| Failure::new(2, "bad name".to_string()))?;
     let answer = future::or(
         async { Some(dbus.start_service_by_name(name, 0).await) },
         async {
-            sleep(START_LIMIT).await;
+            sleep(limit).await;
             None
         },
     )
@@ -237,6 +240,17 @@ async fn ask_activation(dbus: &zbus::fdo::DBusProxy<'_>) -> Result<Activation, F
 /// **before** asking, or a fast claim is missed; ask D-Bus activation, and spawn the executable
 /// detached only when no service file exists; then verify the owner.
 pub async fn start_the_app(connection: &zbus::Connection, env: &CliEnv) -> Result<(), Failure> {
+    start_the_app_within(connection, env, START_LIMIT).await
+}
+
+/// [`start_the_app`] with its limit as a parameter: the activation call and the wait for the owner
+/// share one deadline, so the command never takes longer than `limit` to give up (§5.12).
+pub async fn start_the_app_within(
+    connection: &zbus::Connection,
+    env: &CliEnv,
+    limit: Duration,
+) -> Result<(), Failure> {
+    let deadline = std::time::Instant::now() + limit;
     let dbus = zbus::fdo::DBusProxy::new(connection)
         .await
         .map_err(|error| Failure::new(2, format!("cannot reach the session bus: {error}")))?;
@@ -245,7 +259,7 @@ pub async fn start_the_app(connection: &zbus::Connection, env: &CliEnv) -> Resul
         .await
         .map_err(|error| Failure::new(2, format!("cannot watch the app name: {error}")))?;
 
-    if let Activation::NoService = ask_activation(&dbus).await? {
+    if let Activation::NoService = ask_activation(&dbus, limit).await? {
         let executable = (env.current_exe)()
             .ok_or_else(|| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
         spawn_command(executable)
@@ -270,7 +284,7 @@ pub async fn start_the_app(connection: &zbus::Connection, env: &CliEnv) -> Resul
             // Measured (TASK-3.1.3): under this one-shot `futures_lite::block_on` the
             // NameOwnerChanged stream never delivers, so the owner check is what decides — and a
             // started app holds its name, so a 50 ms check cannot miss it.
-            for _ in 0..100 {
+            while std::time::Instant::now() < deadline {
                 futures_lite::future::yield_now().await;
                 if dbus.name_has_owner(bus_name.clone()).await.unwrap_or(false) {
                     return true;

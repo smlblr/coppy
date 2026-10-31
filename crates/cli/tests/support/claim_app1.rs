@@ -35,6 +35,15 @@ impl App1Handler for Empty {
 }
 
 fn main() {
+    // Started by a bus daemon or by a test: it ends with that parent, so a test that gives up early
+    // leaves no process behind.
+    let parent = std::os::unix::process::parent_id();
+    std::thread::spawn(move || {
+        while std::os::unix::process::parent_id() == parent {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        std::process::exit(0);
+    });
     zbus::block_on(async {
         let connection = zbus::Connection::session().await.unwrap();
         coppy_core::app1::serve(&connection, || (), Empty)

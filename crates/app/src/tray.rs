@@ -935,11 +935,11 @@ impl TrayMenu {
         ids: Vec<i32>,
         property_names: Vec<String>,
     ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+        let property_names = property_filter(property_names);
         let state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let property_names = property_filter(property_names);
         group_ids(ids)
             .into_iter()
             .map(|id| {

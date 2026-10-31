@@ -71,6 +71,7 @@ export default class CoppyExtension extends Extension {
         this._debugTiming = GLib.getenv('COPPY_DEBUG_TIMING') === '1';
         this._appOwner = null;
         this._readyOwner = null;
+        this._appSeenMs = 0;
         this._pending = new PendingPress();
         this._pendingTimer = 0;
         this._appAlive = false;
@@ -147,6 +148,7 @@ export default class CoppyExtension extends Extension {
             Gio.BusNameWatcherFlags.NONE,
             (_conn, _name, nameOwner) => {
                 this._appOwner = nameOwner;
+                this._appSeenMs = GLib.get_monotonic_time() / 1000;
                 this._appPid = null;
                 this._learnAppPid(nameOwner);
                 this._setAppAlive(true);
@@ -347,7 +349,7 @@ export default class CoppyExtension extends Extension {
 
         const [x, y] = global.get_pointer();
         const press = {token, x, y, appId, wmClass};
-        if (this._appOwner === null) {
+        if (this._appIsStarting()) {
             this._startApp(press);
             return;
         }
@@ -356,6 +358,16 @@ export default class CoppyExtension extends Extension {
             const dt = GLib.get_monotonic_time() - t0;
             console.log(`coppy: timing ShortcutActivated token=${token} us=${dt}`);
         }
+    }
+
+    /// No owner, or an owner that appeared less than the start limit ago and has not said it listens
+    /// (an autostart or a CLI start in progress). An app that never owns the Ready name, one from
+    /// before this was added, is waited for once, for that limit, and then gets presses as before.
+    _appIsStarting() {
+        if (this._appOwner === null)
+            return true;
+        return this._readyOwner === null &&
+            GLib.get_monotonic_time() / 1000 - this._appSeenMs < START_TIMEOUT_SECONDS * 1000;
     }
 
     _emitShortcut({token, x, y, appId, wmClass}) {

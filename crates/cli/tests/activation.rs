@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use coppy_cli::{CliEnv, start_the_app};
+use coppy_cli::{CliEnv, start_the_app, start_the_app_within};
 use coppy_core::app1::BUS_NAME;
 
 struct Daemon {
@@ -153,11 +153,35 @@ fn an_activation_error_ends_the_command_with_its_name() {
 fn without_a_service_file_the_spawn_path_runs_and_a_failed_spawn_is_exit_2() {
     let daemon = Daemon::start();
     let connection = daemon.connect();
+    let started = std::time::Instant::now();
     let failure = zbus::block_on(start_the_app(&connection, &env())).unwrap_err();
     assert_eq!(failure.exit, 2);
+    // The spawn of /nonexistent/coppy failed at once: had ServiceUnknown been taken for "asked", the
+    // command would have waited its 5 s for an owner and said something else.
+    assert_eq!(failure.message, "Coppy could not be started");
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
+}
+
+#[test]
+fn a_service_that_never_owns_the_name_ends_the_command_at_its_deadline() {
+    let daemon = Daemon::start();
+    let dir = tempfile::tempdir().unwrap();
+    let never = dir.path().join("never.sh");
+    std::fs::write(&never, "#!/bin/sh\nexec sleep 30\n").unwrap();
+    std::fs::set_permissions(&never, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    daemon.service(&never);
+    let connection = daemon.connect();
+    let started = std::time::Instant::now();
+    let failure = zbus::block_on(start_the_app_within(
+        &connection,
+        &env(),
+        std::time::Duration::from_millis(300),
+    ))
+    .unwrap_err();
+    assert_eq!(failure.exit, 2);
     assert!(
-        !failure.message.contains("org.freedesktop"),
-        "ServiceUnknown is the spawn path, not an error: {:?}",
-        failure.message
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "took {:?}",
+        started.elapsed()
     );
 }

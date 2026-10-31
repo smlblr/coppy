@@ -8,6 +8,7 @@ set -euo pipefail
 root="${1:-}"
 [[ -d "$root" ]] || { echo "usage: check-start-files.sh <package root>" >&2; exit 2; }
 root="$(realpath "$root")"
+case "$root" in *:*) echo "check-start-files.sh: the path must not hold ':' (docker -v)" >&2; exit 2 ;; esac
 unit="$root/usr/lib/systemd/user/coppy.service"
 service="$root/usr/share/dbus-1/services/io.github.smlblr.Coppy.service"
 autostart="$root/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop"
@@ -24,7 +25,9 @@ grep -qxF 'BusName=io.github.smlblr.Coppy' "$unit" || fail "coppy.service: BusNa
 grep -qxF 'Exec=/usr/bin/coppy' "$service" || fail "the D-Bus service file's Exec is not /usr/bin/coppy"
 grep -qxF 'SystemdService=coppy.service' "$service" || fail "the D-Bus service file does not name coppy.service"
 grep -qxF 'Exec=systemctl --user start coppy.service' "$autostart" || fail "the autostart entry does not start the unit"
-if grep -Eqi '^Hidden=true' "$autostart"; then fail "the packaged autostart entry is hidden"; fi
+if grep -Eqi '^(Hidden[[:space:]]*=[[:space:]]*true|X-GNOME-Autostart-enabled[[:space:]]*=[[:space:]]*false)[[:space:]]*$' "$autostart"; then
+    fail "the packaged autostart entry is hidden or disabled"
+fi
 
 desktop-file-validate "$autostart" || fail "desktop-file-validate"
 
@@ -38,7 +41,8 @@ docker run --rm --user root --cap-drop=ALL --security-opt=no-new-privileges --en
         mkdir -m 700 /tmp/rt; export XDG_RUNTIME_DIR=/tmp/rt
         systemd-analyze --user verify /unit/coppy.service
         sed "s#/usr/bin/coppy#/usr/bin/absent#" /unit/coppy.service >/tmp/probe.service
-        if systemd-analyze --user verify /tmp/probe.service 2>/dev/null; then echo "positive control: a missing ExecStart passed" >&2; exit 3; fi
+        probe="$(systemd-analyze --user verify /tmp/probe.service 2>&1)" && { echo "positive control: a missing ExecStart passed" >&2; exit 3; }
+        grep -q absent <<<"$probe" || { echo "positive control failed for another reason: $probe" >&2; exit 3; }
     ' || fail "systemd-analyze --user verify"
 
 if [[ $failed -eq 0 ]]; then echo "check-start-files.sh: OK"; else echo "check-start-files.sh: FAILED" >&2; fi

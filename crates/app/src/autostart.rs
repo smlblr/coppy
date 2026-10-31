@@ -1,7 +1,7 @@
 //! `launch-at-login`'s effect: a per-user override of the package's autostart entry (ADR-023).
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 
@@ -20,12 +20,7 @@ const OVERRIDE: &str =
 pub fn reconcile(enabled: bool, config_home: &Path) -> io::Result<()> {
     let dir = config_home.join("autostart");
     let path = dir.join(FILE_NAME);
-    let existing = match fs::read_to_string(&path) {
-        Ok(text) => Some(text),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => None,
-        // Unreadable or not UTF-8: not a file this app wrote.
-        Err(_) => Some(String::new()),
-    };
+    let existing = read_entry(&path)?;
     if let Some(text) = &existing {
         if !is_managed(text) {
             info!("autostart: a user file overrides launch-at-login ({FILE_NAME})");
@@ -34,7 +29,14 @@ pub fn reconcile(enabled: bool, config_home: &Path) -> io::Result<()> {
     }
     if enabled {
         return match fs::remove_file(&path) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => Err(err),
+            Err(err)
+                if !matches!(
+                    err.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                Err(err)
+            }
             _ => Ok(()),
         };
     }
@@ -42,6 +44,32 @@ pub fn reconcile(enabled: bool, config_home: &Path) -> io::Result<()> {
         return Ok(());
     }
     write_override(&dir, &path)
+}
+
+/// The entry's text; `None` when nothing is there. Anything that is not a regular file (a symlink,
+/// a FIFO, a directory) or cannot be read is a file the user put there: it reads as empty, so it
+/// carries no marker, and it is never opened (a FIFO would block start-up).
+fn read_entry(path: &Path) -> io::Result<Option<String>> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(err)
+            if matches!(
+                err.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(None);
+        }
+        Err(err) => return Err(err),
+    };
+    if !meta.is_file() {
+        return Ok(Some(String::new()));
+    }
+    let mut text = String::new();
+    match fs::File::open(path).and_then(|file| file.take(4096).read_to_string(&mut text)) {
+        Ok(_) => Ok(Some(text)),
+        Err(_) => Ok(Some(String::new())),
+    }
 }
 
 /// `X-Coppy-Managed=true` inside `[Desktop Entry]`, as a key file reads it.
@@ -69,10 +97,11 @@ fn write_override(dir: &Path, path: &Path) -> io::Result<()> {
         .create(dir)?;
     let tmp = dir.join(format!("{FILE_NAME}.tmp-{}", std::process::id()));
     let written = (|| {
+        // `create_new` never follows a symlink planted at the name; a leftover of a killed run goes first.
+        let _ = fs::remove_file(&tmp);
         let mut file = fs::OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .mode(0o644)
             .open(&tmp)?;
         file.write_all(OVERRIDE.as_bytes())?;
@@ -182,9 +211,13 @@ mod tests {
     fn off_twice_is_idempotent() {
         let home = tempfile::tempdir().unwrap();
         reconcile(false, home.path()).unwrap();
-        let first = fs::metadata(entry(home.path()))
+        // A past mtime: a rewrite would move it, and two calls microseconds apart would not show it.
+        let past = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        fs::File::options()
+            .write(true)
+            .open(entry(home.path()))
             .unwrap()
-            .modified()
+            .set_modified(past)
             .unwrap();
         reconcile(false, home.path()).unwrap();
         assert_eq!(fs::read_to_string(entry(home.path())).unwrap(), OVERRIDE);
@@ -193,20 +226,82 @@ mod tests {
                 .unwrap()
                 .modified()
                 .unwrap(),
-            first
+            past
         );
     }
 
     #[test]
-    fn a_read_only_autostart_dir_is_an_error_and_leaves_nothing() {
+    fn a_marker_that_is_not_true_or_a_symlink_or_a_directory_is_not_ours() {
         let home = tempfile::tempdir().unwrap();
         let dir = home.path().join("autostart");
         fs::create_dir_all(&dir).unwrap();
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
-        let result = reconcile(false, home.path());
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(result.is_err(), "a write into a read-only directory passed");
-        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+        fs::write(
+            entry(home.path()),
+            "[Desktop Entry]\r\nX-Coppy-Managed=false\r\n",
+        )
+        .unwrap();
+        reconcile(true, home.path()).unwrap();
+        assert!(
+            entry(home.path()).exists(),
+            "a file saying false was removed"
+        );
+        fs::remove_file(entry(home.path())).unwrap();
+        // A symlink to a managed-looking file is the user's link, not the app's file.
+        let target = home.path().join("elsewhere.desktop");
+        fs::write(&target, OVERRIDE).unwrap();
+        std::os::unix::fs::symlink(&target, entry(home.path())).unwrap();
+        reconcile(true, home.path()).unwrap();
+        assert!(
+            fs::symlink_metadata(entry(home.path()))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(target.exists());
+        fs::remove_file(entry(home.path())).unwrap();
+        fs::create_dir(entry(home.path())).unwrap();
+        reconcile(true, home.path()).unwrap();
+        reconcile(false, home.path()).unwrap();
+        assert!(
+            entry(home.path()).is_dir(),
+            "a directory at the path was replaced"
+        );
+    }
+
+    #[test]
+    fn a_fifo_at_the_path_does_not_block_and_a_stale_temp_file_does_not_stop_the_write() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join("autostart");
+        fs::create_dir_all(&dir).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(entry(home.path()))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        reconcile(true, home.path()).unwrap();
+        reconcile(false, home.path()).unwrap();
+        fs::remove_file(entry(home.path())).unwrap();
+        fs::write(
+            dir.join(format!("{FILE_NAME}.tmp-{}", std::process::id())),
+            "stale",
+        )
+        .unwrap();
+        reconcile(false, home.path()).unwrap();
+        assert_eq!(fs::read_to_string(entry(home.path())).unwrap(), OVERRIDE);
+    }
+
+    #[test]
+    fn an_autostart_path_that_is_a_file_is_an_error_whoever_runs_it() {
+        let home = tempfile::tempdir().unwrap();
+        fs::write(home.path().join("autostart"), "not a directory").unwrap();
+        assert!(
+            reconcile(false, home.path()).is_err(),
+            "a write under a file passed"
+        );
+        assert!(
+            reconcile(true, home.path()).is_ok(),
+            "nothing to remove is not an error"
+        );
     }
 
     /// The `launch-at-login` row of `settings::KEY_EFFECTS` names this test.
@@ -236,19 +331,25 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_write_leaves_the_key_as_the_user_set_it() {
+    fn a_failed_write_leaves_the_key_and_the_next_change_retries() {
         let home = tempfile::tempdir().unwrap();
-        let dir = home.path().join("autostart");
-        fs::create_dir_all(&dir).unwrap();
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        let blocker = home.path().join("autostart");
+        fs::write(&blocker, "not a directory").unwrap();
         let backend = gio::memory_settings_backend_new();
         let settings = gio::Settings::new_full(&settings::schema(), Some(&backend), None);
         settings.set_boolean("launch-at-login", false).unwrap();
         follow_in(&settings, home.path().to_path_buf());
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(
             !settings.boolean("launch-at-login"),
             "the switch flipped back"
+        );
+        fs::remove_file(&blocker).unwrap();
+        settings.set_boolean("launch-at-login", true).unwrap();
+        settings.set_boolean("launch-at-login", false).unwrap();
+        while gtk4::glib::MainContext::default().iteration(false) {}
+        assert!(
+            entry(home.path()).exists(),
+            "the next change did not write the override"
         );
     }
 }

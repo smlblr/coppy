@@ -79,10 +79,12 @@ function main() {
         // An app stand-in for checks that only press the shortcut: with no owner of the app name the
         // extension starts the app instead of emitting (TASK-4.2.2). Replaceable by `present` clients.
         const loop = GLib.MainLoop.new(null, false);
-        Gio.bus_own_name_on_connection(
-            Gio.DBus.session, APP_BUS_NAME, Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
-            () => print('name-held'), null
-        );
+        for (const name of [APP_BUS_NAME, `${APP_BUS_NAME}.Ready`]) {
+            Gio.bus_own_name_on_connection(
+                Gio.DBus.session, name, Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
+                () => print(`name-held ${name}`), null
+            );
+        }
         quitLater(loop, stayMs);
         loop.run();
         return;

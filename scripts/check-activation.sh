@@ -136,8 +136,9 @@ popup_up && fail "(c) a popup opened although the service failed"
 echo "ok (c): Exec=/bin/false -> 'coppy: start failed', no popup"
 
 # (c2) a service that never owns the name: the press is dropped after 5 s.
-cat >"$OUT/never.sh" <<'NEVER'
+cat >"$OUT/never.sh" <<NEVER
 #!/bin/sh
+echo \$\$ >'$OUT/never.pid'
 exec sleep 30
 NEVER
 chmod +x "$OUT/never.sh"
@@ -148,12 +149,26 @@ press >/dev/null
 for _ in $(seq 1 100); do (( $(shell_log_count 'coppy: start timed out') > before )) && break; sleep 0.1; done
 (( $(shell_log_count 'coppy: start timed out') > before )) || fail "(c2) the shell never logged 'coppy: start timed out'"
 waited=$(( $(now_ms) - started ))
-(( waited >= 4900 && waited < 7000 )) || fail "(c2) the press was dropped after ${waited} ms, not ~5000"
+# GLib.timeout_add_seconds rounds to the second: the drop may come up to a second early or late.
+(( waited >= 4000 && waited < 7500 )) || fail "(c2) the press was dropped after ${waited} ms, not ~5000"
 popup_up && fail "(c2) a popup opened"
 echo "ok (c2): a service that never owns the name -> 'coppy: start timed out' after ${waited} ms"
-sleeper="$(pgrep -f '[s]leep 30' || true)"
-if [[ -n "$sleeper" ]]; then kill $sleeper 2>/dev/null || true; fi
+# Only the process the wrapper recorded: a pattern could hit someone's own `sleep`.
+if [[ -f "$OUT/never.pid" ]]; then kill "$(cat "$OUT/never.pid")" 2>/dev/null || true; fi
 sleep 1
+
+# (d) a screen lock (disable, enable) while a press waits: nothing fires afterwards, nothing stays stuck.
+install_service "$OUT/never.sh"
+before="$(shell_log_count 'coppy: start timed out')"
+press >/dev/null
+gnome-extensions disable coppy@smlblr.github.io
+gnome-extensions enable coppy@smlblr.github.io
+sleep 7
+(( $(shell_log_count 'coppy: start timed out') == before )) || fail "(d) a press kept before the lock was dropped by the new extension instance"
+popup_up && fail "(d) a popup opened after the lock"
+if [[ -f "$OUT/never.pid" ]]; then kill "$(cat "$OUT/never.pid")" 2>/dev/null || true; fi
+sleep 1
+echo "ok (d): a press kept across disable and enable is gone and nothing fires later"
 
 # (c3) after the failures, a working service opens the popup: no stuck state.
 install_service "$OUT/coppy-wrapper.sh"
@@ -161,6 +176,16 @@ reset_app
 press >/dev/null
 wait_popup 100 || fail "(c3) the popup did not open after the failed starts"
 echo "ok (c3): a working service after failed starts opens the popup"
+
+# (e) the start-up window: the app owns its name but has not said it listens; the press waits for it.
+reset_app
+bus StartServiceByName "$APP_NAME" 0 >/dev/null
+press >/dev/null
+wait_popup 100 || fail "(e) a press between the name and the app's readiness never opened the popup"
+sleep 1
+opened="$(grep -c "popup opened" "$APP_LOG" || true)"
+[[ "$opened" == 1 ]] || fail "(e) 'popup opened' appears $opened times"
+echo "ok (e): a press while the app owns its name but is not ready opens the popup once"
 INNER
 chmod +x "$OUT_DIR/inner.sh"
 
