@@ -58,6 +58,13 @@ const INTERFACE_XML = `<node>
       <arg name="dy" type="i" direction="in"/>
       <arg name="result" type="s" direction="out"/>
     </method>
+    <method name="DragAt">
+      <arg name="x" type="i" direction="in"/>
+      <arg name="y" type="i" direction="in"/>
+      <arg name="dx" type="i" direction="in"/>
+      <arg name="dy" type="i" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
     <method name="Layout">
       <arg name="layout" type="s" direction="out"/>
     </method>
@@ -203,6 +210,7 @@ export default class CoppyTestSourceExtension extends Extension {
             DragPopup: (dx, dy) => {
                 return this._dragPopup(dx, dy);
             },
+            DragAt: (x, y, dx, dy) => this._dragFrom(x, y, dx, dy),
             Layout: () => {
                 return this._layout();
             },
@@ -314,7 +322,8 @@ export default class CoppyTestSourceExtension extends Extension {
             `items=${rows.map(item => item.label.text).join('|')} ; ` +
             `checked=${rows.map(item => item._ornament === PopupMenu.Ornament.CHECK ? 1 : 0).join('')} ; ` +
             `aligned=${rows.every(item => item._ornament !== PopupMenu.Ornament.HIDDEN) ? 1 : 0} ; ` +
-            `icon=${icon?.icon_name ?? ''} ; label=${label?.visible ? label.text : ''}`;
+            `icon=${icon?.icon_name ?? ''} ; label=${label?.visible ? label.text : ''} ; ` +
+            `width=${button.get_width()} ; icon_width=${icon?.get_width() ?? 0}`;
     }
 
     /// A real press and release at the button's centre; the button is Clutter's number.
@@ -431,12 +440,15 @@ export default class CoppyTestSourceExtension extends Extension {
         if (!window)
             throw new Error('no coppy-popup window');
         const frame = window.get_frame_rect();
-        const device = this._pointerDevice();
-        const time = global.get_current_time();
         // The empty start of a header bar (stand-in client) and the popup's title label: both drag
         // the window, where the popup's centre is its search field.
-        const startX = frame.x + 20;
-        const startY = frame.y + 10;
+        return this._dragFrom(frame.x + 20, frame.y + 10, dx, dy);
+    }
+
+    /// A held press at (startX, startY) moved by (dx, dy) at a human pace, then released.
+    _dragFrom(startX, startY, dx, dy) {
+        const device = this._pointerDevice();
+        const time = global.get_current_time();
         this._warpPointer(startX, startY);
         this._flush(20);
 

@@ -220,6 +220,40 @@ gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IF
 sleep 1
 slide_case 100 right
 slide_case 2500 left
+
+# A drag across the preview's text selects it: it must not move the window or close the popup
+# (user report 2026-10-31: the window shut at the first drag).
+drag_case() {
+    local label="$1" text="$2"
+    gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.SetText" "text/plain" "$text" >/dev/null
+    sleep 1
+    ts WarpPointer 100 300 >/dev/null
+    sleep 0.2
+    toggle
+    local r; r="$(wait_rect)" || fail "$label: popup did not open"
+    IFS=, read -r bx by bw bh <<<"$r"
+    local ax="" aw=""
+    for _ in $(seq 1 100); do
+        r="$(popup_rect)"; IFS=, read -r ax ay aw ah <<<"$r"
+        [[ "$aw" -eq $((bw + 411)) ]] && break; sleep 0.05
+    done
+    [[ "$aw" -eq $((bw + 411)) ]] || fail "$label: the preview did not open (width $aw)"
+    sleep 0.5
+    ts DragAt $((ax + bw + 90)) $((ay + 160)) 160 20 >/dev/null
+    sleep 0.5
+    local shots; shots="$COPPY_REPO_ROOT/../../verification-archive/$(date +%F)_TASK-3.3.1-R5"
+    mkdir -p "$shots"
+    ts Screenshot "$(realpath "$shots")/preview-drag-${label// /-}.png" >/dev/null
+    local after; after="$(popup_rect)"
+    [[ -n "$after" ]] || fail "$label: a drag across the preview closed the popup"
+    [[ "$after" == "$ax,$ay,$aw,$ah" ]] || fail "$label: a drag across the preview moved or resized the popup ($ax,$ay,$aw,$ah -> $after)"
+    toggle
+    wait_no_popup || fail "$label: popup did not hide"
+}
+short_text="$(printf 'line %s of a short note\n' $(seq 1 12))"
+long_text="$(printf 'line %s of a long note that goes on and on and on and on and on and on\n' $(seq 1 40))"
+drag_case "short text" "$short_text"
+drag_case "long text" "$long_text"
 stop_app
 
 echo "=== Screen lock (2026-10-21): the extension's disable/enable leaves one live subscription ==="

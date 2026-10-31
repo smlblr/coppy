@@ -937,8 +937,12 @@ export default class CoppyExtension extends Extension {
     /// that gesture is limited to the secondary button and the other two get their own.
     _createPanel() {
         const button = new PanelMenu.Button(0.5, 'Coppy', false);
+        button.style = '-natural-hpadding: 10px;';
         const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
-        const icon = new St.Icon({style_class: 'system-status-icon'});
+        // The theme gives `system-status-icon` 6 px padding and 4 px margin a side; the tray icons
+        // of AppIndicator skip it and sit 10 px from the button's edge, so Coppy's stays level
+        // with them (user report 2026-10-31: 60 px against about 36).
+        const icon = new St.Icon({style_class: 'system-status-icon', style: 'padding: 0; margin: 0;'});
         const label = new St.Label({y_align: Clutter.ActorAlign.CENTER, visible: false});
         box.add_child(icon);
         box.add_child(label);

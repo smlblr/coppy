@@ -1085,6 +1085,8 @@ echo "    state: $state"
 [[ "$(panel_field "$state" count)" == 1 ]] || fail "panel: not exactly one button ($state)"
 [[ "$(panel_field "$state" items)" == "Open Coppy|Pause capture|Ignore next copy|Preferences…|Quit" ]] || fail "panel: menu rows ($state)"
 [[ "$(panel_field "$state" icon)" == io.github.smlblr.Coppy-panel-symbolic ]] || fail "panel: icon ($state)"
+# Level with the AppIndicator tray icons (10 px each side of the glyph); 60 px before TASK-3.2.4-R4.
+(( "$(panel_field "$state" width)" <= 44 )) || fail "panel: the button is wider than a tray icon ($state)"
 
 echo '  a primary click emits PanelIconActivated and opens no menu'
 ts PanelClick 1 >/dev/null
