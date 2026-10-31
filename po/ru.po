@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Цвет"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Цветовая схема"
+
+# machine-translated
 msgid "Command line"
 msgstr "Командная строка"
 
@@ -249,6 +253,10 @@ msgstr "Курсор, Центр окна и Последнее положени
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Настроить поведение при выборе записи:\n• Выберите, зажав %s, чтобы скопировать запись.\n• Выберите, зажав %s, чтобы скопировать и вставить запись.\n• Выберите, зажав %s, чтобы скопировать, очистить форматирование и вставить запись."
+
+# machine-translated
+msgid "Dark"
+msgstr "Тёмная"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Задержка в миллисекундах до появления всплывающего окна предварительного просмотра.\nПо умолчанию: 1500."
@@ -394,6 +402,10 @@ msgstr "Запускать при логине"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Позволяет скриптам вставлять в окно, находящееся в фокусе. Если выключено, они только копируют."
+
+# machine-translated
+msgid "Light"
+msgstr "Светлая"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Хранение"
 # machine-translated
 msgid "Storage limit"
 msgstr "Лимит хранения"
+
+# machine-translated
+msgid "System"
+msgstr "Системная"
 
 # machine-translated
 msgid "Take it from “{}”"

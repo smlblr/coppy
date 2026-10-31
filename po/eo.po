@@ -174,6 +174,10 @@ msgid "Color"
 msgstr "Koloro"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Kolorskemo"
+
+# machine-translated
 msgid "Command line"
 msgstr "Komandlinio"
 
@@ -251,6 +255,10 @@ msgstr "Musmontrilo, Centro de la fenestro kaj Lasta pozicio malfermiĝas en la 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Adaptu la konduton dum elekto de ero:\n• Elektu kun premita %s por kopii la eron.\n• Elektu kun premita %s por kopii kaj alglui la eron.\n• Elektu kun premita %s por kopii, forigi tekstaranĝon kaj alglui la eron."
+
+# machine-translated
+msgid "Dark"
+msgstr "Malhela"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Prokrasto en milisekundoj ĝis la antaŭrigarda ŝprucfenestro montriĝas.\nDefaŭlto: 1500."
@@ -397,6 +405,10 @@ msgstr "Lanĉi dum ensaluto"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Ebligas al skriptoj alglui en la fokusitan fenestron. Se malŝaltita, ili nur kopias."
+
+# machine-translated
+msgid "Light"
+msgstr "Hela"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -706,6 +718,10 @@ msgstr "Konservado"
 # machine-translated
 msgid "Storage limit"
 msgstr "Konserva limo"
+
+# machine-translated
+msgid "System"
+msgstr "Sistemo"
 
 # machine-translated
 msgid "Take it from “{}”"

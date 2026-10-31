@@ -184,6 +184,10 @@ msgid "Color"
 msgstr "রং"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "রঙের স্কিম"
+
+# machine-translated
 msgid "Command line"
 msgstr "কমান্ড লাইন"
 
@@ -262,6 +266,10 @@ msgstr "এই ডেস্কটপে কার্সার, উইন্ড�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "আইটেম নির্বাচন করার সময় আচরণটি কাস্টমাইজ করুন:\n• আইটেমটি কপি করতে %s টিপে নির্বাচন করুন।\n• আইটেমটি কপি এবং পেস্ট করতে %s টিপে নির্বাচন করুন।\n• কপি করতে %s টিপে নির্বাচন করুন, ফর্ম্যাটিং সাফ করুন এবং আইটেমটি পেস্ট করুন।"
+
+# machine-translated
+msgid "Dark"
+msgstr "গাঢ়"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -418,6 +426,10 @@ msgstr "লগইন করার সময় চালু করুন"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "স্ক্রিপ্টকে ফোকাসে থাকা উইন্ডোতে পেস্ট করতে দেয়। বন্ধ থাকলে তারা শুধু কপি করে।"
+
+# machine-translated
+msgid "Light"
+msgstr "হালকা"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -746,6 +758,10 @@ msgstr "স্টোরেজ"
 # machine-translated
 msgid "Storage limit"
 msgstr "স্টোরেজ সীমা"
+
+# machine-translated
+msgid "System"
+msgstr "সিস্টেম"
 
 # machine-translated
 msgid "Take it from “{}”"

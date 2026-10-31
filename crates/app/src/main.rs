@@ -6,6 +6,7 @@ mod bridge_settle;
 mod capture_settings;
 #[cfg(test)]
 mod capture_tests;
+mod color_scheme;
 mod notify;
 mod ocr_worker;
 mod popup;

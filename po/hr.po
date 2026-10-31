@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Boja"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Shema boja"
+
+# machine-translated
 msgid "Command line"
 msgstr "Naredbeni redak"
 
@@ -249,6 +253,10 @@ msgstr "Kursor, Središte prozora i Zadnja pozicija otvaraju se u središtu zasl
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Prilagodi ponašanje pri biranju elemenata:\n• Za kopiranje elementa odaberi zajedno s pritisnutom tipkom %s.\n• Za kopiranje i umetanje elementa odaberi zajedno s pritisnutom tipkom %s.\n• Za kopiranje, uklanjanje formata i umetanje elementa odaberi zajedno s pritisnutom tipkom %s."
+
+# machine-translated
+msgid "Dark"
+msgstr "Tamna"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Odgoda u milisekundama dok se ne prikaže skočni prozor za pregled.\nStandardno: 1500."
@@ -394,6 +402,10 @@ msgstr "Pokreni nakon prijave"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Omogućuje skriptama umetanje u fokusirani prozor. Kad je isključeno, one samo kopiraju."
+
+# machine-translated
+msgid "Light"
+msgstr "Svijetla"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Skladištenje"
 # machine-translated
 msgid "Storage limit"
 msgstr "Ograničenje skladištenja"
+
+# machine-translated
+msgid "System"
+msgstr "Sustav"
 
 # machine-translated
 msgid "Take it from “{}”"

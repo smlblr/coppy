@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "สี"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "ชุดสี"
+
+# machine-translated
 msgid "Command line"
 msgstr "บรรทัดคำสั่ง"
 
@@ -249,6 +253,10 @@ msgstr "Cursor, ตรงกลางหน้าต่าง และตำแ
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "ปรับแต่งพฤติกรรมเมื่อเลือกรายการ:\n• เลือกแล้วกด %s เพื่อคัดลอก\n• เลือกแล้วกด %s เพื่อคัดลอกและวางรายการ\n• เลือกแล้วกด %s เพื่อคัดลอก, ล้างรูปแบบและวางรายการ"
+
+# machine-translated
+msgid "Dark"
+msgstr "มืด"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "หน่วงเวลาเป็นมิลลิวินาทีจนกว่าจะแสดงตัวอย่างป๊อปอัป.\nค่าเริ่มต้น: 1500"
@@ -394,6 +402,10 @@ msgstr "เปิดเมื่อเข้าสู่ระบบ"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "ให้สคริปต์วางลงในหน้าต่างที่กำลังใช้งานอยู่ เมื่อปิด สคริปต์จะคัดลอกได้อย่างเดียว"
+
+# machine-translated
+msgid "Light"
+msgstr "สว่าง"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -701,6 +713,10 @@ msgstr "พื้นที่"
 # machine-translated
 msgid "Storage limit"
 msgstr "ขีดจำกัดพื้นที่จัดเก็บ"
+
+# machine-translated
+msgid "System"
+msgstr "ระบบ"
 
 # machine-translated
 msgid "Take it from “{}”"

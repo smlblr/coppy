@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Колір"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Кольорова схема"
+
+# machine-translated
 msgid "Command line"
 msgstr "Командний рядок"
 
@@ -249,6 +253,10 @@ msgstr "Курсор, Центр вікна й Остання позиція в�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Налаштувати поведінку під час вибору елемента:\n• Виберіть, натиснувши %s, щоб скопіювати елемент.\n• Виберіть, натиснувши %s, щоб скопіювати та вставити елемент.\n• Виберіть, натиснувши %s, щоб скопіювати, очистити форматування та вставити елемент."
+
+# machine-translated
+msgid "Dark"
+msgstr "Темна"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Затримка в мілісекундах до появи спливаючого вікна попереднього перегляду.\nЗа замовчуванням: 1500."
@@ -394,6 +402,10 @@ msgstr "Запуск при вході"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Дозволяє скриптам вставляти у вікно у фокусі. Якщо вимкнено, вони лише копіюють."
+
+# machine-translated
+msgid "Light"
+msgstr "Світла"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Зберігання"
 # machine-translated
 msgid "Storage limit"
 msgstr "Ліміт зберігання"
+
+# machine-translated
+msgid "System"
+msgstr "Системна"
 
 # machine-translated
 msgid "Take it from “{}”"

@@ -188,6 +188,10 @@ msgid "Color"
 msgstr "رنگ"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "طرح رنگ"
+
+# machine-translated
 msgid "Command line"
 msgstr "خط فرمان"
 
@@ -265,6 +269,10 @@ msgstr "در این دسکتاپ، مکان‌نما، مرکز پنجره و آ
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "رفتار هنگام انتخاب مورد را سفارشی کنید:\n• انتخاب با نگه داشتن %s برای کپی مورد.\n• انتخاب با نگه داشتن %s برای کپی و چسباندن مورد.\n• انتخاب با نگه داشتن %s برای کپی، حذف قالب‌بندی و چسباندن مورد."
+
+# machine-translated
+msgid "Dark"
+msgstr "تیره"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -416,6 +424,10 @@ msgstr "باز شدن هنگام ورود"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "به اسکریپت‌ها اجازه می‌دهد در پنجره‌ی فعال بچسبانند. در حالت خاموش، فقط کپی می‌کنند."
+
+# machine-translated
+msgid "Light"
+msgstr "روشن"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -737,6 +749,10 @@ msgstr "حافظه"
 # machine-translated
 msgid "Storage limit"
 msgstr "حد حافظه"
+
+# machine-translated
+msgid "System"
+msgstr "سیستم"
 
 # machine-translated
 msgid "Take it from “{}”"

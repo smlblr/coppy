@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "اللون"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "نمط الألوان"
+
+# machine-translated
 msgid "Command line"
 msgstr "سطر الأوامر"
 
@@ -249,6 +253,10 @@ msgstr "المؤشر ومركز النافذة والموضع الأخير تُ�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "تخصيص الإجراء عند تحديد العنصر:\n• حدد مع %s ضغط لنسخ العنصر.\n• حدد مع %s ضغط لنسخ ولصق العنصر.\n• حدد مع %s ضغط لنسخ، مسح التنسيق ولصق العنصر."
+
+# machine-translated
+msgid "Dark"
+msgstr "داكن"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "التأخير بالميللي ثانية حتى يتم عرض معاينة النافذة المنبثقة.\nالافتراضي: 1500."
@@ -394,6 +402,10 @@ msgstr "التشغيل عند تسجيل الدخول"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "تتيح للسكربتات اللصق في النافذة النشطة. عند الإيقاف، تكتفي بالنسخ."
+
+# machine-translated
+msgid "Light"
+msgstr "فاتح"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "التخزين"
 # machine-translated
 msgid "Storage limit"
 msgstr "حد التخزين"
+
+# machine-translated
+msgid "System"
+msgstr "النظام"
 
 # machine-translated
 msgid "Take it from “{}”"

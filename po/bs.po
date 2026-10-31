@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Boja"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Šema boja"
+
+# machine-translated
 msgid "Command line"
 msgstr "Komandna linija"
 
@@ -249,6 +253,10 @@ msgstr "Kursor, Centar prozora i Poslednja pozicija otvaraju se u centru ekrana 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Prilagodi ponašanje prilikom odabira stavke:\n• Označi sa %s da kopiraš stavku.\n• Označi sa %s da kopiraš i zalijepiš stavku.\n• Označi sa %s kopiraš, očistiš formatiranje i zalijepiš stavku."
+
+# machine-translated
+msgid "Dark"
+msgstr "Tamna"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Kašnjenje u milisekundama dok se ne prikaže skočni prozor za pregled.\nZadano: 1500."
@@ -394,6 +402,10 @@ msgstr "Započni aplikacjiu pri prijavi"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Omogućava skriptama da lijepe u prozor u fokusu. Kad je isključeno, one samo kopiraju."
+
+# machine-translated
+msgid "Light"
+msgstr "Svijetla"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Pohrana"
 # machine-translated
 msgid "Storage limit"
 msgstr "Ograničenje pohrane"
+
+# machine-translated
+msgid "System"
+msgstr "Sistem"
 
 # machine-translated
 msgid "Take it from “{}”"

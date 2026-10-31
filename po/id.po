@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Warna"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Skema warna"
+
+# machine-translated
 msgid "Command line"
 msgstr "Baris perintah"
 
@@ -249,6 +253,10 @@ msgstr "Kursor, Tengah jendela, dan Posisi akhir terbuka di tengah layar pada de
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Ubahsuai perilaku saat memilih item:\n• Pilih dengan %s ditekan untuk menyalin item.\n• Pilih dengan %s ditekan untuk menyalin dan menempelkan item.\n• Pilih dengan %s ditekan untuk menyalin, menghapus format, dan menempelkan item."
+
+# machine-translated
+msgid "Dark"
+msgstr "Gelap"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Jeda (dalam milidetik) sampai pop-up pratinjau ditampilkan.\nDefault: 1500."
@@ -394,6 +402,10 @@ msgstr "Luncurkan saat masuk"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Memungkinkan skrip menempel ke jendela yang sedang fokus. Jika mati, skrip hanya menyalin."
+
+# machine-translated
+msgid "Light"
+msgstr "Terang"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Penyimpanan"
 # machine-translated
 msgid "Storage limit"
 msgstr "Batas penyimpanan"
+
+# machine-translated
+msgid "System"
+msgstr "Sistem"
 
 # machine-translated
 msgid "Take it from “{}”"

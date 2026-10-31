@@ -93,6 +93,15 @@
       <range min="200" max="4096"/>
       <summary>Preview popover width in logical pixels</summary>
     </key>
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'system'</default>
+      <summary>Light or dark appearance; system follows the desktop setting</summary>
+    </key>
     <key name="highlight-match" type="s">
       <choices>
         <choice value="color"/>

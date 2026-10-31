@@ -191,6 +191,10 @@ msgid "Color"
 msgstr "Färg"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Färgschema"
+
+# machine-translated
 msgid "Command line"
 msgstr "Kommandorad"
 
@@ -269,6 +273,10 @@ msgstr "Markör, Fönstrets mitt och Senaste position öppnas i skärmens mitt p
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Anpassa beteendet vid val av post:\n• Välj med %s nedtryckt för att kopiera posten.\n• Välj med %s nedtryckt för att kopiera och klistra in posten.\n• Välj med %s nedtryckt för att kopiera, rensa formatering och klistra in posten."
+
+# machine-translated
+msgid "Dark"
+msgstr "Mörkt"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -426,6 +434,10 @@ msgstr "Starta vid inloggning"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Låter skript klistra in i det fokuserade fönstret. När det är av kopierar de bara."
+
+# machine-translated
+msgid "Light"
+msgstr "Ljust"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -756,6 +768,10 @@ msgstr "Lagring"
 # machine-translated
 msgid "Storage limit"
 msgstr "Lagringsgräns"
+
+# machine-translated
+msgid "System"
+msgstr "System"
 
 # machine-translated
 msgid "Take it from “{}”"

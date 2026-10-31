@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "カラー"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "配色"
+
+# machine-translated
 msgid "Command line"
 msgstr "コマンドライン"
 
@@ -249,6 +253,10 @@ msgstr "このデスクトップでは、カーソル、窓の中央、最終位
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "項目選択時の動作カスタマイズ：\n• %sを押しながら選択すると項目をコピーします。\n• %sを押しながら選択すると項目をコピーして貼り付けます。\n• %sを押しながら選択すると項目をコピーし、 書式なしで貼り付けます。"
+
+# machine-translated
+msgid "Dark"
+msgstr "ダーク"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "プレビュー ポップアップが表示されるまでのミリ秒単位の遅延。\nデフォルト：1500。"
@@ -394,6 +402,10 @@ msgstr "ログイン時に実行"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "スクリプトがフォーカス中のウインドウへ貼り付けできるようにします。オフの場合、スクリプトはコピーのみ行います。"
+
+# machine-translated
+msgid "Light"
+msgstr "ライト"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "保管"
 # machine-translated
 msgid "Storage limit"
 msgstr "保管容量の上限"
+
+# machine-translated
+msgid "System"
+msgstr "システム"
 
 # machine-translated
 msgid "Take it from “{}”"

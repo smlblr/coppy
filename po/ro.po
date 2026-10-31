@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Culoare"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Schemă de culori"
+
+# machine-translated
 msgid "Command line"
 msgstr "Linie de comandă"
 
@@ -249,6 +253,10 @@ msgstr "Cursorul, Centrul ferestrei și Ultima locație se deschid în centrul e
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Personalizați comportamentul la selectarea unui element:\n- Selectați cu %s apăsat pentru a copia un element.\n- Selectați cu %s apăsat pentru a copia și lipi un element.\n- Selectați cu %s apăsat pentru a copia, șterge formatarea și lipi un element."
+
+# machine-translated
+msgid "Dark"
+msgstr "Întunecat"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Întârzierea în milisecunde până la afișarea ferestrei popup de previzualizare.\nImplicit: 1500."
@@ -394,6 +402,10 @@ msgstr "Deschide la login"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Permite scripturilor să lipească în fereastra focalizată. Dezactivat, ele doar copiază."
+
+# machine-translated
+msgid "Light"
+msgstr "Luminos"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Stocare"
 # machine-translated
 msgid "Storage limit"
 msgstr "Limită de stocare"
+
+# machine-translated
+msgid "System"
+msgstr "Sistem"
 
 # machine-translated
 msgid "Take it from “{}”"

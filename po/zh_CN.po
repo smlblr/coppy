@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "颜色"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "配色方案"
+
+# machine-translated
 msgid "Command line"
 msgstr "命令行"
 
@@ -249,6 +253,10 @@ msgstr "在此桌面上，光标、窗口中心和最后位置都会在屏幕中
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "自定义选择项目时的行为:\n• 按住 %s 选择项目以复制。\n• 按住 %s 选择项目以复制并粘贴。\n• 按住 %s 选择项目以复制并匹配格式粘贴。"
+
+# machine-translated
+msgid "Dark"
+msgstr "深色"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "延迟以毫秒为单位，直到显示预览弹出窗口。\n默认：1500。"
@@ -394,6 +402,10 @@ msgstr "登录时启动"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "允许脚本粘贴到当前获得焦点的窗口。关闭时，脚本只会复制。"
+
+# machine-translated
+msgid "Light"
+msgstr "浅色"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "存储"
 # machine-translated
 msgid "Storage limit"
 msgstr "存储上限"
+
+# machine-translated
+msgid "System"
+msgstr "系统"
 
 # machine-translated
 msgid "Take it from “{}”"

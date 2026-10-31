@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "ពណ៌"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "ក្បួនពណ៌"
+
+# machine-translated
 msgid "Command line"
 msgstr "បន្ទាត់ពាក្យបញ្ជា"
 
@@ -249,6 +253,10 @@ msgstr "ទស្សន៍ទ្រនិច ចំកណ្ដាលបង្�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "កំណត់ឥរិយាបថតាមចំណូលចិត្តនៅពេលជ្រើសធាតុ:\n• ជ្រើសដោយចុច %s ដើម្បីចម្លងធាតុ។\n• ជ្រើសដោយចុច %s ដើម្បីចម្លង និងបិទភ្ជាប់ធាតុ។\n• ជ្រើសដោយចុច %s ដើម្បីចម្លង សម្អាតទម្រង់ និងបិទភ្ជាប់ធាតុ។"
+
+# machine-translated
+msgid "Dark"
+msgstr "ងងឹត"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "ពន្យារពេលគិតជា មិល្លីវិនាទី(milliseconds ) រហូតដល់បង្ហាញ ផ្ទាំងផុស ឡើងមើលមុន។\nលំនាំដើម: 1500។"
@@ -394,6 +402,10 @@ msgstr "បើកនៅពេលចូលគណនី"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "អនុញ្ញាតឱ្យស្គ្រីបបិទភ្ជាប់ទៅក្នុងបង្អួចដែលកំពុងផ្ដោត។ ពេលបិទ ពួកវាចម្លងបានតែប៉ុណ្ណោះ។"
+
+# machine-translated
+msgid "Light"
+msgstr "ភ្លឺ"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "ការរក្សាទុក"
 # machine-translated
 msgid "Storage limit"
 msgstr "ដែនកំណត់ការរក្សាទុក"
+
+# machine-translated
+msgid "System"
+msgstr "ប្រព័ន្ធ"
 
 # machine-translated
 msgid "Take it from “{}”"

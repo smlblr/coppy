@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "색상"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "색상 모드"
+
+# machine-translated
 msgid "Command line"
 msgstr "명령줄"
 
@@ -249,6 +253,10 @@ msgstr "이 데스크톱에서는 커서, 창의 중앙, 마지막 위치 모두
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "항목 선택시 동작 커스터마이즈:\n• %s와 함께 선택시 항목을 복사합니다.\n• %s와 함께 선택시 항복을 복사하여 붙여넣기 합니다.\n• %s와 함께 선택시 항목을 복사하여 서식없이 붙여넣기 합니다."
+
+# machine-translated
+msgid "Dark"
+msgstr "어둡게"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "미리보기 팝업이 표시될 때까지 밀리초 단위로 지연됩니다.\n기본값: 1500."
@@ -394,6 +402,10 @@ msgstr "로그인 시 실행"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "스크립트가 포커스된 창에 붙여넣을 수 있게 합니다. 끄면 복사만 합니다."
+
+# machine-translated
+msgid "Light"
+msgstr "밝게"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "보관"
 # machine-translated
 msgid "Storage limit"
 msgstr "보관 한도"
+
+# machine-translated
+msgid "System"
+msgstr "시스템"
 
 # machine-translated
 msgid "Take it from “{}”"

@@ -189,6 +189,10 @@ msgid "Color"
 msgstr "Color"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Combinació de colors"
+
+# machine-translated
 msgid "Command line"
 msgstr "Línia d'ordres"
 
@@ -268,6 +272,10 @@ msgstr "Cursor, Centre de la finestra i Última posició s'obren al centre de la
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Personalitza el comportament en seleccionar un element:\n• Selecciona amb %s premut per copiar l'element.\n• Selecciona amb %s premut per copiar i enganxar l'element.\n• Selecciona amb %s premut per copiar, esborrar el format i enganxar l'element."
+
+# machine-translated
+msgid "Dark"
+msgstr "Fosc"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -431,6 +439,10 @@ msgstr "Inicia en iniciar la sessió"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Permet que els scripts enganxin a la finestra amb el focus. Si està desactivat, només copien."
+
+# machine-translated
+msgid "Light"
+msgstr "Clar"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -762,6 +774,10 @@ msgstr "Emmagatzematge"
 # machine-translated
 msgid "Storage limit"
 msgstr "Límit d'emmagatzematge"
+
+# machine-translated
+msgid "System"
+msgstr "Sistema"
 
 # machine-translated
 msgid "Take it from “{}”"

@@ -182,6 +182,10 @@ msgid "Color"
 msgstr "நிறம்"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "வண்ணத் திட்டம்"
+
+# machine-translated
 msgid "Command line"
 msgstr "கட்டளை வரி"
 
@@ -260,6 +264,10 @@ msgstr "இந்த டெஸ்க்டாப்பில் சுட்ட�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "உருப்படியைத் தேர்ந்தெடுக்கும்போதான நடத்தையை தனிப்பயனாக்கவும்:\n• உருப்படியை நகலெடுக்க %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்.\n• உருப்படியை நகலெடுத்து ஒட்ட %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்.\n• உருப்படியை நகலெடுத்து, வடிவமைப்பை நீக்கி, ஒட்ட %s ஐ அழுத்திக்கொண்டு தேர்ந்தெடுக்கவும்."
+
+# machine-translated
+msgid "Dark"
+msgstr "இருண்ட"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -411,6 +419,10 @@ msgstr "உள்நுழைவில் தொடங்கவும்"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "ஸ்கிரிப்ட்கள் செயலில் உள்ள சாளரத்தில் ஒட்ட அனுமதிக்கிறது. அணைத்தால் அவை நகலெடுக்க மட்டுமே செய்யும்."
+
+# machine-translated
+msgid "Light"
+msgstr "வெளிர்"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -729,6 +741,10 @@ msgstr "சேமிப்பு"
 # machine-translated
 msgid "Storage limit"
 msgstr "சேமிப்பு வரம்பு"
+
+# machine-translated
+msgid "System"
+msgstr "முறைமை"
 
 # machine-translated
 msgid "Take it from “{}”"

@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "צֶבַע"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "ערכת צבעים"
+
+# machine-translated
 msgid "Command line"
 msgstr "שורת פקודה"
 
@@ -249,6 +253,10 @@ msgstr "בשולחן עבודה זה, סמן, מרכז החלון והמיקום
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "התאמת ההתנהגות בעת בחירת פריט:\n• יש לבחור תוך החזקה של %s כדי להעתיק פריט.\n• יש לבחור תוך החזקה של %s כדי להעתיק ולהדביק פריט.\n• יש לבחור תוך החזקה של %s כדי להעתיק, להסיר את העיצוב ולהדביק."
+
+# machine-translated
+msgid "Dark"
+msgstr "כהה"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "השהיה באלפיות השנייה עד להופעת חלונית תצוגה מקדימה.\nברירת מחדל: 1500."
@@ -394,6 +402,10 @@ msgstr "להפעיל עם הכניסה למערכת"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "מאפשר לסקריפטים להדביק לחלון הממוקד. כשהאפשרות כבויה, הם רק מעתיקים."
+
+# machine-translated
+msgid "Light"
+msgstr "בהיר"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "אחסון"
 # machine-translated
 msgid "Storage limit"
 msgstr "מגבלת אחסון"
+
+# machine-translated
+msgid "System"
+msgstr "מערכת"
 
 # machine-translated
 msgid "Take it from “{}”"

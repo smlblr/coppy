@@ -188,6 +188,10 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
+#: crates/app/src/preferences/appearance.rs
+msgid "Color scheme"
+msgstr ""
+
 #: crates/app/src/preferences/advanced.rs
 msgid "Command line"
 msgstr ""
@@ -267,6 +271,10 @@ msgstr ""
 #: crates/app/src/preferences/general.rs
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
+msgstr ""
+
+#: crates/app/src/preferences/appearance.rs
+msgid "Dark"
 msgstr ""
 
 #: crates/app/src/preferences/appearance.rs
@@ -436,6 +444,10 @@ msgstr ""
 
 #: crates/app/src/preferences/advanced.rs
 msgid "Lets scripts paste into the focused window. Off, they only copy."
+msgstr ""
+
+#: crates/app/src/preferences/appearance.rs
+msgid "Light"
 msgstr ""
 
 #: crates/app/src/banner.rs crates/app/src/welcome.rs
@@ -780,6 +792,10 @@ msgstr ""
 
 #: crates/app/src/preferences/storage.rs
 msgid "Storage limit"
+msgstr ""
+
+#: crates/app/src/preferences/appearance.rs
+msgid "System"
 msgstr ""
 
 #: crates/app/src/shortcut_row.rs

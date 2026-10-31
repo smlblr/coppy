@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "顏色"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "配色方案"
+
+# machine-translated
 msgid "Command line"
 msgstr "命令列"
 
@@ -249,6 +253,10 @@ msgstr "在此桌面環境中，滑鼠指標、窗口中心與最後位置都會
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "自訂選擇項目時的行為：\n• 按住 %s 並選取以複製項目。\n• 按住 %s 並選取以複製和貼上項目。\n• 按住 %s 並選取以複製，清除格式並貼上項目。"
+
+# machine-translated
+msgid "Dark"
+msgstr "深色"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "顯示預覽彈出視窗的延遲，單位為毫秒。\n預設：1500。"
@@ -394,6 +402,10 @@ msgstr "登入時啟動"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "讓指令碼可貼上到目前焦點所在的視窗。關閉時，指令碼只會複製。"
+
+# machine-translated
+msgid "Light"
+msgstr "淺色"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "儲存"
 # machine-translated
 msgid "Storage limit"
 msgstr "儲存上限"
+
+# machine-translated
+msgid "System"
+msgstr "系統"
 
 # machine-translated
 msgid "Take it from “{}”"

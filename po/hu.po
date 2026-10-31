@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Szín"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Színséma"
+
+# machine-translated
 msgid "Command line"
 msgstr "Parancssor"
 
@@ -249,6 +253,10 @@ msgstr "Ezen az asztalon a Kurzor, az Ablak közepe és a Legutóbbi pozíció a
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Viselkedés testreszabása az elem kiválasztásakor:\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz.\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz es a beillesztéshez.\n• Tartsd nyomva a %s gombot és válaszd ki az elemet a másoláshoz, a formázások törléséhez és a beillesztéshez."
+
+# machine-translated
+msgid "Dark"
+msgstr "Sötét"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "A késleltetés milliszekundumokban mielőtt a felugró előnézet megjelenik.\nAlapértelmezett: 1500."
@@ -394,6 +402,10 @@ msgstr "Indítás a bejelentkezéssel együtt"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Lehetővé teszi, hogy a szkriptek beillesszenek a fókuszban lévő ablakba. Kikapcsolva csak másolnak."
+
+# machine-translated
+msgid "Light"
+msgstr "Világos"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Tárhely"
 # machine-translated
 msgid "Storage limit"
 msgstr "Tárhelykorlát"
+
+# machine-translated
+msgid "System"
+msgstr "Rendszer"
 
 # machine-translated
 msgid "Take it from “{}”"

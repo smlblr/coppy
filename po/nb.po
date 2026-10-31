@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Farge"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Fargevalg"
+
+# machine-translated
 msgid "Command line"
 msgstr "Kommandolinje"
 
@@ -249,6 +253,10 @@ msgstr "Musepeker, Vindussenter og Siste posisjon åpnes i midten av skjermen p�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Tilpass oppførsel ved valg av element:\n• Velg med %s nedtrykket for å kopiere element.\n• Velg med %s nedtrykket for å kopiere og lime inn element.\n• Velg med %s nedtrykket for å kopiere, slette formattering og lime inn element."
+
+# machine-translated
+msgid "Dark"
+msgstr "Mørk"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Utsett i millisekunder til en forhåndsvisningspopup vises.\nStandard: 1500."
@@ -394,6 +402,10 @@ msgstr "Oppstart ved innlogging"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Lar skript lime inn i vinduet som har fokus. Når dette er av, kopierer de bare."
+
+# machine-translated
+msgid "Light"
+msgstr "Lys"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Lagring"
 # machine-translated
 msgid "Storage limit"
 msgstr "Lagringsgrense"
+
+# machine-translated
+msgid "System"
+msgstr "System"
 
 # machine-translated
 msgid "Take it from “{}”"

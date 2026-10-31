@@ -185,6 +185,10 @@ msgid "Color"
 msgstr "रंग"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "रंग योजना"
+
+# machine-translated
 msgid "Command line"
 msgstr "कमांड लाइन"
 
@@ -263,6 +267,10 @@ msgstr "इस डेस्कटॉप पर तीर, विंडो का
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "आइटम चुनते समय का व्यवहार बदलें:\n• आइटम कॉपी करने के लिए %s दबाकर चुनें।\n• आइटम कॉपी करके चिपकाने के लिए %s दबाकर चुनें।\n• आइटम कॉपी करने, फ़ॉर्मैटिंग हटाने और चिपकाने के लिए %s दबाकर चुनें।"
+
+# machine-translated
+msgid "Dark"
+msgstr "गहरा"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -423,6 +431,10 @@ msgstr "लॉगिन पर शुरू करें"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "स्क्रिप्ट को सक्रिय विंडो में चिपकाने देता है। बंद होने पर वे सिर्फ़ कॉपी करती हैं।"
+
+# machine-translated
+msgid "Light"
+msgstr "हल्का"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -750,6 +762,10 @@ msgstr "संग्रह"
 # machine-translated
 msgid "Storage limit"
 msgstr "संग्रह सीमा"
+
+# machine-translated
+msgid "System"
+msgstr "सिस्टम"
 
 # machine-translated
 msgid "Take it from “{}”"

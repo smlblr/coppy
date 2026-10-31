@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Ran"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Rang sxemasi"
+
+# machine-translated
 msgid "Command line"
 msgstr "Buyruq qatori"
 
@@ -249,6 +253,10 @@ msgstr "Kursor, Oynaning markazi va Oxirgi pozitsiya shu ish stolida ekran marka
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Elementni tanlashda harakatni moslashtiring: \n• Elementni nusxalash uchun %s tugmasini bosgan holda tanlang. \n• Elementni nusxalash va joylashtirish uchun %s bosilgan holda tanlang. \n• Nusxa olish, formatlashni tozalash va joylashtirish uchun %s bosilganda tanlang."
+
+# machine-translated
+msgid "Dark"
+msgstr "Qorong‘i"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Oldindan ko'rish qalqib chiquvchi oyna paydo bo'lguncha millisekundlarda kechiktiring.\nStandart: 1500."
@@ -394,6 +402,10 @@ msgstr "Kirish paytida ishga tushirish"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Skriptlarga fokusdagi oynaga joylashtirishga ruxsat beradi. O'chiq bo'lsa, ular faqat nusxalaydi."
+
+# machine-translated
+msgid "Light"
+msgstr "Yorug‘"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Hotira"
 # machine-translated
 msgid "Storage limit"
 msgstr "Xotira chegarasi"
+
+# machine-translated
+msgid "System"
+msgstr "Tizim"
 
 # machine-translated
 msgid "Take it from “{}”"

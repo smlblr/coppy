@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Kolor"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Motyw kolorystyczny"
+
+# machine-translated
 msgid "Command line"
 msgstr "Wiersz poleceń"
 
@@ -249,6 +253,10 @@ msgstr "Wskaźnik myszy, Środek okna i Ostatnia pozycja otwierają się na śro
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Dostosuj zachowanie przy wybieraniu wpisu:\n• Wybierz z wciśniętym %s aby skopiować.\n• Wybierz z wciśniętym %s aby skopiować i wkleić.\n• Wybierz z wciśniętym %s aby skopiować i wkleić z wyczyszczonym formatowaniem."
+
+# machine-translated
+msgid "Dark"
+msgstr "Ciemny"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Opóźnienie w milisekundach zanim pojawi się okienko podglądu.\nDomyślnie: 1500."
@@ -394,6 +402,10 @@ msgstr "Uruchom przy logowaniu"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Pozwala skryptom wklejać do aktywnego okna. Gdy wyłączone, skrypty tylko kopiują."
+
+# machine-translated
+msgid "Light"
+msgstr "Jasny"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Miejsce"
 # machine-translated
 msgid "Storage limit"
 msgstr "Limit miejsca"
+
+# machine-translated
+msgid "System"
+msgstr "Systemowy"
 
 # machine-translated
 msgid "Take it from “{}”"

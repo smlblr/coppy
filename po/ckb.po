@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "ڕەنگ"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "شێوازی ڕەنگ"
+
+# machine-translated
 msgid "Command line"
 msgstr "هێڵی فەرمان"
 
@@ -249,6 +253,10 @@ msgstr "لەم دێسکتۆپەدا نیشاندەر، ناوەڕاستی پەن
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "ڕەفتاری بەرنامەکە لە کاتی دیاریکردنی ئایتەمدا بگۆڕە:\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن و پەیستکردنی ئایتەم.\n• بە داگرتنی %s دیاریبکە بۆ کۆپیکردن، سڕینەوەی فۆرمات، و پەیستکردنی ئایتەم."
+
+# machine-translated
+msgid "Dark"
+msgstr "تاریک"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "دواکەوتن بە میلی چرکە تاوەکو پۆپئەپی پێشبینی پیشان دەدرێت.\nبنەڕەت: ١٥٠٠."
@@ -394,6 +402,10 @@ msgstr "کارپێکردن لەکاتی چوونەژوورەوەدا"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "ڕێگە بە سکریپتەکان دەدات لە پەنجەرەی چالاکدا پەیست بکەن. کاتێک کوژاوەیە، تەنها کۆپی دەکەن."
+
+# machine-translated
+msgid "Light"
+msgstr "ڕووناک"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "کۆگا"
 # machine-translated
 msgid "Storage limit"
 msgstr "سنووری کۆگا"
+
+# machine-translated
+msgid "System"
+msgstr "سیستەم"
 
 # machine-translated
 msgid "Take it from “{}”"

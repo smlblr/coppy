@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Renk"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Renk şeması"
+
+# machine-translated
 msgid "Command line"
 msgstr "Komut satırı"
 
@@ -249,6 +253,10 @@ msgstr "Bu masaüstünde İmleç, Pencere merkezi ve Son pozisyon ekranın ortas
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Ögeyi seçme davranışını özelleştirin:\n• Ögeyi kopyalamak için %s'a basılıyken seçin.\n• Ögeyi kopyalayıp yopıştırmak için %s'a basılıyken seçin.\n• Ögeyi kopyalamak, biçimlendirmesini temizlemek ve yapıştırmak için %s'e basılıyken seçin."
+
+# machine-translated
+msgid "Dark"
+msgstr "Koyu"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Önizleme açılır penceresi gösterilene kadar milisaniye cinsinden gecikme.\nSaptanmış: 1500."
@@ -394,6 +402,10 @@ msgstr "Girişte başlat"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Betiklerin odaktaki pencereye yapıştırmasına izin verir. Kapalıyken yalnızca kopyalarlar."
+
+# machine-translated
+msgid "Light"
+msgstr "Açık"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Depolama"
 # machine-translated
 msgid "Storage limit"
 msgstr "Depolama sınırı"
+
+# machine-translated
+msgid "System"
+msgstr "Sistem"
 
 # machine-translated
 msgid "Take it from “{}”"

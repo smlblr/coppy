@@ -194,6 +194,10 @@ msgid "Color"
 msgstr "Väri"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Värimaailma"
+
+# machine-translated
 msgid "Command line"
 msgstr "Komentorivi"
 
@@ -273,6 +277,10 @@ msgstr "Osoitin, Ikkunan keskikohta ja Viimeisin sijainti avautuvat näytön kes
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Mukauta toimintaa kohdetta valittaessa:\n• Valitse %s painettuna kopioidaksesi kohteen.\n• Valitse %s painettuna kopioidaksesi ja liittääksesi kohteen.\n• Valitse %s painettuna kopioidaksesi, tyhjentääksesi muotoilun ja liittääksesi kohteen."
+
+# machine-translated
+msgid "Dark"
+msgstr "Tumma"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -439,6 +447,10 @@ msgstr "Käynnistä kirjautuessa"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Antaa komentosarjojen liittää aktiiviseen ikkunaan. Kun asetus on pois päältä, ne vain kopioivat."
+
+# machine-translated
+msgid "Light"
+msgstr "Vaalea"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -780,6 +792,10 @@ msgstr "Tallennus"
 # machine-translated
 msgid "Storage limit"
 msgstr "Tallennustilan raja"
+
+# machine-translated
+msgid "System"
+msgstr "Järjestelmä"
 
 # machine-translated
 msgid "Take it from “{}”"

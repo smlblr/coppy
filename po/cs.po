@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Barva"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Barevné schéma"
+
+# machine-translated
 msgid "Command line"
 msgstr "Příkazový řádek"
 
@@ -249,6 +253,10 @@ msgstr "Kurzoru, Středu okna a Poslední pozice se na tomto desktopu otevíraj�
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Přizpůsob chování při volbě položky:\n• Vyber se stisknutím %s pro zkopírování položky.\n• Vyber se stisknutím %s pro zkopírování a vložení položky.\n• Vyber se stisknutím %s pro zkopírování, odstranění formátování a vložení položky."
+
+# machine-translated
+msgid "Dark"
+msgstr "Tmavé"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Zpoždění v milisekundách před zobrazením popup okna.\nVýchozí: 1500."
@@ -394,6 +402,10 @@ msgstr "Spustit při přihlášení"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Umožní skriptům vkládat do aktivního okna. Když je vypnuto, pouze kopírují."
+
+# machine-translated
+msgid "Light"
+msgstr "Světlé"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Úložistě"
 # machine-translated
 msgid "Storage limit"
 msgstr "Limit úložiště"
+
+# machine-translated
+msgid "System"
+msgstr "Systém"
 
 # machine-translated
 msgid "Take it from “{}”"

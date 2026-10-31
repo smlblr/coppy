@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Kleur"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Kleurenschema"
+
+# machine-translated
 msgid "Command line"
 msgstr "Opdrachtregel"
 
@@ -249,6 +253,10 @@ msgstr "Op dit bureaublad openen Cursor, Venstercentrum en Laatste positie in he
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Pas het gedrag aan bij het selecteren van een item:\n• Selecteer met %s ingedrukt om item te kopiëren.\n• Selecteer met %s ingedrukt om item te kopiëren en te plakken.\n• Selecteer met %s ingedrukt om te kopiëren, opmaak te wissen en te plakken."
+
+# machine-translated
+msgid "Dark"
+msgstr "Donker"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Vertraging in milliseconden totdat een voorbeeldpop-up wordt weergegeven.\nStandaard: 1500."
@@ -394,6 +402,10 @@ msgstr "Start bij inloggen"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Laat scripts plakken in het actieve venster. Uitgeschakeld kunnen ze alleen kopiëren."
+
+# machine-translated
+msgid "Light"
+msgstr "Licht"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Opslag"
 # machine-translated
 msgid "Storage limit"
 msgstr "Opslaglimiet"
+
+# machine-translated
+msgid "System"
+msgstr "Systeem"
 
 # machine-translated
 msgid "Take it from “{}”"

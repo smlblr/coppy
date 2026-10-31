@@ -172,6 +172,14 @@ pub const KEY_EFFECTS: &[KeyEffect] = &[
         ),
     },
     KeyEffect {
+        key: "color-scheme",
+        effect: Effect::Immediate,
+        owner: "TASK-3.3.1",
+        proof: Proof::Test(
+            "color_scheme::tests::each_value_maps_to_its_scheme_and_an_unknown_one_follows_the_system",
+        ),
+    },
+    KeyEffect {
         key: "highlight-match",
         effect: Effect::NextOpening,
         owner: "TASK-3.2.1",
@@ -468,6 +476,7 @@ mod tests {
         "clear-on-quit",
         "clear-system-clipboard",
         "cli-paste",
+        "color-scheme",
         "delete-shortcut",
         "enabled-types",
         "highlight-match",
@@ -531,6 +540,7 @@ mod tests {
         ("open-preview-automatically", "true"),
         ("preview-delay", "1500"),
         ("preview-width", "400"),
+        ("color-scheme", "'system'"),
         ("highlight-match", "'bold'"),
         ("show-special-symbols", "true"),
         ("show-in-panel", "true"),
@@ -634,13 +644,13 @@ mod tests {
     }
 
     #[test]
-    fn schema_has_exact_44_keys_and_defaults() {
+    fn schema_has_exact_45_keys_and_defaults() {
         let (schema, settings) = memory_settings();
         let mut keys: Vec<String> = schema.list_keys().into_iter().map(Into::into).collect();
         keys.sort();
-        assert_eq!(keys.len(), 44);
+        assert_eq!(keys.len(), 45);
         assert_eq!(keys, EXPECTED_KEYS);
-        assert_eq!(EXPECTED_DEFAULTS.len(), 44);
+        assert_eq!(EXPECTED_DEFAULTS.len(), 45);
 
         for &(key, text) in EXPECTED_DEFAULTS {
             let value_type = schema.key(key).value_type();

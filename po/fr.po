@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Couleur"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Jeu de couleurs"
+
+# machine-translated
 msgid "Command line"
 msgstr "Ligne de commande"
 
@@ -249,6 +253,10 @@ msgstr "Curseur, Centre de la fenêtre et Dernière position s’ouvrent au cent
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Personnaliser le comportement lors de la sélection de l’élément :\n— sélectionnez avec %s pressé pour copier un élément ;\n— sélectionnez avec %s pressé pour copier et coller l’élément ;\n— sélectionnez avec %s pressé pour copier, reformater et coller l’élément."
+
+# machine-translated
+msgid "Dark"
+msgstr "Sombre"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Délai en millisecondes jusqu’à ce qu’une fenêtre d’aperçu s'affiche.\nPar défaut : 1500."
@@ -394,6 +402,10 @@ msgstr "Lancer au démarrage"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Permet aux scripts de coller dans la fenêtre active. Désactivé, ils se contentent de copier."
+
+# machine-translated
+msgid "Light"
+msgstr "Clair"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Stockage"
 # machine-translated
 msgid "Storage limit"
 msgstr "Limite de stockage"
+
+# machine-translated
+msgid "System"
+msgstr "Système"
 
 # machine-translated
 msgid "Take it from “{}”"

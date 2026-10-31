@@ -173,6 +173,10 @@ msgid "Color"
 msgstr "Spalva"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Spalvų schema"
+
+# machine-translated
 msgid "Command line"
 msgstr "Komandų eilutė"
 
@@ -249,6 +253,10 @@ msgstr "Šiame darbalaukyje pelės žymeklis, lango centras ir paskutinė vieta 
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Pritaikykite elgseną, kai pasirenkamas elementas:\n• Pasirinkite paspaudę %s, kad nukopijuotumėte elementą.\n• Pasirinkite paspaudę %s, jei norite kopijuoti ir įklijuoti elementą.\n• Pasirinkite paspaudę %s, kad nukopijuotumėte, panaikintumėte formatavimą ir įklijuotumėte elementą."
+
+# machine-translated
+msgid "Dark"
+msgstr "Tamsi"
 
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
 msgstr "Vėlavimas milisekundėmis, kol bus parodytas iškylantysis peržiūros langas.\nNumatytoji reikšmė: 1500."
@@ -394,6 +402,10 @@ msgstr "Paleisti prisijungus"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Leidžia scenarijams įklijuoti į aktyvų langą. Išjungus, jie tik kopijuoja."
+
+# machine-translated
+msgid "Light"
+msgstr "Šviesi"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -700,6 +712,10 @@ msgstr "Išsaugojimas"
 # machine-translated
 msgid "Storage limit"
 msgstr "Saugyklos riba"
+
+# machine-translated
+msgid "System"
+msgstr "Sistema"
 
 # machine-translated
 msgid "Take it from “{}”"

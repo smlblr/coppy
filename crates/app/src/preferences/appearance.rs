@@ -17,6 +17,7 @@ use super::{Environment, Watch, choice_row, maccy_label, page_named, switch_row}
 
 #[cfg(test)]
 pub const KEYS: &[&str] = &[
+    "color-scheme",
     "popup-position",
     "popup-screen",
     "pin-to",
@@ -37,6 +38,7 @@ pub const KEYS: &[&str] = &[
 ];
 
 pub const POPUP_AT: [&str; 5] = ["cursor", "panel-icon", "window", "center", "last-position"];
+pub use crate::color_scheme::VALUES as COLOR_SCHEME;
 pub const PIN_TO: [&str; 2] = ["top", "bottom"];
 pub const HIGHLIGHT: [&str; 4] = ["color", "bold", "italic", "underline"];
 pub const SEARCH_VISIBILITY: [&str; 2] = ["always", "during-search"];
@@ -152,6 +154,18 @@ pub fn page(
         &gettext("Appearance"),
         "applications-graphics-symbolic",
     );
+
+    // Color scheme
+    let scheme = adw::PreferencesGroup::new();
+    scheme.add(&choice_row(
+        settings,
+        watch,
+        "color-scheme",
+        &gettext("Color scheme"),
+        &[gettext("System"), gettext("Light"), gettext("Dark")],
+        &COLOR_SCHEME,
+    ));
+    page.add(&scheme);
 
     // Popup
     let popup = adw::PreferencesGroup::new();
@@ -556,14 +570,15 @@ fn icon_row(settings: &gio::Settings, watch: &Watch) -> adw::ComboRow {
 #[cfg(test)]
 mod tests {
     use super::{
-        HIGHLIGHT, MENU_ICON, MonitorInfo, PIN_TO, POPUP_AT, SEARCH_VISIBILITY, monitor_label,
-        screen_selection,
+        COLOR_SCHEME, HIGHLIGHT, MENU_ICON, MonitorInfo, PIN_TO, POPUP_AT, SEARCH_VISIBILITY,
+        monitor_label, screen_selection,
     };
     use crate::preferences::choice_index;
 
     #[test]
     fn every_combo_table_round_trips_its_values() {
-        let tables: [&[&str]; 5] = [
+        let tables: [&[&str]; 6] = [
+            &COLOR_SCHEME,
             &POPUP_AT,
             &PIN_TO,
             &HIGHLIGHT,

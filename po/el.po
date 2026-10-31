@@ -189,6 +189,10 @@ msgid "Color"
 msgstr "Χρώμα"
 
 # machine-translated
+msgid "Color scheme"
+msgstr "Χρωματικό θέμα"
+
+# machine-translated
 msgid "Command line"
 msgstr "Γραμμή εντολών"
 
@@ -268,6 +272,10 @@ msgstr "Ο δρομέας, το κέντρο παραθύρου και η τελ
 #, c-format
 msgid "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item."
 msgstr "Προσαρμόστε τη συμπεριφορά κατά την επιλογή στοιχείου:\n• Επιλογή με πατημένο το %s για αντιγραφή του στοιχείου.\n• Επιλογή με πατημένο το %s για αντιγραφή και επικόλληση του στοιχείου.\n• Επιλογή με πατημένο το %s για αντιγραφή, καθαρισμό της μορφοποίησης και επικόλληση του στοιχείου."
+
+# machine-translated
+msgid "Dark"
+msgstr "Σκούρο"
 
 # machine-translated
 msgid "Delay in milliseconds until a preview popup is shown.\nDefault: 1500."
@@ -431,6 +439,10 @@ msgstr "Εκκίνηση κατά τη σύνδεση"
 # machine-translated
 msgid "Lets scripts paste into the focused window. Off, they only copy."
 msgstr "Επιτρέπει στα σενάρια να επικολλούν στο παράθυρο που έχει εστίαση. Όταν είναι απενεργοποιημένο, απλώς αντιγράφουν."
+
+# machine-translated
+msgid "Light"
+msgstr "Φωτεινό"
 
 # machine-translated
 msgid "Log out and back in once to finish setup"
@@ -766,6 +778,10 @@ msgstr "Αποθηκευτικός χώρος"
 # machine-translated
 msgid "Storage limit"
 msgstr "Όριο αποθηκευτικού χώρου"
+
+# machine-translated
+msgid "System"
+msgstr "Σύστημα"
 
 # machine-translated
 msgid "Take it from “{}”"
