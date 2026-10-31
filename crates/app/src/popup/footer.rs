@@ -158,7 +158,7 @@ impl FooterItemWidget {
         let container = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .css_classes(["footer-item", "row-item"])
-            .height_request(24)
+            .height_request(super::list::ROW_HEIGHT)
             .build();
 
         let label = gtk4::Label::builder().xalign(0.0).hexpand(true).build();

@@ -1506,8 +1506,17 @@ fn popup_ui_criterion_4k_thumbnail_and_swatch(app: &adw::Application) {
         let row = std::iter::successors(picture.parent(), |w| w.parent())
             .find(|w| w.has_css_class("row-item"))
             .expect("the thumbnail's row");
-        assert!(
-            row.height() >= picture.height() + 10,
+        // The picture's box is the image itself: a squeezed box would let Contain centre the
+        // image away from the title's edge, by an offset that depends on its aspect ratio.
+        let texture = picture.paintable().expect("the thumbnail's texture");
+        assert_eq!(
+            (picture.width(), picture.height()),
+            (texture.intrinsic_width(), texture.intrinsic_height()),
+            "the picture is drawn at the size it asked for"
+        );
+        assert_eq!(
+            row.height(),
+            picture.height() + 10,
             "thumbnail row {} px for a {} px image",
             row.height(),
             picture.height()
@@ -4484,7 +4493,7 @@ fn popup_ui_preferences_appearance(app: &adw::Application) {
 
         // Spin rows clamp.
         for (title, key, low, high) in [
-            ("Image height", "image-max-height", 1, 200),
+            ("Image height", "image-max-height", 1, 70),
             ("Preview delay", "preview-delay", 200, 100_000),
         ] {
             let row = spin_titled(&dialog, title);

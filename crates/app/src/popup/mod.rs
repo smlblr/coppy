@@ -115,7 +115,7 @@ impl BackendInvoker {
 }
 
 /// A row's `height_request` (DESIGN-LAYOUT → Row), the estimate before any row is measured.
-const ROW_MIN_HEIGHT: i32 = 24;
+const ROW_MIN_HEIGHT: i32 = list::ROW_HEIGHT;
 
 /// Shared state of the popup window.
 struct PopupState {

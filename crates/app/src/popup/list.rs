@@ -360,6 +360,11 @@ fn decode_thumbnail(bytes: Vec<u8>, max_w: u32, max_h: u32) -> Option<gtk4::gdk:
     Some(texture.upcast())
 }
 
+/// `sizes.list-row-height`, `sizes.app-icon` and `spacing.sm` (DESIGN-TOKENS).
+pub const ROW_HEIGHT: i32 = 28;
+const APP_ICON_SIZE: i32 = 18;
+const THUMBNAIL_GAP: i32 = 5;
+
 /// Creates a shared `GtkSignalListItemFactory` for both pins and history rows.
 pub fn create_row_factory(
     ctx: Rc<RowContext>,
@@ -374,12 +379,11 @@ pub fn create_row_factory(
         let container = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Horizontal)
             .css_classes(["row-item", "history-row"])
-            .height_request(24)
+            .height_request(ROW_HEIGHT)
             .build();
 
-        // Optional app icon (15x15)
         let icon = gtk4::Image::builder()
-            .pixel_size(15)
+            .pixel_size(APP_ICON_SIZE)
             .css_classes(["app-icon"])
             .visible(false)
             .build();
@@ -403,6 +407,11 @@ pub fn create_row_factory(
         // Takes the title's place and its expansion, so the key hint stays trailing (SCR-01).
         let image = gtk4::Picture::builder()
             .css_classes(["row-thumbnail"])
+            // Widget margins sit outside the size request; a CSS margin would come out of it and
+            // squeeze the picture, which Contain then centres off the title's edge.
+            .margin_top(THUMBNAIL_GAP)
+            .margin_bottom(THUMBNAIL_GAP)
+            .margin_end(THUMBNAIL_GAP)
             .hexpand(true)
             .halign(gtk4::Align::Start)
             .can_shrink(true)
