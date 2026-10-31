@@ -452,3 +452,41 @@ fn the_language_list_is_capped_and_gives_up_on_a_tesseract_that_never_answers() 
     assert!(langs.is_empty());
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
+
+#[test]
+fn a_tesseract_that_exits_cleanly_at_the_output_cap_costs_a_skipped_row() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    fixture.fake("yes OCR | head -c 1048576");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]).0, 2);
+}
+
+#[test]
+fn a_grandchild_holding_the_pipes_does_not_pin_the_status_check() {
+    use crate::ocr_worker::{OcrStatus, status_within};
+    let dir = status_dir("#!/bin/sh\nsleep 20 &\nexec sleep 20\n");
+    let started = std::time::Instant::now();
+    assert_eq!(
+        status_within(
+            dir.path().as_os_str(),
+            std::time::Duration::from_millis(200)
+        ),
+        OcrStatus::Off
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
+
+#[test]
+fn a_grandchild_holding_the_pipes_does_not_pin_a_recognition_run() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    fixture.fake("sleep 30 &\nexec sleep 30");
+    let started = std::time::Instant::now();
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert!(
+        started.elapsed() < Duration::from_secs(14),
+        "the collector outlived its child"
+    );
+    assert_eq!(fixture.state(ids[0]).0, 2);
+}

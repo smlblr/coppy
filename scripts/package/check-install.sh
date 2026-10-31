@@ -3,7 +3,7 @@
 # would hide a missing runtime dependency): installs the package, checks what an install must
 # give, purges, and checks nothing is left (TASK-4.1.4). Started by check-deb.sh with
 #   /pkg/coppy.deb   the package          /pkg/files.txt   its file list, one absolute path per line
-#   /repo            the repository, read-only        FORBIDDEN   build-tree prefixes the binary must not name
+#   /repo            the repository, read-only        FORBIDDEN   build-tree prefixes the binary must not name, one per line
 set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive
 failed=0
@@ -53,8 +53,9 @@ if /repo/scripts/release-paths.sh /tmp/probe.bin /src/crates/ >/dev/null 2>&1; t
 # Into a file first: `grep -q` closing the pipe early makes `strings` fail under pipefail.
 strings -a /usr/bin/coppy >/tmp/binary-strings.txt
 grep -qF /usr/share/icons/hicolor/symbolic/apps /tmp/binary-strings.txt || fail "the binary does not name the installed icon directory"
-# shellcheck disable=SC2086
-/repo/scripts/release-paths.sh /usr/bin/coppy $FORBIDDEN || fail "release-paths.sh"
+# One prefix per line: a checkout path may hold a space.
+mapfile -t forbidden <<<"$FORBIDDEN"
+/repo/scripts/release-paths.sh /usr/bin/coppy "${forbidden[@]}" || fail "release-paths.sh"
 
 step "icon cache"
 if command -v gtk-update-icon-cache >/dev/null; then

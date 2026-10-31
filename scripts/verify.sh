@@ -16,6 +16,9 @@ dbus-run-session -- cargo test --workspace -- --test-threads=1
 echo "== cargo test (the CLI's spawn path, which needs its helper binary)"
 dbus-run-session -- cargo test -p coppy-cli --features test-app -- --test-threads=1
 
+echo "== cargo test --release (the arms a package's binary takes: #[cfg(not(debug_assertions))])"
+dbus-run-session -- cargo test --release -p coppy --bin coppy tray::tests -- --test-threads=1
+
 echo "== extension shell API surface"
 scripts/check-extension-surface.sh
 
