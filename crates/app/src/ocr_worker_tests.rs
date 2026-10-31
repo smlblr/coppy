@@ -419,3 +419,36 @@ fn status_gives_up_on_a_tesseract_that_never_answers() {
     );
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
+
+#[test]
+fn a_tesseract_that_prints_without_end_costs_a_skipped_row() {
+    let fixture = Fixture::new();
+    let ids = fixture.seed(&[png_header(10, 10, 1)]);
+    fixture.fake("yes OCR | head -c 8388608");
+    drain_once(&fixture, &engine(path_of(&fixture.bin_dir)));
+    assert_eq!(fixture.state(ids[0]).0, 2);
+}
+
+#[test]
+fn the_language_list_is_capped_and_gives_up_on_a_tesseract_that_never_answers() {
+    use crate::ocr_worker::list_langs_within;
+    let flood = status_dir("#!/bin/sh\nyes eng | head -c 8388608\n");
+    let langs = list_langs_within(
+        &flood.path().join("tesseract"),
+        std::time::Duration::from_secs(3),
+    );
+    assert!(
+        !langs.is_empty() && langs.len() <= 64 * 1024 / 4,
+        "{} entries",
+        langs.len()
+    );
+
+    let hung = status_dir("#!/bin/sh\nexec sleep 30\n");
+    let started = std::time::Instant::now();
+    let langs = list_langs_within(
+        &hung.path().join("tesseract"),
+        std::time::Duration::from_millis(200),
+    );
+    assert!(langs.is_empty());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+}
