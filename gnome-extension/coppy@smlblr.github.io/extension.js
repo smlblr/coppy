@@ -59,6 +59,11 @@ const PLACEMENT_SETTLE_MS = 50;
 // slide owns x then (TASK-2.2.1-R4).
 const PLACEMENT_WATCH_MS = 1000;
 
+// The stock map effect grows a window up from its bottom edge; a popup opened from the panel
+// button drops in from under the top bar instead, like the button's own menu (C-067).
+const PANEL_SLIDE_RISE = 16;
+const PANEL_SLIDE_MS = 160;
+
 const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK;
 
@@ -533,11 +538,26 @@ export default class CoppyExtension extends Extension {
             windowCreatedId: 0,
             shownHandlers: [],
             timeoutId: 0,
+            skippedActor: null,
+        };
+        // The stock map effect starts before `shown` and its identity is empty until then, so
+        // the first window the app creates is the one whose effect a panel opening replaces.
+        const skipStockEffect = window => {
+            if (state.request.mode !== 'panel-icon' || state.skippedActor ||
+                !St.Settings.get().enable_animations)
+                return;
+            const actor = window.get_compositor_private();
+            if (!actor)
+                return;
+            Main.wm.skipNextEffect(actor);
+            state.skippedActor = actor;
         };
         const watch = window => {
             const place = () => {
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 compat.hideFromWindowList(window);
+                if (state.skippedActor && state.skippedActor === window.get_compositor_private())
+                    this._slideIn(state.skippedActor);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
                 const result = this._place(window, state.request);
                 if (this._debugTiming) {
@@ -570,9 +590,13 @@ export default class CoppyExtension extends Extension {
         state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
             if (this._present !== state || window.is_override_redirect())
                 return;
+            skipStockEffect(window);
             watch(window);
         });
-        pendingWindows.forEach(watch);
+        pendingWindows.forEach(window => {
+            skipStockEffect(window);
+            watch(window);
+        });
         state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PRESENT_TIMEOUT_MS, () => {
             state.timeoutId = 0;
             if (this._present === state)
@@ -611,6 +635,21 @@ export default class CoppyExtension extends Extension {
         }
         if (this._present === state)
             this._present = null;
+    }
+
+    /// Stands in for the stock map effect `_armPresent` skipped: fade in while dropping
+    /// `PANEL_SLIDE_RISE` px. Runs on `shown`, before the first painted frame, so the window
+    /// never flashes at rest first.
+    _slideIn(actor) {
+        actor.remove_all_transitions();
+        actor.opacity = 0;
+        actor.translation_y = -PANEL_SLIDE_RISE;
+        actor.ease({
+            opacity: 255,
+            translation_y: 0,
+            duration: PANEL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
     }
 
     /// `move_frame(true, x, y)` on `shown` places the popup before its first painted frame (S1).

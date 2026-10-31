@@ -413,6 +413,9 @@ export default class CoppyTestSourceExtension extends Extension {
                 const appId = window.get_gtk_application_id?.() ||
                     window.get_sandboxed_app_id?.() || '';
                 this._observe.firstFrame = `${rect.x},${rect.y},${rect.width}x${rect.height}`;
+                // What the first painted frame looked like: a slide-in starts transparent and
+                // raised, the stock map effect starts small and pivoted at the bottom edge.
+                this._observe.firstXform = this._xform(actor);
                 this._observe.identity = `${appId}|${window.get_wm_class() ?? ''}|${window.get_title() ?? ''}`;
             });
         });
@@ -430,11 +433,21 @@ export default class CoppyTestSourceExtension extends Extension {
         this._observe = null;
     }
 
+    /// `opacity,scale_x,scale_y,translation_y,pivot_y` of a window actor.
+    _xform(actor) {
+        if (!actor)
+            return 'none';
+        const [, pivotY] = actor.get_pivot_point();
+        return `${actor.opacity},${actor.scale_x.toFixed(2)},${actor.scale_y.toFixed(2)},${Math.round(actor.translation_y)},${pivotY}`;
+    }
+
     _popupObserverReport() {
         if (!this._observe?.window)
             return 'no-window';
         const rect = this._observe.window.get_frame_rect();
         return `first_frame=${this._observe.firstFrame ?? 'none'} ` +
+            `first_xform=${this._observe.firstXform ?? 'none'} ` +
+            `settled_xform=${this._xform(this._observe.window.get_compositor_private())} ` +
             `first_frame_us=${this._observe.firstFrameUs} window_id=${this._observe.window.get_id()} ` +
             `later=${rect.x},${rect.y},${rect.width}x${rect.height} ` +
             `skip_taskbar=${this._observe.window.is_skip_taskbar()} ` +

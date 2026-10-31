@@ -2,6 +2,7 @@
 # scripts/check-extension-surface.sh fails on an unlisted or a stale entry: a new line here is a
 # new API to re-read at every GNOME release, so add it in the commit of the task that needs it.
 
+Clutter.AnimationMode.EASE_OUT_QUAD
 Clutter.InputDeviceType.KEYBOARD_DEVICE
 Clutter.KeyState.PRESSED
 Clutter.KeyState.RELEASED
@@ -44,12 +45,14 @@ Main.layoutManager.getWorkAreaForMonitor
 Main.layoutManager.monitors
 Main.wm.addKeybinding
 Main.wm.removeKeybinding
+Main.wm.skipNextEffect
 Meta.GrabOp.KEYBOARD_MOVING
 Meta.GrabOp.MOVING
 Meta.KeyBindingFlags.NONE
 Meta.SelectionSourceMemory
 Meta.SelectionType.SELECTION_CLIPBOARD
 Shell.ActionMode.NORMAL
+St.Settings
 global.display
 global.get_pointer
 import:gi://Clutter
@@ -65,6 +68,7 @@ import:resource:///org/gnome/shell/ui/main.js
 method:call_finish
 method:create_virtual_device
 method:emit_signal
+method:get_compositor_private
 method:get_current_monitor
 method:get_default_seat
 method:get_frame_rect
@@ -82,6 +86,7 @@ method:get_wm_class
 method:hide_from_window_list  # 50+
 method:show_in_window_list  # 50+
 method:is_hidden
+method:remove_all_transitions
 method:is_override_redirect
 method:list_all_windows
 method:move_frame
