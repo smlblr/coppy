@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=io.github.smlblr.Coppy
+Exec=/usr/bin/coppy
+SystemdService=coppy.service

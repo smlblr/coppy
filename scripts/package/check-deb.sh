@@ -63,6 +63,13 @@ fi
 echo "$(wc -l <"$tmp/files.txt") files, $(wc -l <"$tmp/allowed.txt") allowed"
 
 forbidden="$(printf '%s\n' /src/crates/ /src/gnome-extension/ /src/po/ /src/scripts/ /src/Cargo /target/release/ /target/debug/ "$REPO_ROOT")"
+echo "== start files (the unit, the D-Bus service file, the autostart entry)"
+mkdir "$tmp/root"
+dpkg-deb -x "$deb" "$tmp/root"
+"$REPO_ROOT/scripts/package/check-start-files.sh" "$tmp/root" || fail "the start files"
+grep -qxF /etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop "$tmp/control/conffiles" || fail "the autostart entry is not a conffile"
+[[ "$(wc -l <"$tmp/control/conffiles")" -eq 1 ]] || fail "conffiles lists more than the autostart entry"
+
 echo "== clean install and purge in a plain $base container"
 nice -n 10 docker run --rm \
     -v "$deb:/pkg/coppy.deb:ro" -v "$tmp/files.txt:/pkg/files.txt:ro" -v "$REPO_ROOT:/repo:ro" \

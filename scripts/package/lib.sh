@@ -18,10 +18,12 @@ guard_disks() {
     fi
     local root free
     root="$(docker info --format '{{.DockerRootDir}}')"
-    # Docker's data must not fill the root disk: 8 GB free on the filesystem that holds it.
+    # Docker's data must not fill the disk: 8 GB free on its filesystem (`COPPY_DOCKER_MIN_FREE_GB` lowers it
+    # when the images already exist, as on a machine whose home partition is nearly full).
     free="$(df --output=avail -BG "$(dirname "$root")" | tail -n 1 | tr -dc '0-9')"
-    if [[ "$free" -lt 8 ]]; then
-        echo "build.sh: only ${free} GB free where Docker keeps its data ($root); free space first (never prune images that are not ours)." >&2
+    local min="${COPPY_DOCKER_MIN_FREE_GB:-8}"
+    if [[ "$free" -lt "$min" ]]; then
+        echo "build.sh: only ${free} GB free where Docker keeps its data ($root), ${min} needed; free space first (never prune images that are not ours)." >&2
         exit 3
     fi
 }

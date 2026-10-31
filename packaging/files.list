@@ -62,3 +62,6 @@
 /usr/share/locale/vi/LC_MESSAGES/coppy.mo
 /usr/share/locale/zh_CN/LC_MESSAGES/coppy.mo
 /usr/share/locale/zh_TW/LC_MESSAGES/coppy.mo
+/usr/lib/systemd/user/coppy.service
+/usr/share/dbus-1/services/io.github.smlblr.Coppy.service
+/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop

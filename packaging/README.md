@@ -48,10 +48,22 @@ Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C 
 | `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
 | `/usr/share/locale/<code>/LC_MESSAGES/coppy.mo` | 42 catalogues | `po/` |
 | `/usr/share/doc/coppy/{copyright,changelog.Debian.gz}` | Coppy's MIT notice and one paragraph per file of `LICENSES/`; the changelog | `scripts/package/copyright.sh`, `packaging/changelog` |
+| `/usr/lib/systemd/user/coppy.service` | the user unit: `Type=dbus`, `BusName=io.github.smlblr.Coppy`, `Restart=on-failure`, no `[Install]` | `packaging/systemd/` |
+| `/usr/share/dbus-1/services/io.github.smlblr.Coppy.service` | D-Bus activation: `Exec=/usr/bin/coppy`, `SystemdService=coppy.service` | `packaging/dbus/` |
+| `/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop` (a conffile) | starts the unit at every login: `systemctl --user start coppy.service` | `packaging/autostart/` |
 
-`packaging/files.list` is the allow-list of exactly these 64 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
+`packaging/files.list` is the allow-list of exactly these 67 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
 
 `Depends` is `$auto` (`dpkg-shlibdeps` inside the target's container); `Recommends: tesseract-ocr`; no `gnome-shell` (KDE installs the same package in M5). The three packages name the same libraries and floors — `libgtk-4-1 (>= 4.13.8)`, `libadwaita-1-0 (>= 1.5~beta)`, `libglib2.0-0t64 (>= 2.64.0)`, `libc6 (>= 2.39)` — because `$auto` reads the symbols the binary uses, and the code stays on the 4.14 / 1.5 floor.
+
+## The start files (TASK-4.2.1, ADR-023)
+
+Nothing enables or starts anything at install time: there is no maintainer script, the unit has no `[Install]` section and is never `enable`d. Three ways in, one process shape:
+- **Login:** the autostart entry runs `systemctl --user start coppy.service`. On GNOME `systemd-xdg-autostart-generator` wraps the entry in its own transient unit `app-io.github.smlblr.Coppy\x2dautostart@autostart.service`, which only runs `systemctl`; the app is `coppy.service`'s process, so `Restart=on-failure` covers it. *Launch at login* off hides the entry for one user (TASK-4.2.3).
+- **On demand:** any call to the name `io.github.smlblr.Coppy` (the CLI, the extension's shortcut) makes the bus start `coppy.service` through `SystemdService=`. dbus-daemon without a systemd user manager (the headless harness, a container) runs `Exec=` instead.
+- **After a crash:** `Restart=on-failure`, `RestartSec=1`. systemd's default start limit (5 starts in 10 s) ends a loop: a start that exits 1 each time (a name held by a squatter, a missing bus) leaves the unit `failed` after 5 s, not retrying for ever. `Type=dbus` counts the unit started when the name is owned; a second start while the app already runs (from the app grid) hands over and exits 0, which systemd ends as `inactive`, not `failed`.
+
+`scripts/package/check-start-files.sh <package root>` (called by `check-deb.sh` on the extracted package) checks the three files: no `[Install]`, `/usr/bin/coppy` everywhere, the unit named in the service file, `desktop-file-validate` on the entry, and `systemd-analyze --user verify` of the unit in the 26.04 build image (with a stub binary and a positive control: a missing `ExecStart` must fail). `desktop-file-validate` runs on the host, because the build image does not hold `desktop-file-utils` and adding it would rebuild a 1.7 GB image. `scripts/check-activation.sh` proves the activation path on a private bus (below).
 
 ## lintian (run inside each target's container by `build.sh`)
 

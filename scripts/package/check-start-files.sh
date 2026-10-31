@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The three start files of a package tree (`dpkg-deb -x` output, or a directory laid out the same way):
+#   check-start-files.sh <root>
+# systemd's own verifier runs in the 26.04 build image (it holds systemd; desktop-file-utils is not in it
+# and adding it would rebuild a 1.7 GB image), desktop-file-validate on the host. TASK-4.2.1, ADR-023, C-060.
+set -euo pipefail
+
+root="${1:-}"
+[[ -d "$root" ]] || { echo "usage: check-start-files.sh <package root>" >&2; exit 2; }
+root="$(realpath "$root")"
+unit="$root/usr/lib/systemd/user/coppy.service"
+service="$root/usr/share/dbus-1/services/io.github.smlblr.Coppy.service"
+autostart="$root/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop"
+failed=0
+fail() { echo "FAIL: $*" >&2; failed=1; }
+
+for file in "$unit" "$service" "$autostart"; do [[ -f "$file" ]] || { fail "missing ${file#"$root"}"; exit 1; }; done
+
+# The unit is only ever started, never enabled, and runs the packaged binary.
+if grep -qi '^\[Install\]' "$unit"; then fail "coppy.service has an [Install] section (ADR-023)"; fi
+grep -qxF 'ExecStart=/usr/bin/coppy' "$unit" || fail "coppy.service: ExecStart is not /usr/bin/coppy"
+grep -qxF 'Type=dbus' "$unit" || fail "coppy.service: Type is not dbus"
+grep -qxF 'BusName=io.github.smlblr.Coppy' "$unit" || fail "coppy.service: BusName is not io.github.smlblr.Coppy"
+grep -qxF 'Exec=/usr/bin/coppy' "$service" || fail "the D-Bus service file's Exec is not /usr/bin/coppy"
+grep -qxF 'SystemdService=coppy.service' "$service" || fail "the D-Bus service file does not name coppy.service"
+grep -qxF 'Exec=systemctl --user start coppy.service' "$autostart" || fail "the autostart entry does not start the unit"
+if grep -Eqi '^Hidden=true' "$autostart"; then fail "the packaged autostart entry is hidden"; fi
+
+desktop-file-validate "$autostart" || fail "desktop-file-validate"
+
+image=coppy-build:ubuntu-26.04
+docker image inspect "$image" >/dev/null 2>&1 || { fail "no $image: run scripts/package/build.sh ubuntu-26.04 first"; exit 1; }
+# `--user` mode needs a runtime dir; the stub makes ExecStart resolvable, so a wrong path still fails.
+docker run --rm --user root --cap-drop=ALL --security-opt=no-new-privileges --entrypoint bash \
+    -v "$unit:/unit/coppy.service:ro" "$image" -c '
+        set -e
+        printf "#!/bin/sh\n" >/usr/bin/coppy; chmod 755 /usr/bin/coppy
+        mkdir -m 700 /tmp/rt; export XDG_RUNTIME_DIR=/tmp/rt
+        systemd-analyze --user verify /unit/coppy.service
+        sed "s#/usr/bin/coppy#/usr/bin/absent#" /unit/coppy.service >/tmp/probe.service
+        if systemd-analyze --user verify /tmp/probe.service 2>/dev/null; then echo "positive control: a missing ExecStart passed" >&2; exit 3; fi
+    ' || fail "systemd-analyze --user verify"
+
+if [[ $failed -eq 0 ]]; then echo "check-start-files.sh: OK"; else echo "check-start-files.sh: FAILED" >&2; fi
+exit $failed
