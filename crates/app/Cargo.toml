@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+description = "Clipboard history for GNOME and KDE Plasma on Wayland, a Linux port of Maccy"
 
 [[bin]]
 name = "coppy"
@@ -37,3 +38,26 @@ tempfile = "3.27.0"
 [build-dependencies]
 glib-build-tools = "0.21.0"
 
+# The package (TASK-4.1.3, MILESTONE-4-PLAN §4). `scripts/package/stage.sh` fills package-stage; the
+# schema, icon and desktop-entry caches are built by the distribution's triggers, never a script here.
+[package.metadata.deb]
+maintainer = "smlblr <samilblr@gmail.com>"
+section = "utils"
+changelog = "../../packaging/changelog"
+priority = "optional"
+depends = "$auto"
+recommends = "tesseract-ocr"
+extended-description = """\
+Coppy keeps what you copy, searchable and pinnable, behind one shortcut. It installs the app, \
+its GNOME Shell bridge extension (turned on from the app's banner, then one logout) and its \
+translations."""
+assets = [
+    ["target/release/coppy", "usr/bin/", "755"],
+    ["data/io.github.smlblr.Coppy.desktop", "usr/share/applications/", "644"],
+    ["data/icons/hicolor/scalable/apps/io.github.smlblr.Coppy.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["data/icons/hicolor/symbolic/apps/*.svg", "usr/share/icons/hicolor/symbolic/apps/", "644"],
+    ["data/io.github.smlblr.Coppy.gschema.xml", "usr/share/glib-2.0/schemas/", "644"],
+    ["target/release/package-stage/locale/**/*", "usr/share/locale/", "644"],
+    ["target/release/package-stage/extension/**/*", "usr/share/gnome-shell/extensions/coppy@smlblr.github.io/", "644"],
+    ["target/release/package-stage/copyright", "usr/share/doc/coppy/copyright", "644"],
+]

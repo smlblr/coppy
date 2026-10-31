@@ -31,13 +31,16 @@ if [[ "$(docker image inspect --format '{{index .Config.Labels "coppy.dockerfile
         -t "$image" "$REPO_ROOT/packaging/containers/$target"
 fi
 
-echo "== cargo build --release --locked ($jobs jobs, --cpus=$jobs)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO_ROOT/Cargo.toml" | head -n 1)~${target//-/}"
+echo "== release build, package and lintian ($jobs jobs, --cpus=$jobs), version $version"
 nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_BUILD_MEMORY:-8g}" \
     -v "$REPO_ROOT:/src:ro" -v "$target_dir:/target" -v "coppy-cargo-home-$target:/cargo-home" \
-    -e "CARGO_BUILD_JOBS=$jobs" \
-    "$image" bash -euo pipefail -c '
-        pkg-config --modversion gtk4 libadwaita-1
-        cargo build --release --locked -p coppy
-        ldd /target/release/coppy | grep -E "libgtk-4|libadwaita"
-    '
-echo "== $target_dir/release/coppy"
+    -e "CARGO_BUILD_JOBS=$jobs" -e "DEB_VERSION=$version" \
+    "$image" /src/scripts/package/container-build.sh
+
+# Exactly one package per target in the repository's ignored output directory.
+out="$REPO_ROOT/target-packages/$target"
+mkdir -p "$out"
+rm -f -- "$out"/coppy_*.deb
+cp "$target_dir"/debian/coppy_*.deb "$out/"
+ls -l "$out"

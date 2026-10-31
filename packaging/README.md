@@ -34,3 +34,32 @@ One target at a time: the three images together are about 5 GB and a build cache
 | `ubuntu-26.04` | 2 min 28 s | 4 min 56 s |
 
 Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C with transient samples up to 95 °C during image builds, so the desktop stayed usable. The code compiled on GTK 4.14 / libadwaita 1.5 with no source change: the `v4_14` and `v1_5` floors were already honest.
+
+## The package (`[package.metadata.deb]` in `crates/app/Cargo.toml`)
+
+`build.sh` goes on after the release build, inside the same container: `scripts/package/stage.sh` fills `<target dir>/release/package-stage` (the compiled `.mo` files, the extension with its `gschemas.compiled`, the generated `copyright`), `cargo deb -p coppy --no-build --deb-version <workspace version>~<target tag>` packs it, `lintian` judges it, and the host side copies the one `.deb` to `target-packages/<target>/` (ignored by git).
+
+| Where | What | From |
+|---|---|---|
+| `/usr/bin/coppy` (0755) | the release binary | `target/release/coppy` |
+| `/usr/share/applications/io.github.smlblr.Coppy.desktop` | the entry, translated by `msgfmt --desktop` | `crates/app/data/` |
+| `/usr/share/icons/hicolor/{scalable,symbolic}/apps/` | the app icon and the ten glyphs | `crates/app/data/icons/` |
+| `/usr/share/glib-2.0/schemas/io.github.smlblr.Coppy.gschema.xml` | the app's schema | `crates/app/data/` |
+| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
+| `/usr/share/locale/<code>/LC_MESSAGES/coppy.mo` | 42 catalogues | `po/` |
+| `/usr/share/doc/coppy/{copyright,changelog.Debian.gz}` | Coppy's MIT notice and one paragraph per file of `LICENSES/`; the changelog | `scripts/package/copyright.sh`, `packaging/changelog` |
+
+`packaging/files.list` is the allow-list of exactly these 64 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
+
+`Depends` is `$auto` (`dpkg-shlibdeps` inside the target's container); `Recommends: tesseract-ocr`; no `gnome-shell` (KDE installs the same package in M5). The three packages name the same libraries and floors — `libgtk-4-1 (>= 4.13.8)`, `libadwaita-1-0 (>= 1.5~beta)`, `libglib2.0-0t64 (>= 2.64.0)`, `libc6 (>= 2.39)` — because `$auto` reads the symbols the binary uses, and the code stays on the 4.14 / 1.5 floor.
+
+## lintian (run inside each target's container by `build.sh`)
+
+0 errors on all three. Warnings that stay:
+
+| Tag | Why it stays |
+|---|---|
+| `W: no-manual-page` | `coppy --help` is the CLI's documentation for v1; a man page is polish for a later release. |
+| `W: wrong-name-for-changelog-of-native-package` | `cargo-deb` always names the changelog `changelog.Debian.gz`; the version has no Debian revision, so lintian takes the package as native. The planned version scheme (`<version>~<target>`) wins over lintian's naming. |
+
+Information tags, not warnings: `desktop-entry-lacks-keywords-entry`, `no-md5sums-control-file`, and on Ubuntu 24.04 and Debian 13 `hardening-no-fortify-functions` (Rust's std, not Coppy's C), plus on 24.04 `spelling-error-in-binary` (a dependency's string).
