@@ -13,6 +13,8 @@ cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 cargo build -p coppy --bin coppy
+cargo build -p coppy-core --example coppy-fixture
+FIXTURE_BIN="$TARGET_DIR/debug/examples/coppy-fixture"
 APP_BIN="$TARGET_DIR/debug/coppy"
 SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 
@@ -27,6 +29,7 @@ export GSETTINGS_SCHEMA_DIR="$2"
 OUT="$3"
 SERVICE_SRC="$4"
 CLIENT_JS="$5"
+FIXTURE_BIN="$6"
 
 TS_DEST=io.github.smlblr.CoppyTestSource
 TS_PATH=/io/github/smlblr/CoppyTestSource
@@ -61,6 +64,9 @@ stop_app() {
     for _ in $(seq 1 100); do owned || return 0; sleep 0.1; done
     fail "the app did not leave the bus"
 }
+
+# A small history, so `coppy get` has something to print.
+"$FIXTURE_BIN" --dir "$XDG_DATA_HOME/coppy" --items 5 --pins 0 >/dev/null
 
 echo "=== TASK-4.2.1: activation through the service file ==="
 grep -qx "SystemdService=coppy.service" "$SERVICE_SRC" || fail "the packaged service file does not name coppy.service"
@@ -186,10 +192,21 @@ sleep 1
 opened="$(grep -c "popup opened" "$APP_LOG" || true)"
 [[ "$opened" == 1 ]] || fail "(e) 'popup opened' appears $opened times"
 echo "ok (e): a press while the app owns its name but is not ready opens the popup once"
+
+# (f) the CLI starts the app through activation: the wrapper's log exists only when the bus ran it
+# (the CLI's own spawn would start `coppy` with no wrapper and no log).
+echo "=== TASK-4.2.3: the CLI asks D-Bus activation ==="
+reset_app
+started="$(now_ms)"
+code=0; printed="$(coppy get 2>&1)" || code=$?
+(( code == 0 )) || fail "(f) coppy get exited $code with no app running: $printed"
+[[ -n "$printed" ]] || fail "(f) coppy get printed nothing"
+grep -q "store worker ready" "$APP_LOG" || fail "(f) the app was not started by the service file"
+echo "ok (f): coppy get with no app running started it through activation and exited 0 after $(( $(now_ms) - started )) ms"
 INNER
 chmod +x "$OUT_DIR/inner.sh"
 
 "$SCRIPT_DIR/headless-shell.sh" --no-desktop-entry --extension "coppy-test-source@smlblr.github.io" -- \
     "$OUT_DIR/inner.sh" "$APP_BIN" "$SCHEMA_DIR" "$OUT_DIR" "$REPO_ROOT/packaging/dbus/io.github.smlblr.Coppy.service" \
-    "$REPO_ROOT/tests/support/popup-client.js"
+    "$REPO_ROOT/tests/support/popup-client.js" "$FIXTURE_BIN"
 echo "check-activation.sh: OK"
