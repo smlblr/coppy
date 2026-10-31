@@ -74,7 +74,7 @@ separator.divider {
 
 /* Rows */
 .row-item {
-    min-height: 24px;
+    min-height: 28px;
     border-radius: 6px;
     padding-left: 10px;
     padding-right: 10px;
@@ -104,13 +104,6 @@ separator.divider {
 /* DESIGN-LAYOUT → Row: the icon sits spacing.xs from the row edge, spacing.sm before what follows. */
 .app-icon {
     margin-left: -6px;
-    margin-right: 5px;
-}
-
-/* DESIGN-LAYOUT → Row: a thumbnail row is its image plus spacing.sm above and below. */
-.row-thumbnail {
-    margin-top: 5px;
-    margin-bottom: 5px;
     margin-right: 5px;
 }
 

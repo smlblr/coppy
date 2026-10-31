@@ -210,7 +210,7 @@ pub fn page(
         "image-max-height",
         &maccy_label("Image height:"),
         1.0,
-        200.0,
+        70.0,
         1.0,
     );
     image_height.set_tooltip_text(Some(&gettext(

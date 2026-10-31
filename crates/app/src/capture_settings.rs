@@ -1,6 +1,6 @@
 //! GSettings reader for capture and history snapshots (TASK-1.3.2; PROJECT-PLAN §4.4).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use coppy_core::content::Group;
 use coppy_core::order::{PinTo, SortBy};
@@ -9,10 +9,15 @@ use coppy_core::store::HistorySettings;
 use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
 
+/// How long after an "ignore next copy" was used up the same copy's repeat events are ignored.
+/// Electron apps (Claude Desktop) announce one copy twice, ~20 ms apart.
+pub const IGNORE_BURST_US: i64 = 300_000;
+
 /// Caches compiled regexps and snapshots GSettings for capture.
 pub struct CaptureSettingsReader {
     settings: gio::Settings,
     cached_regexp: RefCell<(Vec<String>, IgnoreRegexps)>,
+    ignore_burst_until: Cell<i64>,
 }
 
 impl CaptureSettingsReader {
@@ -20,6 +25,7 @@ impl CaptureSettingsReader {
         Self {
             settings,
             cached_regexp: RefCell::new((Vec::new(), IgnoreRegexps::default())),
+            ignore_burst_until: Cell::new(i64::MIN),
         }
     }
 
@@ -128,6 +134,19 @@ impl CaptureSettingsReader {
             },
             None => None,
         }
+    }
+
+    /// The snapshot for an event that arrived at `now_us` (`glib::monotonic_time`): as
+    /// [`Self::snapshot_and_consume_ignore_next`], and the events that follow an used-up "ignore
+    /// next copy" within [`IGNORE_BURST_US`] are skipped too, without touching any flag.
+    pub fn snapshot_for_event(&self, now_us: i64) -> CaptureSettings {
+        let mut snapshot = self.snapshot_and_consume_ignore_next();
+        if snapshot.ignore_events && snapshot.ignore_only_next_event {
+            self.ignore_burst_until.set(now_us + IGNORE_BURST_US);
+        } else if !snapshot.ignore_events && now_us <= self.ignore_burst_until.get() {
+            snapshot.ignore_events = true;
+        }
+        snapshot
     }
 
     /// Snapshots [`CaptureSettings`] from GSettings on the GTK main thread.
@@ -321,6 +340,34 @@ mod tests {
         reader.apply_effect(SettingsEffect::ClearIgnoreFlags);
         assert!(settings.boolean("ignore-events"));
         assert!(settings.boolean("ignore-only-next-event"));
+    }
+
+    #[test]
+    fn one_copy_that_raises_two_events_is_ignored_whole() {
+        let settings = memory_settings();
+        let reader = CaptureSettingsReader::new(settings.clone());
+        settings.set_boolean("ignore-events", true).unwrap();
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+
+        // Electron apps announce one copy twice, ~20 ms apart (the journal of 2026-10-31).
+        let first = reader.snapshot_for_event(1_000_000);
+        assert!(first.ignore_events && first.ignore_only_next_event);
+        let second = reader.snapshot_for_event(1_020_000);
+        assert!(
+            second.ignore_events,
+            "the same copy's second event was kept"
+        );
+        assert!(
+            !second.ignore_only_next_event,
+            "the repeat must not clear flags a later request set"
+        );
+        assert!(!settings.boolean("ignore-events"), "the pair stays cleared");
+
+        // A copy a person makes afterwards is stored.
+        let later = reader.snapshot_for_event(1_000_000 + IGNORE_BURST_US + 1);
+        assert!(!later.ignore_events);
     }
 
     #[test]

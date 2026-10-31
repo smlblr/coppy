@@ -980,8 +980,8 @@ impl CoppyApp {
                                     event_tx.set_history_settings(
                                         reader_for_events.read_history_settings(),
                                     );
-                                    let settings =
-                                        reader_for_events.snapshot_and_consume_ignore_next();
+                                    let settings = reader_for_events
+                                        .snapshot_for_event(glib::monotonic_time());
                                     if let Err(e) = event_tx.send(event, settings).await {
                                         warn!("event_tx send failed: {e:?}");
                                         break;

@@ -146,7 +146,7 @@ impl PopupSettings {
         };
 
         let raw_max_height = settings.int("image-max-height");
-        let image_max_height = (raw_max_height as u32).clamp(1, 200);
+        let image_max_height = (raw_max_height as u32).clamp(1, 70);
 
         let search_mode_str = settings.string("search-mode");
         let search_mode = match search_mode_str.as_str() {
@@ -262,7 +262,7 @@ mod tests {
             .set_boolean("show-hex-color-swatch", false)
             .unwrap();
         settings.set_string("highlight-match", "underline").unwrap();
-        settings.set_int("image-max-height", 77).unwrap();
+        settings.set_int("image-max-height", 66).unwrap();
         settings.set_string("search-mode", "fuzzy").unwrap();
         settings.set_string("popup-position", "center").unwrap();
         settings.set_int("popup-screen", 2).unwrap();
@@ -300,7 +300,7 @@ mod tests {
         assert!(read.show_application_icons);
         assert!(!read.show_hex_color_swatch);
         assert_eq!(read.highlight_match, HighlightMatch::Underline);
-        assert_eq!(read.image_max_height, 77);
+        assert_eq!(read.image_max_height, 66);
         assert_eq!(read.search_mode, SearchMode::Fuzzy);
         assert_eq!(read.present_request.position, PopupPosition::Center);
         assert_eq!(read.present_request.screen, 2);

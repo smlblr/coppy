@@ -75,7 +75,7 @@
       <summary>Position of pinned items in the list</summary>
     </key>
     <key name="image-max-height" type="i">
-      <range min="1" max="200"/>
+      <range min="1" max="70"/>
       <default>40</default>
       <summary>Maximum thumbnail height in list rows</summary>
     </key>

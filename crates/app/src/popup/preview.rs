@@ -624,7 +624,9 @@ impl PreviewWidget {
             .wrap_mode(pango::WrapMode::WordChar)
             .xalign(0.0)
             .yalign(0.0)
-            .selectable(false)
+            // A drag the body does not claim falls to the window's handle and moves the popup;
+            // a selectable body claims it and selects instead.
+            .selectable(true)
             .focusable(false)
             .css_classes(vec!["body".to_string(), "preview-body-text".to_string()])
             .visible(false)
