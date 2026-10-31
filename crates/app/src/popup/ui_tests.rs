@@ -1023,6 +1023,37 @@ fn popup_ui_scr01_banners(app: &adw::Application) {
             )
             .expect("banner dark frame");
         }
+        let markup_path = "/tmp/a&b<c>/history.db";
+        // libadwaita's default for the property differs by version: start from the parsing one.
+        controller.banner().set_use_markup(true);
+        controller.apply_banner(
+            Some(Banner {
+                condition: Condition::SetAside(PathBuf::from(markup_path)),
+                button: Some(BannerButton::DeleteSetAside),
+            }),
+            actions.clone(),
+        );
+        drain_main_context(3);
+        let mut labels = vec![controller.banner().upcast::<gtk4::Widget>()];
+        let mut shown = Vec::new();
+        while let Some(widget) = labels.pop() {
+            if let Some(label) = widget.downcast_ref::<gtk4::Label>() {
+                shown.push(label.text().to_string());
+            }
+            let mut child = widget.first_child();
+            while let Some(next) = child {
+                child = next.next_sibling();
+                labels.push(next);
+            }
+        }
+        assert!(
+            !controller.banner().uses_markup(),
+            "the banner parses its title as Pango markup"
+        );
+        assert!(
+            shown.iter().any(|text| text.contains(markup_path)),
+            "the banner title is not the path character for character: {shown:?}"
+        );
         let after = controller.pins_box().allocation().y();
         assert!(
             after >= before + controller.banner().height(),

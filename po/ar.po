@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "التقاط الحافظة متوقف — توقف امتداد Coppy لـ GNOME بسبب خطأ"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "سجل الحافظة"
+
+# machine-translated
 msgid "Close"
 msgstr "إغلاق"
 

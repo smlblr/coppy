@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy đã dừng do lỗi"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Lịch sử bộ nhớ tạm"
+
+# machine-translated
 msgid "Close"
 msgstr "Đóng"
 

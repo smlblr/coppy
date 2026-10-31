@@ -181,6 +181,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy s'ha aturat amb un error"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historial del porta-retalls"
+
+# machine-translated
 msgid "Close"
 msgstr "Tanca"
 

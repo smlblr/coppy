@@ -250,6 +250,38 @@ mod tests {
     }
 
     #[test]
+    fn the_item_dictionary_carries_the_contracts_wire_types() {
+        let mut view = ItemView {
+            title: "t".to_string(),
+            application: None,
+            first_copied_at: 1_729_605_787_123,
+            last_copied_at: 1_729_605_787_124,
+            number_of_copies: 2,
+            pin: Some(String::new()),
+            types: vec!["text/plain".to_string()],
+            text: None,
+        };
+        let dict = item_dict(&view).unwrap();
+        for (key, signature) in [
+            ("first_copied_at", "x"),
+            ("last_copied_at", "x"),
+            ("number_of_copies", "u"),
+            ("pin", "s"),
+            ("title", "s"),
+            ("types", "as"),
+        ] {
+            assert_eq!(dict[key].value_signature().to_string(), signature, "{key}");
+        }
+        // A pin without a letter is the empty string, not an absent key (`ItemView`'s doc).
+        assert_eq!(
+            String::try_from(dict["pin"].try_clone().unwrap()).unwrap(),
+            ""
+        );
+        view.pin = None;
+        assert!(!item_dict(&view).unwrap().contains_key("pin"));
+    }
+
+    #[test]
     fn read_file_from_fd_accepts_only_writable_pipes_and_files() {
         let (reader, writer) = std::io::pipe().unwrap();
         assert!(read_file_from_fd(fd(writer)).is_ok());

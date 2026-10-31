@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "A vágólap rögzítése ki van kapcsolva — a Coppy GNOME-bővítménye hibával leállt"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Vágólap-előzmények"
+
+# machine-translated
 msgid "Close"
 msgstr "Bezárás"
 

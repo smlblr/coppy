@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME נעצרה עקב שגיאה"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "היסטוריית לוח ההעתקה"
+
+# machine-translated
 msgid "Close"
 msgstr "סגירה"
 

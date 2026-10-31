@@ -101,8 +101,11 @@ cmp "$TMP_DIR/image.expected" "$TMP_DIR/get_mime.out" || fail "get --mime image/
 cli get_json 0 get 1 --json
 jq -e '.title and (.types | type == "array") and (.number_of_copies | type == "number")
        and (.first_copied_at | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"))
-       and (.last_copied_at | test("Z$")) and has("application") and has("pin")' "$TMP_DIR/get_json.out" >/dev/null \
+       and (.last_copied_at | test("Z$")) and has("application") and has("pin")
+       and (.first_copied_at | startswith("1970") | not) and (.number_of_copies >= 1)' "$TMP_DIR/get_json.out" >/dev/null \
     || fail "get --json is not the documented object: $(cat "$TMP_DIR/get_json.out")"
+# A type the item does not hold is NotFound (3), never an empty success.
+cli get_wrong_mime 3 get 1 --mime image/png
 PIN_FIRST="$(jq -r '.pin' "$TMP_DIR/get_json.out")"
 [[ "$PIN_FIRST" =~ ^[a-z]$ ]] || fail "item 1 (pinned) has pin \"$PIN_FIRST\", expected a letter"
 # A reader that stops early is not an error (TASK-3.1.3-R3): no panic, exit 0.

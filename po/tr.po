@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı bir hatayla durdu"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Pano geçmişi"
+
+# machine-translated
 msgid "Close"
 msgstr "Kapat"
 

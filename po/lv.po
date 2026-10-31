@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums ir apstājies kļūdas dēļ"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Starpliktuves vēsture"
+
+# machine-translated
 msgid "Close"
 msgstr "Aizvērt"
 

@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Zajemanje odložišča je izklopljeno — razširitev Coppy za GNOME se je ustavila zaradi napake"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Zgodovina odložišča"
+
+# machine-translated
 msgid "Close"
 msgstr "Zapri"
 

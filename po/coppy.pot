@@ -180,6 +180,10 @@ msgstr ""
 msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an error"
 msgstr ""
 
+#: crates/app/data/io.github.smlblr.Coppy.desktop.in
+msgid "Clipboard history"
+msgstr ""
+
 #: crates/app/src/shortcuts.rs crates/app/src/welcome.rs
 msgid "Close"
 msgstr ""

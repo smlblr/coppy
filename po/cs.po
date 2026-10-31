@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME skončilo chybou"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historie schránky"
+
+# machine-translated
 msgid "Close"
 msgstr "Zavřít"
 

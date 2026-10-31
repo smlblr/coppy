@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "L'acquisizione degli appunti è disattivata — l'estensione GNOME di Coppy si è interrotta a causa di un errore"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Cronologia appunti"
+
+# machine-translated
 msgid "Close"
 msgstr "Chiudi"
 

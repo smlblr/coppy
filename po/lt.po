@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys sustojo dėl klaidos"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Iškarpinės istorija"
+
+# machine-translated
 msgid "Close"
 msgstr "Uždaryti"
 

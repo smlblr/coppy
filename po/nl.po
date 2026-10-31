@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Het vastleggen van het klembord staat uit — de Coppy GNOME-extensie is met een fout gestopt"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Klembordgeschiedenis"
+
+# machine-translated
 msgid "Close"
 msgstr "Sluit"
 

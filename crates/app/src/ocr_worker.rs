@@ -208,6 +208,8 @@ pub fn parse_version(output: &str) -> Option<String> {
 const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 /// A version line and a language list fit well inside this.
 const STATUS_OUTPUT_CAP: u64 = 64 * 1024;
+/// The recognised text of one image; `prlimit` bounds the child's memory, not our copy of its output.
+const OCR_OUTPUT_CAP: u64 = 1024 * 1024;
 
 /// Runs the tools: blocks for tens of milliseconds, so never on the GTK thread.
 pub fn status(path: &OsStr) -> OcrStatus {
@@ -279,13 +281,13 @@ fn tesseract_text(tesseract: &Path, arg: &str, timeout: Duration) -> Option<Stri
 }
 
 fn list_langs(tesseract: &Path) -> Vec<String> {
-    let Ok(output) = std::process::Command::new(tesseract)
-        .arg("--list-langs")
-        .output()
-    else {
-        return Vec::new();
-    };
-    String::from_utf8_lossy(&output.stdout)
+    list_langs_within(tesseract, STATUS_TIMEOUT)
+}
+
+/// The same timeout and output cap as the page's status check (TASK-3.1.4-R5).
+fn list_langs_within(tesseract: &Path, timeout: Duration) -> Vec<String> {
+    tesseract_text(tesseract, "--list-langs", timeout)
+        .unwrap_or_default()
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with("List of"))
@@ -305,14 +307,14 @@ fn run_tesseract(words: &[String], png: &[u8]) -> Option<String> {
         .spawn()
         .ok()?;
     let mut stdin = child.stdin.take()?;
-    let mut stdout = child.stdout.take()?;
+    let stdout = child.stdout.take()?;
     let png = png.to_vec();
     let writer = std::thread::spawn(move || {
         let _ = stdin.write_all(&png);
     });
     let collector = std::thread::spawn(move || {
         let mut out = Vec::new();
-        let _ = stdout.read_to_end(&mut out);
+        let _ = stdout.take(OCR_OUTPUT_CAP).read_to_end(&mut out);
         out
     });
 

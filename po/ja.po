@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能がエラーで停止しました"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "クリップボード履歴"
+
+# machine-translated
 msgid "Close"
 msgstr "閉じる"
 

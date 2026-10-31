@@ -181,6 +181,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy σταμάτησε λόγω σφάλματος"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Ιστορικό πρόχειρου"
+
+# machine-translated
 msgid "Close"
 msgstr "Κλείσιμο"
 

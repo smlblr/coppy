@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Hvatanje međuspremnika je isključeno — GNOME proširenje Coppy zaustavilo se zbog pogreške"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Povijest međuspremnika"
+
+# machine-translated
 msgid "Close"
 msgstr "Zatvori"
 

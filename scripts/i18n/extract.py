@@ -26,6 +26,8 @@ KEYWORDS = {
     "ngettext": (None, 0, 1),
 }
 DYNAMIC_MARKER = "i18n-dynamic"
+# A desktop entry's `Name` is the product name and is never translated (TASK-4.1.1).
+DESKTOP_KEYS = ("Comment", "GenericName", "Keywords")
 _SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"', "'": "'"}
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -242,6 +244,14 @@ def extract_tree(root):
                 problems.append(f"{ref}: {msgid!r} used with two different plurals")
             if ref not in entry.references:
                 entry.references.append(ref)
+    for path in sorted(root.glob("crates/*/data/*.desktop.in")):
+        rel = path.relative_to(root).as_posix()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key in DESKTOP_KEYS and value:
+                entry = entries.setdefault((None, value), Entry(msgid=value))
+                if rel not in entry.references:
+                    entry.references.append(rel)
     for entry in entries.values():
         entry.references.sort()
         entry.msgstr = [""] * (2 if entry.msgid_plural is not None else 1)

@@ -1,0 +1,82 @@
+# packaging/ — how Coppy becomes a `.deb`
+
+One package per target, each built inside that target's container so it compiles and links against that release's own GTK 4 and libadwaita (ADR-022). Nothing here uses `debhelper`.
+
+## The build images (`packaging/containers/<target>/Dockerfile`)
+
+| Target | Base | GTK 4 | libadwaita | Image |
+|---|---|---|---|---|
+| `ubuntu-24.04` | `ubuntu:24.04` | 4.14.5 | 1.5.0 | 1.6 GB |
+| `debian-13` | `debian:13` | 4.18.6 | 1.7.6 | 1.79 GB |
+| `ubuntu-26.04` | `ubuntu:26.04` | 4.22.4 | 1.9.1 | 1.73 GB |
+
+The three Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and `lintian`, `rustup` with the exact toolchain 1.99.1 (`rustup-init` 1.29.2, downloaded from its versioned URL and checked against its published sha256; `rust-toolchain.toml` says `stable` for development, so raise both together), and `cargo-deb` 3.8.0. The base images are the distributions' tags, not digests. The toolchain lives in `/opt` (read-only at build time), `CARGO_HOME` is the named volume `coppy-cargo-home-<target>`, and the build user has the host user's ids so the target dir is not root-owned. The container runs with `--cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048`. `RUSTUP_TOOLCHAIN` is set so rustup never reads `rust-toolchain.toml`, whose extra components the minimal profile lacks.
+
+## `scripts/package/build.sh <target>`
+
+```bash
+python3 .agents/scripts/bounded.py --jobs 4 -- project-code/coppy/scripts/package/build.sh ubuntu-24.04
+```
+
+- Builds the image when it is absent or its Dockerfile changed (the image carries the Dockerfile's hash as a label).
+- Runs `cargo build --release --locked -p coppy` with the repository mounted **read-only** at `/src` and the target dir `<external disk>/linux-offload/cargo-target/coppy-<target>` mounted at `/target`.
+- Gives the container `--cpus` and `CARGO_BUILD_JOBS` equal to bounded's `--jobs` (the container ignores the host's `nice`), plus `--memory 8g`.
+- Refuses to run when the external disk is not mounted (exit 3, the `OKU-BENI.txt` message) or when less than 8 GB is free where Docker keeps its data.
+
+One target at a time: the three images together are about 5 GB and a build cache is not kept beyond the target dirs.
+
+## Measured (2026-10-31, this workstation: 12 threads, `--jobs 4`, `nice -n 10`)
+
+| Target | Release build in the container | The script, image included |
+|---|---|---|
+| `ubuntu-24.04` | 2 min 37 s | 5 min 20 s (first image build compiles cargo-deb) |
+| `debian-13` | 2 min 36 s | 5 min 59 s |
+| `ubuntu-26.04` | 2 min 28 s | 4 min 56 s |
+
+Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C with transient samples up to 95 °C during image builds, so the desktop stayed usable. The code compiled on GTK 4.14 / libadwaita 1.5 with no source change: the `v4_14` and `v1_5` floors were already honest.
+
+## The package (`[package.metadata.deb]` in `crates/app/Cargo.toml`)
+
+`build.sh` goes on after the release build, inside the same container: `scripts/package/stage.sh` fills `<target dir>/release/package-stage` (the compiled `.mo` files, the extension with its `gschemas.compiled`, the generated `copyright`), `cargo deb -p coppy --no-build --deb-version <workspace version>~<target tag>` packs it, `lintian` judges it, and the host side copies the one `.deb` to `target-packages/<target>/` (ignored by git).
+
+| Where | What | From |
+|---|---|---|
+| `/usr/bin/coppy` (0755) | the release binary | `target/release/coppy` |
+| `/usr/share/applications/io.github.smlblr.Coppy.desktop` | the entry, translated by `msgfmt --desktop` | `crates/app/data/` |
+| `/usr/share/icons/hicolor/{scalable,symbolic}/apps/` | the app icon and the ten glyphs | `crates/app/data/icons/` |
+| `/usr/share/glib-2.0/schemas/io.github.smlblr.Coppy.gschema.xml` | the app's schema | `crates/app/data/` |
+| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
+| `/usr/share/locale/<code>/LC_MESSAGES/coppy.mo` | 42 catalogues | `po/` |
+| `/usr/share/doc/coppy/{copyright,changelog.Debian.gz}` | Coppy's MIT notice and one paragraph per file of `LICENSES/`; the changelog | `scripts/package/copyright.sh`, `packaging/changelog` |
+
+`packaging/files.list` is the allow-list of exactly these 64 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
+
+`Depends` is `$auto` (`dpkg-shlibdeps` inside the target's container); `Recommends: tesseract-ocr`; no `gnome-shell` (KDE installs the same package in M5). The three packages name the same libraries and floors — `libgtk-4-1 (>= 4.13.8)`, `libadwaita-1-0 (>= 1.5~beta)`, `libglib2.0-0t64 (>= 2.64.0)`, `libc6 (>= 2.39)` — because `$auto` reads the symbols the binary uses, and the code stays on the 4.14 / 1.5 floor.
+
+## lintian (run inside each target's container by `build.sh`)
+
+0 errors on all three. Warnings that stay:
+
+| Tag | Why it stays |
+|---|---|
+| `W: no-manual-page` | `coppy --help` is the CLI's documentation for v1; a man page is polish for a later release. |
+| `W: wrong-name-for-changelog-of-native-package` | `cargo-deb` always names the changelog `changelog.Debian.gz`; the version has no Debian revision, so lintian takes the package as native. The planned version scheme (`<version>~<target>`) wins over lintian's naming. |
+
+Information tags, not warnings: `desktop-entry-lacks-keywords-entry`, `no-md5sums-control-file`, and on Ubuntu 24.04 and Debian 13 `hardening-no-fortify-functions` (Rust's std, not Coppy's C), plus on 24.04 `spelling-error-in-binary` (a dependency's string).
+
+## `scripts/package/check-deb.sh <target> <deb>`
+
+```bash
+python3 .agents/scripts/bounded.py --jobs 4 -- project-code/coppy/scripts/package/check-deb.sh ubuntu-24.04 project-code/coppy/target-packages/ubuntu-24.04/coppy_0.1.0~ubuntu24.04_amd64.deb
+```
+
+Exit 0 means all of this held; any failure prints a `FAIL:` line and the script exits 1.
+
+- **Control fields:** `Package: coppy`, a `Version` ending in `~<target tag>`, `amd64`, `Recommends` names `tesseract-ocr`, `Depends` does not name `gnome-shell`, no maintainer script in the archive.
+- **Contents**, from `dpkg-deb -c`: the file list equals `packaging/files.list` (`<` lines are in the list only, `>` lines in the package only); every owner is `0/0`; no setuid, setgid, sticky or world-writable mode; nothing under `/usr/local`, `/home`, `/root`, `/tmp` or `/var`; none of `examples`, `coppy-fixture`, `read_history`, `serve_app1`, `coppy-test-source` or `tests/` in a path. A change to what ships is a change to `files.list` in the same commit.
+- **A clean install** in a fresh container of the target's *plain base image* (`apt-get install -y --no-install-recommends ./coppy.deb`; the build image would hide a missing runtime dependency). Container images drop locales and docs through `dpkg`'s `path-exclude`, so the check removes `/etc/dpkg/dpkg.cfg.d/excludes` first: a real machine has no such file. Then every listed file exists, `coppy --help` prints usage, `gsettings list-keys io.github.smlblr.Coppy` lists the keys (the glib trigger compiled the schema), the extension's `gschemas.compiled` exists, 42 `.mo` files are installed, `scripts/release-paths.sh` finds no build-tree path in `/usr/bin/coppy`, and `icon-theme.cache` is newer than the icons (the `hicolor-icon-theme` trigger).
+- **A purge:** `apt purge coppy` leaves none of the package's files, `gsettings list-schemas | grep -c Coppy` prints 0, and a before/after file snapshot holds no Coppy path. The packages it pulled in remain installed (the purge does not own them), so the snapshot's other differences are only counted.
+
+The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
+
+What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in Phase-4.4's VMs. The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.

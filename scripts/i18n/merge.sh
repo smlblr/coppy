@@ -6,3 +6,4 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 python3 scripts/i18n/extract.py
 python3 scripts/i18n/maccy_to_po.py
+scripts/i18n/desktop.sh

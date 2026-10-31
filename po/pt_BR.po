@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "A captura da área de transferência está desativada — a extensão do GNOME do Coppy parou com um erro"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Histórico da área de transferência"
+
+# machine-translated
 msgid "Close"
 msgstr "Fechar"
 

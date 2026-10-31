@@ -8,3 +8,4 @@ spikes/s4-stream/fixtures/
 tests/support/**/target/
 tests/fixtures/fuse/.build/
 tests/fixtures/fuse/Package.resolved
+target-packages/

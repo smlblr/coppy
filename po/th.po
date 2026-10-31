@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ส่วนขยาย Coppy GNOME หยุดทำงานเนื่องจากเกิดข้อผิดพลาด"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "ประวัติคลิปบอร์ด"
+
+# machine-translated
 msgid "Close"
 msgstr "ปิด"
 

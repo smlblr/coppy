@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "La capture du presse-papiers est désactivée : l’extension GNOME de Coppy s’est arrêtée avec une erreur"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historique du presse-papiers"
+
+# machine-translated
 msgid "Close"
 msgstr "Fermer"
 

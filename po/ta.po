@@ -174,6 +174,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு பிழையுடன் நின்றுவிட்டது"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "இடைநிலைப்பலகை வரலாறு"
+
+# machine-translated
 msgid "Close"
 msgstr "மூடு"
 
