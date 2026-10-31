@@ -53,8 +53,15 @@ if /repo/scripts/release-paths.sh /tmp/probe.bin /src/crates/ >/dev/null 2>&1; t
 # Into a file first: `grep -q` closing the pipe early makes `strings` fail under pipefail.
 strings -a /usr/bin/coppy >/tmp/binary-strings.txt
 grep -qF /usr/share/icons/hicolor/symbolic/apps /tmp/binary-strings.txt || fail "the binary does not name the installed icon directory"
-# One prefix per line: a checkout path may hold a space.
+# One prefix per line: a checkout path may hold a space. A fragment of such a path (after its last
+# space) must not fail the scan: split on the space, it would.
 mapfile -t forbidden <<<"$FORBIDDEN"
+for prefix in "${forbidden[@]}"; do
+    if [[ "$prefix" == *" "* ]]; then
+        echo "${prefix##* }" >/tmp/fragment.bin
+        /repo/scripts/release-paths.sh /tmp/fragment.bin "${forbidden[@]}" >/dev/null 2>&1 || fail "release-paths.sh split a forbidden path at its space"
+    fi
+done
 /repo/scripts/release-paths.sh /usr/bin/coppy "${forbidden[@]}" || fail "release-paths.sh"
 
 step "icon cache"
