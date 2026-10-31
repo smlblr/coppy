@@ -6,6 +6,7 @@
 # vanishing; and a non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
 # Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

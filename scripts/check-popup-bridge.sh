@@ -6,6 +6,7 @@
 # Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS;
 # TASK-3.1.1-R1 adds 8h-8i (any app window refused by pid; the popup by identity while the pid is unknown).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

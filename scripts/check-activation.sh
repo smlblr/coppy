@@ -5,6 +5,7 @@
 # a copy of packaging/dbus's with `Exec=` pointed at a wrapper around the debug build, written into
 # $XDG_DATA_HOME/dbus-1/services after the bus is up and picked up on ReloadConfig.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

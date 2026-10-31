@@ -92,3 +92,17 @@ Exit 0 means all of this held; any failure prints a `FAIL:` line and the script 
 The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
 
 What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in Phase-4.4's VMs. The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.
+
+## The test images (`packaging/containers/<target>/Dockerfile.test`, TASK-4.3.1)
+
+`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the workspace is mounted at its host path, the target dir is `<external disk>/linux-offload/cargo-target/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`.
+
+What a headless `gnome-shell` needs in a container, each found by its error (never `--privileged`, no seccomp change, `--cap-drop=ALL --security-opt=no-new-privileges` as in the build):
+
+| Error | Fix |
+|---|---|
+| `Gio.IOErrorEnum: Could not connect` in `loginManager.js` | the image's `/run/systemd/seats` makes the shell expect logind and the system bus; the test image removes the directory, so the dummy login manager is used |
+| the same error in `endSessionDialog.js`, `accountsservice` warnings | the shell opens the system bus at start: `scripts/container-entry.sh` starts a private one (`scripts/container-system-bus.conf`) at `/run/dbus/system_bus_socket`, which the image makes writable for the build user |
+| `Failed to open display` from `org.gnome.Shell.Extensions` (the service behind `gnome-extensions`) | 46 tells `gnome-session` about `WAYLAND_DISPLAY` and a headless run has none: the harness sends `UpdateActivationEnvironment` to the bus itself before the command runs |
+
+No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.

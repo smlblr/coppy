@@ -2,6 +2,7 @@
 # Headless render verification for SCR-01 Popup (TASK-2.3.2; Criterion 4)
 # and second-launch toggle & notification checks (TASK-2.3.3; Criterion 6 / TASK-2.3.3-R1).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

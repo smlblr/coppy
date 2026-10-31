@@ -7,6 +7,7 @@
 # the English suite, with LANG/LC_ALL on a generated UTF-8 locale (gettext ignores LANGUAGE under C),
 # LANGUAGE=CODE and the built catalogues; frames go to <date>_TASK-3.4.3/envelope/<code>/<point>/.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 LOCALE_CODE=""
 POINT_ARGS=()

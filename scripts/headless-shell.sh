@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="coppy@smlblr.github.io"
 WAYLAND_SOCKET="coppy-test"
 
-USAGE="usage: $0 [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
+USAGE="usage: $0 [--target ubuntu-24.04|debian-13] [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
 NO_DESKTOP_ENTRY=0
@@ -20,8 +20,15 @@ X11=0
 EXTENSIONS=()
 VIRTUAL_MONITORS=()
 
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --target)
+            # Runs the harness, and the command after `--`, inside that target's test image (TASK-4.3.1).
+            [[ $# -ge 2 && -n "$2" ]] || { echo "$USAGE" >&2; exit 125; }
+            export COPPY_TARGET="$2"
+            shift 2
+            ;;
         --log)
             if [[ $# -lt 2 || -z "$2" ]]; then
                 echo "$USAGE" >&2
@@ -92,6 +99,12 @@ done
 if [[ $# -eq 0 ]]; then
     echo "$USAGE" >&2
     exit 125
+fi
+
+# Everything above only parsed: with a target, run the original arguments again inside its image.
+if [[ -n "${COPPY_TARGET:-}" && -z "${COPPY_IN_CONTAINER:-}" ]]; then
+    source "$REPO_ROOT/scripts/target-exec.sh"
+    coppy_reexec_in_target "$REPO_ROOT/scripts/headless-shell.sh" "${ORIGINAL_ARGS[@]}"
 fi
 
 if [[ ${#VIRTUAL_MONITORS[@]} -eq 0 ]]; then
@@ -383,6 +396,14 @@ if [[ "$COPPY_X11" -eq 1 ]]; then
     export DISPLAY="$detected_display"
     export XAUTHORITY="$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2>/dev/null | head -1 || true)"
 fi
+# Services the bus starts (the extensions service, GTK) need the display too; the 50 shell tells the bus
+# itself, 46 and 48 tell gnome-session, which a headless run does not have (TASK-4.3.1).
+activation_env="{\"WAYLAND_DISPLAY\": \"$WAYLAND_DISPLAY\""
+if [[ -n "${DISPLAY:-}" ]]; then
+    activation_env+=", \"DISPLAY\": \"$DISPLAY\""
+fi
+gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.UpdateActivationEnvironment "$activation_env}" >/dev/null
 trap - ERR
 set +e
 "$@" >&3 2>&4 3>&- 4>&-

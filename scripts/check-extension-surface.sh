@@ -2,9 +2,34 @@
 # The extension's review budget is its shell API surface, not its line count (ADR-012).
 # Fails when extension.js uses a shell-facing symbol missing from gnome-extension/shell-api-surface.txt,
 # when the list names one no longer used, or when a pure module imports anything.
+#   check-extension-surface.sh --report [target|host]...   resolves every listed symbol in each headless shell (TASK-4.3.1)
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
+
+if [[ "${1:-}" == --report ]]; then
+    shift
+    [[ $# -gt 0 ]] || { echo "usage: $0 --report ubuntu-24.04|debian-13|host ..." >&2; exit 2; }
+    results=()
+    for target in "$@"; do
+        args=()
+        [[ "$target" == host ]] || args=(--target "$target")
+        file="$(mktemp)"
+        scripts/headless-shell.sh "${args[@]}" --no-extension --extension coppy-surface-probe@smlblr.github.io \
+            --ready-name io.github.smlblr.Coppy.SurfaceProbe \
+            -- bash -c 'cat "$XDG_RUNTIME_DIR/coppy-surface.json"' >"$file"
+        results+=("$file")
+    done
+    jq -rs '
+        (map(.version | split(".")[0])) as $majors
+        | (.[0].results | keys) as $keys
+        | "| symbol | " + ($majors | map("GNOME " + .) | join(" | ")) + " |",
+          "|---|" + ($majors | map("---") | join("|")) + "|",
+          ($keys[] as $k | "| `\($k)` | " + ([.[] | .results[$k] | if . == true then "yes" elif . == false then "**no**" else tostring end] | join(" | ")) + " |")
+    ' "${results[@]}"
+    rm -f "${results[@]}"
+    exit 0
+fi
 
 EXT_DIR="gnome-extension/coppy@smlblr.github.io"
 LIST="gnome-extension/shell-api-surface.txt"

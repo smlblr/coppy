@@ -1,0 +1,18 @@
+# Test image for ubuntu-24.04 (TASK-4.3.1, ADR-022): the build image plus the headless GNOME Shell the checks run
+# in and the tools the flows call. The app is built in it, against the target's own libraries.
+ARG BASE=coppy-build:ubuntu-24.04
+FROM $BASE
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+# dconf-gsettings-backend: without it `gsettings set` lands in a memory backend and the shell never sees it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        dbus dbus-x11 dconf-gsettings-backend dconf-service file gjs gnome-shell jq libglib2.0-bin \
+        mutter python3 sqlite3 tesseract-ocr tesseract-ocr-eng wl-clipboard xterm xwayland \
+    && rm -rf /var/lib/apt/lists/*
+# The shell takes /run/systemd/seats for a running logind and then needs the system bus, which a container
+# has none of; without the directory it uses its dummy login manager (loginManager.js, haveSystemd).
+# /run/dbus is where the entry script puts the private system bus socket (scripts/container-entry.sh).
+RUN rmdir /run/systemd/seats && mkdir -p /run/dbus && chown builder /run/dbus
+USER builder
