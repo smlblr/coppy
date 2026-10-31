@@ -159,6 +159,21 @@ mkdir -p "$XDG_DATA_HOME/applications"
 cp "$DESKTOP_FILE" "$XDG_DATA_HOME/applications/"
 for _ in $(seq 1 50); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
 [[ "$out" == "()" ]] || fail "with the desktop entry AddNotification answered: $out"
+
+echo "=== TASK-3.3.1-R1: Preferences is Coppy's in the dock, with no other Coppy window open ==="
+# A parentless dialog's window is not the GtkApplication's: only the program name ties it to the
+# entry. Welcome would tie it by pid, so it stays closed. Checked while the entry is loaded: removed
+# and copied back, the shell matched the window to nothing (`window:N`, 2026-10-31).
+gsettings set io.github.smlblr.Coppy welcome-shown true
+start_app
+for _ in $(seq 1 100); do [[ "$(ts PanelState)" == *"Preferences…"* ]] && break; sleep 0.05; done
+ts PanelMenuActivate 3 >/dev/null
+apps=""
+for _ in $(seq 1 100); do apps="$(ts WindowApps)"; [[ "$apps" == *"Preferences|"* ]] && break; sleep 0.05; done
+[[ "$apps" == *'Preferences|io.github.smlblr.Coppy|io.github.smlblr.Coppy.desktop'* ]] \
+    || fail "Preferences is not matched to Coppy's entry: $apps"
+stop_app
+gsettings reset io.github.smlblr.Coppy welcome-shown
 rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
 
 echo "=== Display tests (TASK-2.3.2..2.3.6) ==="

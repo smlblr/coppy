@@ -287,6 +287,10 @@ msgstr "Bật tiện ích mở rộng GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Nhập loại MIME cần loại trừ, ví dụ text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc để hủy, Backspace để khôi phục mặc định"
+
 msgid "Exact"
 msgstr "Chính xác"
 
@@ -325,6 +329,10 @@ msgstr "Không thể lưu lịch sử — không thể ghi vào tệp lịch s�
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "Lịch sử đã bị hỏng nên một lịch sử mới đã được tạo. Lịch sử trước đó vẫn được giữ trong %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Giữ Ctrl, Alt, Shift hoặc Super cùng với phím"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "Thiết lập…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Nhấn Ctrl+, để mở Thiết lập"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Nhấn một phím tắt…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Nhấn {deleteKey} để xóa."

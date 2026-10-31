@@ -287,6 +287,10 @@ msgstr "הפעלת הרחבת GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "יש להזין סוג MIME שיש להתעלם ממנו, למשל text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc מבטל, Backspace משחזר את ברירת המחדל"
+
 msgid "Exact"
 msgstr "מדויק"
 
@@ -325,6 +329,10 @@ msgstr "לא ניתן לשמור את ההיסטוריה — לא ניתן לכ�
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "ההיסטוריה ניזוקה ולכן התחילה היסטוריה חדשה. ההיסטוריה הקודמת עדיין שמורה ב־%s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "החזיקו Ctrl,‏ Alt,‏ Shift או Super יחד עם המקש"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "העדפות…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "יש ללחוץ על Ctrl+, כדי לפתוח את ההעדפות"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "הקישו קיצור דרך…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "יש ללחוץ על {deleteKey} כדי למחוק."

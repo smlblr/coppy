@@ -305,6 +305,10 @@ msgstr "فعال کردن افزونه‌ی GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "یک نوع MIME برای نادیده گرفتن وارد کنید، مثلاً text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc لغو می‌کند، Backspace پیش‌فرض را بازمی‌گرداند"
+
 msgid "Exact"
 msgstr "دقیق"
 
@@ -344,6 +348,10 @@ msgstr "تاریخچه ذخیره نمی‌شود — نوشتن در فایل �
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "تاریخچه آسیب دیده بود، بنابراین تاریخچه‌ی جدیدی ساخته شد. تاریخچه‌ی قبلی هنوز در %s نگه داشته شده است"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Ctrl، Alt، Shift یا Super را همراه کلید نگه دارید"
 
 # machine-translated
 msgid "Icon"
@@ -562,6 +570,10 @@ msgstr "تنظیمات…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "برای باز کردن تنظیمات، Ctrl+, را فشار دهید"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "یک میان‌بر فشار دهید…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "برای حذف، کلید {deleteKey} را فشار دهید."

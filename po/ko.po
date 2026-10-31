@@ -287,6 +287,10 @@ msgstr "GNOME 확장 프로그램 활성화"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "무시할 MIME 타입을 입력하세요(예: text/html)."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc는 취소, Backspace는 기본값 복원"
+
 msgid "Exact"
 msgstr "정확한"
 
@@ -325,6 +329,10 @@ msgstr "기록을 저장할 수 없습니다 — 기록 파일에 쓸 수 없습
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "기록이 손상되어 새 기록을 시작했습니다. 이전 기록은 %s에 그대로 보관되어 있습니다"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "키와 함께 Ctrl, Alt, Shift 또는 Super를 누르세요"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "설정…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Ctrl+,를 눌러 설정 열기"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "단축키를 누르세요…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "{deleteKey}를 눌러 제거합니다."

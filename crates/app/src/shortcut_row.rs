@@ -69,6 +69,8 @@ pub struct ShortcutRow {
     /// What the label shows when recording ends without a new shortcut.
     shown: Rc<RefCell<String>>,
     recording: Rc<Cell<bool>>,
+    /// The subtitle the recording hint covers, put back when recording ends.
+    subtitle_before: Rc<RefCell<Option<String>>>,
     on_recorded: RecordedSlot,
 }
 
@@ -110,6 +112,7 @@ impl ShortcutRow {
             title: title.to_string(),
             shown,
             recording: recording.clone(),
+            subtitle_before: Rc::new(RefCell::new(None)),
             on_recorded: on_recorded.clone(),
         };
         this.name_button(accelerator);
@@ -117,14 +120,7 @@ impl ShortcutRow {
         {
             let this = this.clone();
             button.connect_clicked(move |button| {
-                this.recording.set(true);
-                // The button's label change is what announces the state (§13 item 1).
-                this.label.set_accelerator("");
-                this.button
-                    .update_property(&[gtk4::accessible::Property::Label(&format!(
-                        "{}: New shortcut…",
-                        this.title
-                    ))]);
+                this.start_recording();
                 button.grab_focus();
             });
         }
@@ -140,13 +136,11 @@ impl ShortcutRow {
                 }
                 // Escape only cancels: it must not also close the dialog the row sits in.
                 if key == gdk::Key::Escape {
-                    this.recording.set(false);
-                    let shown = this.shown.borrow().clone();
-                    this.set_accelerator(&shown);
+                    this.cancel_recording();
                     return gtk4::glib::Propagation::Stop;
                 }
                 if key == gdk::Key::BackSpace {
-                    this.recording.set(false);
+                    this.stop_recording();
                     this.record(default.clone());
                     return gtk4::glib::Propagation::Stop;
                 }
@@ -156,17 +150,71 @@ impl ShortcutRow {
                         | gdk::ModifierType::ALT_MASK
                         | gdk::ModifierType::SUPER_MASK);
                 // Alt, then Shift on the way to Alt+Shift+K: the Shift press is not the shortcut.
-                if modifiers.is_empty() || is_modifier_key(key) {
+                // Tab moves on, and leaving the button cancels.
+                if is_modifier_key(key) || matches!(key, gdk::Key::Tab | gdk::Key::ISO_Left_Tab) {
                     return gtk4::glib::Propagation::Proceed;
                 }
+                // A bare key (and Fn, which never reaches the app, with an F-key) is no shortcut.
+                if modifiers.is_empty() {
+                    this.set_subtitle(Some(&gettext(
+                        "Hold Ctrl, Alt, Shift or Super with the key",
+                    )));
+                    return gtk4::glib::Propagation::Stop;
+                }
                 let accelerator = gtk4::accelerator_name(key, modifiers);
-                this.recording.set(false);
+                this.stop_recording();
                 this.record(accelerator.to_string());
                 gtk4::glib::Propagation::Stop
             });
         }
         button.add_controller(controller);
+
+        let focus = gtk4::EventControllerFocus::new();
+        {
+            let this = this.clone();
+            focus.connect_leave(move |_| {
+                if this.recording.get() {
+                    this.cancel_recording();
+                }
+            });
+        }
+        button.add_controller(focus);
         this
+    }
+
+    /// The button says what it waits for and the subtitle how to get out (TASK-3.2.2-R3); a blank
+    /// button read as broken.
+    fn start_recording(&self) {
+        if !self.recording.replace(true) {
+            *self.subtitle_before.borrow_mut() =
+                Some(self.row.subtitle().unwrap_or_default().to_string());
+        }
+        let waiting = gettext("Press a shortcut…");
+        self.label.set_disabled_text(&waiting);
+        self.label.set_accelerator("");
+        // The button's label change is what announces the state (§13 item 1).
+        self.button
+            .update_property(&[gtk4::accessible::Property::Label(&format!(
+                "{}: {waiting}",
+                self.title
+            ))]);
+        self.set_subtitle(Some(&gettext(
+            "Esc cancels, Backspace restores the default",
+        )));
+    }
+
+    fn stop_recording(&self) {
+        self.recording.set(false);
+        self.label.set_disabled_text("");
+        if let Some(subtitle) = self.subtitle_before.borrow_mut().take() {
+            self.set_subtitle((!subtitle.is_empty()).then_some(subtitle.as_str()));
+        }
+    }
+
+    fn cancel_recording(&self) {
+        self.stop_recording();
+        let shown = self.shown.borrow().clone();
+        self.set_accelerator(&shown);
     }
 
     /// Shows `accelerator`, hands it to the owner, and leaves it to the owner to refuse it by

@@ -287,6 +287,10 @@ msgstr "GNOME 拡張機能を有効にする"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "無視する MIME タイプを入力してください（例：text/html）。"
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc でキャンセル、Backspace でデフォルトに戻す"
+
 msgid "Exact"
 msgstr "精密"
 
@@ -325,6 +329,10 @@ msgstr "履歴を保存できません — 履歴ファイルに書き込めま�
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "履歴が破損していたため、新しい履歴を作成しました。以前の履歴は %s に保管されています"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Ctrl、Alt、Shift、Super のいずれかを押しながらキーを押してください"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "設定…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Ctrl+, で設定を開きます"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "ショートカットを押してください…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "{deleteKey}で削除します。"

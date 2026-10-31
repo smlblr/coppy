@@ -232,6 +232,9 @@ fn main() -> ExitCode {
         return code;
     }
     init_logging();
+    // A dialog presented without a parent gets a window outside the GtkApplication, named by the
+    // program name: as `coppy` the dock cannot match it and shows a gear (TASK-3.3.1-R1).
+    glib::set_prgname(Some(coppy_core::app1::BUS_NAME));
 
     let (connection, toggle_rx, app1_rx) = match glib::MainContext::default().block_on(start_bus())
     {

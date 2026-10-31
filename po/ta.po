@@ -300,6 +300,10 @@ msgstr "GNOME நீட்சியை இயக்கு"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "புறக்கணிக்க வேண்டிய MIME வகையை உள்ளிடவும், எ.கா. text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc ரத்துசெய்யும், Backspace இயல்புநிலையை மீட்டமைக்கும்"
+
 msgid "Exact"
 msgstr "சரியான"
 
@@ -339,6 +343,10 @@ msgstr "வரலாற்றைச் சேமிக்க முடியவ�
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "வரலாறு சேதமடைந்ததால் புதிய வரலாறு தொடங்கப்பட்டது. முந்தைய வரலாறு இன்னும் %s இல் வைக்கப்பட்டுள்ளது"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "விசையுடன் Ctrl, Alt, Shift அல்லது Super ஐ அழுத்திப் பிடிக்கவும்"
 
 # machine-translated
 msgid "Icon"
@@ -555,6 +563,10 @@ msgstr "விருப்பத்தேர்வுகள்…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "விருப்பத்தேர்வுகளைத் திறக்க Ctrl+, ஐ அழுத்தவும்"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "ஒரு குறுக்குவழியை அழுத்தவும்…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "நீக்க {deleteKey} ஐ அழுத்தவும்."
