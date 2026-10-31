@@ -335,6 +335,13 @@ impl GnomePopup {
             .flatten()
     }
 
+    /// `ShortcutActivated` with the match rule already registered when this returns: a press sent
+    /// after that reaches the stream. The plain stream subscribes on its first poll.
+    pub async fn subscribed_shortcut_events(&self) -> impl Stream<Item = ShortcutEvent> + use<> {
+        let subscription = self.subscribe("ShortcutActivated").await;
+        self.clone().shortcut_pipeline(subscription)
+    }
+
     /// The decoding half of [`Self::shortcut_stream`], over a subscription made earlier.
     fn shortcut_pipeline(
         self,

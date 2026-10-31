@@ -85,6 +85,82 @@ elapsed=$(( $(now_ms) - start ))
 owned && fail "a failing service left an owner"
 echo "ok: Exec=/bin/false answers Spawn.ChildExited in ${elapsed} ms"
 echo "$elapsed" >"$OUT/false-ms"
+
+echo "=== TASK-4.2.2: the extension starts the app on a shortcut ==="
+popup_up() { ts Layout | grep -q "window=coppy-popup|"; }
+wait_popup() { # <timeout in 0.1 s steps>
+    for _ in $(seq 1 "$1"); do popup_up && return 0; sleep 0.1; done
+    return 1
+}
+shell_log_count() { grep -c "$1" "$COPPY_SHELL_LOG" || true; }
+press() { ts TriggerShortcut | sed -n 's/^(int64 \(-\?[0-9]*\),)$/\1/p'; }
+reset_app() {
+    if owned; then stop_app; fi
+    : >"$APP_LOG"
+}
+
+# (a) no app running: the press starts it and the popup opens when it is ready.
+install_service "$OUT/coppy-wrapper.sh"
+reset_app
+ts ArmPopupObserver >/dev/null
+t0_us="$(press)"
+wait_popup 100 || fail "(a) the popup did not appear within 10 s of a press with no app running"
+for _ in $(seq 1 100); do report="$(ts PopupObserverReport)"; [[ "$report" == *first_frame_us=* && "$report" != *"first_frame=none"* ]] && break; sleep 0.1; done
+frame_us="$(sed -n 's/.*first_frame_us=\([0-9]*\).*/\1/p' <<<"$report")"
+press_to_frame_ms=$(( (frame_us - t0_us) / 1000 ))
+(( press_to_frame_ms > 0 && press_to_frame_ms < 5000 )) || fail "(a) press to first frame read ${press_to_frame_ms} ms: $report"
+grep -q "shortcut event received" "$APP_LOG" || fail "(a) the app logged no shortcut event"
+echo "ok (a): press with no app -> popup first frame after ${press_to_frame_ms} ms"
+echo "$press_to_frame_ms" >"$OUT/press-to-frame-ms"
+grep -q "starting the app for a shortcut press" "$COPPY_SHELL_LOG" || fail "(a) the shell log does not show the start"
+
+# (b) a second press while the first waits is ignored: one opening.
+reset_app
+t0_us="$(press)"; press >/dev/null
+wait_popup 100 || fail "(b) no popup after two quick presses"
+sleep 2
+opened="$(grep -c "popup opened" "$APP_LOG" || true)"
+[[ "$opened" == 1 ]] || fail "(b) 'popup opened' appears $opened times after two quick presses"
+popup_up || fail "(b) the second press closed the popup"
+echo "ok (b): two quick presses -> one opening"
+
+# (c) a service that fails: no popup, the press is dropped, nothing stays stuck.
+reset_app
+install_service /bin/false
+before="$(shell_log_count 'coppy: start failed')"
+press >/dev/null
+for _ in $(seq 1 50); do (( $(shell_log_count 'coppy: start failed') > before )) && break; sleep 0.1; done
+(( $(shell_log_count 'coppy: start failed') > before )) || fail "(c) the shell never logged 'coppy: start failed'"
+sleep 1
+popup_up && fail "(c) a popup opened although the service failed"
+echo "ok (c): Exec=/bin/false -> 'coppy: start failed', no popup"
+
+# (c2) a service that never owns the name: the press is dropped after 5 s.
+cat >"$OUT/never.sh" <<'NEVER'
+#!/bin/sh
+exec sleep 30
+NEVER
+chmod +x "$OUT/never.sh"
+install_service "$OUT/never.sh"
+before="$(shell_log_count 'coppy: start timed out')"
+started="$(now_ms)"
+press >/dev/null
+for _ in $(seq 1 100); do (( $(shell_log_count 'coppy: start timed out') > before )) && break; sleep 0.1; done
+(( $(shell_log_count 'coppy: start timed out') > before )) || fail "(c2) the shell never logged 'coppy: start timed out'"
+waited=$(( $(now_ms) - started ))
+(( waited >= 4900 && waited < 7000 )) || fail "(c2) the press was dropped after ${waited} ms, not ~5000"
+popup_up && fail "(c2) a popup opened"
+echo "ok (c2): a service that never owns the name -> 'coppy: start timed out' after ${waited} ms"
+sleeper="$(pgrep -f '[s]leep 30' || true)"
+if [[ -n "$sleeper" ]]; then kill $sleeper 2>/dev/null || true; fi
+sleep 1
+
+# (c3) after the failures, a working service opens the popup: no stuck state.
+install_service "$OUT/coppy-wrapper.sh"
+reset_app
+press >/dev/null
+wait_popup 100 || fail "(c3) the popup did not open after the failed starts"
+echo "ok (c3): a working service after failed starts opens the popup"
 INNER
 chmod +x "$OUT_DIR/inner.sh"
 

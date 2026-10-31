@@ -1,5 +1,9 @@
 export const PROTOCOL_VERSION = 1;
 export const APP_BUS_NAME = 'io.github.smlblr.Coppy';
+/// Owned by the app once it listens for `ShortcutActivated` (C-061).
+export const APP_READY_BUS_NAME = 'io.github.smlblr.Coppy.Ready';
+/// How long a press waits for the app it started to become ready (ADR-023).
+export const START_TIMEOUT_SECONDS = 5;
 export const BUS_NAME = 'io.github.smlblr.Coppy.GnomeBridge';
 export const OBJECT_PATH = '/io/github/smlblr/Coppy/GnomeBridge';
 // Matches the app's READ_DEADLINE: past it the app has given up on the read anyway.
@@ -245,6 +249,51 @@ export class TokenCounter {
 
     get current() {
         return this._current;
+    }
+}
+
+/// The one press kept while the extension starts the app (ADR-023): pure, so the timer and the
+/// bus stay in `extension.js`. A second press while one is kept is ignored: the user pressed
+/// twice because nothing showed yet, and replaying both would close the popup the first opened.
+export class PendingPress {
+    constructor(timeoutMs = START_TIMEOUT_SECONDS * 1000) {
+        this._timeoutMs = timeoutMs;
+        this._press = null;
+        this._since = 0;
+    }
+
+    get pending() {
+        return this._press !== null;
+    }
+
+    /// `true` when the press is kept, `false` when one is already waiting.
+    start(press, nowMs) {
+        if (this._press)
+            return false;
+        this._press = press;
+        this._since = nowMs;
+        return true;
+    }
+
+    /// The press to emit, or `null` when none waits or it came too late. A token that is no longer
+    /// the live one goes out as 0, like a press with no focused window.
+    nameAppeared(nowMs, liveToken) {
+        const press = this._press;
+        this._press = null;
+        if (!press || nowMs - this._since > this._timeoutMs)
+            return null;
+        return press.token === liveToken ? press : {...press, token: 0, appId: '', wmClass: ''};
+    }
+
+    /// `true` when a waiting press was dropped.
+    timedOut() {
+        const dropped = this._press !== null;
+        this._press = null;
+        return dropped;
+    }
+
+    clear() {
+        this._press = null;
     }
 }
 

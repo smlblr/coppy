@@ -28,6 +28,7 @@ Gio.BusNameWatcherFlags.NONE
 Gio.Cancellable
 Gio.DBus
 Gio.DBusCallFlags.NONE
+Gio.DBusError
 Gio.DBusExportedObject
 Gio.bus_own_name_on_connection
 Gio.bus_unown_name
