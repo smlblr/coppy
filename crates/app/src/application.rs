@@ -339,6 +339,7 @@ impl CoppyApp {
         let worker_cell_for_startup = active_worker.clone();
         app.connect_startup(move |_| {
             crate::color_scheme::follow(&gsettings_for_startup);
+            crate::autostart::follow(&gsettings_for_startup);
             if popup_ctrl_for_startup.borrow().is_none() && gtk4::is_initialized() {
                 let p = PopupController::new(&app_for_startup, &gsettings_for_startup);
                 if let Some(ref snap) = *snap_cell_for_startup.borrow() {

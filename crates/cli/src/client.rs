@@ -173,12 +173,70 @@ fn spawn_command(executable: std::path::PathBuf) -> std::process::Command {
     command
 }
 
-/// Starts the app detached and waits up to 5 s for the name (§5.12): subscribe to
-/// `NameOwnerChanged` **before** the spawn, or a fast claim is missed; then verify `App1`.
-pub(crate) async fn start_the_app(
-    connection: &zbus::Connection,
-    env: &CliEnv,
-) -> Result<(), Failure> {
+/// How long the app gets to own its name, whichever way it is started (§5.12).
+const START_LIMIT: Duration = Duration::from_secs(5);
+
+/// A future that is ready after `limit`: the timer is a thread, so no runtime is needed.
+async fn sleep(limit: Duration) {
+    let state = std::sync::Arc::new(std::sync::Mutex::new((false, None::<std::task::Waker>)));
+    let timer = state.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(limit);
+        let mut guard = timer.lock().unwrap_or_else(|e| e.into_inner());
+        guard.0 = true;
+        if let Some(waker) = guard.1.take() {
+            waker.wake();
+        }
+    });
+    future::poll_fn(move |cx| {
+        let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.0 {
+            std::task::Poll::Ready(())
+        } else {
+            guard.1 = Some(cx.waker().clone());
+            std::task::Poll::Pending
+        }
+    })
+    .await;
+}
+
+/// What D-Bus activation answered for the app's name.
+enum Activation {
+    /// Started, or already running: wait for the owner.
+    Asked,
+    /// No service file (the development build): spawn the executable ourselves.
+    NoService,
+}
+
+/// `StartServiceByName` first: the bus starts the packaged unit (ADR-023). Anything but "started",
+/// "already running" and "no such service" ends the command with the error's name.
+async fn ask_activation(dbus: &zbus::fdo::DBusProxy<'_>) -> Result<Activation, Failure> {
+    use zbus::DBusError;
+    let name = zbus::names::WellKnownName::try_from(BUS_NAME)
+        .map_err(|_| Failure::new(2, "bad name".to_string()))?;
+    let answer = future::or(
+        async { Some(dbus.start_service_by_name(name, 0).await) },
+        async {
+            sleep(START_LIMIT).await;
+            None
+        },
+    )
+    .await;
+    match answer {
+        None => Err(Failure::new(
+            2,
+            gettextrs::gettext("Coppy is not running and could not be started"),
+        )),
+        Some(Ok(_)) => Ok(Activation::Asked),
+        Some(Err(zbus::fdo::Error::ServiceUnknown(_))) => Ok(Activation::NoService),
+        Some(Err(error)) => Err(Failure::new(2, error.name().to_string())),
+    }
+}
+
+/// Starts the app and waits up to 5 s for the name (§5.12): subscribe to `NameOwnerChanged`
+/// **before** asking, or a fast claim is missed; ask D-Bus activation, and spawn the executable
+/// detached only when no service file exists; then verify the owner.
+pub async fn start_the_app(connection: &zbus::Connection, env: &CliEnv) -> Result<(), Failure> {
     let dbus = zbus::fdo::DBusProxy::new(connection)
         .await
         .map_err(|error| Failure::new(2, format!("cannot reach the session bus: {error}")))?;
@@ -187,11 +245,13 @@ pub(crate) async fn start_the_app(
         .await
         .map_err(|error| Failure::new(2, format!("cannot watch the app name: {error}")))?;
 
-    let executable = (env.current_exe)()
-        .ok_or_else(|| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
-    spawn_command(executable)
-        .spawn()
-        .map_err(|_| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
+    if let Activation::NoService = ask_activation(&dbus).await? {
+        let executable = (env.current_exe)()
+            .ok_or_else(|| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
+        spawn_command(executable)
+            .spawn()
+            .map_err(|_| Failure::new(2, gettextrs::gettext("Coppy could not be started")))?;
+    }
 
     let bus_name = zbus::names::BusName::try_from(BUS_NAME)
         .map_err(|_| Failure::new(2, "bad name".to_string()))?;

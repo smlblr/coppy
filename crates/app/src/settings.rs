@@ -333,9 +333,11 @@ pub const KEY_EFFECTS: &[KeyEffect] = &[
     },
     KeyEffect {
         key: "launch-at-login",
-        effect: Effect::Deferred("M4 — DR-19"),
-        owner: "M4",
-        proof: Proof::Reason("M4 — DR-19: no code reads it yet"),
+        effect: Effect::Immediate,
+        owner: "TASK-4.2.3",
+        proof: Proof::Test(
+            "autostart::tests::launch_at_login_applies_at_start_and_on_every_change",
+        ),
     },
     KeyEffect {
         key: "notifications",
