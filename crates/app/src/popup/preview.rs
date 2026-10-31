@@ -452,6 +452,7 @@ pub struct PreviewWidget {
     #[allow(dead_code)]
     body_container: gtk4::Box,
     body_label: gtk4::Label,
+    body_label_scroll: gtk4::ScrolledWindow,
     body_scroll: gtk4::ScrolledWindow,
     body_text_view: gtk4::TextView,
     body_picture: gtk4::Picture,
@@ -639,7 +640,20 @@ impl PreviewWidget {
             .visible(false)
             .build();
         body_container.append(&swatch);
-        body_container.append(&body_label);
+        // SCR-02 "Body (scrolls)": short text that is tall still takes only the free height, or it
+        // pushes the metadata out and is cut at the pane's edge (TASK-2.3.4-R11).
+        let body_label_scroll = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Never)
+            .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .child(&body_label)
+            .focusable(false)
+            .vexpand(true)
+            .build();
+        body_label
+            .bind_property("visible", &body_label_scroll, "visible")
+            .sync_create()
+            .build();
+        body_container.append(&body_label_scroll);
 
         let body_text_view = gtk4::TextView::builder()
             .editable(false)
@@ -839,6 +853,7 @@ impl PreviewWidget {
             delete_button,
             body_container,
             body_label,
+            body_label_scroll,
             body_scroll,
             body_text_view,
             body_picture,
@@ -1153,6 +1168,7 @@ impl PreviewWidget {
                 self.body_picture.set_visible(false);
 
                 let label = self.body_label.clone();
+                let label_scroll = self.body_label_scroll.clone();
                 let scroll = self.body_scroll.clone();
                 let text_view = self.body_text_view.clone();
                 let item_id = item.id;
@@ -1226,6 +1242,7 @@ impl PreviewWidget {
                             label.set_text(&text);
                             label.set_visible(true);
                             scroll.set_visible(false);
+                            label_scroll.vadjustment().set_value(0.0);
                         }
                         TextDisplayMode::TextView => {
                             let buffer = text_view.buffer();
@@ -1272,6 +1289,11 @@ impl PreviewWidget {
     #[allow(dead_code)]
     pub fn body_label(&self) -> &gtk4::Label {
         &self.body_label
+    }
+
+    #[allow(dead_code)] // display tests
+    pub fn body_label_scroll(&self) -> &gtk4::ScrolledWindow {
+        &self.body_label_scroll
     }
 
     #[doc(hidden)]

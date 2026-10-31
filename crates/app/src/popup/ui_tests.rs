@@ -5267,6 +5267,59 @@ fn popup_ui_preferences_opening_writes_nothing(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.4-R11: sixteen short lines (under the 1,000-byte large-text view) in a one-item popup
+/// scroll inside the body; the metadata stays inside the window (the user's cut text, 2026-10-31).
+fn popup_ui_preview_tall_short_text_scrolls(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let text = "Coppy Q Search...\nc\nd\n1\ni\nQuit\nsunda 'main*'e birlestirevim mi?\n\
+                    Ctrl+Alt+Shift+ Backspace\nCtrl+Q\n@ VERSION-v1.0-MV.\nMC42-R2-PINNED-KEEP\na\n\
+                    Oct 28, 2026, 6:29 PM.\nOct 28, 2026, 6:29 PM.\nNumber of copies: 1\nGecer: 2. ve 3.";
+        assert!(text.len() < 1000, "the label path, not the large-text view");
+        let fixture = StoreFixture::new(vec![new_item(
+            "Coppy Q Search...",
+            None,
+            1_000,
+            vec![("text/plain;charset=utf-8", text.as_bytes().to_vec())],
+        )]);
+        let snapshot = fixture.attach(controller);
+        select_id(controller, snapshot.rows[0].id);
+        controller.open_preview();
+        let preview = || controller.0.borrow().preview.clone();
+        wait_until("the text body", || preview().body_label().text() == text);
+        drain_main_context(20);
+        let window = controller.window();
+        let grid = preview().meta_grid().clone();
+        let bounds = grid
+            .compute_bounds(&window)
+            .expect("the metadata in the window");
+        eprintln!(
+            "window {}x{}, metadata y {}..{}",
+            window.width(),
+            window.height(),
+            bounds.y(),
+            bounds.y() + bounds.height()
+        );
+        assert!(
+            f64::from(bounds.y() + bounds.height()) <= f64::from(window.height()),
+            "the metadata is pushed below the window"
+        );
+        let adjustment = preview().body_label_scroll().vadjustment();
+        assert!(
+            adjustment.upper() > adjustment.page_size() + 1.0,
+            "the text scrolls inside the body ({} in {})",
+            adjustment.upper(),
+            adjustment.page_size()
+        );
+        save_frame(
+            &window,
+            "TASK-2.3.4-R11",
+            "headless-scr-02-tall-short-text.png",
+        );
+        controller.close_preview_now();
+        drain_main_context(10);
+    });
+}
+
 /// DR-36: the keys the rows show are recorded where rows bind, so deleting a row fails here
 /// instead of passing on a hand-kept list.
 fn popup_ui_preferences_every_key_has_a_row(app: &adw::Application) {
@@ -5489,6 +5542,7 @@ fn popup_ui_full_suite() {
         popup_ui_preview_keeps_its_width(application);
         popup_ui_preview_resize(application);
         popup_ui_preview_close_keeps_the_list_width(application);
+        popup_ui_preview_tall_short_text_scrolls(application);
         popup_ui_preview_tooltips_size_and_swatch(application);
         popup_ui_preview_toolbar_glyphs(application);
         popup_ui_symbol_and_keyless_pins(application);
