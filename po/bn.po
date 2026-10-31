@@ -303,6 +303,10 @@ msgstr "GNOME এক্সটেনশন চালু করুন"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "উপেক্ষা করার জন্য একটি MIME টাইপ লিখুন, যেমন text/html।"
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc বাতিল করে, Backspace ডিফল্ট ফিরিয়ে আনে"
+
 msgid "Exact"
 msgstr "হুবহু"
 
@@ -344,6 +348,10 @@ msgstr "ইতিহাস সংরক্ষণ করা যাচ্ছে �
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "ইতিহাস ক্ষতিগ্রস্ত হয়েছিল, তাই একটি নতুন ইতিহাস শুরু করা হয়েছে। আগের ইতিহাস এখনও %s-এ রাখা আছে"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "কী-এর সাথে Ctrl, Alt, Shift বা Super চেপে ধরুন"
 
 # machine-translated
 msgid "Icon"
@@ -566,6 +574,10 @@ msgstr "পছন্দসমূহ…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "পছন্দসমূহ খুলতে Ctrl+, চাপুন"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "একটি শর্টকাট চাপুন…"
 
 # machine-translated
 msgid "Press {deleteKey} to delete."

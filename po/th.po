@@ -287,6 +287,10 @@ msgstr "เปิดใช้งานส่วนขยาย GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "ป้อนประเภท MIME ที่ต้องการไม่สนใจ เช่น text/html"
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc เพื่อยกเลิก, Backspace เพื่อคืนค่าเริ่มต้น"
+
 msgid "Exact"
 msgstr "แม่นยำ"
 
@@ -325,6 +329,10 @@ msgstr "ไม่สามารถบันทึกประวัติได
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "ประวัติเสียหาย จึงเริ่มประวัติใหม่ ประวัติเดิมยังเก็บไว้ที่ %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "กด Ctrl, Alt, Shift หรือ Super ค้างไว้พร้อมกับปุ่ม"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "ตั้งค่า…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "กด Ctrl+, เพื่อเปิดการตั้งค่า"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "กดปุ่มลัด…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "กด {deleteKey} เพื่อลบ"

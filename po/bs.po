@@ -287,6 +287,10 @@ msgstr "Uključi GNOME ekstenziju"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Unesite MIME vrstu koju treba ignorisati, na primjer text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc otkazuje, Backspace vraća zadano"
+
 msgid "Exact"
 msgstr "Tačno"
 
@@ -325,6 +329,10 @@ msgstr "Historija se ne može snimiti — nije moguće pisati u datoteku histori
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "Historija je bila oštećena, pa je započeta nova. Ranija historija je i dalje sačuvana u %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Držite Ctrl, Alt, Shift ili Super uz tipku"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "Podešavanja…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Pritisnite Ctrl+, za otvaranje Podešavanja"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Pritisnite prečicu…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Pritisni {deleteKey} za brisanje."

@@ -311,6 +311,10 @@ msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Εισαγάγετε έναν τύπο MIME για αγνόηση, όπως text/html."
 
 # machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Το Esc ακυρώνει, το Backspace επαναφέρει την προεπιλογή"
+
+# machine-translated
 msgid "Exact"
 msgstr "Ακριβές"
 
@@ -354,6 +358,10 @@ msgstr "Το ιστορικό δεν μπορεί να αποθηκευτεί �
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "Το ιστορικό ήταν κατεστραμμένο, γι' αυτό ξεκίνησε ένα νέο. Το προηγούμενο ιστορικό διατηρείται ακόμα στο %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Κρατήστε Ctrl, Alt, Shift ή Super μαζί με το πλήκτρο"
 
 # machine-translated
 msgid "Icon"
@@ -584,6 +592,10 @@ msgstr "Ρυθμίσεις…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Πατήστε Ctrl+, για άνοιγμα των Ρυθμίσεων"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Πατήστε μια συντόμευση…"
 
 # machine-translated
 msgid "Press {deleteKey} to delete."

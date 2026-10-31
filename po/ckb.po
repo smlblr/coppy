@@ -287,6 +287,10 @@ msgstr "ئێکستێنشنی GNOME چالاک بکە"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "جۆرێکی MIME بنووسە بۆ پشتگوێخستن، وەک text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc هەڵدەوەشێنێتەوە، Backspace بنەڕەت دەگەڕێنێتەوە"
+
 msgid "Exact"
 msgstr "تەواو"
 
@@ -325,6 +329,10 @@ msgstr "مێژوو پاشەکەوت ناکرێت — فایلی مێژوو نا�
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "مێژووەکە زیانی پێگەیشتبوو، بۆیە یەکێکی نوێ دەستی پێکرد. مێژووی پێشوو هێشتا لە %s ماوەتەوە"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Ctrl، Alt، Shift یان Super لەگەڵ کلیلەکە ڕابگرە"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "رێکخستنەکان…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Ctrl+, دابگرە بۆ کردنەوەی ڕێکخستنەکان"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "کورتەڕێیەک دابگرە…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "دوگمەی {deleteKey} دابگرە بۆ سڕینەوە."

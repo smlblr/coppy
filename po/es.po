@@ -287,6 +287,10 @@ msgstr "Activar la extensión de GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Introduce un tipo MIME para excluir, como text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc cancela, Retroceso restablece el predeterminado"
+
 msgid "Exact"
 msgstr "Exacta"
 
@@ -325,6 +329,10 @@ msgstr "No se puede guardar el historial — no se puede escribir el archivo del
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "El historial estaba dañado, así que se creó uno nuevo. El historial anterior se conserva en %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Mantén Ctrl, Alt, Mayús o Super con la tecla"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "Preferencias…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Presiona Ctrl+, para abrir las Preferencias"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Pulsa un atajo…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Presiona {deleteKey} para borrar."

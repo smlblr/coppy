@@ -287,6 +287,10 @@ msgstr "تفعيل امتداد GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "أدخل نوع MIME لتجاهله، مثل text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc للإلغاء، وBackspace لاستعادة الافتراضي"
+
 msgid "Exact"
 msgstr "دقيق"
 
@@ -325,6 +329,10 @@ msgstr "تعذّر حفظ السجل — تعذّرت الكتابة في ملف
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "كان السجل تالفًا، لذا بدأ سجل جديد. لا يزال السجل السابق محفوظًا في %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "اضغط Ctrl أو Alt أو Shift أو Super مع المفتاح"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "التفضيلات…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "اضغط Ctrl+, لفتح التفضيلات"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "اضغط اختصارًا…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "اضغط على {deleteKey} للحذف."

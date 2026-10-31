@@ -306,6 +306,10 @@ msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "अनदेखा करने के लिए MIME प्रकार दर्ज करें, जैसे text/html।"
 
 # machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc रद्द करता है, Backspace डिफ़ॉल्ट वापस लाता है"
+
+# machine-translated
 msgid "Exact"
 msgstr "सटीक"
 
@@ -346,6 +350,10 @@ msgstr "इतिहास सहेजा नहीं जा सकता — 
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "इतिहास क्षतिग्रस्त हो गया था, इसलिए नया इतिहास शुरू किया गया। पिछला इतिहास अब भी %s में रखा है"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "कुंजी के साथ Ctrl, Alt, Shift या Super दबाए रखें"
 
 # machine-translated
 msgid "Icon"
@@ -573,6 +581,10 @@ msgstr "विकल्प…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "विकल्प खोलने के लिए Ctrl+, दबाएँ"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "कोई शॉर्टकट दबाएँ…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "डिलीट करने के लिए {deleteKey} दबाएँ।"

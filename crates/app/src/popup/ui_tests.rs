@@ -3737,6 +3737,78 @@ fn switch_titled(dialog: &adw::PreferencesDialog, title: &str) -> adw::SwitchRow
         .unwrap_or_else(|| panic!("no switch titled {title}"))
 }
 
+/// TASK-3.2.2-R3: recording names what it waits for and how to leave; a bare key is explained,
+/// and leaving the button cancels instead of keeping a blank button.
+fn recorder_says_what_it_waits_for(
+    dialog: &adw::PreferencesDialog,
+    settings: &gtk4::gio::Settings,
+) {
+    use gtk4::gdk;
+    use gtk4::glib::translate::IntoGlib;
+    let row = row_titled(dialog, "Pin");
+    let button = descendants::<gtk4::Button>(&row).remove(0);
+    let label = descendants::<gtk4::ShortcutLabel>(&row).remove(0);
+    let controller = |i: u32| button.observe_controllers().item(i);
+    let key_controller = (0..button.observe_controllers().n_items())
+        .find_map(|i| controller(i).and_downcast::<gtk4::EventControllerKey>())
+        .expect("the recorder's key controller");
+    let focus_controller = (0..button.observe_controllers().n_items())
+        .find_map(|i| controller(i).and_downcast::<gtk4::EventControllerFocus>())
+        .expect("the recorder's focus controller");
+    let press = |key: gdk::Key| {
+        key_controller.emit_by_name::<bool>(
+            "key-pressed",
+            &[&key.into_glib(), &0u32, &gdk::ModifierType::empty()],
+        )
+    };
+    // The Shift_L press before this left the row recording.
+    press(gdk::Key::Escape);
+    let before = subtitle_of(&row);
+    let stored = settings.string("pin-shortcut").to_string();
+
+    button.emit_clicked();
+    assert_eq!(label.accelerator().as_deref(), Some(""));
+    assert_eq!(
+        label.disabled_text().as_deref(),
+        Some("Press a shortcut…"),
+        "the button says what it waits for"
+    );
+    assert_eq!(
+        subtitle_of(&row),
+        "Esc cancels, Backspace restores the default"
+    );
+    save_preferences(dialog, "TASK-3.2.2-R3", "scr-06", "recording");
+
+    assert!(press(gdk::Key::a), "a bare key is taken by the row");
+    assert_eq!(
+        subtitle_of(&row),
+        "Hold Ctrl, Alt, Shift or Super with the key"
+    );
+    save_preferences(dialog, "TASK-3.2.2-R3", "scr-06", "recording-bare-key");
+    assert_eq!(
+        settings.string("pin-shortcut"),
+        stored,
+        "a bare key records nothing"
+    );
+    assert!(
+        press(gdk::Key::F5),
+        "a bare function key is taken by the row"
+    );
+    assert_eq!(settings.string("pin-shortcut"), stored);
+
+    assert!(press(gdk::Key::Escape));
+    assert_eq!(subtitle_of(&row), before, "Escape puts the subtitle back");
+    assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
+
+    button.emit_clicked();
+    assert!(!press(gdk::Key::Tab), "Tab is left to move the focus");
+    focus_controller.emit_by_name::<()>("leave", &[]);
+    assert_eq!(subtitle_of(&row), before, "leaving the button cancels");
+    assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
+    assert!(!press(gdk::Key::k), "after leaving, keys are not recorded");
+    assert_eq!(settings.string("pin-shortcut"), stored);
+}
+
 /// Presses `key` on the recorder row titled `title`, as the user would after clicking it.
 fn record_on(
     dialog: &adw::PreferencesDialog,
@@ -3999,6 +4071,7 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             "<Alt>p",
             "Shift_L is no shortcut"
         );
+        recorder_says_what_it_waits_for(&dialog, &settings);
         assert!(
             written.borrow().is_empty(),
             "no recorder touched the desktop"

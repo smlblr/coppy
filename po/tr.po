@@ -287,6 +287,10 @@ msgstr "GNOME uzantısını etkinleştir"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Yok sayılacak bir MIME türü girin, örneğin text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc iptal eder, Geri Al varsayılanı geri getirir"
+
 msgid "Exact"
 msgstr "Kesin"
 
@@ -325,6 +329,10 @@ msgstr "Geçmiş kaydedilemiyor — geçmiş dosyasına yazılamıyor"
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "Geçmiş hasar gördüğü için yenisi başlatıldı. Önceki geçmiş hâlâ %s konumunda duruyor"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Tuşla birlikte Ctrl, Alt, Shift veya Super'e basılı tutun"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "Tercihler…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Tercihleri açmak için Ctrl+, tuşlarına basın"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Bir kısayola basın…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Silmek için {deleteKey}'a basın."

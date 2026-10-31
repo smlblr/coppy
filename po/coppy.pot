@@ -313,6 +313,10 @@ msgstr ""
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr ""
 
+#: crates/app/src/shortcut_row.rs
+msgid "Esc cancels, Backspace restores the default"
+msgstr ""
+
 #: crates/app/src/preferences/general.rs
 msgid "Exact"
 msgstr ""
@@ -356,6 +360,10 @@ msgstr ""
 #: crates/app/src/banner.rs
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
+msgstr ""
+
+#: crates/app/src/shortcut_row.rs
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
 msgstr ""
 
 #: crates/app/src/preferences/appearance.rs
@@ -592,6 +600,10 @@ msgstr ""
 
 #: crates/app/src/preferences/appearance.rs
 msgid "Press Ctrl+, to open Preferences"
+msgstr ""
+
+#: crates/app/src/shortcut_row.rs
+msgid "Press a shortcut…"
 msgstr ""
 
 #: crates/app/src/popup/preview.rs

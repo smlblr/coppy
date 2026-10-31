@@ -287,6 +287,10 @@ msgstr "បើកផ្នែកបន្ថែម GNOME"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "បញ្ចូលប្រភេទ MIME ដែលត្រូវរំលង ដូចជា text/html។"
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc បោះបង់ Backspace ស្ដារលំនាំដើម"
+
 msgid "Exact"
 msgstr "ពិតប្រាកដ"
 
@@ -325,6 +329,10 @@ msgstr "មិនអាចរក្សាទុកប្រវត្តិបា
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "ប្រវត្តិត្រូវបានខូច ដូច្នេះបានចាប់ផ្ដើមប្រវត្តិថ្មី។ ប្រវត្តិមុននៅតែរក្សាទុកក្នុង %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "សង្កត់ Ctrl, Alt, Shift ឬ Super ជាមួយគ្រាប់ចុច"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "ការកំណត់ចំណូលចិត្ត…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "ចុច Ctrl+, ដើម្បីបើកការកំណត់ចំណូលចិត្ត"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "ចុចផ្លូវកាត់…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "ចុច {deleteKey} ដើម្បីលុប។"

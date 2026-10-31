@@ -287,6 +287,10 @@ msgstr "Aktiver GNOME-utvidelsen"
 msgid "Enter a MIME type to ignore, such as text/html."
 msgstr "Skriv inn en MIME-type som skal ignoreres, for eksempel text/html."
 
+# machine-translated
+msgid "Esc cancels, Backspace restores the default"
+msgstr "Esc avbryter, Backspace gjenoppretter standard"
+
 msgid "Exact"
 msgstr "Nøyaktig"
 
@@ -325,6 +329,10 @@ msgstr "Historikken kan ikke lagres — historikkfilen kan ikke skrives"
 #, c-format
 msgid "History was damaged, so a new one was started. The earlier history is still kept in %s"
 msgstr "Historikken var skadet, så en ny ble startet. Den tidligere historikken er fortsatt lagret i %s"
+
+# machine-translated
+msgid "Hold Ctrl, Alt, Shift or Super with the key"
+msgstr "Hold inne Ctrl, Alt, Shift eller Super med tasten"
 
 # machine-translated
 msgid "Icon"
@@ -535,6 +543,10 @@ msgstr "Valg…"
 # machine-translated
 msgid "Press Ctrl+, to open Preferences"
 msgstr "Trykk Ctrl+, for å åpne Valg"
+
+# machine-translated
+msgid "Press a shortcut…"
+msgstr "Trykk en snarvei…"
 
 msgid "Press {deleteKey} to delete."
 msgstr "Trykk {deleteKey} for å slette."
