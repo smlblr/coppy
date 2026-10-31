@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy berhenti karena galat"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Riwayat papan klip"
+
+# machine-translated
 msgid "Close"
 msgstr "Tutup"
 

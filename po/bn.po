@@ -176,6 +176,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন একটি ত্রুটির কারণে থেমে গেছে"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "ক্লিপবোর্ডের ইতিহাস"
+
+# machine-translated
 msgid "Close"
 msgstr "বন্ধ করুন"
 

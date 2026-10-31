@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Coppy
+Comment=Clipboard history
+Exec=coppy
+Icon=io.github.smlblr.Coppy
+Categories=Utility;
+StartupNotify=false

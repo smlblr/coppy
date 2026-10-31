@@ -248,13 +248,18 @@ impl Welcome {
 }
 
 fn app_icon() -> gtk4::Image {
+    // Only a development build is not installed; a release one names no source path.
+    #[cfg(debug_assertions)]
     let development = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("data/icons/hicolor/scalable/apps/io.github.smlblr.Coppy.svg");
+    #[cfg(debug_assertions)]
     let image = if development.is_file() {
         gtk4::Image::from_file(&development)
     } else {
         gtk4::Image::from_icon_name("io.github.smlblr.Coppy")
     };
+    #[cfg(not(debug_assertions))]
+    let image = gtk4::Image::from_icon_name("io.github.smlblr.Coppy");
     image.set_pixel_size(96);
     image
 }

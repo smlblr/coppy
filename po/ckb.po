@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy بە هەڵەوە ڕاوەستا"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "مێژووی کلیپبۆرد"
+
+# machine-translated
 msgid "Close"
 msgstr "داخستن"
 

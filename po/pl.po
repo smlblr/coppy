@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Przechwytywanie schowka jest wyłączone — rozszerzenie Coppy dla GNOME zatrzymało się z powodu błędu"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historia schowka"
+
+# machine-translated
 msgid "Close"
 msgstr "Zamknij"
 

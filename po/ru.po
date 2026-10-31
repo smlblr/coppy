@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Захват буфера обмена выключен — расширение Coppy для GNOME остановилось из-за ошибки"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "История буфера обмена"
+
+# machine-translated
 msgid "Close"
 msgstr "Закрыть"
 

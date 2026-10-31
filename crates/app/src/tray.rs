@@ -601,14 +601,31 @@ pub fn icon_name(menu_icon: &str, paused: bool) -> &'static str {
     }
 }
 
-pub fn icon_theme_path() -> String {
-    let installed = std::env::var_os("COPPY_ICON_DIR")
+/// Where the package installs the panel glyphs (MILESTONE-4-PLAN §4).
+#[cfg(not(debug_assertions))]
+const INSTALLED_ICON_DIR: &str = "/usr/share/icons/hicolor/symbolic/apps";
+
+/// A release binary names no build-tree path (TASK-4.1.1, `scripts/release-paths.sh`).
+fn default_icon_dir() -> PathBuf {
+    #[cfg(debug_assertions)]
+    {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/icons/hicolor/symbolic/apps")
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        PathBuf::from(INSTALLED_ICON_DIR)
+    }
+}
+
+fn icon_dir(from_env: Option<std::ffi::OsString>, default: PathBuf) -> PathBuf {
+    from_env
         .map(PathBuf::from)
-        .filter(|path| path.is_dir());
-    installed
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/icons/hicolor/symbolic/apps")
-        })
+        .filter(|path| path.is_dir())
+        .unwrap_or(default)
+}
+
+pub fn icon_theme_path() -> String {
+    icon_dir(std::env::var_os("COPPY_ICON_DIR"), default_icon_dir())
         .display()
         .to_string()
 }
@@ -947,6 +964,26 @@ impl TrayMenu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_icon_directory_is_the_override_when_it_exists_else_the_default() {
+        let dir = std::env::temp_dir();
+        let default = PathBuf::from("/default");
+        assert_eq!(icon_dir(Some(dir.clone().into()), default.clone()), dir);
+        assert_eq!(
+            icon_dir(Some("/no/such/dir".into()), default.clone()),
+            default
+        );
+        assert_eq!(icon_dir(None, default.clone()), default);
+    }
+
+    /// Run by `cargo test --release`: the default a package's binary has.
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn a_release_build_defaults_to_the_installed_icon_directory() {
+        assert_eq!(default_icon_dir(), PathBuf::from(INSTALLED_ICON_DIR));
+        assert!(!icon_theme_path().contains("coppy"));
+    }
 
     #[test]
     fn a_group_request_is_bounded_and_answers_only_the_menus_own_ids() {

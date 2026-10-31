@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Registrering av utklippstavlen er av — GNOME-utvidelsen til Coppy stoppet på grunn av en feil"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Utklippstavlehistorikk"
+
+# machine-translated
 msgid "Close"
 msgstr "Lukk"
 

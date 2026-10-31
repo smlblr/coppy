@@ -180,6 +180,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy با خطا متوقف شد"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "تاریخچهٔ کلیپ‌بورد"
+
+# machine-translated
 msgid "Close"
 msgstr "بستن"
 

@@ -167,6 +167,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy haltis pro eraro"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historio de la poŝo"
+
+# machine-translated
 msgid "Close"
 msgstr "Fermi"
 

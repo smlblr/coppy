@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Die Erfassung der Zwischenablage ist aus — die GNOME-Erweiterung von Coppy wurde mit einem Fehler beendet"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Zwischenablage-Verlauf"
+
+# machine-translated
 msgid "Close"
 msgstr "Schließen"
 

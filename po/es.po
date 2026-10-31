@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "La captura del portapapeles está desactivada — la extensión de Coppy para GNOME se detuvo por un error"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Historial del portapapeles"
+
+# machine-translated
 msgid "Close"
 msgstr "Cerrar"
 

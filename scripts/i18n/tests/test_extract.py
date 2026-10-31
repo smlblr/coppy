@@ -67,6 +67,16 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(found[("ctx", "Planted with context")].msgid, "Planted with context")
         self.assertEqual(found[(None, "{} planted")].msgid_plural, "{} planteds")
 
+    def test_a_desktop_template_contributes_its_comment_but_never_its_name(self):
+        root = tree({"lib.rs": ""})
+        data = root / "crates" / "app" / "data"
+        data.mkdir(parents=True)
+        (data / "x.desktop.in").write_text("[Desktop Entry]\nName=Brand\nComment=A comment\nExec=x\n", encoding="utf-8")
+        entries, problems = extract.extract_tree(root)
+        self.assertEqual(problems, [])
+        self.assertEqual([e.msgid for e in entries], ["A comment"])
+        self.assertEqual(entries[0].references, ["crates/app/data/x.desktop.in"])
+
     def test_a_non_literal_message_fails_unless_marked(self):
         _, problems = self.messages({"lib.rs": "fn f(m: &str) { gettext(m); }"})
         self.assertEqual(len(problems), 1)

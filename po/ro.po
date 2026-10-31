@@ -166,6 +166,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Captura clipboardului este oprită — extensia GNOME Coppy s-a oprit cu o eroare"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Istoricul clipboardului"
+
+# machine-translated
 msgid "Close"
 msgstr "Închide"
 

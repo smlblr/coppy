@@ -63,15 +63,13 @@ class Check(unittest.TestCase):
         root = sandbox(good()[:2])
         self.assertTrue(any("msgcmp" in p for p in check.locale_problems("de", root)))
 
-    def test_the_desktop_entry_translates_nothing_today(self):
+    def test_the_committed_desktop_entry_is_the_template_merged_with_the_catalogues(self):
         entry = REPO / "crates/app/data/io.github.smlblr.Coppy.desktop"
-        out = Path(tempfile.mkdtemp()) / "out.desktop"
-        subprocess.run(
-            ["msgfmt", "--desktop", f"--template={entry}", "-d", str(REPO / "po"),
-             "-k", "-kComment", "-kGenericName", "-kKeywords", "-o", str(out)],
-            check=True,
-        )
-        self.assertEqual(out.read_bytes(), entry.read_bytes())
+        subprocess.run([str(REPO / "scripts/i18n/desktop.sh"), "--check"], check=True)
+        lines = entry.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(sum(line.startswith("Comment[") for line in lines), 42)
+        self.assertIn("Name=Coppy", lines)
+        self.assertFalse(any(line.startswith("Name[") for line in lines))
 
 
 class Translate(unittest.TestCase):

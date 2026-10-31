@@ -186,6 +186,10 @@ msgid "Clipboard capture is off — the Coppy GNOME extension stopped with an er
 msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennus pysähtyi virheeseen"
 
 # machine-translated
+msgid "Clipboard history"
+msgstr "Leikepöydän historia"
+
+# machine-translated
 msgid "Close"
 msgstr "Sulje"
 
