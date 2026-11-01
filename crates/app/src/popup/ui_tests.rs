@@ -1479,6 +1479,28 @@ fn popup_ui_pins_height_follows_pin_count(app: &adw::Application) {
     });
 }
 
+/// TASK-2.3.2-R10: the height asked for before the first showing is the one every later opening
+/// asks for; a later request can lose to the shell's first configure and clip the last row.
+fn popup_ui_first_opening_height(app: &adw::Application) {
+    let gsettings = crate::settings::settings();
+    let controller = PopupController::new(app, &gsettings);
+    controller.set_snapshot(create_test_snapshot(8, 2));
+    controller.update_window_height();
+    let before_shown = controller.window().default_height();
+
+    controller.window().present();
+    drain_main_context(15);
+    controller.update_window_height();
+    let shown = controller.window().default_height();
+    controller.window().close();
+    drain_main_context(5);
+
+    assert_eq!(
+        before_shown, shown,
+        "the first opening asks for {before_shown} px, a shown popup for {shown} px"
+    );
+}
+
 fn popup_ui_criterion_4j_search_field_focus(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         controller.window().present();
@@ -5769,6 +5791,7 @@ fn popup_ui_full_suite() {
                 popup_ui_criterion_4h_hidden_footer_and_title,
                 popup_ui_criterion_4i_window_height_scales,
                 popup_ui_pins_height_follows_pin_count,
+                popup_ui_first_opening_height,
                 popup_ui_criterion_4j_search_field_focus,
                 popup_ui_criterion_4k_thumbnail_and_swatch,
                 popup_ui_criterion_4l_accessible_labels,
