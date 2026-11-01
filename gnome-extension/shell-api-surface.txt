@@ -84,6 +84,7 @@ method:get_sender
 method:get_title
 method:get_type_string
 method:get_wm_class
+method:has_focus
 method:hide_from_window_list  # 50+
 method:show_in_window_list  # 50+
 method:is_hidden

@@ -182,6 +182,10 @@ apps=""
 for _ in $(seq 1 100); do apps="$(ts WindowApps)"; [[ "$apps" == *"Preferences|"* ]] && break; sleep 0.05; done
 [[ "$apps" == *'Preferences|io.github.smlblr.Coppy|io.github.smlblr.Coppy.desktop'* ]] \
     || fail "Preferences is not matched to Coppy's entry: $apps"
+# C-078: the first Preferences has the focus, so the dock highlights Coppy's entry.
+for _ in $(seq 1 60); do apps="$(ts WindowApps)"; [[ "$apps" == *"|focus=true|focus_app=io.github.smlblr.Coppy.desktop"* ]] && break; sleep 0.05; done
+[[ "$apps" == *"Preferences|"*"|focus=true|focus_app=io.github.smlblr.Coppy.desktop"* ]] \
+    || fail "the focused Preferences does not make Coppy the focused app: $apps"
 
 echo "=== C-076: Preferences again from the panel menu raises the open window, still listed ==="
 # One string of newline-separated rows inside a gdbus tuple: the escapes are split before matching.
@@ -200,7 +204,7 @@ sleep 0.5
 again="$(prefs_line)"
 [[ "$(grep -c . <<<"$again")" == 1 ]] || fail "more than one Preferences window: $again"
 [[ "${again%%|focus=*}" == "${first%%|focus=*}" ]] || fail "Preferences was made anew: $first -> $again"
-[[ "$again" == *"|listed=true|focus=true" ]] || fail "the open Preferences was not raised and listed: $again"
+[[ "$again" == *"|listed=true|focus=true|"* ]] || fail "the open Preferences was not raised and listed: $again"
 echo "    raised: $again"
 kill "$OTHER_PID" 2>/dev/null || true; wait "$OTHER_PID" 2>/dev/null || true
 stop_app
