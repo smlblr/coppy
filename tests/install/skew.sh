@@ -24,10 +24,11 @@ deb_b="$(ls "$REPO_ROOT"/target-packages/ubuntu-26.04-skew/coppy_*+skew*.deb)"
 CANARY="coppy-skew-canary-$RANDOM$RANDOM"
 rec() { printf '%s\n' "$*" >>"$REC"; }
 fail() { rec ""; rec "**FAILED: $***"; echo "skew: FAILED: $*" >&2; exit 1; }
-bridge_lines() { vm_ssh 'journalctl --user -t coppy -b --no-pager -o short-unix | grep "bridge state:"'; }
+S0="$(vm_now)"
+bridge_lines() { vm_ssh "journalctl --user -t coppy --since @${S0%.*} --no-pager -o short-unix | grep 'bridge state:'"; }
 last_bridge() { bridge_lines | tail -1; }
 wait_bridge() { # <pattern>
-    poll 40 "journalctl --user -t coppy -b --no-pager -o cat | grep 'bridge state:' | tail -1 | grep -q '$1'"
+    poll 40 "journalctl --user -t coppy --since @${S0%.*} --no-pager -o cat | grep 'bridge state:' | tail -1 | grep -q '$1'"
 }
 popup_text() { # <name>: opens the popup, screenshots it, reads it back with tesseract
     ts FocusWindow "'$(editor_title)'" >/dev/null 2>&1 || true
@@ -79,8 +80,9 @@ rec "- On disk now: \`$(vm_ssh 'grep PROTOCOL_VERSION /usr/share/gnome-shell/ext
 mark_n="$(bridge_lines | wc -l)"
 vm_ssh 'systemctl --user restart coppy.service'
 rec "- \`systemctl --user restart coppy.service\` stands in for \"the user's app restarted\" (a login or a crash)."
-poll 40 "[ \$(journalctl --user -t coppy -b --no-pager -o cat | grep -c 'bridge state:') -gt $mark_n ]" >/dev/null || fail "no new bridge state after the restart"
+poll 40 "[ \$(journalctl --user -t coppy --since @${S0%.*} --no-pager -o cat | grep -c 'bridge state:') -gt $mark_n ]" >/dev/null || fail "no new bridge state after the restart"
 rec "- New app (protocol 2) sees: \`$(last_bridge)\`"
+last_bridge | grep -q 'Ok protocol=1' || fail "after B's restart the bridge is not the accepted N-1 (Ok protocol=1): $(last_bridge)"
 sleep 2
 popup_text during-skew
 if grep -q 'Log out to finish the update' "$ARCHIVE/during-skew.ocr.txt"; then
@@ -115,7 +117,8 @@ if grep -q 'Log out to finish the update' "$ARCHIVE/after-logout.ocr.txt"; then
     rec "- Popup after the logout: banner STILL on screen (\`after-logout.png\`)"
     fail "the banner survived the logout"
 else
-    rec "- Popup after the logout (OCR of \`after-logout.png\`): banner gone"
+    grep -qiE 'copy time|number of copies|search|coppy-skew' "$ARCHIVE/after-logout.ocr.txt" || fail "the after-logout screenshot shows no popup text (OCR found none of its words): the banner check proves nothing"
+    rec "- Popup after the logout (OCR of \`after-logout.png\`): the popup is readable (its own words found) and the banner is gone"
 fi
 rec "- \`coppy get\` after the logout → \`$(vm_ssh "$VM_SESSION_ENV coppy get" 2>&1 | cut -c1-80)\` (the history survived the upgrade)"
 

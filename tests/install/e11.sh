@@ -70,6 +70,8 @@ vm_scp "$deb" vm:coppy.deb
 echo "== T0: apt install"
 read -r t0 t_installed rc < <(vm_ssh 't0=$(date +%s.%N); sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./coppy.deb >/var/tmp/apt-install.log 2>&1; rc=$?; echo "$t0 $(date +%s.%N) $rc"')
 mark t0 "$t0"
+# Journal lines only from T0 on: the user manager (and its journal) outlives a logout and an earlier run.
+JS="--since @${t0%.*}"
 mark "apt install finished" "$t_installed"
 [[ "$rc" == 0 ]] || fail "apt-get install exited $rc: $(vm_ssh 'tail -5 /var/tmp/apt-install.log')"
 rec "- \`dpkg -l coppy\`: $(vm_ssh "dpkg -l coppy | tail -1")"
@@ -98,7 +100,7 @@ mark "Welcome on screen (WindowApps)" "$welcome"
 sleep 1
 fetch_shot welcome "$ARCHIVE/$target-welcome.png" || rec "- Welcome screenshot failed: the test source's Screenshot did not answer"
 
-bridge_line() { vm_ssh 'journalctl --user -t coppy -b --no-pager -o cat | grep "bridge state:" | tail -1'; }
+bridge_line() { vm_ssh 'journalctl --user -t coppy $JS --no-pager -o cat | grep "bridge state:" | tail -1'; }
 rec "- Bridge state when Welcome appeared: \`$(bridge_line)\`"
 rec "- \`GetExtensionInfo\` in the new session: \`$(gnome_ext GetExtensionInfo "'$EXT_UUID'" 2>&1 | cut -c1-300)\`"
 
@@ -119,9 +121,9 @@ for attempt in 1 2 3; do
             ;;
         *) sleep 2 ;;
     esac
-    ok="$(poll 25 'journalctl --user -t coppy -b --no-pager -o cat | grep -q "bridge state: Ok"')" && break
+    ok="$(poll 25 'journalctl --user -t coppy $JS --no-pager -o cat | grep -q "bridge state: Ok"')" && break
 done
-ok="$(poll 10 'journalctl --user -t coppy -b --no-pager -o cat | grep -q "bridge state: Ok"')" || fail "bridge never reached Ok: $(bridge_line)"
+ok="$(poll 10 'journalctl --user -t coppy $JS --no-pager -o cat | grep -q "bridge state: Ok"')" || fail "bridge never reached Ok: $(bridge_line)"
 mark "bridge state: Ok (poll)" "$ok"
 rec "- Bridge: \`$(bridge_line)\`"
 
@@ -138,7 +140,7 @@ sleep 0.8
 ts SetText "'text/plain;charset=utf-8'" "'$DECOY'" >/dev/null
 mark "canary then decoy copied" "$(vm_now)"
 sleep 0.8
-rec "- App log of the two captures: \`$(vm_ssh 'journalctl --user -t coppy -b --no-pager -o cat | tail -4' | tr '\n' '|' | cut -c1-300)\`"
+rec "- App log of the two captures: \`$(vm_ssh 'journalctl --user -t coppy $JS --no-pager -o cat | tail -4' | tr '\n' '|' | cut -c1-300)\`"
 
 echo "== Alt+V"
 ts FocusWindow "'$etitle'" >/dev/null
@@ -175,9 +177,10 @@ active() { vm_ssh 'systemctl --user is-active coppy.service' || true; }
 rec "1. \`is-active coppy.service\` → \`$(active)\`"
 pid0="$(vm_ssh 'systemctl --user show -p MainPID --value coppy.service')"
 read -r tk < <(vm_ssh "kill -9 $pid0; date +%s.%N")
-back="$(poll 10 'systemctl --user is-active coppy.service | grep -qx active')" || back=""
+back="$(poll 10 "[ \"\$(systemctl --user show -p MainPID --value coppy.service)\" != 0 ] && [ \"\$(systemctl --user show -p MainPID --value coppy.service)\" != $pid0 ] && systemctl --user is-active coppy.service | grep -qx active")" || back=""
 pid1="$(vm_ssh 'systemctl --user show -p MainPID --value coppy.service')"
-rec "2. \`kill -9 $pid0\` → \`$(active)\` again with new PID $pid1 after $(awk -v a="${back:-0}" -v b="$tk" 'BEGIN{printf "%.2f", a - b}') s (limit 2 s; a poll's own latency is included)"
+[[ -n "$back" && "$pid1" != "$pid0" && "$pid1" != 0 ]] || fail "the unit did not come back with a new PID after kill -9 (was $pid0, now $pid1)"
+rec "2. \`kill -9 $pid0\` → \`$(active)\` again with new PID $pid1 after $(awk -v a="$back" -v b="$tk" 'BEGIN{printf "%.2f", a - b}') s (limit 2 s; a poll's own latency is included)"
 vm_ssh "$VM_SESSION_ENV gsettings set io.github.smlblr.Coppy launch-at-login false"
 sleep 1.5
 rec "3. \`launch-at-login false\` → \`$(vm_ssh 'cat ~/.config/autostart/io.github.smlblr.Coppy-autostart.desktop 2>&1 | tr "\n" "|"')\`"
@@ -204,11 +207,15 @@ echo "== purge"
 rec ""
 rec "## Purge"
 rec ""
-vm_ssh "dpkg-deb -c ~/coppy.deb | awk '{print \$6}' | sed 's|^\\./|/|' | grep -v '/\$' | sort >/var/tmp/package-files.list; sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y coppy >/var/tmp/apt-purge.log 2>&1; echo purge exit \$?" | while read -r l; do rec "- $l"; done
+vm_ssh "dpkg-deb -c ~/coppy.deb | awk '{print \$6}' | sed 's|^\\./|/|' | grep -v '/\$' | sort >/var/tmp/package-files.list; sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y coppy >/var/tmp/apt-purge.log 2>&1; echo purge exit \$?" >"$ARCHIVE/$target-purge-exit.txt"; cat "$ARCHIVE/$target-purge-exit.txt" | while read -r l; do rec "- $l"; done
+grep -qx "purge exit 0" "$ARCHIVE/$target-purge-exit.txt" || fail "apt purge did not exit 0"
+pkgfiles="$(vm_ssh 'wc -l </var/tmp/package-files.list')"
+[[ "$pkgfiles" -gt 10 ]] || fail "the package's file list has only $pkgfiles lines: the purge check would prove nothing"
+rec "- Files the package installs (from \`dpkg-deb -c\`): $pkgfiles"
 vm_ssh "sudo find / -xdev -type f -not -path '/proc/*' -not -path '/sys/*' -not -path '/run/*' -not -path '/tmp/*' \
     -not -path '/var/cache/*' -not -path '/var/lib/apt/*' -not -path '/var/lib/dpkg/*' -not -path '/var/log/*' \
     -not -path '/home/*' -not -path '/var/tmp/*' 2>/dev/null | sort >/var/tmp/post.list; diff /var/tmp/pre.list /var/tmp/post.list" >"$ARCHIVE/$target-purge.diff" || true
-vm_ssh 'comm -12 /var/tmp/package-files.list /var/tmp/post.list' >"$ARCHIVE/$target-purge-leftovers.txt" || true
+vm_ssh 'test -s /var/tmp/post.list && comm -12 /var/tmp/package-files.list /var/tmp/post.list' >"$ARCHIVE/$target-purge-leftovers.txt" || true
 left="$(wc -l <"$ARCHIVE/$target-purge-leftovers.txt")"
 rec "- Files of the package still present after purge: **$left** (\`$target-purge-leftovers.txt\`)"
 rec "- \`dpkg -S /usr/bin/coppy\` → \`$(vm_ssh 'dpkg -S /usr/bin/coppy 2>&1' | head -1)\`; \`dpkg -l coppy\` → \`$(vm_ssh 'dpkg -l coppy 2>&1 | tail -1')\`"

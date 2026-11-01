@@ -111,7 +111,7 @@ Trust boundary of a test container: it runs this repository's own code (the chec
 
 ## Test VMs (TASK-4.4.1, ADR-022)
 
-A clean machine of each target with a real GNOME Wayland session, built from the vendor's cloud image when a test needs it and deleted after (the reference machine cannot keep three desktops). Everything runs under `qemu:///session`, no root, on the external disk: `~/VMs/base/` holds the three images (MS-04 lists them with their checksums), `~/VMs/coppy/<target>/` one VM's overlay, cloud-init seed, SSH key and password file (mode 0600, never in the repository). `COPPY_VM_DIR` moves the folder; every script stops with `OKU-BENI.txt`'s message when it does not resolve onto the mounted disk.
+A clean machine of each target with a real GNOME Wayland session, built from the vendor's cloud image when a test needs it and deleted after (the reference machine cannot keep three desktops). Everything runs under `qemu:///session`, no root, on the external disk: `~/VMs/base/` holds the three images (MS-04 lists them with their checksums), `~/VMs/coppy/<target>/` one VM's overlay, cloud-init seed (with the password hash) and SSH key, mode 0700, never in the repository. `COPPY_VM_DIR` moves the folder; every script stops with `OKU-BENI.txt`'s message when it does not resolve onto the mounted disk.
 
 ```bash
 python3 .agents/scripts/bounded.py --idle 25m --cpus 5 -- nice -n 10 project-code/coppy/scripts/vm/create.sh ubuntu-26.04 --test-source

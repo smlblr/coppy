@@ -28,12 +28,11 @@ t_start=$(date +%s)
 stamp() { echo "$(date +%s) $*" | tee -a "$log"; }
 stamp "create $target start"
 
-# Key and password: made per VM, kept only in this folder. The hash goes into the seed.
+# Key and password: made per VM, kept only in this folder. The hash goes into the seed; the clear text is
+# never written (SSH logs in by key and sudo asks for nothing).
 ssh-keygen -q -t ed25519 -N '' -C "coppy-$target" -f "$VM_DIR_T/id_ed25519"
 password="$(openssl rand -base64 18)"
 hash="$(printf '%s' "$password" | openssl passwd -6 -stdin)"
-printf '%s\n' "$password" >"$VM_DIR_T/tester.password"
-chmod 600 "$VM_DIR_T/tester.password"
 unset password
 
 template="$REPO_ROOT/packaging/vm/user-data.$VM_FAMILY.in"

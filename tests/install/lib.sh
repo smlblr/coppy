@@ -86,10 +86,11 @@ logout_and_wait() {
 # vm_clean_coppy: the VM as if Coppy had never been installed for `tester`: the packages the last install
 # set up are purged, the per-user data and settings go, the shell is restarted by one logout.
 vm_clean_coppy() {
-    vm_ssh "$VM_SESSION_ENV pkgs=\$(grep '^Setting up' /var/tmp/apt-install.log /var/tmp/apt-a.log 2>/dev/null | awk '{print \$3}' | cut -d: -f1 | sort -u | tr '\n' ' ');
+    vm_ssh "$VM_SESSION_ENV pkgs=\$(cat /var/tmp/apt-install.log /var/tmp/apt-a.log 2>/dev/null | grep '^Unpacking' | grep -v ' over ' | awk '{print \$2}' | cut -d: -f1 | sort -u | tr '\n' ' ');
         sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y coppy \$pkgs >/dev/null 2>&1;
         pkill -x coppy; pkill -x gnome-text-edit; rm -rf ~/.local/share/coppy ~/.config/autostart/io.github.smlblr.Coppy-autostart.desktop ~/e11-target.txt /var/tmp/apt-install.log /var/tmp/apt-a.log;
         dconf reset -f /io/github/smlblr/Coppy/; dconf reset -f /org/gnome/shell/extensions/coppy/;
         gsettings set org.gnome.shell enabled-extensions \"['coppy-test-source@smlblr.github.io']\"; true"
+    ! vm_ssh 'dpkg -s coppy >/dev/null 2>&1' || { echo "vm_clean_coppy: coppy is still installed" >&2; return 1; }
     logout_and_wait >/dev/null
 }

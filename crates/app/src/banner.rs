@@ -28,17 +28,21 @@ pub enum BridgeView {
 }
 
 pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
+    bridge_view_with(probe, is_gnome, coppy_desktop::PROTOCOL_CURRENT)
+}
+
+/// `bridge_view` for an app that speaks `current`: the test pins the N−1 case (protocol 1 under 2)
+/// that only the upgrade-skew build reaches.
+fn bridge_view_with(probe: &Probe, is_gnome: bool, current: u32) -> BridgeView {
     if !is_gnome {
         return BridgeView::NotGnome;
     }
     match &probe.state {
         // An accepted N−1 extension (a running session after an upgrade, §15 item 4): capture
         // keeps running, the banner asks for the logout that loads the new extension.
-        BridgeState::Ok { protocol, .. } if *protocol < coppy_desktop::PROTOCOL_CURRENT => {
-            BridgeView::ProtocolSkew {
-                protocol: *protocol,
-            }
-        }
+        BridgeState::Ok { protocol, .. } if *protocol < current => BridgeView::ProtocolSkew {
+            protocol: *protocol,
+        },
         BridgeState::Ok { .. } => BridgeView::Ok,
         BridgeState::Incompatible { protocol } => BridgeView::ProtocolSkew {
             protocol: *protocol,
@@ -275,21 +279,21 @@ mod tests {
             reason: None,
             unique_name: None,
         };
-        assert_eq!(bridge_view(&ok, true), BridgeView::Ok);
+        assert_eq!(bridge_view_with(&ok, true, 1), BridgeView::Ok);
+        // The real N−1 case: the app speaks 2, the loaded extension 1 (accepted by `classify`).
         let older = Probe {
             state: BridgeState::Ok {
-                protocol: coppy_desktop::PROTOCOL_CURRENT - 1,
+                protocol: 1,
                 shell_version: "50.1".to_string(),
             },
             reason: None,
             unique_name: None,
         };
         assert_eq!(
-            bridge_view(&older, true),
-            BridgeView::ProtocolSkew {
-                protocol: coppy_desktop::PROTOCOL_CURRENT - 1
-            }
+            bridge_view_with(&older, true, 2),
+            BridgeView::ProtocolSkew { protocol: 1 }
         );
+        assert_eq!(bridge_view_with(&older, true, 1), BridgeView::Ok);
         let skew = Probe {
             state: BridgeState::Incompatible { protocol: 9 },
             reason: None,
