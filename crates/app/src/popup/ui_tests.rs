@@ -1616,6 +1616,15 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
         drain_main_context(5);
         // Through the field: Return reads the query from the entry, not from the search state.
         controller.search_entry().set_text("zz-no-such-row");
+        controller.window().present();
+        super::loop_tests::focus_popup(controller);
+        if !controller.window().is_active() {
+            // The write-back needs the keyboard focus, which a headless 46 or 48 hands out to no window (C-072).
+            eprintln!(
+                "popup_ui: SKIPPED the query write-back: the shell gave the popup no keyboard focus (C-072)"
+            );
+            return;
+        }
         wait_until("the search to empty the list", || {
             controller.selected_target() == SelectionTarget::None
         });

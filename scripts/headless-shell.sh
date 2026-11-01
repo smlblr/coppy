@@ -305,6 +305,7 @@ env -i \
     COPPY_READY_NAME="$COPPY_READY_NAME" \
     COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
     COPPY_UI_STEPS="${COPPY_UI_STEPS:-}" \
+    ${COPPY_UI_ARCHIVE:+COPPY_UI_ARCHIVE="$COPPY_UI_ARCHIVE"} \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail

@@ -61,6 +61,22 @@ fn ts_try(method: &str, args: Option<glib::Variant>) -> Result<glib::Variant, gl
     out.borrow_mut().take().unwrap()
 }
 
+/// 46 and 48 give a new window no keyboard focus, and a client without it cannot set the clipboard through
+/// GDK: the shell is asked for the focus a desktop gives a popup, retried until the window is listed
+/// (TASK-4.3.3, C-072). Bounded, so a shell that never focuses it fails at the assertion that needs it.
+pub(super) fn focus_popup(controller: &PopupController) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while ts_try("FocusWindow", Some(("coppy-popup",).to_variant())).is_err()
+        && std::time::Instant::now() < deadline
+    {
+        drain_main_context(2);
+    }
+    let window = controller.window();
+    while !window.is_active() && std::time::Instant::now() < deadline {
+        drain_main_context(2);
+    }
+}
+
 fn shell_mimetypes() -> Vec<String> {
     let reply = ts_call("ClipboardMimetypes", None);
     let (types,): (Vec<String>,) = reply.get().unwrap();
@@ -226,19 +242,7 @@ impl Loop {
         });
         wait_until("the popup to open", || done.get());
         drain_main_context(5);
-        // 46 and 48 give a new window no keyboard focus, and a client without it cannot set the clipboard
-        // through GDK: the shell is asked for the focus a desktop gives a popup, retried until the window is
-        // listed (TASK-4.3.3). Bounded, so a shell that never focuses it fails at the assertion that needs it.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while ts_try("FocusWindow", Some(("coppy-popup",).to_variant())).is_err()
-            && std::time::Instant::now() < deadline
-        {
-            drain_main_context(2);
-        }
-        let window = self.controller.window();
-        while !window.is_active() && std::time::Instant::now() < deadline {
-            drain_main_context(2);
-        }
+        focus_popup(&self.controller);
     }
 
     fn select(&self, id: i64, mods: Modifiers) {

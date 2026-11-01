@@ -3,7 +3,7 @@
 
     /usr/bin/python3 scripts/frame-sheet.py <reference-dir> <other-dir> <out-dir> [--scale 0.5]
 
-Every PNG name both folders hold becomes `<out-dir>/<name>`: the reference frame on the left, the other on
+Every PNG path (below each folder) both hold becomes `<out-dir>/<name>`: the reference frame on the left, the other on
 the right, with the size of each and the share of pixels that differ by more than a small threshold. A
 frame in only one folder is listed. The verdict on each difference is by eye.
 """
@@ -23,8 +23,8 @@ def main() -> int:
     args = parser.parse_args()
     ref_dir, other_dir, out_dir = Path(args.reference), Path(args.other), Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ref = {p.name: p for p in ref_dir.rglob("*.png")}
-    other = {p.name: p for p in other_dir.rglob("*.png")}
+    ref = {str(p.relative_to(ref_dir)): p for p in ref_dir.rglob("*.png")}
+    other = {str(p.relative_to(other_dir)): p for p in other_dir.rglob("*.png")}
     rows = []
     for name in sorted(ref.keys() & other.keys()):
         a, b = Image.open(ref[name]).convert("RGB"), Image.open(other[name]).convert("RGB")
@@ -40,6 +40,7 @@ def main() -> int:
         sheet.paste(ra, (10, 20))
         sheet.paste(rb, (ra.width + 20, 20))
         ImageDraw.Draw(sheet).text((10, 4), f"{name}  ref {a.size}  other {b.size}  diff {diff:.1%}", fill=(255, 255, 255))
+        (out_dir / name).parent.mkdir(parents=True, exist_ok=True)
         sheet.save(out_dir / name)
         rows.append((name, a.size, b.size, diff))
     (out_dir / "index.md").write_text(
