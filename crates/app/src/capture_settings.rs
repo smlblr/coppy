@@ -8,6 +8,7 @@ use coppy_core::rules::{CaptureSettings, IgnoreRegexps, SettingsEffect};
 use coppy_core::store::HistorySettings;
 use gtk4::gio;
 use gtk4::gio::prelude::{SettingsExt, SettingsExtManual};
+use gtk4::glib::prelude::ObjectExt;
 
 /// How long after an "ignore next copy" was used up the same copy's repeat events are ignored.
 /// Electron apps (Claude Desktop) announce one copy twice, ~20 ms apart.
@@ -159,10 +160,13 @@ impl CaptureSettingsReader {
         let ignore_only_next_event = self.settings.boolean("ignore-only-next-event");
 
         if ignore_events && ignore_only_next_event {
-            self.settings.delay();
-            let _ = self.settings.set_boolean("ignore-only-next-event", false);
-            let _ = self.settings.set_boolean("ignore-events", false);
-            self.settings.apply();
+            // `delay()` never ends, and `self.settings` is the app's shared object: delaying it
+            // kept every later Preferences write in memory (TASK-1.3.2-R1).
+            let transaction = same_settings(&self.settings);
+            transaction.delay();
+            let _ = transaction.set_boolean("ignore-only-next-event", false);
+            let _ = transaction.set_boolean("ignore-events", false);
+            transaction.apply();
         }
 
         let ignored_types: Vec<String> = self
@@ -264,6 +268,14 @@ impl CaptureSettingsReader {
     }
 }
 
+/// A second object on `settings`' schema, backend and path; its writes reach the same store.
+fn same_settings(settings: &gio::Settings) -> gio::Settings {
+    let schema: gio::SettingsSchema = settings.property("settings-schema");
+    let backend: gio::SettingsBackend = settings.property("backend");
+    let path: String = settings.property("path");
+    gio::Settings::new_full(&schema, Some(&backend), Some(&path))
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -320,6 +332,26 @@ mod tests {
         if settings.set_string("pin-to", "invalid-garbage-pin").is_ok() {
             assert_eq!(reader.read_history_settings().pin_to, PinTo::Top);
         }
+    }
+
+    #[test]
+    fn consuming_ignore_next_leaves_the_shared_settings_writing_through() {
+        let schema = settings::schema();
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        let other = gio::Settings::new_full(&schema, Some(&backend), None);
+        let reader = CaptureSettingsReader::new(settings.clone());
+        settings.set_boolean("ignore-events", true).unwrap();
+        settings
+            .set_boolean("ignore-only-next-event", true)
+            .unwrap();
+        let _ = reader.snapshot_and_consume_ignore_next();
+        assert!(!other.boolean("ignore-events"));
+        assert!(!other.boolean("ignore-only-next-event"));
+
+        // Preferences writes through this same object (found live 2026-11-02, MC-64).
+        settings.set_int("image-max-height", 66).unwrap();
+        assert_eq!(other.int("image-max-height"), 66);
     }
 
     #[test]
