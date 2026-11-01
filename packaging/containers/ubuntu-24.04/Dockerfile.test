@@ -1,0 +1,25 @@
+# Test image for ubuntu-24.04 (TASK-4.3.1, ADR-022): the build image plus the headless GNOME Shell the checks run
+# in and the tools the flows call. The app is built in it, against the target's own libraries.
+ARG BASE=coppy-build:ubuntu-24.04
+FROM $BASE
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+# dconf-gsettings-backend: without it `gsettings set` lands in a memory backend and the shell never sees it.
+# fonts-noto-core: what the schema's default font (Cantarell) resolves to on the machine the frames were tuned on; DejaVu Sans is wider and cuts labels no user sees.
+# librsvg2-common: GTK 4.14 draws SVG icons through the gdk-pixbuf loader (4.18 has its own renderer); without it every glyph is the missing-image blob.
+# gnome-menus: 46's app list is built from its menu file; without it the shell knows no app and refuses every notification (InvalidApp).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        dbus dbus-x11 dconf-gsettings-backend dconf-service file fonts-noto-core gjs gnome-menus gnome-shell jq libglib2.0-bin librsvg2-common locales \
+        mutter python3 sqlite3 tesseract-ocr tesseract-ocr-eng wl-clipboard xterm xwayland \
+    && rm -rf /var/lib/apt/lists/*
+# The translated runs read the catalogues under LANG=en_US.UTF-8, which gettext ignores when the locale is missing.
+RUN sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen en_US.UTF-8
+# The shell takes /run/systemd/seats for a running logind and then needs the system bus, which a container
+# has none of; without the directory it uses its dummy login manager (loginManager.js, haveSystemd).
+# /run/dbus is where the entry script puts the private system bus socket (scripts/container-entry.sh);
+# XWayland (the harness's --x11) needs /tmp/.X11-unix writable by the build user.
+RUN rmdir /run/systemd/seats && mkdir -p /run/dbus && chown builder /run/dbus \
+    && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+USER builder

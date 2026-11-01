@@ -46,7 +46,8 @@ run_loop e10 "$RESULTS" "$STORE" COPPY_E10_CASE="$CASE" ${COPPY_E10_LANGUAGE:+CO
 LOGOUTS=0
 [[ -f "$TMP_DIR/session.log" ]] && LOGOUTS="$(grep -c '^Logout(0)$' "$TMP_DIR/session.log" || true)"
 case "$CASE" in
-    protocol-skew) WANT=1 ;;
+    # The banner's Log out button is clicked wherever the shell asks for a logout (C-070).
+    protocol-skew | installed-this-session) WANT=1 ;;
     *) WANT=0 ;;
 esac
 [[ "$LOGOUTS" == "$WANT" ]] || fail "the SessionManager stand-in saw $LOGOUTS Logout(0) call(s), expected $WANT"

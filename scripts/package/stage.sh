@@ -18,7 +18,7 @@ while read -r code; do
 done <po/LINGUAS
 
 extension=gnome-extension/coppy@smlblr.github.io
-cp -r "$extension/extension.js" "$extension/metadata.json" "$extension/placement.js" \
+cp -r "$extension/compat.js" "$extension/extension.js" "$extension/metadata.json" "$extension/placement.js" \
     "$extension/protocol.js" "$extension/schemas" "$stage/extension/"
 glib-compile-schemas --strict "$stage/extension/schemas"
 

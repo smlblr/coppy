@@ -37,7 +37,8 @@ start_app() {
     mkdir -p "$data_dir"
     XDG_DATA_HOME="$data_dir" RUST_LOG=info "$APP_BIN" >"$log_file" 2>&1 &
     local app_pid=$!
-    for _ in $(seq 1 60); do
+    # GTK's start in a container probes EGL first and can take over 3 s under load (TASK-4.3.3).
+    for _ in $(seq 1 200); do
         if grep -Fq "bridge state: Ok" "$log_file" 2>/dev/null; then
             break
         fi
@@ -120,6 +121,10 @@ run_loop() {
     local flow="$1" results="$2" store="$3"
     shift 3
     local log="$ARCHIVE_DIR/loop-$flow.log" code=0
+    # 46 and 48 send a client no frame while nothing on the stage moves, so a revealer's animation never
+    # ends; the test source's moving actor gives them frames (TASK-4.3.3).
+    gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource \
+        --method io.github.smlblr.CoppyTestSource1.StartFrameProbe >/dev/null
     env "$@" COPPY_E2E_FLOW="$flow" COPPY_E2E_STORE="$store" COPPY_X11_SOURCE="$X11_SOURCE_BIN" \
         "${COPPY_TEST_BIN:?run through tests/e2e/run.sh}" --ignored --exact \
         popup::loop_tests::popup_loop_e2e --nocapture --test-threads=1 >"$log" 2>&1 || code=$?

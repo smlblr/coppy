@@ -145,6 +145,8 @@ done
 XPOS="${XRECT%%x*}"
 XSIZE="${XRECT##*,}"
 ts_call WarpPointer "$(( ${XPOS%%,*} + ${XSIZE%%x*} / 2 ))" "$(( ${XPOS##*,} + ${XRECT##*x} / 2 ))" >/dev/null
+# 46 and 48 do not focus a window the pointer was moved onto in a headless shell (TASK-4.3.3).
+[[ "${COPPY_SHELL_MAJOR:-50}" -ge 50 ]] || ts_call FocusWindow cli-paste-target >/dev/null
 sleep 1
 PASTES_BEFORE="$(grep -c 'timing ReturnFocusAndPaste' "$SHELL_LOG" 2>/dev/null || true)"
 cli select_paste 0 select 1 --paste

@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="coppy@smlblr.github.io"
 WAYLAND_SOCKET="coppy-test"
 
-USAGE="usage: $0 [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
+USAGE="usage: $0 [--target ubuntu-24.04|debian-13] [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
 NO_DESKTOP_ENTRY=0
@@ -20,8 +20,15 @@ X11=0
 EXTENSIONS=()
 VIRTUAL_MONITORS=()
 
+ORIGINAL_ARGS=("$@")
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --target)
+            # Runs the harness, and the command after `--`, inside that target's test image (TASK-4.3.1).
+            [[ $# -ge 2 && -n "$2" ]] || { echo "$USAGE" >&2; exit 125; }
+            export COPPY_TARGET="$2"
+            shift 2
+            ;;
         --log)
             if [[ $# -lt 2 || -z "$2" ]]; then
                 echo "$USAGE" >&2
@@ -92,6 +99,12 @@ done
 if [[ $# -eq 0 ]]; then
     echo "$USAGE" >&2
     exit 125
+fi
+
+# Everything above only parsed: with a target, run the original arguments again inside its image.
+if [[ -n "${COPPY_TARGET:-}" && -z "${COPPY_IN_CONTAINER:-}" ]]; then
+    source "$REPO_ROOT/scripts/target-exec.sh"
+    coppy_reexec_in_target "$REPO_ROOT/scripts/headless-shell.sh" "${ORIGINAL_ARGS[@]}"
 fi
 
 if [[ ${#VIRTUAL_MONITORS[@]} -eq 0 ]]; then
@@ -291,6 +304,9 @@ env -i \
     COPPY_X11="$COPPY_X11" \
     COPPY_READY_NAME="$COPPY_READY_NAME" \
     COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
+    COPPY_UI_STEPS="${COPPY_UI_STEPS:-}" \
+    ${COPPY_UI_ARCHIVE:+COPPY_UI_ARCHIVE="$COPPY_UI_ARCHIVE"} \
+    COPPY_SHELL_MAJOR="$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')" \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail
@@ -373,6 +389,14 @@ if [[ "$READY" -ne 1 ]]; then
     exit 125
 fi
 
+# The harness waits for the product extension above; the test source owns its own name a beat later,
+# and a container is slow enough to lose that race (TASK-4.3.3).
+if [[ "$COPPY_ENABLED_EXTENSIONS" == *coppy-test-source@* ]]; then
+    gdbus wait --session --timeout 20 io.github.smlblr.CoppyTestSource || {
+        echo "headless-shell: the test source never owned its name" >&4
+        exit 125
+    }
+fi
 export WAYLAND_DISPLAY="$COPPY_WAYLAND_SOCKET"
 if [[ "$COPPY_X11" -eq 1 ]]; then
     detected_display="$(grep -oP "Using public X11 display \K:[0-9]+" "$COPPY_SHELL_LOG" | tail -1 || true)"
@@ -382,6 +406,16 @@ if [[ "$COPPY_X11" -eq 1 ]]; then
     fi
     export DISPLAY="$detected_display"
     export XAUTHORITY="$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2>/dev/null | head -1 || true)"
+fi
+# Services the bus starts (the extensions service, GTK) need the display too; the 50 shell tells the bus
+# itself and its run stays as it was, 46 and 48 tell gnome-session, which a headless run has not (TASK-4.3.1).
+if [[ "$(gnome-shell --version | awk "{split(\$3, v, \".\"); print v[1]}")" -lt 50 ]]; then
+    activation_env="{\"WAYLAND_DISPLAY\": \"$WAYLAND_DISPLAY\""
+    if [[ -n "${DISPLAY:-}" ]]; then
+        activation_env+=", \"DISPLAY\": \"$DISPLAY\""
+    fi
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.UpdateActivationEnvironment "$activation_env}" >/dev/null
 fi
 trap - ERR
 set +e

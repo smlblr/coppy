@@ -3,6 +3,7 @@
 /usr/share/doc/coppy/changelog.Debian.gz
 /usr/share/doc/coppy/copyright
 /usr/share/glib-2.0/schemas/io.github.smlblr.Coppy.gschema.xml
+/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/compat.js
 /usr/share/gnome-shell/extensions/coppy@smlblr.github.io/extension.js
 /usr/share/gnome-shell/extensions/coppy@smlblr.github.io/metadata.json
 /usr/share/gnome-shell/extensions/coppy@smlblr.github.io/placement.js

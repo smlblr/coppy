@@ -6,6 +6,7 @@
 # Criterion 8 (TASK-3.1.1) proves FocusTarget and WriteSelection: cases a-g and the 1 MiB RSS;
 # TASK-3.1.1-R1 adds 8h-8i (any app window refused by pid; the popup by identity while the pid is unknown).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -31,6 +32,7 @@ EOF
 cat > "$TMP_DIR/inner.sh" <<'INNER'
 set -euo pipefail
 REPO_ROOT="__REPO__"
+SHELL_MAJOR="$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')"
 TEST_DIR="__TMP__/inner"
 mkdir -p "$TEST_DIR"
 CLIENT_JS="$REPO_ROOT/tests/support/popup-client.js"
@@ -78,6 +80,12 @@ ts_str() {
     out="${out%\'}"
     printf '%s' "$out"
 }
+
+# 46 and 48 paint a mapped window only while something on the stage moves, and the first-frame evidence
+# below waits for one (TASK-4.3.3); 50 paints on its own.
+if [[ "$SHELL_MAJOR" -lt 50 ]]; then
+    ts StartFrameProbe >/dev/null
+fi
 
 LAYOUT=""
 read_layout() { LAYOUT="$(ts_str Layout)"; }
@@ -222,9 +230,25 @@ run_present_case() {
     local identity
     identity="$(sed -n 's/.*identity=\(.*\)/\1/p' <<<"$report")"
     [[ -n "$first_frame" && "$first_frame" != none ]] || fail "$label: no first-frame rect"
-    [[ "$first_frame" == "$later" ]] || fail "$label: zero jump broken (first_frame=$first_frame later=$later)"
+    # GNOME 46's integer scaling (no scale-monitor-framebuffer) shows the first frame at the buffer's size
+    # times the monitor scale until the client learns it, and the shell clamps that frame, so only the
+    # size relation holds (C-068).
+    if [[ "${FIRST_FRAME_SIZE_FACTOR:-1}" != 1 ]]; then
+        [[ "$first_frame" =~ ,([0-9]+)x([0-9]+)$ ]]
+        local first_w="${BASH_REMATCH[1]}" first_h="${BASH_REMATCH[2]}"
+        [[ "$later" =~ ,([0-9]+)x([0-9]+)$ ]]
+        (( first_w == BASH_REMATCH[1] * FIRST_FRAME_SIZE_FACTOR && first_h == BASH_REMATCH[2] * FIRST_FRAME_SIZE_FACTOR )) ||
+            fail "$label: the first frame is not $FIRST_FRAME_SIZE_FACTOR times the later size (first_frame=$first_frame later=$later)"
+    else
+        [[ "$first_frame" == "$later" ]] || fail "$label: zero jump broken (first_frame=$first_frame later=$later)"
+    fi
     # TASK-2.2.1-R5: the popup is no dock or Alt+Tab entry.
-    [[ "$later_report" == *"skip_taskbar=true"* ]] || fail "$label: popup is in the window list ($later_report)"
+    # Before 50 the shell has no way to hide a window the extension did not spawn: it stays listed (C-067).
+    if [[ "$SHELL_MAJOR" -ge 50 ]]; then
+        [[ "$later_report" == *"skip_taskbar=true"* ]] || fail "$label: popup is in the window list ($later_report)"
+    else
+        [[ "$later_report" == *"skip_taskbar=false"* ]] || fail "$label: popup left the window list on GNOME $SHELL_MAJOR ($later_report)"
+    fi
     # TASK-2.2.1-R6: the tracker lists the window at creation (a RUNNING then a STOPPED event); both
     # must land before the window maps, or the dash draws an entry for a frame and removes it.
     [[ "$later_report" == *"app_states="* && "$later_report" != *"shown=1"* ]] ||
@@ -575,6 +599,22 @@ wait "$FOCUS_TERM_PID" "$PASTE_POPUP_PID" 2>/dev/null || true
 wait_for_no_window focus-term
 wait_for_no_window coppy-popup
 
+if [[ "$SHELL_MAJOR" -lt 48 ]]; then
+    echo '  Criterion 6: zero jump at scale 2x, GNOME 46 integer scaling: the first frame is twice the size (C-068)'
+    gjs -m "$SCALE_JS" 1 2 >/dev/null
+    sleep 0.7
+    read_layout
+    [[ "$(field 'monitor=1:')" == *"scale=2"* ]] || fail "6: monitor 1 did not take scale 2 ($(field 'monitor=1:'))"
+    legacy_center="$(center_of "$(cut -d, -f1-4 <<<"$(field 'monitor=1:')")")"
+    ts WarpPointer "${legacy_center%,*}" "${legacy_center#*,}" >/dev/null
+    FIRST_FRAME_SIZE_FACTOR=2 run_present_case scale2-legacy-ok ok any cursor 0 0 0 0.5 0.8 none
+    kill_client
+    wait_for_no_window coppy-popup
+    # What 24.04 offers as fractional scaling, and what 48 and 50 do by default (C-068).
+    gjs -m "$SCALE_JS" 1 1 >/dev/null
+    gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
+    sleep 0.7
+fi
 echo '  Criterion 6: zero jump at scale 2x'
 gjs -m "$SCALE_JS" 1 2 >/dev/null
 sleep 0.7

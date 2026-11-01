@@ -8,6 +8,7 @@
 # 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
 # Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

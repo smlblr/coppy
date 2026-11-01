@@ -3,6 +3,7 @@
 # Proves SelectionChanged and ReadSelection under headless gnome-shell with coppy-test-source.
 # Acceptance criteria: 4 (a-g), 5 (PRIMARY), and 6 (debug timing lines).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

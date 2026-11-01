@@ -2,6 +2,7 @@
 # Integration check for the GNOME Shell bridge extension inside the isolated headless shell (TASK-0.2.4, TASK-1.3.1, TASK-2.2.1, TASK-2.2.2).
 # Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated (exactly fifteen: M2's ten, the two M3 methods, the panel button's three).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 

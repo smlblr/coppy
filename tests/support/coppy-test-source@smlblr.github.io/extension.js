@@ -5,6 +5,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import system from 'system';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -113,6 +114,13 @@ export default class CoppyTestSourceExtension extends Extension {
         if (!GLib.getenv('COPPY_SHELL_LOG')) {
             console.log('coppy-test-source: COPPY_SHELL_LOG unset, refusing enable');
             return;
+        }
+
+        // On a headless 46 or 48 no client is told it has the keyboard focus, and one that is not cannot set the
+        // clipboard, until the seat has a virtual keyboard of its own (TASK-4.3.3).
+        if (Number.parseInt(Config.PACKAGE_VERSION) < 50) {
+            this._keyboard = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         }
 
         this._source = null;
@@ -260,7 +268,9 @@ export default class CoppyTestSourceExtension extends Extension {
                     .find(win => win.get_title() === title);
                 if (!window)
                     throw new Error(`no window titled ${title}`);
-                Main.activateWindow(window);
+                // CURRENT_TIME: `global.get_current_time()` is the last input event's, older than a window
+                // created since, and 48 then refuses the activation as focus stealing (TASK-4.3.3).
+                window.activate(Meta.CURRENT_TIME);
             },
             SimulateInputPurpose: (clutterPurpose, focused) => {
                 // Runs the shell's own Clutter→IBus purpose mapping (C-019), which no headless
@@ -289,6 +299,7 @@ export default class CoppyTestSourceExtension extends Extension {
     }
 
     disable() {
+        this._keyboard = null;
         this._stopFrameProbe();
         this._releaseClipboard();
         this._releasePrimary();

@@ -5,6 +5,7 @@
 # a copy of packaging/dbus's with `Exec=` pointed at a wrapper around the debug build, written into
 # $XDG_DATA_HOME/dbus-1/services after the bus is up and picked up on ReloadConfig.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -38,7 +39,13 @@ APP_NAME=io.github.smlblr.Coppy
 APP_LOG="$OUT/app.log"
 SERVICES="$XDG_DATA_HOME/dbus-1/services"
 
-fail() { echo "CHECK FAILED: $*" >&2; [[ -f "$APP_LOG" ]] && tail -30 "$APP_LOG" >&2; exit 1; }
+fail() {
+    echo "CHECK FAILED: $*" >&2
+    [[ -f "$APP_LOG" ]] && tail -30 "$APP_LOG" >&2
+    echo "--- shell log (coppy lines)" >&2
+    grep "coppy" "$COPPY_SHELL_LOG" | tail -20 >&2 || true
+    exit 1
+}
 bus() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method "org.freedesktop.DBus.$1" "${@:2}"; }
 owned() { [[ "$(bus NameHasOwner "$APP_NAME")" == "(true,)" ]]; }
 ts() { gdbus call --session --dest "$TS_DEST" --object-path "$TS_PATH" --method "$TS_IFACE.$1" "${@:2}"; }
@@ -112,13 +119,22 @@ reset_app
 ts ArmPopupObserver >/dev/null
 t0_us="$(press)"
 wait_popup 100 || fail "(a) the popup did not appear within 10 s of a press with no app running"
-for _ in $(seq 1 100); do report="$(ts PopupObserverReport)"; [[ "$report" == *first_frame_us=* && "$report" != *"first_frame=none"* ]] && break; sleep 0.1; done
-frame_us="$(sed -n 's/.*first_frame_us=\([0-9]*\).*/\1/p' <<<"$report")"
-press_to_frame_ms=$(( (frame_us - t0_us) / 1000 ))
-(( press_to_frame_ms > 0 && press_to_frame_ms < 5000 )) || fail "(a) press to first frame read ${press_to_frame_ms} ms: $report"
+SHELL_MAJOR="$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')"
+if [[ "$SHELL_MAJOR" -ge 50 ]]; then
+    for _ in $(seq 1 100); do report="$(ts PopupObserverReport)"; [[ "$report" == *first_frame_us=* && "$report" != *"first_frame=none"* ]] && break; sleep 0.1; done
+    frame_us="$(sed -n 's/.*first_frame_us=\([0-9]*\).*/\1/p' <<<"$report")"
+    press_to_frame_ms=$(( (frame_us - t0_us) / 1000 ))
+    (( press_to_frame_ms > 0 && press_to_frame_ms < 5000 )) || fail "(a) press to first frame read ${press_to_frame_ms} ms: $report"
+else
+    # 46 and 48 never report a first frame for the app's window in the headless shell, while the same
+    # window is shown, sized and placed: the check requires that and leaves the timing to 50 (C-069).
+    for _ in $(seq 1 50); do report="$(ts PopupObserverReport)"; [[ "$report" == *later=*,*x* && "$report" != *later=0,0,0x0* ]] && break; sleep 0.1; done
+    [[ "$report" == *later=*,*x* && "$report" != *later=0,0,0x0* ]] || fail "(a) the popup was not shown and sized: $report"
+    press_to_frame_ms=""
+fi
 grep -q "shortcut event received" "$APP_LOG" || fail "(a) the app logged no shortcut event"
-echo "ok (a): press with no app -> popup first frame after ${press_to_frame_ms} ms"
-echo "$press_to_frame_ms" >"$OUT/press-to-frame-ms"
+echo "ok (a): press with no app -> popup shown${press_to_frame_ms:+, first frame after ${press_to_frame_ms} ms}"
+[[ -z "$press_to_frame_ms" ]] || echo "$press_to_frame_ms" >"$OUT/press-to-frame-ms"
 grep -q "starting the app for a shortcut press" "$COPPY_SHELL_LOG" || fail "(a) the shell log does not show the start"
 
 # (b) a second press while the first waits is ignored: one opening.

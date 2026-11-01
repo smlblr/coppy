@@ -45,14 +45,14 @@ Load stayed at 2–4.6 of 12 threads and the package temperature at 58–81 °C 
 | `/usr/share/applications/io.github.smlblr.Coppy.desktop` | the entry, translated by `msgfmt --desktop` | `crates/app/data/` |
 | `/usr/share/icons/hicolor/{scalable,symbolic}/apps/` | the app icon and the ten glyphs | `crates/app/data/icons/` |
 | `/usr/share/glib-2.0/schemas/io.github.smlblr.Coppy.gschema.xml` | the app's schema | `crates/app/data/` |
-| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
+| `/usr/share/gnome-shell/extensions/coppy@smlblr.github.io/` | `compat.js`, `extension.js`, `metadata.json`, `placement.js`, `protocol.js`, `schemas/` with `gschemas.compiled` | `gnome-extension/`, compiled by `stage.sh` |
 | `/usr/share/locale/<code>/LC_MESSAGES/coppy.mo` | 42 catalogues | `po/` |
 | `/usr/share/doc/coppy/{copyright,changelog.Debian.gz}` | Coppy's MIT notice and one paragraph per file of `LICENSES/`; the changelog | `scripts/package/copyright.sh`, `packaging/changelog` |
 | `/usr/lib/systemd/user/coppy.service` | the user unit: `Type=dbus`, `BusName=io.github.smlblr.Coppy`, `Restart=on-failure`, no `[Install]` | `packaging/systemd/` |
 | `/usr/share/dbus-1/services/io.github.smlblr.Coppy.service` | D-Bus activation: `Exec=/usr/bin/coppy`, `SystemdService=coppy.service` | `packaging/dbus/` |
 | `/etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop` (a conffile) | starts the unit at every login: `systemctl --user start coppy.service` | `packaging/autostart/` |
 
-`packaging/files.list` is the allow-list of exactly these 67 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
+`packaging/files.list` is the allow-list of exactly these 68 files (every mode `0644` but the binary, every owner `root/root`). Nothing from `crates/*/examples`, `tests/support`, `gnome-extension/tests` or `spikes/` is an asset. There are **no maintainer scripts**: the glib, icon-cache and desktop-database triggers of the distribution's own packages build the caches (ADR-023, C-060).
 
 `Depends` is `$auto` (`dpkg-shlibdeps` inside the target's container); `Recommends: tesseract-ocr`; no `gnome-shell` (KDE installs the same package in M5). The three packages name the same libraries and floors — `libgtk-4-1 (>= 4.13.8)`, `libadwaita-1-0 (>= 1.5~beta)`, `libglib2.0-0t64 (>= 2.64.0)`, `libc6 (>= 2.39)` — because `$auto` reads the symbols the binary uses, and the code stays on the 4.14 / 1.5 floor.
 
@@ -92,3 +92,19 @@ Exit 0 means all of this held; any failure prints a `FAIL:` line and the script 
 The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
 
 What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in Phase-4.4's VMs. The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.
+
+## The test images (`packaging/containers/<target>/Dockerfile.test`, TASK-4.3.1)
+
+`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the workspace is mounted at its host path, the target dir is `<external disk>/linux-offload/cargo-target/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`.
+
+What a headless `gnome-shell` needs in a container, each found by its error (never `--privileged`, no seccomp change, `--cap-drop=ALL --security-opt=no-new-privileges` as in the build):
+
+| Error | Fix |
+|---|---|
+| `Gio.IOErrorEnum: Could not connect` in `loginManager.js` | the image's `/run/systemd/seats` makes the shell expect logind and the system bus; the test image removes the directory, so the dummy login manager is used |
+| the same error in `endSessionDialog.js`, `accountsservice` warnings | the shell opens the system bus at start: `scripts/container-entry.sh` starts a private one (`scripts/container-system-bus.conf`) at `/run/dbus/system_bus_socket`, which the image makes writable for the build user |
+| `Failed to open display` from `org.gnome.Shell.Extensions` (the service behind `gnome-extensions`) | 46 tells `gnome-session` about `WAYLAND_DISPLAY` and a headless run has none: the harness sends `UpdateActivationEnvironment` to the bus itself before the command runs |
+
+No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.
+
+Trust boundary of a test container: it runs this repository's own code (the checks, the tests, the build) with the workspace mounted read-write at its host path, the default network, and every `COPPY_*` / `E2E_*` variable of the caller; it is not a sandbox for untrusted code. What it does drop: all capabilities, new privileges, the host's session bus, Wayland and D-Bus sockets, and `--privileged`. Keep secrets out of `COPPY_*` variables.

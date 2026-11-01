@@ -1,0 +1,6 @@
+{
+  "uuid": "coppy-surface-probe@smlblr.github.io",
+  "name": "Coppy Surface Probe",
+  "description": "Harness-only: resolves every line of shell-api-surface.txt in the running shell (TASK-4.3.1).",
+  "shell-version": ["46", "47", "48", "49", "50"]
+}
