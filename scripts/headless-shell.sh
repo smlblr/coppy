@@ -230,6 +230,10 @@ export XDG_CACHE_HOME="$ROOT/cache"
 export XDG_STATE_HOME="$ROOT/state"
 export XDG_RUNTIME_DIR="$ROOT/run"
 unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY
+# An installed package's /usr/share service file would start the installed app on this bus; this one,
+# earlier in the search order, fails at once as a machine without the package does (DR-53).
+mkdir -p "$XDG_DATA_HOME/dbus-1/services"
+printf '[D-BUS Service]\nName=io.github.smlblr.Coppy\nExec=/bin/false\n' >"$XDG_DATA_HOME/dbus-1/services/io.github.smlblr.Coppy.service"
 
 export COPPY_REPO_ROOT="$REPO_ROOT"
 export COPPY_UUID="$UUID"
