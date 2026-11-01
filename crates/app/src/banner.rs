@@ -32,6 +32,13 @@ pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
         return BridgeView::NotGnome;
     }
     match &probe.state {
+        // An accepted N−1 extension (a running session after an upgrade, §15 item 4): capture
+        // keeps running, the banner asks for the logout that loads the new extension.
+        BridgeState::Ok { protocol, .. } if *protocol < coppy_desktop::PROTOCOL_CURRENT => {
+            BridgeView::ProtocolSkew {
+                protocol: *protocol,
+            }
+        }
         BridgeState::Ok { .. } => BridgeView::Ok,
         BridgeState::Incompatible { protocol } => BridgeView::ProtocolSkew {
             protocol: *protocol,
@@ -269,6 +276,20 @@ mod tests {
             unique_name: None,
         };
         assert_eq!(bridge_view(&ok, true), BridgeView::Ok);
+        let older = Probe {
+            state: BridgeState::Ok {
+                protocol: coppy_desktop::PROTOCOL_CURRENT - 1,
+                shell_version: "50.1".to_string(),
+            },
+            reason: None,
+            unique_name: None,
+        };
+        assert_eq!(
+            bridge_view(&older, true),
+            BridgeView::ProtocolSkew {
+                protocol: coppy_desktop::PROTOCOL_CURRENT - 1
+            }
+        );
         let skew = Probe {
             state: BridgeState::Incompatible { protocol: 9 },
             reason: None,

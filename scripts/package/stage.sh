@@ -20,6 +20,11 @@ done <po/LINGUAS
 extension=gnome-extension/coppy@smlblr.github.io
 cp -r "$extension/compat.js" "$extension/extension.js" "$extension/metadata.json" "$extension/placement.js" \
     "$extension/protocol.js" "$extension/schemas" "$stage/extension/"
+# The skew package's extension reports protocol 2, substituted in this staging copy only (TASK-4.4.3).
+if [[ -n "${COPPY_SKEW:-}" ]]; then
+    sed -i 's/^export const PROTOCOL_VERSION = 1;/export const PROTOCOL_VERSION = 2;/' "$stage/extension/protocol.js"
+    grep -q '^export const PROTOCOL_VERSION = 2;' "$stage/extension/protocol.js"
+fi
 glib-compile-schemas --strict "$stage/extension/schemas"
 
 scripts/package/copyright.sh "$stage/copyright"

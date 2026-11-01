@@ -232,6 +232,7 @@ async fn fake_bridge(protocol: u32, as_shell: bool) -> zbus::Connection {
     connection
 }
 
+#[cfg(not(feature = "protocol-skew-test"))]
 #[test]
 fn classify_accepts_only_the_current_protocol() {
     // v1 accepts {N−1, N} ∩ {p ≥ 1} = {1} (PROJECT-PLAN §2.4; PHASE-0.3-PLAN §4).
@@ -239,6 +240,18 @@ fn classify_accepts_only_the_current_protocol() {
     assert_eq!(classify(1), ProtocolCompatibility::Accepted);
     assert_eq!(classify(2), ProtocolCompatibility::Incompatible);
     assert_eq!(classify(99), ProtocolCompatibility::Incompatible);
+}
+
+/// The upgrade-skew build speaks 2 and accepts {1, 2}: the loaded protocol-1 extension is N−1
+/// (PROJECT-PLAN §2.4, §15 item 4); 3 stays outside.
+#[cfg(feature = "protocol-skew-test")]
+#[test]
+fn classify_accepts_one_and_two_in_the_skew_build() {
+    assert_eq!(coppy_desktop::PROTOCOL_CURRENT, 2);
+    assert_eq!(classify(0), ProtocolCompatibility::Incompatible);
+    assert_eq!(classify(1), ProtocolCompatibility::Accepted);
+    assert_eq!(classify(2), ProtocolCompatibility::Accepted);
+    assert_eq!(classify(3), ProtocolCompatibility::Incompatible);
 }
 
 #[test]

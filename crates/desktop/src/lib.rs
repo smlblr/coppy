@@ -12,7 +12,12 @@ use std::fmt;
 
 /// The bridge contract major version the app speaks (PROJECT-PLAN §2.4: `ProtocolVersion` is
 /// "1 for v1.0").
+#[cfg(not(feature = "protocol-skew-test"))]
 pub const PROTOCOL_CURRENT: u32 = 1;
+/// The upgrade-skew build (TASK-4.4.3): a package that speaks protocol 2 and still accepts 1, so a
+/// protocol-1 extension left loaded by a running session is the N−1 case. Test-only, never shipped.
+#[cfg(feature = "protocol-skew-test")]
+pub const PROTOCOL_CURRENT: u32 = 2;
 
 /// What the app knows about its desktop backend's bridge. M3's banners read this state
 /// (PROJECT-PLAN §15 items 1–4); it never carries clipboard data (§16.5).

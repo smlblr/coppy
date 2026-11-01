@@ -10,6 +10,8 @@ workspace = true
 
 [features]
 test-support = []
+# Test-only: PROTOCOL_CURRENT = 2 for the upgrade-skew package (TASK-4.4.3). Never in a normal build.
+protocol-skew-test = []
 
 [dependencies]
 async-channel = "2.5.0"
