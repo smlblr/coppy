@@ -1618,7 +1618,7 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
         controller.search_entry().set_text("zz-no-such-row");
         controller.window().present();
         super::loop_tests::focus_popup(controller);
-        if !controller.window().is_active() {
+        if super::loop_tests::older_shell() && !controller.window().is_active() {
             // The write-back needs the keyboard focus, which a headless 46 or 48 hands out to no window (C-072).
             eprintln!(
                 "popup_ui: SKIPPED the query write-back: the shell gave the popup no keyboard focus (C-072)"
@@ -3659,7 +3659,7 @@ fn popup_ui_loop_edge_cases(app: &adw::Application) {
         open_and_wait(controller, None, true);
         // GNOME 46's headless shell moves the focus off a new window, which hides the popup before the
         // test acts; the cycle logic under test starts from an open one (TASK-4.3.4).
-        if !controller.window().is_visible() {
+        if super::loop_tests::older_shell() && !controller.window().is_visible() {
             controller.0.borrow_mut().was_active = false;
             controller.window().present();
             drain_main_context(5);
@@ -5590,7 +5590,11 @@ fn popup_ui_header_toggle_yields_to_the_placeholder(_app: &adw::Application) {
         drain_main_context(10);
         // The placeholder's width follows the font build and Pango of the machine: where it needs a few
         // px more than the floor's 190, the claim is checked at the narrowest width that holds it whole.
-        while !toggle_shown && width < 230 && !ellipsized_labels(&entry).is_empty() {
+        while super::loop_tests::older_shell()
+            && !toggle_shown
+            && width < 230
+            && !ellipsized_labels(&entry).is_empty()
+        {
             width += 1;
             window.set_default_size(width, 40);
             window.set_size_request(width, -1);

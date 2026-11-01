@@ -206,8 +206,7 @@ slide_case() {
     local r; r="$(wait_rect)" || fail "popup did not open at x=$pointer_x"
     # 48 shows the popup before the extension's placement lands (C-069): the opening x is the settled one,
     # read well inside the 800 ms preview delay.
-    sleep 0.4
-    r="$(popup_rect)"
+    [[ "${COPPY_SHELL_MAJOR:-50}" -ge 50 ]] || { sleep 0.4; r="$(popup_rect)"; }
     IFS=, read -r bx by bw bh <<<"$r"
     (( bw >= 440 && bw <= 460 )) || fail "opening width $bw, expected the 450 list width"
     local target=$((bw + 411)) ax="" aw=""
@@ -250,6 +249,7 @@ drag_case() {
     for _ in $(seq 1 40); do
         IFS=, read -r bx by bw bh <<<"$r"
         (( bw >= 440 && bw <= 470 )) && break
+        [[ "${COPPY_SHELL_MAJOR:-50}" -ge 50 ]] && break
         sleep 0.05
         r="$(popup_rect)"
     done

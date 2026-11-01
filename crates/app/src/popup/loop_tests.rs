@@ -61,10 +61,22 @@ fn ts_try(method: &str, args: Option<glib::Variant>) -> Result<glib::Variant, gl
     out.borrow_mut().take().unwrap()
 }
 
+/// The shell is older than 50 (`COPPY_SHELL_MAJOR`, set by the harness): the workarounds for 46 and 48 stay off
+/// on 50, where they would hide a regression.
+pub(super) fn older_shell() -> bool {
+    std::env::var("COPPY_SHELL_MAJOR")
+        .ok()
+        .and_then(|major| major.parse::<u32>().ok())
+        .is_some_and(|major| major < 50)
+}
+
 /// 46 and 48 give a new window no keyboard focus, and a client without it cannot set the clipboard through
 /// GDK: the shell is asked for the focus a desktop gives a popup, retried until the window is listed
 /// (TASK-4.3.3, C-072). Bounded, so a shell that never focuses it fails at the assertion that needs it.
 pub(super) fn focus_popup(controller: &PopupController) {
+    if !older_shell() {
+        return;
+    }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while ts_try("FocusWindow", Some(("coppy-popup",).to_variant())).is_err()
         && std::time::Instant::now() < deadline
@@ -924,9 +936,11 @@ fn popup_loop_e2e() {
     }
     // The flows check behaviour, not motion: a headless 46 or 48 sends a client no frame while the stage
     // is idle, and a revealer's animation waits for one (TASK-4.3.3).
-    gtk4::Settings::default()
-        .expect("settings")
-        .set_gtk_enable_animations(false);
+    if older_shell() {
+        gtk4::Settings::default()
+            .expect("settings")
+            .set_gtk_enable_animations(false);
+    }
     let flow = std::env::var("COPPY_E2E_FLOW").expect("COPPY_E2E_FLOW");
     let app = adw::Application::builder()
         .application_id("io.github.smlblr.Coppy.LoopE2e")

@@ -535,10 +535,7 @@ export default class CoppyExtension extends Extension {
             timeoutId: 0,
         };
         const watch = window => {
-            let gone = false;
             const place = () => {
-                if (gone)
-                    return; // placing or activating a window that is being destroyed crashes 48 (TASK-4.3.3)
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 compat.hideFromWindowList(window);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
@@ -554,9 +551,6 @@ export default class CoppyExtension extends Extension {
                 ids.forEach(id => window.disconnect(id));
             };
             const ids = [];
-            ids.push(window.connect('unmanaged', () => {
-                gone = true;
-            }));
             ids.push(window.connect('shown', () => {
                 drop(ids);
                 if (this._present !== state || !this._isPopup(window))

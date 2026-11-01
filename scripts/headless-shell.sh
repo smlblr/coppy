@@ -306,6 +306,7 @@ env -i \
     COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
     COPPY_UI_STEPS="${COPPY_UI_STEPS:-}" \
     ${COPPY_UI_ARCHIVE:+COPPY_UI_ARCHIVE="$COPPY_UI_ARCHIVE"} \
+    COPPY_SHELL_MAJOR="$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')" \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail
