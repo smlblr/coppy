@@ -2,12 +2,31 @@
 # The UI envelope (AGENTS.md, M2 exit gate item 11): the SCR-01..04 display suite once per
 # envelope point, each in its own isolated headless shell, frames at the monitor's scale in
 # verification-archive/<date>_M2/envelope/<point>/. Prints one result line per point.
-#   check-envelope.sh [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
+#   check-envelope.sh [--target ubuntu-24.04|debian-13] [--evidence DIR] [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
 # `--locale de|tr|ar|…` runs `popup_locale_screens` (SCR-01..11 in that language, TASK-3.4.3) instead of
 # the English suite, with LANG/LC_ALL on a generated UTF-8 locale (gettext ignores LANGUAGE under C),
 # LANGUAGE=CODE and the built catalogues; frames go to <date>_TASK-3.4.3/envelope/<code>/<point>/.
 set -euo pipefail
+EVIDENCE_OVERRIDE=""
+ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        # The suite runs in that target's container (TASK-4.3.4); --evidence replaces the dated M2 folder.
+        --target) export COPPY_TARGET="${2:?--target needs a target}"; shift 2 ;;
+        --evidence) EVIDENCE_OVERRIDE="${2:?--evidence needs a folder}"; shift 2 ;;
+        *) ARGS+=("$1"); shift ;;
+    esac
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
+if [[ -n "$EVIDENCE_OVERRIDE" ]]; then
+    set -- --evidence "$EVIDENCE_OVERRIDE" "$@"
+fi
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+# Inside the container (or without a target) the --evidence pair is read again here.
+if [[ "${1:-}" == --evidence ]]; then
+    EVIDENCE_OVERRIDE="$2"
+    shift 2
+fi
 
 LOCALE_CODE=""
 POINT_ARGS=()
@@ -31,6 +50,8 @@ if [[ -n "$LOCALE_CODE" ]]; then
     EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_TASK-3.4.3/envelope/$LOCALE_CODE"
     FILTER=popup_locale_screens
 fi
+
+[[ -z "$EVIDENCE_OVERRIDE" ]] || EVIDENCE="$EVIDENCE_OVERRIDE"
 
 cd "$REPO_ROOT"
 [[ -z "$LOCALE_CODE" ]] || LOCALE_DIR="$("$SCRIPT_DIR/i18n/build.sh" | tail -n 1)"
@@ -59,6 +80,8 @@ if [[ "$SCALE" != 1 ]]; then
 fi
 gsettings set org.gnome.desktop.interface text-scaling-factor "$TEXT"
 [[ -n "$SIZE" ]] && gsettings set io.github.smlblr.Coppy window-size "$SIZE"
+# The harness waits for the product extension; the test source owns its name a beat later (seen in the containers).
+gdbus wait --session --timeout 10 io.github.smlblr.CoppyTestSource
 # A pointer left over the new window selects the row under it (hover selection, §5.10).
 gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource \
     --method io.github.smlblr.CoppyTestSource1.WarpPointer 1 1 >/dev/null

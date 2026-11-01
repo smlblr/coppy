@@ -89,13 +89,15 @@ rect="$(wait_rect)" || fail "the popup did not appear on TriggerShortcut"
 IFS=, read -r px py pw ph <<<"$rect"
 # cursor placement (§5.9, placement.js): top-left 16 px past the pointer (C-028), kept inside the work area.
 IFS=, read -r wx wy ww wh <<<"$(layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^work=0://p' | head -n1)"
-ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
-# The window can be read in the instant between its mapping and the shell's placement: re-read.
+# The window can be read in the instant between its mapping and the shell's placement, and it keeps
+# growing a few px after that on 4.18 (TASK-4.3.3): re-read, with the clamp recomputed from its height.
 for _ in $(seq 1 50); do
+    ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
     (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) && break
     sleep 0.05
     IFS=, read -r px py pw ph <<<"$(popup_rect)"
 done
+ex=$(( 516 < wx + ww - pw ? 516 : wx + ww - pw )); ey=$(( 316 < wy + wh - ph ? 316 : wy + wh - ph ))
 (( px >= ex - 1 && px <= ex + 1 && py >= ey - 1 && py <= ey + 1 )) || fail "popup at $px,$py, expected $ex,$ey ($(layout))"
 for _ in $(seq 1 50); do [[ "$(focus_field)" == *"coppy-popup"* ]] && break; sleep 0.05; done
 [[ "$(focus_field)" == *"coppy-popup"* ]] || fail "the popup is not the focused window: $(focus_field)"
@@ -105,30 +107,36 @@ grep -q 'popup opened rows=10020' "$APP_LOG" || fail "the popup did not open on 
 # connect keeps the pool from starting (TASK-2.4.2, §14 idle CPU).
 ! grep -qx 'blocking-[0-9]*' /proc/"$APP_PID"/task/*/comm || fail "a blocking-N pool thread is running: $(cat /proc/"$APP_PID"/task/*/comm | tr '\n' ' ')"
 
-before_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
-# The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
-sleep 1
-ts DragPopup 120 80 >/dev/null
-for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Coppy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
-after_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
-[[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
+# A scripted window grab makes GNOME Shell 48.7 segfault in its headless run (libmutter asserts on a missing
+# logical monitor, then crashes), so the drag and last-position steps wait for a real 48 session (C-071).
+if [[ "$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')" == 48 ]]; then
+    echo "SKIPPED drag and last-position: the GNOME 48.7 headless shell crashes on a scripted window grab (MC-69)"
+else
+    before_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
+    # The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
+    sleep 1
+    ts DragPopup 120 80 >/dev/null
+    for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Coppy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
+    after_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
+    [[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
 
-# last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
-# placement must agree on which corner they mean (M2 milestone test review 4).
-IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
-toggle
-wait_no_popup || fail "TogglePopup did not hide the popup"
-gsettings set io.github.smlblr.Coppy popup-position last-position
-toggle
-IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
-for _ in $(seq 1 50); do
-    (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
-    sleep 0.05
-    IFS=, read -r lx ly _ _ <<<"$(popup_rect)"
-done
-(( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
-    || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
-gsettings reset io.github.smlblr.Coppy popup-position
+    # last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
+    # placement must agree on which corner they mean (M2 milestone test review 4).
+    IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
+    toggle
+    wait_no_popup || fail "TogglePopup did not hide the popup"
+    gsettings set io.github.smlblr.Coppy popup-position last-position
+    toggle
+    IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
+    for _ in $(seq 1 50); do
+        (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
+        sleep 0.05
+        IFS=, read -r lx ly _ _ <<<"$(popup_rect)"
+    done
+    (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
+        || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
+    gsettings reset io.github.smlblr.Coppy popup-position
+fi
 
 gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.CoppyOther --stay-ms=0 >/dev/null 2>&1 &
 OTHER_PID=$!
@@ -158,7 +166,8 @@ out="$(note || true)"
 [[ "$out" == *"InvalidApp"* ]] || fail "without the desktop entry AddNotification answered: $out"
 mkdir -p "$XDG_DATA_HOME/applications"
 cp "$DESKTOP_FILE" "$XDG_DATA_HOME/applications/"
-for _ in $(seq 1 50); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
+# 46 rescans its menu tree after a delay a loaded container stretches past 5 s (TASK-4.3.3).
+for _ in $(seq 1 150); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
 [[ "$out" == "()" ]] || fail "with the desktop entry AddNotification answered: $out"
 
 echo "=== TASK-3.3.1-R1: Preferences is Coppy's in the dock, with no other Coppy window open ==="
@@ -195,6 +204,10 @@ slide_case() {
     sleep 0.2
     toggle
     local r; r="$(wait_rect)" || fail "popup did not open at x=$pointer_x"
+    # 48 shows the popup before the extension's placement lands (C-069): the opening x is the settled one,
+    # read well inside the 800 ms preview delay.
+    sleep 0.4
+    r="$(popup_rect)"
     IFS=, read -r bx by bw bh <<<"$r"
     (( bw >= 440 && bw <= 460 )) || fail "opening width $bw, expected the 450 list width"
     local target=$((bw + 411)) ax="" aw=""
@@ -232,7 +245,14 @@ drag_case() {
     sleep 0.2
     toggle
     local r; r="$(wait_rect)" || fail "$label: popup did not open"
-    IFS=, read -r bx by bw bh <<<"$r"
+    # GTK 4.18 keeps the popup's surface across a hide, so the first rect can still be the previous
+    # opening's widened one: the opening width is the list width it settles at (TASK-4.3.3).
+    for _ in $(seq 1 40); do
+        IFS=, read -r bx by bw bh <<<"$r"
+        (( bw >= 440 && bw <= 470 )) && break
+        sleep 0.05
+        r="$(popup_rect)"
+    done
     local ax="" aw=""
     for _ in $(seq 1 100); do
         r="$(popup_rect)"; IFS=, read -r ax ay aw ah <<<"$r"

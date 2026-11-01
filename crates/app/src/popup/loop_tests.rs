@@ -34,6 +34,10 @@ fn result(line: &str) {
 
 /// Async, so the main loop keeps serving our own clipboard while the shell reads it.
 fn ts_call(method: &str, args: Option<glib::Variant>) -> glib::Variant {
+    ts_try(method, args).expect("test source call")
+}
+
+fn ts_try(method: &str, args: Option<glib::Variant>) -> Result<glib::Variant, glib::Error> {
     let out = Rc::new(RefCell::new(None));
     let o = out.clone();
     let method = method.to_string();
@@ -54,13 +58,21 @@ fn ts_call(method: &str, args: Option<glib::Variant>) -> glib::Variant {
         *o.borrow_mut() = Some(reply);
     });
     wait_until("the test source", || out.borrow().is_some());
-    out.borrow_mut().take().unwrap().expect("test source call")
+    out.borrow_mut().take().unwrap()
 }
 
 fn shell_mimetypes() -> Vec<String> {
     let reply = ts_call("ClipboardMimetypes", None);
     let (types,): (Vec<String>,) = reply.get().unwrap();
     types
+}
+
+/// Empty while the shell's selection does not offer `mime` yet: a write through GDK lands a moment
+/// after the click on 46 and 48 (TASK-4.3.3).
+fn shell_bytes_once_offered(mime: &str) -> Vec<u8> {
+    ts_try("ReadClipboard", Some((mime,).to_variant()))
+        .map(|reply| reply.get::<(Vec<u8>,)>().unwrap().0)
+        .unwrap_or_default()
 }
 
 fn shell_bytes(mime: &str) -> Vec<u8> {
@@ -214,6 +226,19 @@ impl Loop {
         });
         wait_until("the popup to open", || done.get());
         drain_main_context(5);
+        // 46 and 48 give a new window no keyboard focus, and a client without it cannot set the clipboard
+        // through GDK: the shell is asked for the focus a desktop gives a popup, retried until the window is
+        // listed (TASK-4.3.3). Bounded, so a shell that never focuses it fails at the assertion that needs it.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while ts_try("FocusWindow", Some(("coppy-popup",).to_variant())).is_err()
+            && std::time::Instant::now() < deadline
+        {
+            drain_main_context(2);
+        }
+        let window = self.controller.window();
+        while !window.is_active() && std::time::Instant::now() < deadline {
+            drain_main_context(2);
+        }
     }
 
     fn select(&self, id: i64, mods: Modifiers) {
@@ -446,11 +471,16 @@ fn flow_e3_ocr(l: &Loop) {
         .expect("the Copy text button");
     wait_until("the Copy text button", || button.is_visible());
     button.emit_clicked();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     let copied = loop {
-        let bytes = shell_bytes(PLAIN);
+        let bytes = shell_bytes_once_offered(PLAIN);
         if !bytes.is_empty() {
             break bytes;
         }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "Copy text never reached the shell's clipboard"
+        );
         drain_main_context(5);
     };
     assert_eq!(
@@ -468,15 +498,20 @@ fn flow_e10(l: &Loop) {
     use crate::banner::{self, BannerButton, BannerInputs, BridgeView};
     use crate::popup::banner_view::BannerActions;
     let case = std::env::var("COPPY_E10_CASE").expect("COPPY_E10_CASE");
+    // An extension copied in once the shell has finished starting is not registered: §15 item 2, on every
+    // shell (C-070; C-058's "registers at once" held only for a copy that landed during start-up).
     let (expected, button, english) = match case.as_str() {
+        "installed-this-session" => (
+            BridgeView::NeedsLogout,
+            Some(BannerButton::LogOut),
+            "Log out and back in once to finish setup",
+        ),
         "not-installed" => (
             BridgeView::NotInstalled,
             None,
             "Clipboard capture is off — the Coppy GNOME extension is not installed. Reinstall it with: sudo apt install --reinstall coppy",
         ),
-        // GNOME 50 registers an extension copied in after the shell started at once (state 6,
-        // INITIALIZED, not enabled), so §15 item 2's answer never arrives for it: this is item 3 (C-058).
-        "installed-this-session" | "disabled" => (
+        "disabled" => (
             BridgeView::Disabled,
             Some(BannerButton::Enable),
             "Clipboard capture is off — the Coppy GNOME extension is turned off",
@@ -516,7 +551,7 @@ fn flow_e10(l: &Loop) {
         std::thread::sleep(std::time::Duration::from_millis(200));
         view = probe_view();
     }
-    assert_eq!(view, expected, "E10 {case}: what GNOME 50 reported (§15)");
+    assert_eq!(view, expected, "E10 {case}: what the shell reported (§15)");
     result(&format!("e10 {case}: the shell's answer is {view:?}"));
 
     let inputs = BannerInputs {
@@ -587,8 +622,8 @@ fn flow_e10(l: &Loop) {
         crate::application::tray_paused(&view, &settings)
     ));
 
-    match case.as_str() {
-        "disabled" | "installed-this-session" => {
+    match (case.as_str(), &view) {
+        ("disabled", _) => {
             // §15's ranking: the row higher in SCR-01's table wins over a pause, a set-aside file
             // and ignored events together.
             let crowded = BannerInputs {
@@ -623,7 +658,7 @@ fn flow_e10(l: &Loop) {
                 "e10 {case}: Enable pressed → the bridge is Ok and the banner left"
             ));
         }
-        "protocol-skew" => {
+        ("protocol-skew" | "installed-this-session", _) => {
             widget.emit_by_name::<()>("button-clicked", &[]);
             assert_eq!(logouts.get(), 1, "Log out now was pressed once");
             result(&format!(
@@ -883,6 +918,11 @@ fn popup_loop_e2e() {
         let _ = gtk4::init();
         let _ = libadwaita::init();
     }
+    // The flows check behaviour, not motion: a headless 46 or 48 sends a client no frame while the stage
+    // is idle, and a revealer's animation waits for one (TASK-4.3.3).
+    gtk4::Settings::default()
+        .expect("settings")
+        .set_gtk_enable_animations(false);
     let flow = std::env::var("COPPY_E2E_FLOW").expect("COPPY_E2E_FLOW");
     let app = adw::Application::builder()
         .application_id("io.github.smlblr.Coppy.LoopE2e")

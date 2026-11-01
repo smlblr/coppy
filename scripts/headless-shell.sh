@@ -304,6 +304,7 @@ env -i \
     COPPY_X11="$COPPY_X11" \
     COPPY_READY_NAME="$COPPY_READY_NAME" \
     COPPY_DEBUG_TIMING="$COPPY_DEBUG_TIMING" \
+    COPPY_UI_STEPS="${COPPY_UI_STEPS:-}" \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
     dbus-run-session -- bash -c '
 set -euo pipefail
@@ -386,6 +387,14 @@ if [[ "$READY" -ne 1 ]]; then
     exit 125
 fi
 
+# The harness waits for the product extension above; the test source owns its own name a beat later,
+# and a container is slow enough to lose that race (TASK-4.3.3).
+if [[ "$COPPY_ENABLED_EXTENSIONS" == *coppy-test-source@* ]]; then
+    gdbus wait --session --timeout 20 io.github.smlblr.CoppyTestSource || {
+        echo "headless-shell: the test source never owned its name" >&4
+        exit 125
+    }
+fi
 export WAYLAND_DISPLAY="$COPPY_WAYLAND_SOCKET"
 if [[ "$COPPY_X11" -eq 1 ]]; then
     detected_display="$(grep -oP "Using public X11 display \K:[0-9]+" "$COPPY_SHELL_LOG" | tail -1 || true)"
@@ -397,13 +406,15 @@ if [[ "$COPPY_X11" -eq 1 ]]; then
     export XAUTHORITY="$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* 2>/dev/null | head -1 || true)"
 fi
 # Services the bus starts (the extensions service, GTK) need the display too; the 50 shell tells the bus
-# itself, 46 and 48 tell gnome-session, which a headless run does not have (TASK-4.3.1).
-activation_env="{\"WAYLAND_DISPLAY\": \"$WAYLAND_DISPLAY\""
-if [[ -n "${DISPLAY:-}" ]]; then
-    activation_env+=", \"DISPLAY\": \"$DISPLAY\""
+# itself and its run stays as it was, 46 and 48 tell gnome-session, which a headless run has not (TASK-4.3.1).
+if [[ "$(gnome-shell --version | awk "{split(\$3, v, \".\"); print v[1]}")" -lt 50 ]]; then
+    activation_env="{\"WAYLAND_DISPLAY\": \"$WAYLAND_DISPLAY\""
+    if [[ -n "${DISPLAY:-}" ]]; then
+        activation_env+=", \"DISPLAY\": \"$DISPLAY\""
+    fi
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.UpdateActivationEnvironment "$activation_env}" >/dev/null
 fi
-gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-    --method org.freedesktop.DBus.UpdateActivationEnvironment "$activation_env}" >/dev/null
 trap - ERR
 set +e
 "$@" >&3 2>&4 3>&- 4>&-

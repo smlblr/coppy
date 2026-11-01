@@ -167,10 +167,30 @@ pub fn open_dialog() -> Option<adw::PreferencesDialog> {
     OPEN.with(|open| open.borrow().clone())
 }
 
+/// Closes the open dialog and waits for its `closed`. Before libadwaita 1.9 the closing animation of a
+/// headless run can fail to finish: the dialog is then forced off and `closed` is sent here, so its own
+/// handler still runs (TASK-4.3.4). On 1.9 a dialog that stays is a failure.
 #[cfg(test)]
 pub fn close_open() {
-    if let Some(open) = open_dialog() {
-        open.close();
+    let context = glib::MainContext::default();
+    let Some(open) = open_dialog() else { return };
+    open.close();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while open_dialog().is_some() && std::time::Instant::now() < deadline {
+        while context.iteration(false) {}
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    if open_dialog().is_some() {
+        assert!(
+            adw::minor_version() < 9,
+            "Preferences did not close on libadwaita 1.{}",
+            adw::minor_version()
+        );
+        open.force_close();
+        while context.iteration(false) {}
+        if open_dialog().is_some() {
+            open.emit_by_name::<()>("closed", &[]);
+        }
     }
 }
 

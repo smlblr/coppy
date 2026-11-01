@@ -11,5 +11,5 @@ while read -r code; do
 done <po/LINGUAS
 mkdir -p "$out/applications"
 msgfmt --desktop --template=crates/app/data/io.github.smlblr.Coppy.desktop.in -d po \
-    -k -kComment -kGenericName -kKeywords -o "$out/applications/io.github.smlblr.Coppy.desktop"
+    --keyword --keyword=Comment --keyword=GenericName --keyword=Keywords -o "$out/applications/io.github.smlblr.Coppy.desktop"
 echo "$out"

@@ -79,6 +79,7 @@ export default class CoppyExtension extends Extension {
         this._transfers = new Set();
         this._tokens = TOKENS;
         this._appPid = null;
+        this._shownWindows = new WeakSet();
         this._target = null;
         this._selectionSource = null;
         this._present = null;
@@ -210,6 +211,7 @@ export default class CoppyExtension extends Extension {
         compat.hideFromWindowList(window);
         const id = window.connect('shown', () => {
             window.disconnect(id);
+            this._shownWindows.add(window);
             if (!this._isPopup(window))
                 compat.showInWindowList(window);
         });
@@ -500,17 +502,31 @@ export default class CoppyExtension extends Extension {
         // A second present while the popup is open: place the mapped window now. A window the
         // app created but Mutter has not shown yet has a 0×0 frame; placing it now is undone by
         // Mutter's own first placement, so it waits for `shown` (TASK-2.3.2-R2).
-        const existing = global.display.list_all_windows().find(win => this._isPopup(win));
+        // A hidden popup is the previous opening's: GTK 4.18 keeps its surface across a hide, so it is the
+        // window that `shown` is still to come for, not one to place now (TASK-4.3.3).
+        const existing = global.display.list_all_windows().find(win => this._isPopup(win) && !win.is_hidden());
         const frame = existing?.get_frame_rect();
         if (existing && frame.width > 0 && frame.height > 0) {
             invocation.return_value(new GLib.Variant('(s)', [this._place(existing, validation.request)]));
             return;
         }
 
-        this._armPresent(invocation, validation.request, existing ?? null);
+        // The identity of a window that is created but not yet shown is empty, so `existing` misses it, and
+        // a window created before this call has no `window-created` left to come: watch the app's own
+        // windows for their `shown` (46 in an activation: the window was already there, TASK-4.3.3).
+        const pending = existing
+            ? [existing]
+            : global.display.list_all_windows().filter(win =>
+                this._appPid !== null && !win.is_override_redirect() && win.get_pid() === this._appPid);
+        this._armPresent(
+            invocation, validation.request, pending,
+            existing && this._shownWindows.has(existing) ? existing : null
+        );
     }
 
-    _armPresent(invocation, request, pendingWindow = null) {
+    /// `shownEarly` is the popup when its `shown` went by before the request and it is not yet sized:
+    /// its first real size is the moment (46 in an activation, C-069).
+    _armPresent(invocation, request, pendingWindows = [], shownEarly = null) {
         const state = {
             invocation,
             request,
@@ -519,11 +535,10 @@ export default class CoppyExtension extends Extension {
             timeoutId: 0,
         };
         const watch = window => {
-            const shownId = window.connect('shown', () => {
-                window.disconnect(shownId);
-                state.shownHandlers = state.shownHandlers.filter(([, id]) => id !== shownId);
-                if (this._present !== state || !this._isPopup(window))
-                    return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
+            let gone = false;
+            const place = () => {
+                if (gone)
+                    return; // placing or activating a window that is being destroyed crashes 48 (TASK-4.3.3)
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 compat.hideFromWindowList(window);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
@@ -533,16 +548,37 @@ export default class CoppyExtension extends Extension {
                     console.log(`coppy: timing PresentPopup result=${result} us=${dt}`);
                 }
                 this._finishPresentState(state, result);
-            });
-            state.shownHandlers.push([window, shownId]);
+            };
+            const drop = ids => {
+                state.shownHandlers = state.shownHandlers.filter(([, id]) => !ids.includes(id));
+                ids.forEach(id => window.disconnect(id));
+            };
+            const ids = [];
+            ids.push(window.connect('unmanaged', () => {
+                gone = true;
+            }));
+            ids.push(window.connect('shown', () => {
+                drop(ids);
+                if (this._present !== state || !this._isPopup(window))
+                    return; // identity is empty before `shown` (S1, MEMORY trap) — decide here.
+                place();
+            }));
+            if (window === shownEarly) {
+                ids.push(window.connect('size-changed', () => {
+                    if (this._present !== state || window.get_frame_rect().width <= 0)
+                        return;
+                    drop(ids);
+                    place();
+                }));
+            }
+            ids.forEach(id => state.shownHandlers.push([window, id]));
         };
         state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
             if (this._present !== state || window.is_override_redirect())
                 return;
             watch(window);
         });
-        if (pendingWindow)
-            watch(pendingWindow);
+        pendingWindows.forEach(watch);
         state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PRESENT_TIMEOUT_MS, () => {
             state.timeoutId = 0;
             if (this._present === state)

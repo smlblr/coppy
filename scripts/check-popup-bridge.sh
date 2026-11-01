@@ -81,6 +81,12 @@ ts_str() {
     printf '%s' "$out"
 }
 
+# 46 and 48 paint a mapped window only while something on the stage moves, and the first-frame evidence
+# below waits for one (TASK-4.3.3); 50 paints on its own.
+if [[ "$SHELL_MAJOR" -lt 50 ]]; then
+    ts StartFrameProbe >/dev/null
+fi
+
 LAYOUT=""
 read_layout() { LAYOUT="$(ts_str Layout)"; }
 # Fields are joined with ' ; ' by the test source: trim both ends, then strip the key.

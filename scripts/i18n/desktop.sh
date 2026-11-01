@@ -10,7 +10,7 @@ template=crates/app/data/io.github.smlblr.Coppy.desktop.in
 entry=crates/app/data/io.github.smlblr.Coppy.desktop
 merged="$(mktemp -t coppy-desktop.XXXXXX)"
 trap 'rm -f "$merged"' EXIT
-msgfmt --desktop --template="$template" -d po -k -kComment -kGenericName -kKeywords -o "$merged"
+msgfmt --desktop --template="$template" -d po --keyword --keyword=Comment --keyword=GenericName --keyword=Keywords -o "$merged"
 if [[ "${1:-}" == "--check" ]]; then
     cmp -s "$merged" "$entry" || { echo "$entry is out of date with $template and po/: run scripts/i18n/desktop.sh" >&2; exit 1; }
 else

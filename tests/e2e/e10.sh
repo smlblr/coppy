@@ -43,7 +43,7 @@ run_case protocol-skew --no-extension --extension-source "$TMP_DIR/skew/coppy@sm
 # 5. A copy that lists only another GNOME major: the shell reports OUT_OF_DATE.
 mkdir -p "$TMP_DIR/old"
 cp -r "$REPO_ROOT/$EXT" "$TMP_DIR/old/"
-sed -i 's/"shell-version": \["50"\]/"shell-version": ["49"]/' "$TMP_DIR/old/coppy@smlblr.github.io/metadata.json"
+sed -i 's/"shell-version": \[[^]]*\]/"shell-version": ["49"]/' "$TMP_DIR/old/coppy@smlblr.github.io/metadata.json"
 grep -q '"shell-version": \["49"\]' "$TMP_DIR/old/coppy@smlblr.github.io/metadata.json"
 run_case not-runnable --no-extension --extension-source "$TMP_DIR/old/coppy@smlblr.github.io"
 
