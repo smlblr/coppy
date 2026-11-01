@@ -258,7 +258,8 @@ export default class CoppyTestSourceExtension extends Extension {
             WindowApps: () => {
                 const tracker = Shell.WindowTracker.get_default();
                 return global.display.list_all_windows()
-                    .map(win => `${win.get_title()}|${win.get_wm_class()}|${tracker.get_window_app(win)?.get_id() ?? ''}`)
+                    .map(win => `${win.get_title()}|${win.get_wm_class()}|${tracker.get_window_app(win)?.get_id() ?? ''}` +
+                        `|id=${win.get_id()}|listed=${!win.is_skip_taskbar()}|focus=${win.has_focus()}`)
                     .join('\n');
             },
             FocusWindow: (title) => {
@@ -399,6 +400,22 @@ export default class CoppyTestSourceExtension extends Extension {
             if (!actor)
                 return;
             this._observe.window = window;
+            // C-075: how the window leaves — unmanaged (the shell's destroy effect runs) or only hidden —
+            // and the actor's transform halfway through the 160 ms close.
+            window.connect('unmanaging', () => {
+                if (!this._observe)
+                    return;
+                this._observe.closePath = 'unmanaged';
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+                    if (this._observe)
+                        this._observe.closeXform = this._xform(actor);
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+            actor.connect('hide', () => {
+                if (this._observe && !this._observe.closePath)
+                    this._observe.closePath = 'hidden';
+            });
             window.connect('shown', () => {
                 if (this._observe)
                     this._observe.shown = true;
@@ -441,6 +458,8 @@ export default class CoppyTestSourceExtension extends Extension {
     }
 
     _popupObserverReport() {
+        if (this._observe?.closePath)
+            return `close=${this._observe.closePath} close_xform=${this._observe.closeXform ?? 'none'}`;
         if (!this._observe?.window)
             return 'no-window';
         const rect = this._observe.window.get_frame_rect();

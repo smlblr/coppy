@@ -129,6 +129,7 @@ separator.divider {
 
 .preview-body-text {
     color: @coppy_on_surface;
+    font-size: 1.1em;
 }
 
 .preview-image {

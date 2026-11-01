@@ -290,6 +290,27 @@ run_present_case() {
     fi
 }
 
+# C-075: the popup the client hides rises back under the panel when the panel opened it; every
+# other opening keeps the shell's own close effect (it shrinks about the centre).
+check_close() {
+    local label="$1" report="" xform op sx sy ty pv
+    for _ in $(seq 1 40); do
+        report="$(ts_str PopupObserverReport)"
+        [[ "$report" == close=* && "$report" != *close_xform=none* ]] && break
+        sleep 0.1
+    done
+    [[ "$report" == close=unmanaged* ]] || fail "$label: the hidden popup was not closed through the shell ($report)"
+    xform="$(sed -n 's/.*close_xform=\([^ ]*\).*/\1/p' <<<"$report")"
+    IFS=, read -r op sx sy ty pv <<<"$xform"
+    if [[ "$label" == panel-icon ]]; then
+        (( ty <= -8 )) && [[ "$sx" == 1.00 && "$sy" == 1.00 ]] ||
+            fail "$label: the close does not rise back under the panel ($xform)"
+    else
+        (( ty == 0 )) || fail "$label: only a panel opening rises on close ($xform)"
+    fi
+    echo "    $label: closing $xform"
+}
+
 kill_client() {
     if kill -0 "$LAST_CLIENT_PID" 2>/dev/null; then
         kill -TERM "$LAST_CLIENT_PID" 2>/dev/null || true
@@ -387,10 +408,12 @@ echo '  Criterion 5d: OK'
 
 echo '  Criterion 5e: placement per mode'
 ts WarpPointer 400 300 >/dev/null
-run_present_case cursor ok any cursor 0 0 0 0.5 0.8 none
+run_present_case cursor ok any cursor 0 0 0 0.5 0.8 none --hide-after=2500
+check_close cursor
 kill_client
 wait_for_no_window coppy-popup
-run_present_case panel-icon ok any panel-icon 500 400 0 0.5 0.8 none
+run_present_case panel-icon ok any panel-icon 500 400 0 0.5 0.8 none --hide-after=2500
+check_close panel-icon
 kill_client
 wait_for_no_window coppy-popup
 run_present_case center ok any center 0 0 1 0.5 0.8 none

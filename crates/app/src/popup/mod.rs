@@ -168,6 +168,9 @@ struct PopupState {
     /// waits for the close to finish.
     preview_settling: Cell<bool>,
     preview_reopen: Cell<bool>,
+    /// The pane closed because no row is selected (a search with no results); the next selected
+    /// row opens it again.
+    preview_parked: Cell<bool>,
     /// A moved pin keeps the selection once the next results land (TASK-2.3.2-R8).
     pending_pin_select: Cell<Option<i64>>,
     /// A pin is being dragged: the drag takes focus, which must not close the popup (R8).
@@ -211,6 +214,23 @@ fn side_sign(side: PreviewSide) -> i32 {
 }
 
 /// Shows the selected row in the pane and slides it in.
+/// A popover shown inside `widget`, such as a selectable text's context menu.
+fn open_popover(widget: &gtk4::Widget) -> Option<gtk4::Popover> {
+    if let Some(popover) = widget.downcast_ref::<gtk4::Popover>() {
+        if popover.is_mapped() {
+            return Some(popover.clone());
+        }
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(found) = open_popover(&current) {
+            return Some(found);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
 fn show_selected_in_preview(s: &PopupState) {
     let current_item = match s.selected_target {
         SelectionTarget::Pin(idx) => s
@@ -721,6 +741,7 @@ impl PopupController {
             preview_wide: Cell::new(false),
             preview_settling: Cell::new(false),
             preview_reopen: Cell::new(false),
+            preview_parked: Cell::new(false),
             pending_pin_select: Cell::new(None),
             pin_dragging: Cell::new(false),
             search_controller,
@@ -1216,7 +1237,10 @@ impl PopupController {
                 .current_snapshot
                 .as_ref()
                 .and_then(|snap| snap.rows.iter().find(|r| r.id == id).cloned());
-            if s.preview_open.get() {
+            if s.preview_parked.replace(false) && !s.preview_open.get() {
+                let c = self.clone();
+                glib::idle_add_local_once(move || c.open_preview());
+            } else if s.preview_open.get() {
                 s.preview
                     .update_content(summary.as_ref(), s.reader.as_ref());
             } else if s.current_settings.open_preview_automatically {
@@ -1244,6 +1268,12 @@ impl PopupController {
                 .auto_open
                 .borrow_mut()
                 .on_selection_changed(None, s.preview_open.get());
+            // The pane would keep the last item beside an empty list (SCR-01 "No results").
+            if s.preview_open.get() && !matches!(target, SelectionTarget::Footer(_)) {
+                s.preview_parked.set(true);
+                let c = self.clone();
+                glib::idle_add_local_once(move || c.close_preview(false));
+            }
         }
     }
 
@@ -1989,8 +2019,16 @@ impl PopupController {
                 key,
                 modifiers: mods,
             } => {
-                self.select_by_key_hint(key, mods);
-                glib::Propagation::Stop
+                // A chord no row holds, or Ctrl+C/X over selected search text, is the entry's own edit key.
+                let edits_text = mods.ctrl
+                    && !mods.alt
+                    && matches!(key, 'c' | 'x')
+                    && self.0.borrow().search_entry.selection_bounds().is_some();
+                if !edits_text && self.select_by_key_hint(key, mods) {
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
             }
             KeyAction::PinItem => {
                 self.toggle_pin_selected();
@@ -2315,7 +2353,8 @@ impl PopupController {
         self.apply_selection_target(next_target);
     }
 
-    pub fn select_by_key_hint(&self, key: char, modifiers: Modifiers) {
+    /// Whether a row holds `key`; it is then selected.
+    pub fn select_by_key_hint(&self, key: char, modifiers: Modifiers) -> bool {
         let (pin_rows, history_rows) = {
             let s = self.0.borrow();
             let mut pr = Vec::new();
@@ -2363,6 +2402,7 @@ impl PopupController {
                 });
             });
         }
+        target_found.is_some()
     }
 
     pub async fn flush_search_if_pending(&self) {
@@ -2818,6 +2858,27 @@ impl PopupController {
         if active {
             s.was_active = true;
         } else if s.was_active && !s.dialog_open && !s.pin_dragging.get() {
+            // The preview text's context menu takes the focus without the user leaving (C-075):
+            // the popup closes only if it is still unfocused once the menu has gone.
+            if let Some(menu) = open_popover(s.window.upcast_ref()) {
+                drop(s);
+                let this = self.clone();
+                let handler = Rc::new(RefCell::new(None));
+                let handler_in = handler.clone();
+                let id = menu.connect_closed(move |menu| {
+                    if let Some(id) = handler_in.take() {
+                        menu.disconnect(id);
+                    }
+                    let this = this.clone();
+                    glib::idle_add_local_once(move || {
+                        if !this.window().is_active() {
+                            this.on_active_changed(false);
+                        }
+                    });
+                });
+                handler.replace(Some(id));
+                return;
+            }
             s.was_active = false;
             drop(s);
             self.hide();
@@ -2836,6 +2897,7 @@ impl PopupController {
             let mut s = self.0.borrow_mut();
             s.preview.cancel_auto_open();
             s.preview.auto_open.borrow_mut().on_popup_hidden();
+            s.preview_parked.set(false);
             s.footer.update_shift_state(false);
         }
         let win = self.window();

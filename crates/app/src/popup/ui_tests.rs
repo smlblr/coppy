@@ -3987,17 +3987,14 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         drain_main_context(5);
         assert!(controller.window().is_visible());
         open_page("");
-        assert!(!controller.window().is_visible(), "the popup closes first");
+        assert!(!controller.window().is_visible(), "the popup closes");
         let dialog = preferences::open_dialog().expect("the dialog is open");
         assert_eq!(dialog.visible_page_name().as_deref(), Some("general"));
-        // From the popup the window is made anew (DR-36 item 9): the old one is closed, one is open.
+        // The open window is raised on the asked page, not closed and made anew (C-076).
         open_page("ignore");
-        let fresh = preferences::open_dialog().expect("one dialog is open");
-        assert_ne!(
-            fresh, dialog,
-            "the dialog behind another window is not reused"
-        );
-        assert_eq!(fresh.visible_page_name().as_deref(), Some("ignore"));
+        let again = preferences::open_dialog().expect("one dialog is open");
+        assert_eq!(again, dialog, "the open dialog is reused");
+        assert_eq!(again.visible_page_name().as_deref(), Some("ignore"));
         open_page("general");
 
         // Ctrl+, from the open popup does the same.
