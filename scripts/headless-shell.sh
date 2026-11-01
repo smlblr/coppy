@@ -260,6 +260,12 @@ fi
 if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" ]]; then
     mkdir -p "$XDG_DATA_HOME/applications"
     cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" "$XDG_DATA_HOME/applications/"
+elif [[ "$NO_DESKTOP_ENTRY" -eq 1 ]]; then
+    # An installed package's entry in /usr/share would name the app; a hidden one earlier in the
+    # search order counts as no entry, as on a machine without the package (DR-53).
+    mkdir -p "$XDG_DATA_HOME/applications"
+    printf '[Desktop Entry]\nType=Application\nName=Coppy\nExec=/bin/false\nHidden=true\n' \
+        >"$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
 fi
 for uuid in "${EXTENSIONS[@]}"; do
     source_dir="$REPO_ROOT/gnome-extension/$uuid"

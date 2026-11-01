@@ -2075,6 +2075,53 @@ fn the_item_leaves_the_bus_while_the_bridge_button_is_up() {
     .unwrap();
 }
 
+/// On GNOME the item waits for the bridge: one that takes the button keeps it off the bus for
+/// good, and without one the item registers when the hold ends (C-077).
+#[test]
+fn a_held_item_registers_only_when_no_bridge_took_the_button() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        let _watcher = zbus::block_on(claim_watcher());
+        let connection = zbus::block_on(zbus::Connection::session()).unwrap();
+        let dbus = zbus::block_on(zbus::fdo::DBusProxy::new(&connection)).unwrap();
+        let owned = || {
+            zbus::block_on(
+                dbus.name_has_owner(crate::tray::last_item_name().as_str().try_into().unwrap()),
+            )
+            .unwrap()
+        };
+
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection.clone(), tx);
+        tray.hold_for_bridge();
+        zbus::block_on(tray.serve());
+        assert!(
+            !owned(),
+            "the item registered before the bridge was heard from"
+        );
+        zbus::block_on(tray.use_bridge_button(true));
+        zbus::block_on(tray.end_hold());
+        assert!(
+            !owned(),
+            "the hold's end brought the item beside the bridge button"
+        );
+        zbus::block_on(tray.stop());
+
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = crate::tray::Tray::new(connection.clone(), tx);
+        tray.hold_for_bridge();
+        zbus::block_on(tray.serve());
+        zbus::block_on(tray.end_hold());
+        assert!(
+            wait_for(&ctx, Duration::from_secs(5), owned),
+            "with no bridge the item did not register after the hold"
+        );
+        zbus::block_on(tray.stop());
+    })
+    .unwrap();
+}
+
 #[test]
 fn the_paused_glyph_follows_every_capture_off_state() {
     let _lock = bus_lock();

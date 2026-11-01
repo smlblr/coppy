@@ -93,6 +93,7 @@ export default class CoppyExtension extends Extension {
         this._present = null;
         this._pasting = null;
         this._lastSlideSide = null;
+        this._slidActor = null;
         // The panel button exists only while the app asks for it and is running (TASK-3.2.4-R3).
         this._panel = null;
         this._focusNext = null;
@@ -208,6 +209,11 @@ export default class CoppyExtension extends Extension {
             'window-created',
             (_display, window) => this._hideAppWindowUntilShown(window)
         );
+        // Connected after the shell's own handler, so the stock close effect has already started.
+        this._windowDestroyId = global.window_manager.connect(
+            'destroy',
+            (_wm, actor) => this._slideOut(actor)
+        );
     }
 
     /// The window tracker lists a window at creation, so the dash draws an entry for every popup
@@ -232,6 +238,11 @@ export default class CoppyExtension extends Extension {
             global.display.disconnect(this._grabOpEndId);
             this._grabOpEndId = null;
         }
+        if (this._windowDestroyId) {
+            global.window_manager.disconnect(this._windowDestroyId);
+            this._windowDestroyId = null;
+        }
+        this._slidActor = null;
         if (this._windowCreatedId) {
             global.display.disconnect(this._windowCreatedId);
             this._windowCreatedId = null;
@@ -646,12 +657,31 @@ export default class CoppyExtension extends Extension {
     /// `PANEL_SLIDE_RISE` px. Runs on `shown`, before the first painted frame, so the window
     /// never flashes at rest first.
     _slideIn(actor) {
+        this._slidActor = actor;
         actor.remove_all_transitions();
         actor.opacity = 0;
         actor.translation_y = -PANEL_SLIDE_RISE;
         actor.ease({
             opacity: 255,
             translation_y: 0,
+            duration: PANEL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
+    /// A popup that dropped in from the panel rises back under it on close instead of the stock
+    /// shrink about its centre (C-075). The stock opacity fade is kept: its end finishes the destroy.
+    _slideOut(actor) {
+        if (actor !== this._slidActor)
+            return;
+        this._slidActor = null;
+        if (!actor.get_transition('opacity'))
+            return;
+        actor.remove_transition('scale-x');
+        actor.remove_transition('scale-y');
+        actor.set_scale(1, 1);
+        actor.ease({
+            translation_y: -PANEL_SLIDE_RISE,
             duration: PANEL_SLIDE_MS,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
@@ -1124,7 +1154,8 @@ export default class CoppyExtension extends Extension {
         // of AppIndicator skip it and sit 10 px from the button's edge, so Coppy's stays level
         // with them (user report 2026-10-31: 60 px against about 36).
         const icon = new St.Icon({style_class: 'system-status-icon', style: 'padding: 0; margin: 0;'});
-        const label = new St.Label({y_align: Clutter.ActorAlign.CENTER, visible: false});
+        // The icon's zeroed padding left the label touching it; 6 px is the theme's own icon padding (C-075).
+        const label = new St.Label({y_align: Clutter.ActorAlign.CENTER, visible: false, style: 'margin-left: 6px;'});
         box.add_child(icon);
         box.add_child(label);
         button.add_child(box);
@@ -1196,9 +1227,16 @@ export default class CoppyExtension extends Extension {
     }
 
     /// The app holds no activation token for a click that happened in the shell, so Mutter maps
-    /// its Preferences window unfocused; the shell, which got the click, activates it (TASK-3.3.1-R8).
+    /// its Preferences window unfocused, or only marks an open one as wanting attention; the shell,
+    /// which got the click, activates it (TASK-3.3.1-R8, C-076).
     _focusNextAppWindow() {
         this._disarmFocusNext();
+        const attentionId = global.display.connect('window-demands-attention', (_display, window) => {
+            if (this._appPid === null || window.get_pid() !== this._appPid || this._isPopup(window))
+                return;
+            this._disarmFocusNext();
+            Main.activateWindow(window);
+        });
         const createdId = global.display.connect('window-created', (_display, window) => {
             if (window.is_override_redirect() || this._appPid === null || window.get_pid() !== this._appPid)
                 return;
@@ -1212,9 +1250,10 @@ export default class CoppyExtension extends Extension {
         const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_NEXT_MS, () => {
             this._focusNext = null;
             global.display.disconnect(createdId);
+            global.display.disconnect(attentionId);
             return GLib.SOURCE_REMOVE;
         });
-        this._focusNext = {createdId, timeoutId};
+        this._focusNext = {createdId, attentionId, timeoutId};
     }
 
     _disarmFocusNext() {
@@ -1223,6 +1262,7 @@ export default class CoppyExtension extends Extension {
             return;
         this._focusNext = null;
         global.display.disconnect(armed.createdId);
+        global.display.disconnect(armed.attentionId);
         GLib.source_remove(armed.timeoutId);
     }
 

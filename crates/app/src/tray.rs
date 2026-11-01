@@ -118,6 +118,8 @@ pub struct Tray {
     /// The extension draws the panel button (TASK-3.2.4-R3): the item stays off the bus so the
     /// host shows no second icon. Set only after the bridge accepted `SetPanelIcon`.
     suppressed: Arc<AtomicBool>,
+    /// Suppressed only while the bridge is awaited, not because it took the button.
+    held: Arc<AtomicBool>,
     panel_sink: Rc<RefCell<Option<PanelSink>>>,
     last_panel: Rc<RefCell<Option<PanelIconState>>>,
 }
@@ -159,6 +161,7 @@ impl Tray {
             enabled: Arc::new(AtomicBool::new(false)),
             objects_served: Arc::new(AtomicBool::new(false)),
             suppressed: Arc::new(AtomicBool::new(false)),
+            held: Arc::new(AtomicBool::new(false)),
             panel_sink: Rc::new(RefCell::new(None)),
             last_panel: Rc::new(RefCell::new(None)),
         };
@@ -321,6 +324,7 @@ impl Tray {
     /// The extension's button replaces the item while the bridge draws it, and the item returns
     /// when it stops (TASK-3.2.4-R3); only a change does anything.
     pub async fn use_bridge_button(&self, on: bool) {
+        self.held.store(false, Ordering::Relaxed);
         if self.suppressed.swap(on, Ordering::Relaxed) == on {
             return;
         }
@@ -329,6 +333,20 @@ impl Tray {
         } else if self.enabled.load(Ordering::Relaxed) {
             self.serve_objects().await;
             self.refresh_watcher().await;
+        }
+    }
+
+    /// On GNOME the item waits for the bridge, which draws the button itself: registered at once,
+    /// it showed beside the bridge's button for a moment at login (C-077).
+    pub fn hold_for_bridge(&self) {
+        self.held.store(true, Ordering::Relaxed);
+        self.suppressed.store(true, Ordering::Relaxed);
+    }
+
+    /// No bridge took the button while the item was held: it registers as without one.
+    pub async fn end_hold(&self) {
+        if self.held.load(Ordering::Relaxed) {
+            self.use_bridge_button(false).await;
         }
     }
 

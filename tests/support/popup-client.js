@@ -47,6 +47,8 @@ function main() {
         .split(',')
         .filter(s => s.length > 0)
         .map(s => Number.parseInt(s, 10));
+    // Hides the window as the app closes the popup (C-075), then quits as usual.
+    const hideAfterMs = Number.parseInt(argv.find(a => a.startsWith('--hide-after='))?.split('=')[1] ?? '0', 10);
     const slideDelayMs = Number.parseInt(argv.find(a => a.startsWith('--slide-delay='))?.split('=')[1] ?? '600', 10);
     // TASK-2.2.1-R3: the real popup maps small and grows as its list allocates; `--grow=<height>`
     // lets a headless case reproduce that growth after the window is shown.
@@ -222,6 +224,12 @@ function main() {
                                 return GLib.SOURCE_REMOVE;
                             });
                             return;
+                        }
+                        if (window && hideAfterMs > 0) {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, hideAfterMs, () => {
+                                window.set_visible(false);
+                                return GLib.SOURCE_REMOVE;
+                            });
                         }
                         quitLater(app, stayMs);
                     }

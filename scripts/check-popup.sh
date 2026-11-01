@@ -182,6 +182,27 @@ apps=""
 for _ in $(seq 1 100); do apps="$(ts WindowApps)"; [[ "$apps" == *"Preferences|"* ]] && break; sleep 0.05; done
 [[ "$apps" == *'Preferences|io.github.smlblr.Coppy|io.github.smlblr.Coppy.desktop'* ]] \
     || fail "Preferences is not matched to Coppy's entry: $apps"
+
+echo "=== C-076: Preferences again from the panel menu raises the open window, still listed ==="
+# One string of newline-separated rows inside a gdbus tuple: the escapes are split before matching.
+prefs_line() { ts WindowApps | sed 's/\\n/\n/g' | grep -o "Preferences|[^']*" || true; }
+first=""
+for _ in $(seq 1 60); do first="$(prefs_line)"; [[ "$first" == *"|listed=true|"* ]] && break; sleep 0.05; done
+gjs -m "$CLIENT_JS" window other --app-id=io.github.smlblr.CoppyOther --stay-ms=0 >/dev/null 2>&1 &
+OTHER_PID=$!
+for _ in $(seq 1 100); do layout | grep -q 'window=other|' && break; sleep 0.05; done
+ts FocusWindow other >/dev/null
+for _ in $(seq 1 40); do [[ "$(prefs_line)" == *"focus=false"* ]] && break; sleep 0.05; done
+ts PanelMenuActivate 3 >/dev/null
+again=""
+for _ in $(seq 1 60); do again="$(prefs_line)"; [[ "$again" == *"focus=true"* ]] && break; sleep 0.05; done
+sleep 0.5
+again="$(prefs_line)"
+[[ "$(grep -c . <<<"$again")" == 1 ]] || fail "more than one Preferences window: $again"
+[[ "${again%%|focus=*}" == "${first%%|focus=*}" ]] || fail "Preferences was made anew: $first -> $again"
+[[ "$again" == *"|listed=true|focus=true" ]] || fail "the open Preferences was not raised and listed: $again"
+echo "    raised: $again"
+kill "$OTHER_PID" 2>/dev/null || true; wait "$OTHER_PID" 2>/dev/null || true
 stop_app
 gsettings reset io.github.smlblr.Coppy welcome-shown
 rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"

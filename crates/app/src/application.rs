@@ -154,6 +154,10 @@ async fn announce_ready(connection: &zbus::Connection) {
     }
 }
 
+/// How long the panel item waits for the GNOME bridge to take the button (C-077); a session
+/// without the extension gets the item after it.
+const TRAY_BRIDGE_HOLD: Duration = Duration::from_secs(5);
+
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -818,8 +822,13 @@ impl CoppyApp {
         let Some(tray) = self.tray.borrow().clone() else {
             return;
         };
+        if is_gnome_session() {
+            tray.hold_for_bridge();
+        }
         glib::MainContext::ref_thread_default().spawn_local(async move {
             tray.serve().await;
+            glib::timeout_future(TRAY_BRIDGE_HOLD).await;
+            tray.end_hold().await;
         });
     }
 

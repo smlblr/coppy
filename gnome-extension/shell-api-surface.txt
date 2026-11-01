@@ -54,6 +54,7 @@ Meta.SelectionType.SELECTION_CLIPBOARD
 Shell.ActionMode.NORMAL
 St.Settings
 global.display
+global.window_manager
 global.get_pointer
 import:gi://Clutter
 import:gi://GLib
@@ -87,6 +88,9 @@ method:hide_from_window_list  # 50+
 method:show_in_window_list  # 50+
 method:is_hidden
 method:remove_all_transitions
+method:get_transition
+method:remove_transition
+method:set_scale
 method:is_override_redirect
 method:list_all_windows
 method:move_frame
@@ -100,7 +104,9 @@ method:set_owner
 method:steal_fds
 method:transfer_async
 method:transfer_finish
+signal:destroy
 signal:grab-op-end
+signal:window-demands-attention
 signal:notify::focus-window
 signal:owner-changed
 signal:shown

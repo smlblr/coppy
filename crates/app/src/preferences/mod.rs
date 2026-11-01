@@ -97,8 +97,8 @@ thread_local! {
     static OPEN: RefCell<Option<adw::PreferencesDialog>> = const { RefCell::new(None) };
 }
 
-/// Registers `app.show-preferences(page)`; `""` opens General. The popup closes first
-/// (SCR-NavigationMap), so `hide_popup` runs before the dialog is presented.
+/// Registers `app.show-preferences(page)`; `""` opens General. The popup closes as it opens
+/// (SCR-NavigationMap).
 pub fn install(
     app: &adw::Application,
     settings: gio::Settings,
@@ -108,13 +108,10 @@ pub fn install(
     let action = gio::SimpleAction::new("show-preferences", Some(glib::VariantTy::STRING));
     action.connect_activate(move |_, parameter| {
         let page = parameter.and_then(|value| value.str()).unwrap_or("");
-        hide_popup();
-        // A window already mapped behind another application cannot be raised without an
-        // activation the popup no longer has; a new one maps as the first opening does (DR-36).
-        if let Some(open) = OPEN.with(|open| open.borrow_mut().take()) {
-            open.force_close();
-        }
+        // Presented while the popup still has the focus, an open dialog is raised with that
+        // activation instead of being made anew; from the panel menu the extension raises it (C-076).
         show(&settings, &environment, page);
+        hide_popup();
     });
     app.add_action(&action);
 }
