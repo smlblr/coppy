@@ -1110,6 +1110,7 @@ fn set_panel_icon_sends_the_typed_state_and_reports_a_refusal() {
             visible: true,
             icon: "io.github.smlblr.Coppy-panel-symbolic".to_string(),
             paused: true,
+            ignore_next: false,
             label: "copied".to_string(),
             menu: menu.clone(),
         };
@@ -1148,6 +1149,7 @@ fn set_panel_icon_sends_the_typed_state_and_reports_a_refusal() {
             assert_eq!(calls.len(), 1);
             assert_eq!(calls[0]["visible"], "b:?");
             assert_eq!(calls[0]["paused"], "b:?");
+            assert_eq!(calls[0]["ignore-next"], "b:?");
             assert_eq!(calls[0]["icon"], "s:io.github.smlblr.Coppy-panel-symbolic");
             assert_eq!(calls[0]["label"], "s:copied");
             assert_eq!(calls[0]["menu"], "as:?", "five labels as one string array");

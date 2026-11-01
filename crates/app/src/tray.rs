@@ -95,6 +95,8 @@ pub struct TrayState {
     pub tooltip: String,
     pub label: String,
     pub paused: bool,
+    /// "Ignore next copy" is pending: a pause that lifts itself, shown on its own row.
+    pub ignore_next: bool,
     pub revision: u32,
 }
 
@@ -144,6 +146,7 @@ impl Tray {
                 tooltip: gettextrs::gettext("Coppy — clipboard history"),
                 label: String::new(),
                 paused: false,
+                ignore_next: false,
                 revision: 1,
             })),
             connection,
@@ -348,7 +351,8 @@ impl Tray {
         let panel = PanelIconState {
             visible: self.enabled.load(Ordering::Relaxed),
             icon: state.icon_name,
-            paused: state.paused,
+            paused: state.paused && !state.ignore_next,
+            ignore_next: state.ignore_next,
             // The extension refuses control characters; a clipboard title can hold them.
             label: state.label.chars().filter(|c| !c.is_control()).collect(),
             menu: menu_labels(),
@@ -482,6 +486,8 @@ impl Tray {
         } else {
             String::new()
         };
+        let ignore_next =
+            settings.boolean("ignore-only-next-event") && settings.boolean("ignore-events");
         let (changed_icon, changed_title, changed_label, changed_pause, revision) = {
             let mut state = self
                 .state
@@ -490,12 +496,13 @@ impl Tray {
             let changed_icon = state.icon_name != icon;
             let changed_title = state.title != title;
             let changed_label = state.label != label;
-            let changed_pause = state.paused != paused;
+            let changed_pause = state.paused != paused || state.ignore_next != ignore_next;
             state.icon_name = icon.to_string();
             state.title = title.clone();
             state.tooltip = title;
             state.label = label;
             state.paused = paused;
+            state.ignore_next = ignore_next;
             if changed_pause {
                 state.revision += 1;
             }
@@ -571,8 +578,10 @@ impl Tray {
                         &(revision, 0i32),
                     )
                     .await;
-                let updated: Vec<(i32, HashMap<String, OwnedValue>)> =
-                    vec![(ID_PAUSE, pause_properties(paused))];
+                let updated: Vec<(i32, HashMap<String, OwnedValue>)> = vec![
+                    (ID_PAUSE, pause_properties(paused && !ignore_next)),
+                    (ID_IGNORE_NEXT, pause_properties(ignore_next)),
+                ];
                 let removed: Vec<(i32, Vec<String>)> = Vec::new();
                 let _ = connection
                     .emit_signal(
@@ -731,13 +740,19 @@ fn property_filter(names: Vec<String>) -> Vec<String> {
 }
 
 fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
-    let pause = i32::from(state.paused);
+    let pause = i32::from(state.paused && !state.ignore_next);
     let labels = menu_labels();
     let children = vec![
         menu_item(ID_OPEN, &labels[0], "standard", true, None),
         separator(ID_OPEN_SEPARATOR),
         menu_item(ID_PAUSE, &labels[1], "standard", true, Some(pause)),
-        menu_item(ID_IGNORE_NEXT, &labels[2], "standard", true, None),
+        menu_item(
+            ID_IGNORE_NEXT,
+            &labels[2],
+            "standard",
+            true,
+            Some(i32::from(state.ignore_next)),
+        ),
         separator(ID_SEPARATOR),
         menu_item(ID_PREFERENCES, &labels[3], "standard", true, None),
         menu_item(ID_QUIT, &labels[4], "standard", true, None),
@@ -1053,6 +1068,7 @@ mod tests {
             tooltip: String::new(),
             label: String::new(),
             paused: false,
+            ignore_next: false,
             revision: 1,
         };
         let (root, props, children) = menu_layout(&state, 0);

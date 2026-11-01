@@ -255,6 +255,22 @@ run_present_case() {
         fail "$label: the popup left the shell's app list only after it mapped ($later_report)"
     echo "    $label: result=$result first_frame=$first_frame later=$later identity=$identity"
 
+    # C-067b: from the panel button the popup fades in while dropping from under the top bar;
+    # every other opening keeps the shell's own map effect. Either way it ends at rest.
+    local first_xform settled_xform
+    first_xform="$(sed -n 's/.*first_xform=\([^ ]*\).*/\1/p' <<<"$report")"
+    settled_xform="$(sed -n 's/.*settled_xform=\([^ ]*\).*/\1/p' <<<"$later_report")"
+    local f_op f_sx f_sy f_ty f_pv
+    IFS=, read -r f_op f_sx f_sy f_ty f_pv <<<"$first_xform"
+    if [[ "$mode" == panel-icon ]]; then
+        (( f_op < 128 && f_ty < 0 )) || fail "$label: the first frame is not the start of a slide-in ($first_xform)"
+        [[ "$f_sx" == 1.00 && "$f_sy" == 1.00 ]] || fail "$label: the slide-in scales the window ($first_xform)"
+    else
+        (( f_ty == 0 )) || fail "$label: only a panel opening slides ($first_xform)"
+    fi
+    [[ "$settled_xform" == 255,1.00,1.00,0,* ]] || fail "$label: the popup did not end at rest ($settled_xform)"
+    echo "    $label: first frame $first_xform, settled $settled_xform"
+
     if [[ "$expect_xy" != none ]]; then
         local w h
         IFS=, read -r _x _y w h < <(tr 'x' ',' <<<"$first_frame" | cut -d, -f1,2,3,4)
@@ -1177,6 +1193,11 @@ state="$(panel_state)"
 [[ "$(panel_field "$state" icon)" == *paused-symbolic ]] || fail "panel: icon did not follow ($state)"
 panel_cmd paused=false
 panel_cmd label=
+wait_panel checked 00000
+# Ignore next copy has its own check mark and does not borrow Pause's.
+panel_cmd ignore-next=true
+wait_panel checked 00100
+panel_cmd ignore-next=false
 wait_panel checked 00000
 
 echo '  a bad value refuses the whole call and leaves the button as it was'

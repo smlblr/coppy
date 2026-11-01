@@ -59,6 +59,14 @@ const PLACEMENT_SETTLE_MS = 50;
 // slide owns x then (TASK-2.2.1-R4).
 const PLACEMENT_WATCH_MS = 1000;
 
+// How long after a panel menu row the shell waits for the app's window to focus (TASK-3.3.1-R8).
+const FOCUS_NEXT_MS = 3000;
+
+// The stock map effect grows a window up from its bottom edge; a popup opened from the panel
+// button drops in from under the top bar instead, like the button's own menu (C-067b).
+const PANEL_SLIDE_RISE = 16;
+const PANEL_SLIDE_MS = 160;
+
 const HELD_MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
     Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK;
 
@@ -87,10 +95,12 @@ export default class CoppyExtension extends Extension {
         this._lastSlideSide = null;
         // The panel button exists only while the app asks for it and is running (TASK-3.2.4-R3).
         this._panel = null;
+        this._focusNext = null;
         this._panelState = {
             visible: false,
             icon: 'io.github.smlblr.Coppy-panel-symbolic',
             paused: false,
+            ignoreNext: false,
             label: '',
             menu: ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit'],
         };
@@ -138,7 +148,6 @@ export default class CoppyExtension extends Extension {
             Gio.DBus.session,
             BUS_NAME,
             Gio.BusNameOwnerFlags.NONE,
-            null,
             null,
             () => console.log('coppy: bridge name lost')
         );
@@ -228,6 +237,7 @@ export default class CoppyExtension extends Extension {
             this._windowCreatedId = null;
         }
         this._destroyPanel();
+        this._disarmFocusNext();
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
         this._finishPresent('no-window');
         this._unwatchPlacementSize();
@@ -533,11 +543,26 @@ export default class CoppyExtension extends Extension {
             windowCreatedId: 0,
             shownHandlers: [],
             timeoutId: 0,
+            skippedActor: null,
+        };
+        // The stock map effect starts before `shown` and its identity is empty until then, so
+        // the first window the app creates is the one whose effect a panel opening replaces.
+        const skipStockEffect = window => {
+            if (state.request.mode !== 'panel-icon' || state.skippedActor ||
+                !St.Settings.get().enable_animations)
+                return;
+            const actor = window.get_compositor_private();
+            if (!actor)
+                return;
+            Main.wm.skipNextEffect(actor);
+            state.skippedActor = actor;
         };
         const watch = window => {
             const place = () => {
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 compat.hideFromWindowList(window);
+                if (state.skippedActor && state.skippedActor === window.get_compositor_private())
+                    this._slideIn(state.skippedActor);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
                 const result = this._place(window, state.request);
                 if (this._debugTiming) {
@@ -570,9 +595,13 @@ export default class CoppyExtension extends Extension {
         state.windowCreatedId = global.display.connect('window-created', (_display, window) => {
             if (this._present !== state || window.is_override_redirect())
                 return;
+            skipStockEffect(window);
             watch(window);
         });
-        pendingWindows.forEach(watch);
+        pendingWindows.forEach(window => {
+            skipStockEffect(window);
+            watch(window);
+        });
         state.timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PRESENT_TIMEOUT_MS, () => {
             state.timeoutId = 0;
             if (this._present === state)
@@ -611,6 +640,21 @@ export default class CoppyExtension extends Extension {
         }
         if (this._present === state)
             this._present = null;
+    }
+
+    /// Stands in for the stock map effect `_armPresent` skipped: fade in while dropping
+    /// `PANEL_SLIDE_RISE` px. Runs on `shown`, before the first painted frame, so the window
+    /// never flashes at rest first.
+    _slideIn(actor) {
+        actor.remove_all_transitions();
+        actor.opacity = 0;
+        actor.translation_y = -PANEL_SLIDE_RISE;
+        actor.ease({
+            opacity: 255,
+            translation_y: 0,
+            duration: PANEL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
     }
 
     /// `move_frame(true, x, y)` on `shown` places the popup before its first painted frame (S1).
@@ -1067,6 +1111,7 @@ export default class CoppyExtension extends Extension {
         panel.label.visible = state.label !== '';
         panel.items.forEach((item, index) => item.label.text = state.menu[index]);
         panel.items[1].setOrnament(state.paused ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        panel.items[2].setOrnament(state.ignoreNext ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
     }
 
     /// Left click opens the popup, right click the menu, middle click pauses (user decision
@@ -1145,7 +1190,40 @@ export default class CoppyExtension extends Extension {
     _panelMenuAction(action) {
         if (!PANEL_MENU_ACTIONS.includes(action) || !this._dbus)
             return;
+        if (action === 'preferences')
+            this._focusNextAppWindow();
         this._dbus.emit_signal('PanelMenuActivated', new GLib.Variant('(s)', [action]));
+    }
+
+    /// The app holds no activation token for a click that happened in the shell, so Mutter maps
+    /// its Preferences window unfocused; the shell, which got the click, activates it (TASK-3.3.1-R8).
+    _focusNextAppWindow() {
+        this._disarmFocusNext();
+        const createdId = global.display.connect('window-created', (_display, window) => {
+            if (window.is_override_redirect() || this._appPid === null || window.get_pid() !== this._appPid)
+                return;
+            this._disarmFocusNext();
+            const shownId = window.connect('shown', () => {
+                window.disconnect(shownId);
+                if (!this._isPopup(window))
+                    Main.activateWindow(window);
+            });
+        });
+        const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_NEXT_MS, () => {
+            this._focusNext = null;
+            global.display.disconnect(createdId);
+            return GLib.SOURCE_REMOVE;
+        });
+        this._focusNext = {createdId, timeoutId};
+    }
+
+    _disarmFocusNext() {
+        const armed = this._focusNext;
+        if (!armed)
+            return;
+        this._focusNext = null;
+        global.display.disconnect(armed.createdId);
+        GLib.source_remove(armed.timeoutId);
     }
 
     /// Own the clipboard in the shell without focus (TASK-3.1.1, spike S2): one MIME type, ≤ 1 MiB.

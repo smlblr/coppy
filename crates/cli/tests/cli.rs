@@ -16,6 +16,22 @@ fn bus_lock() -> MutexGuard<'static, ()> {
 /// TASK-3.1.3-R1: a bus test run from a desktop terminal would call the user's own Coppy (one
 /// `delete 1` loses their newest item), so every bus test proves the bus is the private one
 /// `dbus-run-session` starts before its first call — the guard of `crates/core/tests/common`.
+/// Whether the session bus can start Coppy from a service file, as it can once the package is installed.
+#[cfg(feature = "test-app")]
+fn installed_app_is_activatable() -> bool {
+    zbus::block_on(async {
+        let connection = zbus::Connection::session().await.expect("session bus");
+        let dbus = zbus::fdo::DBusProxy::new(&connection)
+            .await
+            .expect("bus proxy");
+        dbus.list_activatable_names().await.is_ok_and(|names| {
+            names
+                .iter()
+                .any(|name| name.as_str() == coppy_core::app1::BUS_NAME)
+        })
+    })
+}
+
 fn assert_private_bus() {
     let address = std::env::var("DBUS_SESSION_BUS_ADDRESS")
         .expect("DBUS_SESSION_BUS_ADDRESS is unset — run under dbus-run-session");
@@ -50,7 +66,7 @@ fn ppid_of(pid: u32) -> Option<u32> {
 }
 
 use coppy_cli::{CliEnv, dispatch};
-use coppy_core::app1::{App1Error, App1Future, App1Handler, BUS_NAME, ItemView};
+use coppy_core::app1::{App1Error, App1Future, App1Handler, ItemView};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -291,17 +307,21 @@ fn every_exit_code_comes_from_the_documented_error_name() {
     assert_eq!(run(&["clear"], &env_none()), 6);
     assert_eq!(run(&["clear"], &env_false()), 6);
 
-    // 2: nothing owns the name and the spawned helper (a binary that exits at once) never claims it.
-    // The name is requested by the serving connection; releasing it there is the only release
-    // the daemon honours (a fresh connection owns nothing).
-    zbus::block_on(server.release_name(BUS_NAME)).unwrap();
-    assert_eq!(run(&["get"], &env_none()), 2);
+    // 2 (a spawn that fails) is `activation.rs`: on this shared bus an installed package's service file
+    // would start the installed app instead (DR-53).
+    drop(server);
 }
 
 #[cfg(feature = "test-app")]
 #[test]
 fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
     assert_private_bus();
+    if installed_app_is_activatable() {
+        eprintln!(
+            "skipped: an installed package's service file would start the installed app, not the helper (DR-53)"
+        );
+        return;
+    }
     let _lock = bus_lock();
     static HELPER: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
     fn helper_exe() -> Option<std::path::PathBuf> {
@@ -324,7 +344,7 @@ fn the_spawn_path_runs_the_command_when_the_helper_claims_the_name() {
     let helper = zbus::block_on(async {
         let connection = zbus::Connection::session().await.unwrap();
         let dbus = zbus::fdo::DBusProxy::new(&connection).await.unwrap();
-        dbus.get_connection_unix_process_id(BUS_NAME.try_into().unwrap())
+        dbus.get_connection_unix_process_id(coppy_core::app1::BUS_NAME.try_into().unwrap())
             .await
             .unwrap()
     });

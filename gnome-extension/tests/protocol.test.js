@@ -382,6 +382,7 @@ export default [
             const good = validatePanelIconState({
                 visible: v('b', true),
                 paused: v('b', false),
+                'ignore-next': v('b', true),
                 icon: v('s', 'io.github.smlblr.Coppy-panel-symbolic'),
                 label: v('s', 'copied text'),
                 menu: v('as', ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit']),
@@ -389,6 +390,7 @@ export default [
             });
             assert(good.ok, 'a full state is accepted');
             assertEq(good.state.visible, true, 'visible');
+            assertEq(good.state.ignoreNext, true, 'ignore-next');
             assertEq(good.state.icon, 'io.github.smlblr.Coppy-panel-symbolic', 'icon');
             assertEq(good.state.menu.length, 5, 'menu');
             assert(!('extra' in good.state), 'unknown keys are dropped');
@@ -397,6 +399,7 @@ export default [
 
             for (const [key, value] of [
                 ['visible', v('s', 'yes')],
+                ['ignore-next', v('s', 'yes')],
                 ['icon', v('s', '../etc/passwd')],
                 ['icon', v('s', '/usr/share/x.svg')],
                 ['icon', v('s', '')],

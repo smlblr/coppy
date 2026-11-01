@@ -171,6 +171,11 @@ export function validatePanelIconState(dict) {
                 return {ok: false, key};
             state[key] = value.deepUnpack();
             break;
+        case 'ignore-next':
+            if (type !== 'b')
+                return {ok: false, key};
+            state.ignoreNext = value.deepUnpack();
+            break;
         case 'icon':
             if (type !== 's')
                 return {ok: false, key};

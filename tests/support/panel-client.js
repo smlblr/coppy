@@ -2,7 +2,7 @@
 // Test client for the panel button members (TASK-3.2.4-R3). `listen <seconds> <out> <cmd>` owns the
 // app's bus name, asks for the panel button with SetPanelIcon, appends every PanelIconActivated
 // and PanelMenuActivated signal to <out> and obeys one command per line appended to <cmd>:
-// visible=true|false, paused=true|false, label=<text>, icon=<name>, bad-icon, bad-menu, quit.
+// visible=true|false, paused=true|false, ignore-next=true|false, label=<text>, icon=<name>, bad-icon, bad-menu, quit.
 // `foreign` calls SetPanelIcon from a connection that does not own the name.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -87,7 +87,7 @@ GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
         } else {
             const [key, ...rest] = line.split('=');
             const value = rest.join('=');
-            result = setPanelIcon({[key]: key === 'visible' || key === 'paused' ? b(value === 'true') : s(value)});
+            result = setPanelIcon({[key]: key === 'visible' || key === 'paused' || key === 'ignore-next' ? b(value === 'true') : s(value)});
         }
         write(`result ${line} ${result}`);
     }
