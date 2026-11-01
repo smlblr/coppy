@@ -69,14 +69,24 @@ pub(crate) fn apply_menu_action(
     match action {
         MenuAction::Open(_) => {}
         MenuAction::PauseCapture => {
-            let next = !settings.boolean("ignore-events");
+            // "Ignore next copy" pending is a pause that lifts itself: Pause then makes it a real one.
+            let pending =
+                settings.boolean("ignore-events") && settings.boolean("ignore-only-next-event");
+            let next = pending || !settings.boolean("ignore-events");
+            let _ = settings.set_boolean("ignore-only-next-event", false);
             let _ = settings.set_boolean("ignore-events", next);
         }
         MenuAction::IgnoreNext => {
-            // The capture path clears this pair after one skip (capture_settings.rs):
-            // the first key alone would skip nothing and leave a stale flag behind.
-            let _ = settings.set_boolean("ignore-only-next-event", true);
-            let _ = settings.set_boolean("ignore-events", true);
+            let paused = settings.boolean("ignore-events");
+            if paused && settings.boolean("ignore-only-next-event") {
+                let _ = settings.set_boolean("ignore-only-next-event", false);
+                let _ = settings.set_boolean("ignore-events", false);
+            } else if !paused {
+                // The capture path clears this pair after one skip (capture_settings.rs): the
+                // first key alone would skip nothing and leave a stale flag behind.
+                let _ = settings.set_boolean("ignore-only-next-event", true);
+                let _ = settings.set_boolean("ignore-events", true);
+            }
         }
         MenuAction::Preferences => app.activate_action("show-preferences", Some(&"".to_variant())),
         MenuAction::Quit => app.activate_action("quit", None),
@@ -596,9 +606,12 @@ impl CoppyApp {
                     let snapshot_for_ignore = latest_snapshot.clone();
                     let actions_for_ignore =
                         make_banner_actions(bus.clone(), active_worker.clone(), set_aside.clone());
-                    settings_reader.settings().connect_changed(
-                        Some("ignore-events"),
-                        move |settings, _| {
+                    settings_reader
+                        .settings()
+                        .connect_changed(None, move |settings, key| {
+                            if key != "ignore-events" && key != "ignore-only-next-event" {
+                                return;
+                            }
                             apply_banner(
                                 &popup_for_ignore,
                                 &bridge_for_ignore,
@@ -613,8 +626,7 @@ impl CoppyApp {
                                 &snapshot_for_ignore,
                                 settings,
                             );
-                        },
-                    );
+                        });
 
                     let tray_for_panel = tray.clone();
                     settings_reader.settings().connect_changed(

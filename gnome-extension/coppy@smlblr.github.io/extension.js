@@ -59,8 +59,11 @@ const PLACEMENT_SETTLE_MS = 50;
 // slide owns x then (TASK-2.2.1-R4).
 const PLACEMENT_WATCH_MS = 1000;
 
+// How long after a panel menu row the shell waits for the app's window to focus (TASK-3.3.1-R8).
+const FOCUS_NEXT_MS = 3000;
+
 // The stock map effect grows a window up from its bottom edge; a popup opened from the panel
-// button drops in from under the top bar instead, like the button's own menu (C-067).
+// button drops in from under the top bar instead, like the button's own menu (C-067b).
 const PANEL_SLIDE_RISE = 16;
 const PANEL_SLIDE_MS = 160;
 
@@ -92,10 +95,12 @@ export default class CoppyExtension extends Extension {
         this._lastSlideSide = null;
         // The panel button exists only while the app asks for it and is running (TASK-3.2.4-R3).
         this._panel = null;
+        this._focusNext = null;
         this._panelState = {
             visible: false,
             icon: 'io.github.smlblr.Coppy-panel-symbolic',
             paused: false,
+            ignoreNext: false,
             label: '',
             menu: ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit'],
         };
@@ -143,7 +148,6 @@ export default class CoppyExtension extends Extension {
             Gio.DBus.session,
             BUS_NAME,
             Gio.BusNameOwnerFlags.NONE,
-            null,
             null,
             () => console.log('coppy: bridge name lost')
         );
@@ -233,6 +237,7 @@ export default class CoppyExtension extends Extension {
             this._windowCreatedId = null;
         }
         this._destroyPanel();
+        this._disarmFocusNext();
         // A waiting PresentPopup caller must get its answer, not a vanished invocation.
         this._finishPresent('no-window');
         this._unwatchPlacementSize();
@@ -1106,6 +1111,7 @@ export default class CoppyExtension extends Extension {
         panel.label.visible = state.label !== '';
         panel.items.forEach((item, index) => item.label.text = state.menu[index]);
         panel.items[1].setOrnament(state.paused ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        panel.items[2].setOrnament(state.ignoreNext ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
     }
 
     /// Left click opens the popup, right click the menu, middle click pauses (user decision
@@ -1184,7 +1190,40 @@ export default class CoppyExtension extends Extension {
     _panelMenuAction(action) {
         if (!PANEL_MENU_ACTIONS.includes(action) || !this._dbus)
             return;
+        if (action === 'preferences')
+            this._focusNextAppWindow();
         this._dbus.emit_signal('PanelMenuActivated', new GLib.Variant('(s)', [action]));
+    }
+
+    /// The app holds no activation token for a click that happened in the shell, so Mutter maps
+    /// its Preferences window unfocused; the shell, which got the click, activates it (TASK-3.3.1-R8).
+    _focusNextAppWindow() {
+        this._disarmFocusNext();
+        const createdId = global.display.connect('window-created', (_display, window) => {
+            if (window.is_override_redirect() || this._appPid === null || window.get_pid() !== this._appPid)
+                return;
+            this._disarmFocusNext();
+            const shownId = window.connect('shown', () => {
+                window.disconnect(shownId);
+                if (!this._isPopup(window))
+                    Main.activateWindow(window);
+            });
+        });
+        const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_NEXT_MS, () => {
+            this._focusNext = null;
+            global.display.disconnect(createdId);
+            return GLib.SOURCE_REMOVE;
+        });
+        this._focusNext = {createdId, timeoutId};
+    }
+
+    _disarmFocusNext() {
+        const armed = this._focusNext;
+        if (!armed)
+            return;
+        this._focusNext = null;
+        global.display.disconnect(armed.createdId);
+        GLib.source_remove(armed.timeoutId);
     }
 
     /// Own the clipboard in the shell without focus (TASK-3.1.1, spike S2): one MIME type, ≤ 1 MiB.

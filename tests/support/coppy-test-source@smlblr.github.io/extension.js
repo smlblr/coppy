@@ -293,7 +293,6 @@ export default class CoppyTestSourceExtension extends Extension {
             BUS_NAME,
             Gio.BusNameOwnerFlags.NONE,
             null,
-            null,
             () => console.log('coppy-test-source: bus name lost')
         );
     }

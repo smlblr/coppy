@@ -255,7 +255,7 @@ run_present_case() {
         fail "$label: the popup left the shell's app list only after it mapped ($later_report)"
     echo "    $label: result=$result first_frame=$first_frame later=$later identity=$identity"
 
-    # C-067: from the panel button the popup fades in while dropping from under the top bar;
+    # C-067b: from the panel button the popup fades in while dropping from under the top bar;
     # every other opening keeps the shell's own map effect. Either way it ends at rest.
     local first_xform settled_xform
     first_xform="$(sed -n 's/.*first_xform=\([^ ]*\).*/\1/p' <<<"$report")"
@@ -1193,6 +1193,11 @@ state="$(panel_state)"
 [[ "$(panel_field "$state" icon)" == *paused-symbolic ]] || fail "panel: icon did not follow ($state)"
 panel_cmd paused=false
 panel_cmd label=
+wait_panel checked 00000
+# Ignore next copy has its own check mark and does not borrow Pause's.
+panel_cmd ignore-next=true
+wait_panel checked 00100
+panel_cmd ignore-next=false
 wait_panel checked 00000
 
 echo '  a bad value refuses the whole call and leaves the button as it was'

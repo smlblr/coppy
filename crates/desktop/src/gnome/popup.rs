@@ -178,6 +178,7 @@ pub struct PanelIconState {
     pub visible: bool,
     pub icon: String,
     pub paused: bool,
+    pub ignore_next: bool,
     pub label: String,
     pub menu: [String; 5],
 }
@@ -223,6 +224,7 @@ fn panel_state_dict(state: &PanelIconState) -> Result<HashMap<String, OwnedValue
     let mut dict: HashMap<String, OwnedValue> = HashMap::new();
     dict.insert("visible".into(), OwnedValue::from(state.visible));
     dict.insert("paused".into(), OwnedValue::from(state.paused));
+    dict.insert("ignore-next".into(), OwnedValue::from(state.ignore_next));
     dict.insert(
         "icon".into(),
         OwnedValue::from(Str::from(state.icon.as_str())),
