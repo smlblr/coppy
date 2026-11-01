@@ -2,7 +2,7 @@
 # E11 (PROJECT-PLAN §17.2, §11.1): a clean VM of one target, `apt install` of that target's .deb, then
 # the first paste from history, logout included, within two minutes. T0 is the VM's clock when apt starts,
 # T1 the VM's clock when the pasted canary is seen in the editor. Then the lifecycle checks and the purge.
-#   python3 .agents/scripts/bounded.py -- project-code/coppy/tests/install/e11.sh <target>
+#   tests/install/e11.sh <target>
 # The VM is made first by `scripts/vm/create.sh <target> --test-source` and stays up (destroy.sh removes it).
 # A target over 120 s is a finding with its timeline, not a retry.
 set -euo pipefail
@@ -13,8 +13,8 @@ source "$SCRIPT_DIR/lib.sh"
 target="${1:-}"
 vm_target "$target"
 vm_guard
-WORKSPACE="$(cd "$REPO_ROOT/../.." && pwd)"
-ARCHIVE="${E11_ARCHIVE_DIR:-$WORKSPACE/verification-archive/$(date +%F)_TASK-4.4.2}"
+source "$REPO_ROOT/scripts/local-env.sh"
+ARCHIVE="${E11_ARCHIVE_DIR:-$COPPY_EVIDENCE_ROOT/$(date +%F)_TASK-4.4.2}"
 mkdir -p "$ARCHIVE"
 REC="$ARCHIVE/$target-e11.md"
 deb="$(ls "$REPO_ROOT"/target-packages/"$target"/coppy_*.deb)"

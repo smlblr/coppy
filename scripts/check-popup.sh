@@ -6,6 +6,7 @@ source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reex
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$REPO_ROOT/scripts/local-env.sh"
 
 cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
@@ -287,7 +288,7 @@ drag_case() {
     sleep 0.5
     ts DragAt $((ax + bw + 90)) $((ay + 160)) 160 20 >/dev/null
     sleep 0.5
-    local shots; shots="$COPPY_REPO_ROOT/../../verification-archive/$(date +%F)_TASK-3.3.1-R5"
+    local shots; shots="$COPPY_EVIDENCE_ROOT/$(date +%F)_TASK-3.3.1-R5"
     mkdir -p "$shots"
     ts Screenshot "$(realpath "$shots")/preview-drag-${label// /-}.png" >/dev/null
     local after; after="$(popup_rect)"

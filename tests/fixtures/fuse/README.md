@@ -10,8 +10,8 @@ This directory holds the reference inputs and outputs for `coppy_core::search::f
 
 ## Regenerating `expected.json`
 
-From the workspace root:
+From the repository root:
 
 ```bash
-python3 .agents/scripts/bounded.py -- docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/project-code/coppy/tests/fixtures/fuse:/work" -w /work swift:6.0.3-noble@sha256:f19aea3f9a889df5884e1186e60be74869613477d99656b598c115a4b91af8a1 bash -c 'swift run -c release --quiet fuse-fixture > expected.json'
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/tests/fixtures/fuse:/work" -w /work swift:6.0.3-noble@sha256:f19aea3f9a889df5884e1186e60be74869613477d99656b598c115a4b91af8a1 bash -c 'swift run -c release --quiet fuse-fixture > expected.json'
 ```

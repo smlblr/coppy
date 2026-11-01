@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Shared by the package scripts (TASK-4.1.2): where the per-target build outputs live and the two
-# disk guards (the external disk the target dirs need, the root disk Docker fills).
+# disk guards (the folder the target dirs need, the root disk Docker fills).
+source "$(dirname "${BASH_SOURCE[0]}")/../local-env.sh"
 
-# `COPPY_PACKAGE_TARGET_ROOT` is where the per-target target dirs go; the default is the external disk.
-# `COPPY_EXTERNAL_DISK` is this machine's mount of the offload folder; the default is the udisks mount of SSD128.
-EXTERNAL_DISK="${COPPY_EXTERNAL_DISK:-/run/media/${USER:-$(id -un)}/SSD128/linux-offload}"
-PACKAGE_TARGET_ROOT="${COPPY_PACKAGE_TARGET_ROOT:-$EXTERNAL_DISK/cargo-target}"
+# `COPPY_PACKAGE_TARGET_ROOT` is where the per-target target dirs go (default: target/packages here).
+# A root set explicitly must already exist, so a build never lands on another disk when its own is not mounted.
+if [[ -n "${COPPY_PACKAGE_TARGET_ROOT:-}" ]]; then
+    PACKAGE_TARGET_ROOT="$COPPY_PACKAGE_TARGET_ROOT"
+else
+    PACKAGE_TARGET_ROOT="$COPPY_REPO_ROOT/target/packages"
+    mkdir -p "$PACKAGE_TARGET_ROOT"
+fi
 
 package_target_dir() {
     echo "$PACKAGE_TARGET_ROOT/coppy-$1"
@@ -13,7 +18,7 @@ package_target_dir() {
 
 guard_disks() {
     if [[ ! -d "$PACKAGE_TARGET_ROOT" ]]; then
-        echo "build.sh: $PACKAGE_TARGET_ROOT does not exist: mount SSD128 from Files (see $EXTERNAL_DISK/OKU-BENI.txt)." >&2
+        echo "build.sh: COPPY_PACKAGE_TARGET_ROOT ($PACKAGE_TARGET_ROOT) does not exist: mount its disk or create it." >&2
         exit 3
     fi
     local root free

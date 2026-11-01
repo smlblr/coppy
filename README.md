@@ -44,11 +44,10 @@ You need Docker and about 10 GB of free disk space for the build image. Pick the
 ```bash
 git clone https://github.com/smlblr/coppy.git
 cd coppy
-mkdir -p ../coppy-build
-COPPY_PACKAGE_TARGET_ROOT="$PWD/../coppy-build" CARGO_BUILD_JOBS=4 scripts/package/build.sh ubuntu-24.04
+CARGO_BUILD_JOBS=4 scripts/package/build.sh ubuntu-24.04
 ```
 
-The first run builds the container image and takes several minutes. The package lands in `target-packages/<target>/`:
+The first run builds the container image and takes several minutes; the build itself goes to `target/packages/`. The package lands in `target-packages/<target>/`:
 
 ```bash
 sudo apt install ./target-packages/ubuntu-24.04/coppy_*.deb
@@ -86,7 +85,9 @@ scripts/install-extension.sh       # copy the extension to ~/.local/share/gnome-
 scripts/verify.sh                  # format, clippy, unit and D-Bus tests, extension tests, translation check
 ```
 
-`scripts/headless-shell.sh -- <command>` runs a command inside an isolated headless GNOME Shell; the `scripts/check-*.sh` and `tests/e2e/run.sh` integration checks use it. Translations live in `po/` (see `po/README.md`). `spikes/` holds early experiments and is not part of the product.
+`scripts/headless-shell.sh -- <command>` runs a command inside an isolated headless GNOME Shell; the `scripts/check-*.sh` and `tests/e2e/run.sh` integration checks use it. Screenshots and measurements from the checks go to `target/evidence/`; a `scripts/local.env` (ignored by git, variables in `.env.example`) can move that and the package build folder. Translations live in `po/` (see `po/README.md`), packaging and its test machines are described in `packaging/README.md`. `spikes/` holds early experiments and is not part of the product.
+
+IDs such as `TASK-2.3.4`, `ADR-016` or `C-037` in commit messages, comments and documents refer to the maintainer's planning records, which are not part of this repository.
 
 ## Licence
 

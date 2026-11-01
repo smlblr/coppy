@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Capture performance measurement and 10,000-item fixture benchmark (TASK-1.3.4; PROJECT-PLAN §14).
 # Run from the workspace root:
-#   python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/measure-capture.sh
+#   scripts/measure-capture.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
-ARCHIVE_DIR="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_Phase-1.3"
+source "$REPO_ROOT/scripts/local-env.sh"
+ARCHIVE_DIR="$COPPY_EVIDENCE_ROOT/$(date +%Y-%m-%d)_Phase-1.3"
 REPORT_FILE="$ARCHIVE_DIR/capture-performance.md"
 mkdir -p "$ARCHIVE_DIR"
 
@@ -547,7 +547,7 @@ db_mb = int(db_bytes_str) / (1024 * 1024)
 md = f"""# Capture Performance & 10,000-Item Fixture Report (TASK-1.3.4)
 
 - **Date:** {today}
-- **Command:** `python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/measure-capture.sh`
+- **Command:** `scripts/measure-capture.sh`
 - **Reference Machine:** `{uname_info}`, `{nproc_info}` threads, `{shell_ver}` (isolated headless Wayland + XWayland session `--virtual-monitor 1920x1080@60`)
 - **Machine State:**
   - Load average (start → end): `{load_start}` → `{load_end}`

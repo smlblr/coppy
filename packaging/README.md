@@ -15,17 +15,17 @@ The three Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-d
 ## `scripts/package/build.sh <target>`
 
 ```bash
-python3 .agents/scripts/bounded.py --jobs 4 -- project-code/coppy/scripts/package/build.sh ubuntu-24.04
+CARGO_BUILD_JOBS=4 scripts/package/build.sh ubuntu-24.04
 ```
 
 - Builds the image when it is absent or its Dockerfile changed (the image carries the Dockerfile's hash as a label).
-- Runs `cargo build --release --locked -p coppy` with the repository mounted **read-only** at `/src` and the target dir `<external disk>/linux-offload/cargo-target/coppy-<target>` mounted at `/target`.
-- Gives the container `--cpus` and `CARGO_BUILD_JOBS` equal to bounded's `--jobs` (the container ignores the host's `nice`), plus `--memory 8g`.
-- Refuses to run when the external disk is not mounted (exit 3, the `OKU-BENI.txt` message) or when less than 8 GB is free where Docker keeps its data.
+- Runs `cargo build --release --locked -p coppy` with the repository mounted **read-only** at `/src` and the target dir `$COPPY_PACKAGE_TARGET_ROOT/coppy-<target>` mounted at `/target` (default root: `target/packages` in this repository).
+- Gives the container `--cpus` and `CARGO_BUILD_JOBS` equal to `CARGO_BUILD_JOBS` (default 4; the container ignores the host's `nice`), plus `--memory 8g`.
+- Refuses to run (exit 3) when a `COPPY_PACKAGE_TARGET_ROOT` set by hand does not exist, so a build never lands on another disk when its own is not mounted, or when less than 8 GB is free where Docker keeps its data.
 
 One target at a time: the three images together are about 5 GB and a build cache is not kept beyond the target dirs.
 
-## Measured (2026-10-31, this workstation: 12 threads, `--jobs 4`, `nice -n 10`)
+## Measured (2026-10-31, the maintainer's workstation: 12 threads, `CARGO_BUILD_JOBS=4`, `nice -n 10`)
 
 | Target | Release build in the container | The script, image included |
 |---|---|---|
@@ -79,7 +79,7 @@ Information tags, not warnings: `desktop-entry-lacks-keywords-entry`, `no-md5sum
 ## `scripts/package/check-deb.sh <target> <deb>`
 
 ```bash
-python3 .agents/scripts/bounded.py --jobs 4 -- project-code/coppy/scripts/package/check-deb.sh ubuntu-24.04 project-code/coppy/target-packages/ubuntu-24.04/coppy_0.1.0~ubuntu24.04_amd64.deb
+scripts/package/check-deb.sh ubuntu-24.04 target-packages/ubuntu-24.04/coppy_0.1.0~ubuntu24.04_amd64.deb
 ```
 
 Exit 0 means all of this held; any failure prints a `FAIL:` line and the script exits 1.
@@ -91,11 +91,11 @@ Exit 0 means all of this held; any failure prints a `FAIL:` line and the script 
 
 The base images are pulled by Docker on first use (a few MB: the layers are the ones the build images already use). `apt` needs the distribution's mirrors.
 
-What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in Phase-4.4's VMs. The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.
+What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows the libraries link, nothing starts GTK in the container, so a runtime-only need (an icon theme, a dconf backend, `tesseract`, which is a Recommends) is first seen in the test VMs (below). The release-only code (`#[cfg(not(debug_assertions))]`) is not run by `verify.sh`; `check-install.sh` greps the installed binary for `/usr/share/icons/hicolor/symbolic/apps`, and `cargo test --release -p coppy --bin coppy tray::tests` runs the test that names it.
 
 ## The test images (`packaging/containers/<target>/Dockerfile.test`, TASK-4.3.1)
 
-`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the workspace is mounted at its host path, the target dir is `<external disk>/linux-offload/cargo-target/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`.
+`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the repository and `COPPY_EVIDENCE_ROOT` are mounted at their host paths, the target dir is `$COPPY_PACKAGE_TARGET_ROOT/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`.
 
 What a headless `gnome-shell` needs in a container, each found by its error (never `--privileged`, no seccomp change, `--cap-drop=ALL --security-opt=no-new-privileges` as in the build):
 
@@ -107,16 +107,16 @@ What a headless `gnome-shell` needs in a container, each found by its error (nev
 
 No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.
 
-Trust boundary of a test container: it runs this repository's own code (the checks, the tests, the build) with the workspace mounted read-write at its host path, the default network, and every `COPPY_*` / `E2E_*` variable of the caller; it is not a sandbox for untrusted code. What it does drop: all capabilities, new privileges, the host's session bus, Wayland and D-Bus sockets, and `--privileged`. Keep secrets out of `COPPY_*` variables.
+Trust boundary of a test container: it runs this repository's own code (the checks, the tests, the build) with the repository and the evidence folder (`COPPY_EVIDENCE_ROOT`) mounted read-write at their host paths, the default network, and every `COPPY_*` / `E2E_*` variable of the caller; it is not a sandbox for untrusted code. What it does drop: all capabilities, new privileges, the host's session bus, Wayland and D-Bus sockets, and `--privileged`. Keep secrets out of `COPPY_*` variables.
 
 ## Test VMs (TASK-4.4.1, ADR-022)
 
-A clean machine of each target with a real GNOME Wayland session, built from the vendor's cloud image when a test needs it and deleted after (the reference machine cannot keep three desktops). Everything runs under `qemu:///session`, no root, on the external disk: `~/VMs/base/` holds the three images (MS-04 lists them with their checksums), `~/VMs/coppy/<target>/` one VM's overlay, cloud-init seed (with the password hash) and SSH key, mode 0700, never in the repository. `COPPY_VM_DIR` moves the folder; every script stops with `OKU-BENI.txt`'s message when it does not resolve onto the mounted disk.
+A clean machine of each target with a real GNOME Wayland session, built from the vendor's cloud image when a test needs it and deleted after (a workstation cannot keep three desktops). Everything runs under `qemu:///session`, no root: `~/VMs/base/` holds the three images, `~/VMs/coppy/<target>/` one VM's overlay, cloud-init seed (with the password hash) and SSH key, mode 0700, never in the repository. `COPPY_VM_DIR` moves the folder; with `COPPY_VM_MOUNT` set, every script stops when the folder does not resolve onto that mounted disk, so a VM never fills the home partition.
 
 ```bash
-python3 .agents/scripts/bounded.py --idle 25m --cpus 5 -- nice -n 10 project-code/coppy/scripts/vm/create.sh ubuntu-26.04 --test-source
-project-code/coppy/scripts/vm/ssh.sh ubuntu-26.04 -- gnome-shell --version      # a command in the session, on its session bus
-project-code/coppy/scripts/vm/destroy.sh ubuntu-26.04                           # domain, overlay, seed, key
+nice -n 10 scripts/vm/create.sh ubuntu-26.04 --test-source
+scripts/vm/ssh.sh ubuntu-26.04 -- gnome-shell --version      # a command in the session, on its session bus
+scripts/vm/destroy.sh ubuntu-26.04                           # domain, overlay, seed, key
 ```
 
 - **Machine:** 4 vCPUs, 4 GB, a 14 GB qcow2 overlay on the base image (`cache=writeback`: the NTFS mount refuses `O_DIRECT`), virtio disk, virtio-gpu and a SPICE display that only has to exist. One VM at a time: `create.sh` refuses to start a second. QEMU inherits the libvirt daemon's priority, which runs under the caller's `nice` (measured: nice 19); do not run a container build while a VM runs.
@@ -126,7 +126,7 @@ project-code/coppy/scripts/vm/destroy.sh ubuntu-26.04                           
   - **All:** GDM's `AutomaticLogin` fires once per boot, so after a logout the VM waited at the greeter for ever; `TimedLoginEnable` with a 1 s delay brings the session back after every logout (the E11 timeline counts that second). Debian's gdm3 reads `daemon.conf`, Ubuntu's `custom.conf`: the same keys go into both.
   - **Debian 13:** the `genericcloud` image boots `linux-image-cloud-amd64`, which has no DRM driver: no `/dev/dri`, gdm loops on "Session never registered" and falls back to X. The seed installs `linux-image-amd64` and purges the cloud kernel (grub would still pick it: `cloud-amd64` sorts above `amd64`).
   - **`--test-source`:** the test-source extension (`tests/support`) and `live-drive.js` go into `tester`'s `~/.local` only; the extension refuses to enable without `COPPY_SHELL_LOG`, which has to be in the *running* user manager (`systemctl --user set-environment`) before the logout that loads it, because an open SSH login keeps the manager alive and it reads `environment.d` only when it starts.
-- **Measured (2026-11-01, this workstation, 12 threads):**
+- **Measured (2026-11-01, the maintainer's workstation, 12 threads):**
 
 | Target | Base image | Overlay on disk after provisioning | To the first GNOME session | Peak load / peak package °C |
 |---|---|---|---|---|
@@ -135,9 +135,9 @@ project-code/coppy/scripts/vm/destroy.sh ubuntu-26.04                           
 | `ubuntu-26.04` (GNOME 50.1) | 859,090,944 B | 4.9 GB | 459 s | 3.71 / 96 |
 
   Provisioning is the heavy step (the desktop's packages come from each distribution's mirrors; the overlay's growth is their installed size, the download is smaller and was not measured separately). The load stayed under 5 of 12 threads; 91–96 °C are momentary readings in the first minute of the package install, afterwards 60–89 °C.
-- **Driving a session:** `tests/install/lib.sh` calls the test source and `org.gnome.Shell.Extensions` over SSH on the session bus, sends keys through Mutter's RemoteDesktop (`tests/e2e/live-drive.js`) and reads every time from the VM's own clock. `tests/install/e11.sh <target>` is E11 (RUNBOOK §9), `skew.sh` the upgrade with protocol skew.
-- **A real logout is not a person's:** `gnome-session-quit --logout` brings the VM back through the timed login, but the SSH logins of the driver keep `user@1000` alive across it (the user manager's PID is recorded in each E11 record), so a unit's start at login is proved with a live manager, not a fresh one. The reference machine's logout (TASK-4.4.4) is the fresh-manager case.
+- **Driving a session:** `tests/install/lib.sh` calls the test source and `org.gnome.Shell.Extensions` over SSH on the session bus, sends keys through Mutter's RemoteDesktop (`tests/e2e/live-drive.js`) and reads every time from the VM's own clock. `tests/install/e11.sh <target>` is E11, `skew.sh` the upgrade with protocol skew.
+- **A real logout is not a person's:** `gnome-session-quit --logout` brings the VM back through the timed login, but the SSH logins of the driver keep `user@1000` alive across it (the user manager's PID is recorded in each E11 record), so a unit's start at login is proved with a live manager, not a fresh one. A person's logout on a real machine is the fresh-manager case.
 
 ## The upgrade-skew package (TASK-4.4.3, test only)
 
-`scripts/package/build.sh ubuntu-26.04 --skew` builds `target-packages/ubuntu-26.04-skew/coppy_0.1.0+skew~ubuntu26.04_amd64.deb` (its own target dir, so the normal release build is untouched): the app is compiled with `--features protocol-skew-test` (`PROTOCOL_CURRENT` = 2, so `classify` accepts {1, 2}), and `stage.sh` rewrites `PROTOCOL_VERSION` to 2 in the *staged* copy of the extension (the source tree keeps 1). `+skew` sorts above `~ubuntu26.04`, so apt treats it as an upgrade. It never leaves `target-packages/`; `tests/install/skew.sh` installs it over the real package in a 26.04 test VM (RUNBOOK §9).
+`scripts/package/build.sh ubuntu-26.04 --skew` builds `target-packages/ubuntu-26.04-skew/coppy_0.1.0+skew~ubuntu26.04_amd64.deb` (its own target dir, so the normal release build is untouched): the app is compiled with `--features protocol-skew-test` (`PROTOCOL_CURRENT` = 2, so `classify` accepts {1, 2}), and `stage.sh` rewrites `PROTOCOL_VERSION` to 2 in the *staged* copy of the extension (the source tree keeps 1). `+skew` sorts above `~ubuntu26.04`, so apt treats it as an upgrade. It never leaves `target-packages/`; `tests/install/skew.sh` installs it over the real package in a 26.04 test VM.

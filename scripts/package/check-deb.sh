@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a package holds, and that it installs and purges cleanly (TASK-4.1.4):
-#   python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/package/check-deb.sh <target> <deb>
+#   scripts/package/check-deb.sh <target> <deb>
 # Contents come from the archive itself and must equal packaging/files.list; the install and purge run in a
 # fresh container of the target's plain base image (needs the distribution's mirrors for apt).
 set -euo pipefail

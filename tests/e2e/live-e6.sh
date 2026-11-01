@@ -7,8 +7,8 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
-EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_Phase-2.4/live"
+source "$REPO_ROOT/scripts/local-env.sh"
+EVIDENCE="$COPPY_EVIDENCE_ROOT/$(date +%Y-%m-%d)_Phase-2.4/live"
 mkdir -p "$EVIDENCE"
 TABLE="$EVIDENCE/e6-matrix.md"
 APP_BIN="${COPPY_APP_BIN:-$("$REPO_ROOT/scripts/target-dir.sh")/release/coppy}"

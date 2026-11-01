@@ -5,7 +5,7 @@
 # the app restarts (what a user's next login or a crash does). The old extension stays loaded, so the
 # app sees N−1: the banner "Log out to finish the update" shows while capture keeps working. After a
 # logout the new extension (2) loads and the banner is gone.
-#   python3 .agents/scripts/bounded.py -- project-code/coppy/tests/install/skew.sh
+#   tests/install/skew.sh
 # The VM is `scripts/vm/create.sh ubuntu-26.04 --test-source` with no Coppy package installed.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,8 +15,8 @@ source "$SCRIPT_DIR/lib.sh"
 target=ubuntu-26.04
 vm_target "$target"
 vm_guard
-WORKSPACE="$(cd "$REPO_ROOT/../.." && pwd)"
-ARCHIVE="${SKEW_ARCHIVE_DIR:-$WORKSPACE/verification-archive/$(date +%F)_TASK-4.4.3}"
+source "$REPO_ROOT/scripts/local-env.sh"
+ARCHIVE="${SKEW_ARCHIVE_DIR:-$COPPY_EVIDENCE_ROOT/$(date +%F)_TASK-4.4.3}"
 mkdir -p "$ARCHIVE"
 REC="$ARCHIVE/skew.md"
 deb_a="$(ls "$REPO_ROOT"/target-packages/ubuntu-26.04/coppy_*.deb)"

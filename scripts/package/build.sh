@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds Coppy's release binary for one target inside that target's container (TASK-4.1.2, ADR-022):
-#   python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/package/build.sh ubuntu-24.04
-# The repository is mounted read-only; the target dir goes to the external disk, `CARGO_HOME` to a
-# named volume per target. The container gets `--cpus` equal to bounded.py's job count, because it
+#   CARGO_BUILD_JOBS=4 scripts/package/build.sh ubuntu-24.04
+# The repository is mounted read-only; the target dir goes under `COPPY_PACKAGE_TARGET_ROOT`, `CARGO_HOME`
+# to a named volume per target. The container gets `--cpus` equal to `CARGO_BUILD_JOBS`, because it
 # ignores the host's `nice`.
 # `--skew` (TASK-4.4.3) builds the upgrade-skew test package instead: the app speaks protocol 2 and
 # accepts {1, 2}, the staged extension reports 2, the version is `<version>+skew~<target>`. It gets its

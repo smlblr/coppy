@@ -3,6 +3,7 @@
 # Stop at the first failure with its exit code; never pipe a step through tail/grep.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/local-env.sh
 
 echo "== cargo fmt"
 cargo fmt --all --check

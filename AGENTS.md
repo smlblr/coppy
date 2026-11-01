@@ -1,6 +1,6 @@
 # coppy — repository rules
 
-The specification, the WBS and the framework live one level up in the workspace (`../../`); this repo holds only the code. Where this file is silent, the workspace `AGENTS.md`, `.agents/rules/*.md` and `project-documents/CONSTITUTION.md` apply in full.
+Instructions for AI coding agents working in this repository. The specification and the plan are kept outside it, in the maintainer's development workspace; when this repository is checked out there, that workspace's `AGENTS.md` and rules apply as well. IDs such as `TASK-2.3.4`, `ADR-016` or `C-037` in code and documents point at those records.
 
 ## Crates
 
@@ -16,7 +16,7 @@ The CLI arrives in M3 as a library the `coppy` binary calls, not a second binary
 
 ## MSRV
 
-`rust-version` in the root `Cargo.toml` is the highest edition-2024 floor and dependency requirement. **Every task that adds a dependency re-runs `cargo +<msrv> check --workspace --all-targets`** and raises the MSRV in `Cargo.toml` and `project-documents/CONSTITUTION.md §15` together when a new dependency demands it (TASK-0.1.1).
+`rust-version` in the root `Cargo.toml` is the highest edition-2024 floor and dependency requirement. **Every task that adds a dependency re-runs `cargo +<msrv> check --workspace --all-targets`** and raises the MSRV in `Cargo.toml` when a new dependency demands it (TASK-0.1.1).
 
 ## GNOME Shell extension
 
@@ -28,8 +28,8 @@ The CLI arrives in M3 as a library the `coppy` binary calls, not a second binary
 
 ## Verification
 
-The entry points are `scripts/verify.sh` (`cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test` → `gjs -m gnome-extension/tests/run.js`), `scripts/check-extension.sh` (extension integration in headless shell), `scripts/check-bridge.sh` (app ↔ extension bridge health check in both directions, headless shell) and `scripts/coverage.sh` (`cargo llvm-cov`). Bus tests run only under `dbus-run-session`; `crates/core/tests/private_bus.rs` is the guard that fails on the login session bus. From the workspace, run heavy jobs as `python3 .agents/scripts/bounded.py -- bash -c 'cd project-code/coppy && scripts/verify.sh'`, `python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/check-extension.sh` and `python3 .agents/scripts/bounded.py -- project-code/coppy/scripts/check-bridge.sh` (TASK-0.1.2, TASK-0.2.3, TASK-0.2.4, TASK-0.3.1).
+The entry points are `scripts/verify.sh` (`cargo fmt --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test` → `gjs -m gnome-extension/tests/run.js`), `scripts/check-extension.sh` (extension integration in headless shell), `scripts/check-bridge.sh` (app ↔ extension bridge health check in both directions, headless shell) and `scripts/coverage.sh` (`cargo llvm-cov`). Bus tests run only under `dbus-run-session`; `crates/core/tests/private_bus.rs` is the guard that fails on the login session bus. These run for minutes and use every core: on a shared machine, run them with `nice -n 10` (TASK-0.1.2, TASK-0.2.3, TASK-0.2.4, TASK-0.3.1). The check, measurement and package scripts read per-checkout settings from `scripts/local.env` (ignored by git; the variables are in `.env.example`): where evidence and package builds go, and the disk the test VMs must live on.
 
 ## Comments
 
-A comment carries the address of the story, not the story: why the obvious alternative is wrong, at most three lines, pointing at the task, ADR or `C-nnn` (`.agents/rules/coding-conventions.md`).
+A comment carries the address of the story, not the story: why the obvious alternative is wrong, at most three lines, pointing at the task, ADR or `C-nnn`.

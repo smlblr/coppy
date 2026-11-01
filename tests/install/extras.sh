@@ -9,8 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 target="${1:-}"
 vm_target "$target"
-WORKSPACE="$(cd "$REPO_ROOT/../.." && pwd)"
-ARCHIVE="${E11_ARCHIVE_DIR:-$WORKSPACE/verification-archive/$(date +%F)_TASK-4.4.2}"
+source "$REPO_ROOT/scripts/local-env.sh"
+ARCHIVE="${E11_ARCHIVE_DIR:-$COPPY_EVIDENCE_ROOT/$(date +%F)_TASK-4.4.2}"
 REC="$ARCHIVE/$target-extras.md"
 rec() { printf '%s\n' "$*" >>"$REC"; }
 popup_open() { ts WindowApps | grep -q 'coppy-popup|'; }

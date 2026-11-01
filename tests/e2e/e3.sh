@@ -33,7 +33,7 @@ APP_PID=""
 run_loop e3 "$RESULTS" "$STORE" COPPY_E2E_E3_TITLE="$WANT" || fail "the loop test failed (see $ARCHIVE_DIR/loop-e3.log)"
 
 # --- The OCR half (TASK-3.4.4; MANUAL-SETUP MS-02 installs tesseract) -------------------------
-command -v tesseract >/dev/null || fail "tesseract is not installed (MANUAL-SETUP MS-02)"
+command -v tesseract >/dev/null || fail "tesseract is not installed (apt install tesseract-ocr)"
 printf '\n## OCR half — tesseract %s\n\n' "$(tesseract --version 2>&1 | head -n 1 | cut -d' ' -f2)" >>"$RESULTS"
 CANARY="COPPY OCR CANARY 2026"
 gjs -m "$REPO_ROOT/tests/support/render-text.js" "$TMP_DIR/canary.png" 1920 1080 "$CANARY" || fail "the canary PNG was not rendered"

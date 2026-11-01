@@ -9,3 +9,5 @@ tests/support/**/target/
 tests/fixtures/fuse/.build/
 tests/fixtures/fuse/Package.resolved
 target-packages/
+# One checkout's own settings for the scripts (scripts/local-env.sh reads it).
+scripts/local.env

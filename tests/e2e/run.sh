@@ -6,7 +6,7 @@ source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../scripts/target-exec.s
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
+source "$REPO_ROOT/scripts/local-env.sh"
 DATE_STR="$(date +%Y-%m-%d)"
 
 echo "=== Building prerequisite binaries for E2E tests ==="
@@ -42,9 +42,9 @@ for flow in "${FLOWS[@]}"; do
     fi
 
     case "$flow" in
-        e1 | e5 | e9) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3" ;;
-        e3 | e10 | cli) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_TASK-3.4.4" ;;
-        *) E2E_ARCHIVE_DIR="${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-2.4" ;;
+        e1 | e5 | e9) E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-1.3" ;;
+        e3 | e10 | cli) E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_TASK-3.4.4" ;;
+        *) E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-2.4" ;;
     esac
     export E2E_ARCHIVE_DIR
     mkdir -p "$E2E_ARCHIVE_DIR"
