@@ -28,7 +28,9 @@ mod imp {
         let title = widget.first_child();
         let field = title.as_ref().and_then(|w| w.next_sibling());
         let toggle = field.as_ref().and_then(|w| w.next_sibling());
-        [title, field, toggle].map(|w| w.filter(|w| w.is_visible()))
+        // `is_visible` is false for every part of a window not yet shown: the first opening
+        // measured an empty header (TASK-2.3.2-R10).
+        [title, field, toggle].map(|w| w.filter(|w| w.get_visible()))
     }
 
     fn width(widget: &Option<gtk4::Widget>) -> (i32, i32) {
