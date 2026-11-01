@@ -1,0 +1,62 @@
+#cloud-config
+# Test VM seed (TASK-4.4.1). @…@ is filled by scripts/vm/create.sh; the filled file lives only under
+# ~/VMs/coppy/<target>/ because it holds the generated password hash.
+users:
+  - name: tester
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    passwd: "@PASSWORD_HASH@"
+    ssh_authorized_keys:
+      - @SSH_PUBKEY@
+ssh_pwauth: false
+package_update: true
+packages:
+  - task-gnome-desktop
+  - gnome-text-editor
+  - dbus-user-session
+  - libglib2.0-bin
+  - gir1.2-gtk-4.0
+  - openssh-server
+write_files:
+  - path: /usr/local/sbin/coppy-vm-setup
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      mkdir -p /etc/gdm3
+      # Ubuntu reads custom.conf, Debian's gdm3 reads daemon.conf: the same keys in both. GDM autologs in only once
+      # per boot; the timed login (1 s) brings the session back after every logout.
+      for f in custom.conf daemon.conf; do
+          printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=tester\nWaylandEnable=true\nTimedLoginEnable=true\nTimedLogin=tester\nTimedLoginDelay=1\n' >/etc/gdm3/$f
+      done
+      mkdir -p /etc/dconf/profile /etc/dconf/db/local.d
+      printf 'user-db:user\nsystem-db:local\n' >/etc/dconf/profile/user
+      cat >/etc/dconf/db/local.d/00-coppy-vm <<'CONF'
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      idle-activation-enabled=false
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+      [org/gnome/desktop/notifications]
+      show-banners=true
+      CONF
+      dconf update
+      install -d -o tester -g tester /home/tester/.config
+      echo yes >/home/tester/.config/gnome-initial-setup-done
+      chown tester:tester /home/tester/.config/gnome-initial-setup-done
+      # The genericcloud image boots a cloud kernel with no DRM driver, so GNOME finds no display and gdm
+      # loops ("Session never registered"). The generic kernel has virtio-gpu; the cloud kernel goes, or grub
+      # would still pick it ("cloud-amd64" sorts above "amd64").
+      DEBIAN_FRONTEND=noninteractive apt-get install -y linux-image-amd64
+      DEBIAN_FRONTEND=noninteractive apt-get purge -y 'linux-image-*cloud*'
+      update-grub
+      systemctl set-default graphical.target
+runcmd:
+  - [/usr/local/sbin/coppy-vm-setup]
+power_state:
+  mode: reboot
+  message: coppy test VM provisioned
+  timeout: 30
+  condition: true

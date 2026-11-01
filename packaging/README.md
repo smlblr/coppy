@@ -108,3 +108,32 @@ What a headless `gnome-shell` needs in a container, each found by its error (nev
 No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.
 
 Trust boundary of a test container: it runs this repository's own code (the checks, the tests, the build) with the workspace mounted read-write at its host path, the default network, and every `COPPY_*` / `E2E_*` variable of the caller; it is not a sandbox for untrusted code. What it does drop: all capabilities, new privileges, the host's session bus, Wayland and D-Bus sockets, and `--privileged`. Keep secrets out of `COPPY_*` variables.
+
+## Test VMs (TASK-4.4.1, ADR-022)
+
+A clean machine of each target with a real GNOME Wayland session, built from the vendor's cloud image when a test needs it and deleted after (the reference machine cannot keep three desktops). Everything runs under `qemu:///session`, no root, on the external disk: `~/VMs/base/` holds the three images (MS-04 lists them with their checksums), `~/VMs/coppy/<target>/` one VM's overlay, cloud-init seed, SSH key and password file (mode 0600, never in the repository). `COPPY_VM_DIR` moves the folder; every script stops with `OKU-BENI.txt`'s message when it does not resolve onto the mounted disk.
+
+```bash
+python3 .agents/scripts/bounded.py --idle 25m --cpus 5 -- nice -n 10 project-code/coppy/scripts/vm/create.sh ubuntu-26.04 --test-source
+project-code/coppy/scripts/vm/ssh.sh ubuntu-26.04 -- gnome-shell --version      # a command in the session, on its session bus
+project-code/coppy/scripts/vm/destroy.sh ubuntu-26.04                           # domain, overlay, seed, key
+```
+
+- **Machine:** 4 vCPUs, 4 GB, a 14 GB qcow2 overlay on the base image (`cache=writeback`: the NTFS mount refuses `O_DIRECT`), virtio disk, virtio-gpu and a SPICE display that only has to exist. One VM at a time: `create.sh` refuses to start a second. QEMU inherits the libvirt daemon's priority, which runs under the caller's `nice` (measured: nice 19); do not run a container build while a VM runs.
+- **SSH:** `--network none` plus QEMU's own user netdev (`-netdev user,hostfwd=tcp:127.0.0.1:<port>-:22`) through `--qemu-commandline`. Libvirt's session `user` interface cannot forward a port and `passt` is not installed. The netdev's `-device` needs a fixed PCI address (`addr=0x13`), or it takes slot 2 from the video device. Ports: 2224 (24.04), 2213 (Debian 13), 2226 (26.04), localhost only.
+- **Seed:** `packaging/vm/user-data.<ubuntu|debian>.in` and `meta-data.in`, filled by `create.sh` and made into an ISO with `xorriso` (`cloud-localds` and `genisoimage` are not installed). User `tester` with the host's per-VM key and a generated password hash; `ubuntu-desktop-minimal` or `task-gnome-desktop`, `gnome-text-editor`, `gir1.2-gtk-4.0`, `openssh-server`; GDM autologin and idle/lock off through a dconf default; one reboot into the session.
+- **What each target needed beyond that:**
+  - **All:** GDM's `AutomaticLogin` fires once per boot, so after a logout the VM waited at the greeter for ever; `TimedLoginEnable` with a 1 s delay brings the session back after every logout (the E11 timeline counts that second). Debian's gdm3 reads `daemon.conf`, Ubuntu's `custom.conf`: the same keys go into both.
+  - **Debian 13:** the `genericcloud` image boots `linux-image-cloud-amd64`, which has no DRM driver: no `/dev/dri`, gdm loops on "Session never registered" and falls back to X. The seed installs `linux-image-amd64` and purges the cloud kernel (grub would still pick it: `cloud-amd64` sorts above `amd64`).
+  - **`--test-source`:** the test-source extension (`tests/support`) and `live-drive.js` go into `tester`'s `~/.local` only; the extension refuses to enable without `COPPY_SHELL_LOG`, which has to be in the *running* user manager (`systemctl --user set-environment`) before the logout that loads it, because an open SSH login keeps the manager alive and it reads `environment.d` only when it starts.
+- **Measured (2026-11-01, this workstation, 12 threads):**
+
+| Target | Base image | Overlay on disk after provisioning | To the first GNOME session | Peak load / peak package °C |
+|---|---|---|---|---|
+| `ubuntu-24.04` (GNOME 46.0) | 621,284,352 B | 4.5–4.7 GB | 457 s (`create.sh` ready) | 3.75 / 95 |
+| `debian-13` (GNOME 48.7) | 341,114,880 B | 5.8 GB | about 8 min for the install, then the kernel swap above; 850 s as run, with the manual fix | 4.68 / 91 |
+| `ubuntu-26.04` (GNOME 50.1) | 859,090,944 B | 4.9 GB | 459 s | 3.71 / 96 |
+
+  Provisioning is the heavy step (the desktop's packages come from each distribution's mirrors; the overlay's growth is their installed size, the download is smaller and was not measured separately). The load stayed under 5 of 12 threads; 91–96 °C are momentary readings in the first minute of the package install, afterwards 60–89 °C.
+- **Driving a session:** `tests/install/lib.sh` calls the test source and `org.gnome.Shell.Extensions` over SSH on the session bus, sends keys through Mutter's RemoteDesktop (`tests/e2e/live-drive.js`) and reads every time from the VM's own clock. `tests/install/e11.sh <target>` is E11 (RUNBOOK §9), `skew.sh` the upgrade with protocol skew.
+- **A real logout is not a person's:** `gnome-session-quit --logout` brings the VM back through the timed login, but the SSH logins of the driver keep `user@1000` alive across it (the user manager's PID is recorded in each E11 record), so a unit's start at login is proved with a live manager, not a fresh one. The reference machine's logout (TASK-4.4.4) is the fresh-manager case.
