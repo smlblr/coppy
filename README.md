@@ -4,14 +4,19 @@ A clipboard history manager for the Linux desktop: press a shortcut, type a few 
 
 Coppy is a port of [Maccy](https://github.com/p0deje/Maccy), the lightweight macOS clipboard manager, to GNOME on Wayland. It keeps Maccy's behaviour and keyboard model and is written in Rust with GTK 4 and libadwaita.
 
+<p align="center">
+  <img src="docs/screenshots/popup-light.png" alt="The Coppy popup: a search field, two pinned items, the clipboard history with Ctrl+1 to Ctrl+8 shortcuts, and the Clear, Preferences, About and Quit footer" height="400">
+  <img src="docs/screenshots/popup-preview-dark.png" alt="The Coppy popup in dark mode with the preview pane open on a copied code snippet, showing its source application and copy times" height="400">
+</p>
+
 > **Status:** early, version 0.1.0. It runs on GNOME 46, 48 and 50 (Wayland) and has been tested on Ubuntu 24.04, Debian 13 and Ubuntu 26.04. KDE Plasma support is planned. There are no prebuilt packages yet: you build the `.deb` yourself (see below).
 
 ## What it does
 
 - **Opens on `Alt+V`** (changeable) and closes when it loses focus. Everything works from the keyboard.
 - **Search as you type** — exact, fuzzy, regular expression, or mixed — over everything you copied: text, rich text, images and files.
-- **Copy or paste.** `Return` puts the item back on the clipboard; `Alt+Return` pastes it into the window you came from; `Alt+Shift+Return` pastes it without formatting. A setting swaps copy and paste. `1`–`9` pick the first nine items directly.
-- **Pins.** Pin items you use often (`Alt+P`), give each a letter to select it with, and reorder them.
+- **Copy or paste.** `Return` puts the item back on the clipboard; `Alt+Return` pastes it into the window you came from; `Alt+Shift+Return` pastes it without formatting. A setting swaps copy and paste. `Ctrl+1`–`Ctrl+9` pick the first nine items directly.
+- **Pins.** Pin items you use often (`Alt+P`), give each a letter to select it with (`Ctrl+B`, `Ctrl+C`, …), and reorder them.
 - **Preview pane** for long text, images, file lists and copy details (which app, when, how many times), with an editor for an item's title, pin letter and text.
 - **Text from images** (optional): copy the text in a copied screenshot when [Tesseract](https://github.com/tesseract-ocr/tesseract) is installed.
 - **Stays out of private things:** ignore copies from chosen applications, of chosen content types, or matching a regular expression; pause capture, or skip just the next copy, from the panel icon.
