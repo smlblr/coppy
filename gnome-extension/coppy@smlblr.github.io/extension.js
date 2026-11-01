@@ -227,8 +227,13 @@ export default class CoppyExtension extends Extension {
         const id = window.connect('shown', () => {
             window.disconnect(id);
             this._shownWindows.add(window);
-            if (!this._isPopup(window))
-                compat.showInWindowList(window);
+            if (this._isPopup(window))
+                return;
+            compat.showInWindowList(window);
+            // The tracker picks the focused app among listed windows only, so one focused while still
+            // hidden left its dock entry unhighlighted until the next focus change (C-078).
+            if (window.has_focus())
+                global.display.notify('focus-window');
         });
     }
 

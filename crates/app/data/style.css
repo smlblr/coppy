@@ -132,6 +132,11 @@ separator.divider {
     font-size: 1.1em;
 }
 
+/* The body never takes the focus, so the stock unfocused grey would show (C-078). */
+.preview-body-text selection {
+    background-color: alpha(@coppy_accent_bg, 0.3);
+}
+
 .preview-image {
     border-radius: 5px;
 }

@@ -101,6 +101,25 @@ pub fn decide_side(outcome: Option<SlideOutcome>) -> (PreviewSide, bool) {
     }
 }
 
+/// The side `computeSlide` gives a popup the panel button placed: `placement.js` puts its left
+/// edge at the button and keeps it on the monitor; the pane goes right only when the widened
+/// frame still ends on it (C-078).
+pub fn panel_preview_side(
+    anchor_x: i32,
+    monitor: (i32, i32),
+    width: i32,
+    extra: i32,
+) -> PreviewSide {
+    let (monitor_x, monitor_width) = monitor;
+    let right_edge = monitor_x + monitor_width;
+    let x = anchor_x.min(right_edge - width).max(monitor_x);
+    if x + width + extra <= right_edge {
+        PreviewSide::Right
+    } else {
+        PreviewSide::Left
+    }
+}
+
 /// Decides which body kind to display based on content kinds.
 pub fn choose_body_kind(kinds: &ContentKinds) -> BodyKind {
     if kinds.image {
@@ -1517,6 +1536,34 @@ mod tests {
             (PreviewSide::Right, true)
         );
         assert_eq!(decide_side(None), (PreviewSide::Right, true));
+    }
+
+    /// The same arithmetic as `placement.js` `computePopupPosition` (panel-icon) and `computeSlide`.
+    #[test]
+    fn panel_preview_side_follows_the_extensions_placement() {
+        let monitor = (0, 1920);
+        assert_eq!(
+            panel_preview_side(400, monitor, 460, 411),
+            PreviewSide::Right
+        );
+        assert_eq!(
+            panel_preview_side(1049, monitor, 460, 411),
+            PreviewSide::Right
+        );
+        assert_eq!(
+            panel_preview_side(1050, monitor, 460, 411),
+            PreviewSide::Left
+        );
+        // A button near the edge: the popup is pushed back onto the monitor, the pane goes left.
+        assert_eq!(
+            panel_preview_side(1800, monitor, 460, 411),
+            PreviewSide::Left
+        );
+        // The second monitor's own edge counts, not the first's.
+        assert_eq!(
+            panel_preview_side(2000, (1920, 2560), 460, 411),
+            PreviewSide::Right
+        );
     }
 
     #[test]

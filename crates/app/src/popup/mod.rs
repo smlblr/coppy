@@ -48,7 +48,7 @@ use self::list::{
 };
 use self::preview::{
     DeltaAccumulator, PreviewSide, PreviewWidget, clamp_preview_width, decide_side,
-    preview_width_bound,
+    panel_preview_side, preview_width_bound,
 };
 use self::search::SearchController;
 use self::select::{
@@ -168,6 +168,9 @@ struct PopupState {
     /// waits for the close to finish.
     preview_settling: Cell<bool>,
     preview_reopen: Cell<bool>,
+    /// The side the pane was laid out on when the window grew, before the bridge answered (C-078).
+    preview_early_side: Cell<Option<PreviewSide>>,
+    preview_grow_tick: RefCell<Option<gtk4::TickCallbackId>>,
     /// The pane closed because no row is selected (a search with no results); the next selected
     /// row opens it again.
     preview_parked: Cell<bool>,
@@ -214,6 +217,51 @@ fn side_sign(side: PreviewSide) -> i32 {
 }
 
 /// Shows the selected row in the pane and slides it in.
+/// Puts the divider and the pane on `side` of the list and shows the selected item in it.
+fn lay_out_preview(s: &PopupState, side: PreviewSide) {
+    s.preview_side.set(side);
+    s.preview.set_transition_side(side);
+    s.content_box.set_halign(match side {
+        PreviewSide::Right => gtk4::Align::Start,
+        PreviewSide::Left => gtk4::Align::End,
+    });
+    s.preview_divider.set_visible(true);
+    match side {
+        PreviewSide::Right => {
+            s.content_box
+                .reorder_child_after(&s.list_clamp, None::<&gtk4::Widget>);
+            s.content_box
+                .reorder_child_after(&s.preview_divider, Some(&s.list_clamp));
+            s.content_box
+                .reorder_child_after(s.preview.revealer(), Some(&s.preview_divider));
+        }
+        PreviewSide::Left => {
+            s.content_box
+                .reorder_child_after(s.preview.revealer(), None::<&gtk4::Widget>);
+            s.content_box
+                .reorder_child_after(&s.preview_divider, Some(s.preview.revealer()));
+            s.content_box
+                .reorder_child_after(&s.list_clamp, Some(&s.preview_divider));
+        }
+    }
+    show_selected_in_preview(s);
+}
+
+/// The logical geometry `(x, width)` of the monitor holding `point`.
+fn monitor_at(window: &adw::ApplicationWindow, point: (i32, i32)) -> Option<(i32, i32)> {
+    let monitors = gtk4::prelude::WidgetExt::display(window).monitors();
+    (0..monitors.n_items())
+        .filter_map(|i| monitors.item(i).and_downcast::<gdk::Monitor>())
+        .map(|monitor| monitor.geometry())
+        .find(|g| {
+            point.0 >= g.x()
+                && point.0 < g.x() + g.width()
+                && point.1 >= g.y()
+                && point.1 < g.y() + g.height()
+        })
+        .map(|g| (g.x(), g.width()))
+}
+
 /// A popover shown inside `widget`, such as a selectable text's context menu.
 fn open_popover(widget: &gtk4::Widget) -> Option<gtk4::Popover> {
     if let Some(popover) = widget.downcast_ref::<gtk4::Popover>() {
@@ -741,6 +789,8 @@ impl PopupController {
             preview_wide: Cell::new(false),
             preview_settling: Cell::new(false),
             preview_reopen: Cell::new(false),
+            preview_early_side: Cell::new(None),
+            preview_grow_tick: RefCell::new(None),
             preview_parked: Cell::new(false),
             pending_pin_select: Cell::new(None),
             pin_dragging: Cell::new(false),
@@ -1563,6 +1613,9 @@ impl PopupController {
             (s.backend.clone(), s.current_settings.window_size.0, extra)
         };
 
+        if backend.is_some() {
+            self.arm_early_layout(extra);
+        }
         let this = self.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
             let slide_outcome = if let Some(ref b) = backend {
@@ -1574,51 +1627,65 @@ impl PopupController {
             let (side, need_client_resize) = decide_side(slide_outcome);
             {
                 let s = this.0.borrow();
+                if let Some(tick) = s.preview_grow_tick.take() {
+                    tick.remove();
+                }
+                let early = s.preview_early_side.take();
                 s.preview_wide.set(true);
                 // Closed while the shell widened the window: the close path narrows it again.
                 if !s.preview_open.get() {
                     return;
                 }
-                s.preview_side.set(side);
                 s.preview_client_resize.set(need_client_resize);
                 s.preview_toggle.add_css_class("active");
                 update_toggle_tooltip(&s);
-                s.preview.set_transition_side(side);
-                s.content_box.set_halign(match side {
-                    PreviewSide::Right => gtk4::Align::Start,
-                    PreviewSide::Left => gtk4::Align::End,
-                });
-                s.preview_divider.set_visible(true);
-
-                // Arrange container children according to side
-                match side {
-                    PreviewSide::Right => {
-                        s.content_box
-                            .reorder_child_after(&s.list_clamp, None::<&gtk4::Widget>);
-                        s.content_box
-                            .reorder_child_after(&s.preview_divider, Some(&s.list_clamp));
-                        s.content_box
-                            .reorder_child_after(s.preview.revealer(), Some(&s.preview_divider));
-                    }
-                    PreviewSide::Left => {
-                        s.content_box
-                            .reorder_child_after(s.preview.revealer(), None::<&gtk4::Widget>);
-                        s.content_box
-                            .reorder_child_after(&s.preview_divider, Some(s.preview.revealer()));
-                        s.content_box
-                            .reorder_child_after(&s.list_clamp, Some(&s.preview_divider));
-                    }
+                if early != Some(side) || need_client_resize {
+                    lay_out_preview(&s, side);
                 }
-
                 if need_client_resize {
                     s.window
                         .set_default_size(current_width + extra, s.window.default_height());
                 }
-
-                show_selected_in_preview(&s);
             }
             this.update_window_height();
         });
+    }
+
+    /// The bridge answers after the frame it widened was drawn, so the pane laid out on its answer
+    /// left that first wide frame blank (C-078). When the side is known beforehand — the panel
+    /// button's — the pane is laid out in the frame the window grows in.
+    fn arm_early_layout(&self, extra: i32) {
+        let s = self.0.borrow();
+        let request = &s.current_settings.present_request;
+        if request.position != PopupPosition::PanelIcon {
+            return;
+        }
+        let Some(monitor) = monitor_at(&s.window, request.anchor) else {
+            return;
+        };
+        let side = panel_preview_side(request.anchor.0, monitor, s.window.width(), extra);
+        let Some(start) = s.window.surface().map(|surface| surface.width()) else {
+            return;
+        };
+        let this = self.clone();
+        let tick = s.window.add_tick_callback(move |window, _| {
+            let grown = window
+                .surface()
+                .is_some_and(|surface| surface.width() > start);
+            if !grown {
+                return glib::ControlFlow::Continue;
+            }
+            let s = this.0.borrow();
+            s.preview_grow_tick.take();
+            if s.preview_open.get() {
+                lay_out_preview(&s, side);
+                s.preview_early_side.set(Some(side));
+            }
+            glib::ControlFlow::Break
+        });
+        if let Some(old) = s.preview_grow_tick.replace(Some(tick)) {
+            old.remove();
+        }
     }
 
     pub fn close_preview(&self, by_hand: bool) {

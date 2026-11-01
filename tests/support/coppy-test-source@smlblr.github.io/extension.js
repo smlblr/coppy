@@ -259,7 +259,8 @@ export default class CoppyTestSourceExtension extends Extension {
                 const tracker = Shell.WindowTracker.get_default();
                 return global.display.list_all_windows()
                     .map(win => `${win.get_title()}|${win.get_wm_class()}|${tracker.get_window_app(win)?.get_id() ?? ''}` +
-                        `|id=${win.get_id()}|listed=${!win.is_skip_taskbar()}|focus=${win.has_focus()}`)
+                        `|id=${win.get_id()}|listed=${!win.is_skip_taskbar()}|focus=${win.has_focus()}` +
+                        `|focus_app=${tracker.focus_app?.get_id() ?? ''}`)
                     .join('\n');
             },
             FocusWindow: (title) => {
