@@ -19,6 +19,10 @@ dbus-run-session -- cargo test -p coppy-cli --features test-app -- --test-thread
 echo "== cargo test --release (the arms a package's binary takes: #[cfg(not(debug_assertions))])"
 dbus-run-session -- cargo test --release -p coppy --bin coppy tray::tests -- --test-threads=1
 
+echo "== cargo test (the upgrade-skew build's accepted range, TASK-4.4.3: {1, 2} accepted, 3 refused)"
+skew_out="$(dbus-run-session -- cargo test -p coppy-desktop --features protocol-skew-test --test bridge_state classify_ -- --test-threads=1 2>&1)" || { echo "$skew_out"; exit 1; }
+echo "$skew_out" | grep -q "1 passed" || { echo "$skew_out"; echo "verify.sh: the skew range test did not run" >&2; exit 1; }
+
 echo "== extension shell API surface"
 scripts/check-extension-surface.sh
 

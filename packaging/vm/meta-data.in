@@ -1,0 +1,2 @@
+instance-id: @VM_NAME@-@STAMP@
+local-hostname: @VM_NAME@
