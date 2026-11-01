@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Shared by the test-VM scripts (TASK-4.4.1, ADR-022): where the VMs live, the guard on the external
-# disk, the per-target facts. `COPPY_VM_DIR` (default ~/VMs) holds `base/` (the vendors' cloud images)
+# Shared by the test-VM scripts (TASK-4.4.1, ADR-022): where the VMs live, the guard on their disk,
+# the per-target facts. `COPPY_VM_DIR` (default ~/VMs) holds `base/` (the vendors' cloud images)
 # and `coppy/<target>/` (overlay, seed, key). Nothing else in that folder belongs to this project.
+source "$(dirname "${BASH_SOURCE[0]}")/../local-env.sh"
 
 VM_DIR="${COPPY_VM_DIR:-$HOME/VMs}"
 VM_BASE="$VM_DIR/base"
@@ -21,13 +22,17 @@ vm_target() {
     VM_DIR_T="$VM_ROOT/$1"
 }
 
-# The folder must resolve onto the mounted external disk, or a VM would fill the home partition
-# (OKU-BENI.txt on the disk says the same).
+# With `COPPY_VM_MOUNT` set, the folder must resolve under that mount point and it must be mounted,
+# or a VM would fill the home partition.
 vm_guard() {
     local real
     real="$(readlink -f "$VM_DIR" 2>/dev/null || true)"
-    if [[ ! -d "$real" ]] || ! mountpoint -q "${real%%/linux-offload*}" 2>/dev/null; then
-        echo "vm: $VM_DIR is not on the mounted external disk (OKU-BENI.txt: SSD128 must be mounted; mount it from Files and run again)." >&2
+    if [[ ! -d "$real" ]]; then
+        echo "vm: $VM_DIR does not exist." >&2
+        exit 3
+    fi
+    if [[ -n "${COPPY_VM_MOUNT:-}" ]] && { [[ "$real" != "$COPPY_VM_MOUNT"/* ]] || ! mountpoint -q "$COPPY_VM_MOUNT"; }; then
+        echo "vm: $VM_DIR is not on the mounted $COPPY_VM_MOUNT; mount it and run again." >&2
         exit 3
     fi
 }

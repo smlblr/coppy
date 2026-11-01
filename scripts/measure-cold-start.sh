@@ -17,8 +17,8 @@ if [[ "${1:-}" == "--evidence" ]]; then
 fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
-EVIDENCE="${EVIDENCE_ARG:-$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_TASK-4.2.4}"
+source "$REPO_ROOT/scripts/local-env.sh"
+EVIDENCE="${EVIDENCE_ARG:-$COPPY_EVIDENCE_ROOT/$(date +%Y-%m-%d)_TASK-4.2.4}"
 mkdir -p "$EVIDENCE"
 EVIDENCE="$(cd "$EVIDENCE" && pwd)"
 RUNS="${COPPY_COLD_RUNS:-100}"

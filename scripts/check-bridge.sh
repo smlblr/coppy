@@ -4,7 +4,6 @@
 # protocol 1 and the shell's own version; a second launch exits 0 without taking the name; the state
 # follows the extension being disabled and re-enabled; the extension logs the app appearing and
 # vanishing; and a non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
-# Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 

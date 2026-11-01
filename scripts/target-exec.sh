@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced by a check script, first: with COPPY_TARGET set, re-runs that script inside the target's
-# test image (TASK-4.3.1, ADR-022). The workspace is mounted at its host path, so every path the script
-# computes stays valid; the target dir is per target on the external disk, never shared with this machine's.
+# test image (TASK-4.3.1, ADR-022). The repository and the evidence folder are mounted at their host paths,
+# so every path the script computes stays valid; the target dir is per target, never shared with this machine's.
 # Without COPPY_TARGET (or inside the container) it does nothing.
 
 coppy_reexec_in_target() {
@@ -12,9 +12,8 @@ coppy_reexec_in_target() {
         ubuntu-24.04 | debian-13 | ubuntu-26.04) ;;
         *) echo "COPPY_TARGET must be ubuntu-24.04, debian-13 or ubuntu-26.04, got '$COPPY_TARGET'" >&2; exit 2 ;;
     esac
-    local repo_root workspace_root
+    local repo_root
     repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-    workspace_root="$(cd "$repo_root/../.." && pwd)"
     # shellcheck source=package/lib.sh
     source "$repo_root/scripts/package/lib.sh"
     guard_disks
@@ -30,19 +29,19 @@ coppy_reexec_in_target() {
         nice -n 10 docker build --label "coppy.dockerfile=$hash" -t "$image" -f "$dockerfile" "$repo_root/packaging/containers/$COPPY_TARGET" >&2
     fi
     local target_dir="$PACKAGE_TARGET_ROOT/coppy-test-$COPPY_TARGET" jobs="${CARGO_BUILD_JOBS:-4}"
-    mkdir -p "$target_dir"
+    mkdir -p "$target_dir" "$COPPY_EVIDENCE_ROOT"
     # Only the harness's own contract and the flows' knobs cross; the host's session variables never do.
     local -a env_args=()
     local name
     while IFS= read -r name; do
         case "$name" in
-            COPPY_TARGET | COPPY_TARGET_DIR | COPPY_EXTERNAL_DISK | COPPY_PACKAGE_TARGET_ROOT) ;;
+            COPPY_TARGET | COPPY_TARGET_DIR | COPPY_PACKAGE_TARGET_ROOT) ;;
             COPPY_* | E2E_*) env_args+=(-e "$name") ;;
         esac
     done < <(compgen -e)
     exec nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_TEST_MEMORY:-8g}" \
         --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=4096 --shm-size=512m \
-        -v "$workspace_root:$workspace_root" -v "$target_dir:/target" -v "coppy-cargo-home-$COPPY_TARGET:/cargo-home" \
+        -v "$repo_root:$repo_root" -v "$COPPY_EVIDENCE_ROOT:$COPPY_EVIDENCE_ROOT" -v "$target_dir:/target" -v "coppy-cargo-home-$COPPY_TARGET:/cargo-home" \
         -e COPPY_IN_CONTAINER=1 -e "COPPY_TARGET=$COPPY_TARGET" -e "CARGO_BUILD_JOBS=$jobs" \
         "${env_args[@]}" -w "$repo_root" "$image" "$repo_root/scripts/container-entry.sh" "$script" "$@"
 }

@@ -6,7 +6,7 @@ calls itself: gettext, pgettext (context first), ngettext (singular and plural),
 `maccy_label` / `maccy_plabel` wrappers and `gettext_noop`, which marks a msgid that a table holds
 and a wrapper translates later. Comments and `#[cfg(test)]` items are not read. A call whose
 message is not a literal fails the run unless its line carries `i18n-dynamic`, so a msgid can never
-be missed silently. Design: wbs-documents/v1.0-MVP/M3-*/Phase-3.4-*/PHASE-3.4-PLAN.md section 4.
+be missed silently. Design: PHASE-3.4-PLAN §4.
 """
 
 import argparse

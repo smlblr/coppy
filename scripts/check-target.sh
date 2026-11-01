@@ -2,7 +2,7 @@
 # The headless app checks for one target, in the order of TASK-4.3.3 (cheapest first), each with its exit
 # code and duration, written to <dir>/result.md; stops at the first failure.
 #   check-target.sh ubuntu-24.04|debian-13|host <result-dir> [step...]   steps: extension capture-bridge
-#   popup-bridge popup activation e1-e5-e9 e-rest e-loop (default: all). Run it under bounded.py.
+#   popup-bridge popup activation e1-e5-e9 e-rest e-loop (default: all).
 # `e-loop` (e2 e3 e4 e7 roundtrip) is recorded, not enforced, on 46 and 48: a headless seat there gives no
 # window keyboard focus, so the app cannot set the clipboard through GDK (C-072, MC-70).
 set -euo pipefail

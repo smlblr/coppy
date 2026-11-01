@@ -41,8 +41,11 @@ fn today() -> String {
 fn archive_dir(folder: &str) -> PathBuf {
     match std::env::var_os("COPPY_UI_ARCHIVE") {
         Some(dir) => PathBuf::from(dir).join(folder),
-        None => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../../verification-archive")
+        None => std::env::var_os("COPPY_EVIDENCE_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/evidence")
+            })
             .join(format!("{}_{folder}", today())),
     }
 }

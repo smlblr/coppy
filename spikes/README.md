@@ -21,4 +21,4 @@ gdbus call --session --dest io.github.smlblr.CoppySpike --object-path /io/github
     --method io.github.smlblr.CoppySpike.S1Arm window-created 960 540
 ```
 
-Results land in `verification-archive/<date>_<task>/`; the outcome is written back into PROJECT-PLAN §2.5 by TASK-0.3.6.
+The runners were written for the maintainer's development workspace (they write into its `verification-archive/<date>_<task>/` and are run through its resource limiter); they are kept as the record of how the questions were answered, not as tools to run. The outcome is written back into PROJECT-PLAN §2.5 by TASK-0.3.6.

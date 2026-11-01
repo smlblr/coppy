@@ -8,9 +8,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+source "$REPO_ROOT/scripts/local-env.sh"
 CLIENT_JS="$REPO_ROOT/tests/support/popup-client.js"
 DATE="$(date +%Y-%m-%d)"
-EVIDENCE_DIR="${COPPY_EVIDENCE_DIR:-$REPO_ROOT/../../verification-archive/${DATE}_TASK-2.2.2}"
+EVIDENCE_DIR="${COPPY_EVIDENCE_DIR:-$COPPY_EVIDENCE_ROOT/${DATE}_TASK-2.2.2}"
 mkdir -p "$EVIDENCE_DIR"
 LOG="$EVIDENCE_DIR/live-paste-smoke.log"
 : > "$LOG"
@@ -37,10 +38,10 @@ if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedeskt
     fail "the coppy app owns io.github.smlblr.Coppy — quit it first (this script must be the owner)"
 fi
 gnome-extensions info coppy@smlblr.github.io | grep -q "State: ACTIVE" || \
-    fail "the extension is not ACTIVE — install it and log out and back in (RUNBOOK §5)"
+    fail "the extension is not ACTIVE — install it and log out and back in"
 gdbus introspect --session --dest io.github.smlblr.Coppy.GnomeBridge \
     --object-path /io/github/smlblr/Coppy/GnomeBridge | grep -q ReturnFocusAndPaste || \
-    fail "the running extension has no ReturnFocusAndPaste — log out and back in once (RUNBOOK §5), then rerun"
+    fail "the running extension has no ReturnFocusAndPaste — log out and back in once, then rerun"
 
 SIGNALS="$(mktemp)"
 gjs -m "$CLIENT_JS" monitor --stay-ms=0 > "$SIGNALS" 2>&1 &

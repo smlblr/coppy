@@ -6,7 +6,6 @@
 # 3. Inside headless GNOME Shell with coppy-test-source, text and ~1MB PNG image are recorded byte-identically (Criterion 7).
 # 4. Stderr logs contain no plain text, titles, or 64-hex content hashes (Criterion 8).
 # 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
-# Run under `python3 .agents/scripts/bounded.py --` from the workspace root.
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 

@@ -4,9 +4,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
+source "$REPO_ROOT/scripts/local-env.sh"
 DATE_STR="$(date +%Y-%m-%d)"
-ARCHIVE_DIR="${E2E_ARCHIVE_DIR:-${WORKSPACE_ROOT}/verification-archive/${DATE_STR}_Phase-1.3}"
+ARCHIVE_DIR="${E2E_ARCHIVE_DIR:-${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-1.3}"
 mkdir -p "$ARCHIVE_DIR"
 
 TEST_SOURCE_DEST="io.github.smlblr.CoppyTestSource"

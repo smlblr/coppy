@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The UI envelope (AGENTS.md, M2 exit gate item 11): the SCR-01..04 display suite once per
 # envelope point, each in its own isolated headless shell, frames at the monitor's scale in
-# verification-archive/<date>_M2/envelope/<point>/. Prints one result line per point.
+# $COPPY_EVIDENCE_ROOT/<date>_M2/envelope/<point>/. Prints one result line per point.
 #   check-envelope.sh [--target ubuntu-24.04|debian-13] [--evidence DIR] [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
 # `--locale de|tr|ar|…` runs `popup_locale_screens` (SCR-01..11 in that language, TASK-3.4.3) instead of
 # the English suite, with LANG/LC_ALL on a generated UTF-8 locale (gettext ignores LANGUAGE under C),
@@ -42,12 +42,12 @@ set -- ${POINT_ARGS[@]+"${POINT_ARGS[@]}"}
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-WORKSPACE_ROOT="$(cd "$REPO_ROOT/../.." && pwd)"
-EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_M2/envelope"
+source "$REPO_ROOT/scripts/local-env.sh"
+EVIDENCE="$COPPY_EVIDENCE_ROOT/$(date +%Y-%m-%d)_M2/envelope"
 FILTER=popup_ui
 LOCALE_DIR=""
 if [[ -n "$LOCALE_CODE" ]]; then
-    EVIDENCE="$WORKSPACE_ROOT/verification-archive/$(date +%Y-%m-%d)_TASK-3.4.3/envelope/$LOCALE_CODE"
+    EVIDENCE="$COPPY_EVIDENCE_ROOT/$(date +%Y-%m-%d)_TASK-3.4.3/envelope/$LOCALE_CODE"
     FILTER=popup_locale_screens
 fi
 
