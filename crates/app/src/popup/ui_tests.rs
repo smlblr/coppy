@@ -3924,6 +3924,51 @@ fn recorder_says_what_it_waits_for(
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
     assert!(!press(gdk::Key::k), "after leaving, keys are not recorded");
     assert_eq!(settings.string("pin-shortcut"), stored);
+
+    // A press on blank space or the title bar moves no focus; it cancels too (TASK-3.2.2-R4).
+    let dialog_watches = (0..dialog.observe_controllers().n_items()).any(|i| {
+        dialog
+            .observe_controllers()
+            .item(i)
+            .and_downcast::<gtk4::EventControllerLegacy>()
+            .is_some()
+    });
+    assert!(dialog_watches, "Preferences watches presses on the dialog");
+    let own = crate::shortcut_row::ShortcutRow::with_title("Pin", "<Alt>p", "<Alt>p");
+    let group = adw::PreferencesGroup::new();
+    group.add(own.widget());
+    let window = gtk4::Window::builder()
+        .child(&group)
+        .default_width(420)
+        .default_height(160)
+        .build();
+    window.present();
+    wait_until("the own recorder is laid out", || own.button().width() > 0);
+    let has_watch = (0..window.observe_controllers().n_items()).any(|i| {
+        window
+            .observe_controllers()
+            .item(i)
+            .and_downcast::<gtk4::EventControllerLegacy>()
+            .is_some()
+    });
+    assert!(has_watch, "the window watches presses for the recorder");
+    let centre = own
+        .button()
+        .compute_point(
+            &window,
+            &gtk4::graphene::Point::new(
+                own.button().width() as f32 / 2.0,
+                own.button().height() as f32 / 2.0,
+            ),
+        )
+        .expect("the button is in the window");
+    own.button().emit_clicked();
+    assert!(own.is_recording());
+    own.press_at(f64::from(centre.x()), f64::from(centre.y()));
+    assert!(own.is_recording(), "a press on the button keeps recording");
+    own.press_at(1.0, 1.0);
+    assert!(!own.is_recording(), "a press elsewhere cancels");
+    window.destroy();
 }
 
 /// Presses `key` on the recorder row titled `title`, as the user would after clicking it.

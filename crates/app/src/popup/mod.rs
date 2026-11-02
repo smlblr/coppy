@@ -176,6 +176,8 @@ struct PopupState {
     preview_parked: Cell<bool>,
     /// A moved pin keeps the selection once the next results land (TASK-2.3.2-R8).
     pending_pin_select: Cell<Option<i64>>,
+    /// Set when the image height changes; the next fill binds every row again (TASK-3.3.3-R1).
+    rows_need_rebind: bool,
     /// A pin is being dragged: the drag takes focus, which must not close the popup (R8).
     pin_dragging: Cell<bool>,
     search_controller: SearchController,
@@ -793,6 +795,7 @@ impl PopupController {
             preview_grow_tick: RefCell::new(None),
             preview_parked: Cell::new(false),
             pending_pin_select: Cell::new(None),
+            rows_need_rebind: false,
             pin_dragging: Cell::new(false),
             search_controller,
             current_snapshot: None,
@@ -975,7 +978,9 @@ impl PopupController {
         s.row_ctx
             .show_app_icons
             .set(settings.show_application_icons);
-        s.row_ctx.image_max_height.set(settings.image_max_height);
+        if s.row_ctx.set_image_max_height(settings.image_max_height) {
+            s.rows_need_rebind = true;
+        }
         s.row_ctx
             .match_colors
             .set(stylesheet_match_colors(&s.window));
@@ -1188,6 +1193,11 @@ impl PopupController {
         let (pin_rows, history_rows) = list::order_search_rows(&s.all_row_objects, &results.hits);
         list::assign_key_hints(&history_rows);
 
+        // A splice keeps the same row objects bound, sized at the old height: empty first.
+        if std::mem::take(&mut s.rows_need_rebind) {
+            s.pins_store.remove_all();
+            s.history_store.remove_all();
+        }
         // Splice into ListStores
         s.pins_store.splice(0, s.pins_store.n_items(), &pin_rows);
         s.history_store
