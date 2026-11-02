@@ -975,7 +975,7 @@ impl PopupController {
         s.row_ctx
             .show_app_icons
             .set(settings.show_application_icons);
-        s.row_ctx.image_max_height.set(settings.image_max_height);
+        s.row_ctx.set_image_max_height(settings.image_max_height);
         s.row_ctx
             .match_colors
             .set(stylesheet_match_colors(&s.window));

@@ -309,6 +309,14 @@ pub struct RowContext {
 const THUMBNAIL_CACHE: usize = 64;
 
 impl RowContext {
+    /// Thumbnails are cached at the height they were decoded for, so a new height drops them;
+    /// the rows already listed kept the old size until a restart (TASK-3.3.3-R1).
+    pub fn set_image_max_height(&self, height: u32) {
+        if self.image_max_height.replace(height) != height {
+            self.thumbnails.borrow_mut().clear();
+        }
+    }
+
     fn cached_thumbnail(&self, id: i64) -> Option<gtk4::gdk::Texture> {
         self.thumbnails
             .borrow()
@@ -777,6 +785,26 @@ mod tests {
 
     #![allow(clippy::single_range_in_vec_init)]
     use super::*;
+
+    #[test]
+    fn a_new_image_height_drops_the_thumbnails_decoded_at_the_old_one() {
+        let ctx = RowContext::default();
+        let texture: gtk4::gdk::Texture = gtk4::gdk::MemoryTexture::new(
+            1,
+            1,
+            gtk4::gdk::MemoryFormat::R8g8b8a8,
+            &glib::Bytes::from_static(&[0, 0, 0, 255]),
+            4,
+        )
+        .upcast();
+        ctx.set_image_max_height(40);
+        ctx.store_thumbnail(1, texture);
+        ctx.set_image_max_height(40);
+        assert!(ctx.cached_thumbnail(1).is_some());
+        ctx.set_image_max_height(70);
+        assert!(ctx.cached_thumbnail(1).is_none());
+        assert_eq!(ctx.image_max_height.get(), 70);
+    }
 
     #[test]
     fn a_drop_lands_above_or_below_the_target_pin() {
