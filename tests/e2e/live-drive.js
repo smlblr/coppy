@@ -6,10 +6,67 @@
 // move <x> <y> (monitor pixels) | click | rclick | mclick | mdown | mup (left button, for drags) | sleep <ms> | shot <path.png> | rec <dir> <frames> | quit.
 // `rec` records at 30 fps into <dir>/fNNN.png while later commands run (row-extent.js reads them).
 // The top-bar indicator's stop button ends the session.
+// One driver at a time: it holds `~/.cache/live-drive.lock` (flock) while it runs, the lock other
+// drivers of this desktop take too, and exits 75 naming the holder when another driver has it.
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GioUnix from 'gi://GioUnix';
+import system from 'system';
+
+const LOCK = GLib.build_filenamev([GLib.get_user_cache_dir(), 'live-drive.lock']);
+const LOCKED_ENV = 'COPPY_LIVE_DRIVE_LOCKED';
+const LOCK_BUSY = 75;
+
+function readText(path) {
+    try {
+        return new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    } catch {
+        return '';
+    }
+}
+
+// The nearest `claude` process above this one names the session, as the other drivers record it.
+function sessionOwner() {
+    let pid = new Gio.Credentials().get_unix_pid();
+    for (let i = 0; i < 64 && pid > 1; i++) {
+        pid = Number(readText(`/proc/${pid}/stat`).split(')').pop().trim().split(/\s+/)[1]);
+        if (readText(`/proc/${pid}/comm`).trim() === 'claude')
+            return `claude:${pid}`;
+    }
+    return `live-drive.js:${new Gio.Credentials().get_unix_pid()}`;
+}
+
+// flock(1) holds the lock for the re-run's whole life; the kernel frees it on any exit.
+if (!GLib.getenv(LOCKED_ENV)) {
+    GLib.mkdir_with_parents(GLib.get_user_cache_dir(), 0o700);
+    // A subprocess reads /dev/null unless told otherwise; the commands arrive on this stdin.
+    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDIN_INHERIT});
+    launcher.setenv(LOCKED_ENV, '1', true);
+    const self = GLib.filename_from_uri(import.meta.url)[0];
+    const child = launcher.spawnv(['flock', '--nonblock', '--conflict-exit-code', `${LOCK_BUSY}`,
+        LOCK, 'gjs', '-m', self, ...system.programArgs]);
+    child.wait(null);
+    const code = child.get_if_exited() ? child.get_exit_status() : 1;
+    if (code === LOCK_BUSY) {
+        let holder = readText(LOCK).trim();
+        try {
+            const d = JSON.parse(holder);
+            holder = `serve pid ${d.serve}, session ${d.owner}, since ${d.since}`;
+        } catch {}
+        printerr(`err another session is driving the screen (${holder || 'unknown'}); stop it first`);
+    }
+    system.exit(code);
+}
+{
+    const record = JSON.stringify({serve: new Gio.Credentials().get_unix_pid(), owner: sessionOwner(),
+        since: GLib.DateTime.new_now_local().format('%H:%M:%S')});
+    // In place: replacing the file would leave the lock on an inode nobody else opens.
+    const io = Gio.File.new_for_path(LOCK).open_readwrite(null);
+    io.truncate(0, null);
+    io.get_output_stream().write_all(new TextEncoder().encode(record), null);
+    io.close(null);
+}
 
 const bus = Gio.DBus.session;
 const loop = GLib.MainLoop.new(null, false);

@@ -1,6 +1,6 @@
 # Live sitting — the loop steps a headless shell cannot run (TASK-2.4.1, TASK-2.4.2)
 
-A headless GNOME Shell delivers no keyvals and no clipboard offers to a client, so these steps run once on the live GNOME 50 session. A session may drive them through `org.gnome.Mutter.RemoteDesktop` (keys) and `org.gnome.Mutter.ScreenCast` (screenshots) with `tests/e2e/live-drive.js`; the top-bar indicator's ■ stops it at any time. Evidence goes to `verification-archive/<date>_Phase-2.4/`.
+A headless GNOME Shell delivers no keyvals and no clipboard offers to a client, so these steps run once on the live GNOME 50 session. A session may drive them through `org.gnome.Mutter.RemoteDesktop` (keys) and `org.gnome.Mutter.ScreenCast` (screenshots) with `tests/e2e/live-drive.js`; the top-bar indicator's ■ stops it at any time. It holds `~/.cache/live-drive.lock` while it runs, the lock other screen drivers on this desktop take, and refuses (exit 75, naming the holder) when another driver has the screen. Evidence goes to `verification-archive/<date>_Phase-2.4/`.
 
 ## P0 — the installed parts are the repo's
 
