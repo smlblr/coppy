@@ -181,7 +181,8 @@ impl ShortcutRow {
         button.add_controller(focus);
 
         // A click on blank space or the title bar moves no focus, so `leave` never fires; the
-        // window watches presses and cancels one outside the button (TASK-3.2.2-R4).
+        // dialog (or the window) watches presses and cancels one outside the button (TASK-3.2.2-R4).
+        // Live, presses inside an `AdwDialog` never reached its window's controllers.
         let watching = Rc::new(Cell::new(false));
         {
             let this = this.clone();
@@ -190,23 +191,22 @@ impl ShortcutRow {
                 if watching.replace(true) {
                     return;
                 }
-                let click = gtk4::GestureClick::new();
-                click.set_button(0);
-                click.set_propagation_phase(gtk4::PropagationPhase::Capture);
+                let watch = gtk4::EventControllerLegacy::new();
+                watch.set_propagation_phase(gtk4::PropagationPhase::Capture);
                 let this = this.clone();
-                click.connect_pressed(move |gesture, _, x, y| {
-                    if !this.recording.get() {
-                        return;
+                watch.connect_event(move |_, event| {
+                    if event.event_type() == gdk::EventType::ButtonPress {
+                        if let (Some((x, y)), Some(root)) = (event.position(), this.button.root()) {
+                            let (dx, dy) = root.surface_transform();
+                            this.press_at(x - dx, y - dy);
+                        }
                     }
-                    let on_button = gesture
-                        .widget()
-                        .and_then(|window| window.pick(x, y, gtk4::PickFlags::DEFAULT))
-                        .is_some_and(|w| w == this.button || w.is_ancestor(&this.button));
-                    if !on_button {
-                        this.cancel_recording();
-                    }
+                    gtk4::glib::Propagation::Proceed
                 });
-                root.add_controller(click);
+                let watched = button
+                    .ancestor(adw::Dialog::static_type())
+                    .unwrap_or_else(|| root.clone().upcast());
+                watched.add_controller(watch);
             });
         }
         this
@@ -231,6 +231,23 @@ impl ShortcutRow {
         self.set_subtitle(Some(&gettext(
             "Esc cancels, Backspace restores the default",
         )));
+    }
+
+    /// A press in the window at `x`, `y` (window coordinates) that misses the button cancels a
+    /// recording.
+    pub(crate) fn press_at(&self, x: f64, y: f64) {
+        if !self.recording.get() {
+            return;
+        }
+        let Some(root) = self.button.root() else {
+            return;
+        };
+        let on_button = root
+            .pick(x, y, gtk4::PickFlags::DEFAULT)
+            .is_some_and(|w| w == self.button || w.is_ancestor(&self.button));
+        if !on_button {
+            self.cancel_recording();
+        }
     }
 
     fn stop_recording(&self) {
