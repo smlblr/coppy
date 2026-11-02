@@ -1075,6 +1075,7 @@ impl CoppyApp {
                                         if let Some(ref snap) = *snap_for_shortcut.borrow() {
                                             p.set_snapshot(snap.clone());
                                         }
+                                        p.set_pointer_hint(event.pointer);
                                         p.open_with_target(
                                             Some(BackendInvoker::from_gnome(
                                                 (*b_for_shortcut).clone(),

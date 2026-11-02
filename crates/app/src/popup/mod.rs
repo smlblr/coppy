@@ -48,7 +48,7 @@ use self::list::{
 };
 use self::preview::{
     DeltaAccumulator, PreviewSide, PreviewWidget, clamp_preview_width, decide_side,
-    panel_preview_side, preview_width_bound,
+    predicted_preview_side, preview_width_bound,
 };
 use self::search::SearchController;
 use self::select::{
@@ -60,6 +60,15 @@ use self::settings::PopupSettings;
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
 pub const POPUP_TITLE: &str = "coppy-popup";
 pub const MIN_POPUP_WIDTH: i32 = 200;
+
+/// The list column's margin on each side: the window at rest is the column plus both (C-079).
+const LIST_MARGIN: i32 = 5;
+
+/// The width the window really has at rest. Asked for less, a window the shell has already widened
+/// shrinks by the difference and grows back as the pane fills (the list shifted 10 px, C-079).
+fn rest_width(window_size_width: i32) -> i32 {
+    window_size_width.max(MIN_POPUP_WIDTH) + 2 * LIST_MARGIN
+}
 /// libadwaita's dialogs lay out at 360 px; a narrower popup widens while one is open (C-034).
 pub const DIALOG_MIN_WIDTH: i32 = 360;
 #[allow(dead_code)]
@@ -168,6 +177,10 @@ struct PopupState {
     /// waits for the close to finish.
     preview_settling: Cell<bool>,
     preview_reopen: Cell<bool>,
+    /// The pointer the shortcut event carried, for the next opening only (C-078).
+    pointer_hint: Cell<Option<(i32, i32)>>,
+    /// The pointer of the opening in progress.
+    open_pointer: Cell<Option<(i32, i32)>>,
     /// The side the pane was laid out on when the window grew, before the bridge answered (C-078).
     preview_early_side: Cell<Option<PreviewSide>>,
     preview_grow_tick: RefCell<Option<gtk4::TickCallbackId>>,
@@ -249,19 +262,14 @@ fn lay_out_preview(s: &PopupState, side: PreviewSide) {
     show_selected_in_preview(s);
 }
 
-/// The logical geometry `(x, width)` of the monitor holding `point`.
-fn monitor_at(window: &adw::ApplicationWindow, point: (i32, i32)) -> Option<(i32, i32)> {
+/// The logical geometry of every monitor, in the shell's order.
+fn monitor_rects(window: &adw::ApplicationWindow) -> Vec<preview::MonitorRect> {
     let monitors = gtk4::prelude::WidgetExt::display(window).monitors();
     (0..monitors.n_items())
         .filter_map(|i| monitors.item(i).and_downcast::<gdk::Monitor>())
         .map(|monitor| monitor.geometry())
-        .find(|g| {
-            point.0 >= g.x()
-                && point.0 < g.x() + g.width()
-                && point.1 >= g.y()
-                && point.1 < g.y() + g.height()
-        })
-        .map(|g| (g.x(), g.width()))
+        .map(|g| (g.x(), g.y(), g.width(), g.height()))
+        .collect()
 }
 
 /// A popover shown inside `widget`, such as a selectable text's context menu.
@@ -369,7 +377,7 @@ impl PopupController {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title(POPUP_TITLE)
-            .default_width(current_settings.window_size.0.max(MIN_POPUP_WIDTH))
+            .default_width(rest_width(current_settings.window_size.0))
             .default_height(current_settings.window_size.1)
             .build();
         // Added, not set: setting the list drops GTK's `csd` class, and with it the platform's
@@ -791,6 +799,8 @@ impl PopupController {
             preview_wide: Cell::new(false),
             preview_settling: Cell::new(false),
             preview_reopen: Cell::new(false),
+            pointer_hint: Cell::new(None),
+            open_pointer: Cell::new(None),
             preview_early_side: Cell::new(None),
             preview_grow_tick: RefCell::new(None),
             preview_parked: Cell::new(false),
@@ -972,7 +982,7 @@ impl PopupController {
             }
         }
         s.window
-            .set_default_size(settings.window_size.0, settings.window_size.1);
+            .set_default_size(rest_width(settings.window_size.0), settings.window_size.1);
 
         s.row_ctx.highlight_match.set(settings.highlight_match);
         s.row_ctx
@@ -1359,9 +1369,9 @@ impl PopupController {
         s.history_scrolled.set_min_content_height(floor);
 
         let width = if s.preview_wide.get() {
-            s.current_settings.window_size.0 + s.preview_extra.get()
+            rest_width(s.current_settings.window_size.0) + s.preview_extra.get()
         } else {
-            s.current_settings.window_size.0
+            rest_width(s.current_settings.window_size.0)
         };
         let width = if s.dialog_open {
             width.max(DIALOG_MIN_WIDTH)
@@ -1620,7 +1630,11 @@ impl PopupController {
             let extra = s.current_settings.preview_width + divider;
             s.preview_extra.set(extra);
             tracing::debug!(width = s.window.width(), extra, "preview opening");
-            (s.backend.clone(), s.current_settings.window_size.0, extra)
+            (
+                s.backend.clone(),
+                rest_width(s.current_settings.window_size.0),
+                extra,
+            )
         };
 
         if backend.is_some() {
@@ -1666,14 +1680,15 @@ impl PopupController {
     /// button's — the pane is laid out in the frame the window grows in.
     fn arm_early_layout(&self, extra: i32) {
         let s = self.0.borrow();
-        let request = &s.current_settings.present_request;
-        if request.position != PopupPosition::PanelIcon {
-            return;
-        }
-        let Some(monitor) = monitor_at(&s.window, request.anchor) else {
+        let Some(side) = predicted_preview_side(
+            &s.current_settings.present_request,
+            s.open_pointer.get(),
+            s.window.width(),
+            extra,
+            &monitor_rects(&s.window),
+        ) else {
             return;
         };
-        let side = panel_preview_side(request.anchor.0, monitor, s.window.width(), extra);
         let Some(start) = s.window.surface().map(|surface| surface.width()) else {
             return;
         };
@@ -1719,7 +1734,7 @@ impl PopupController {
             }
             (
                 s.backend.clone(),
-                s.current_settings.window_size.0,
+                rest_width(s.current_settings.window_size.0),
                 s.preview_extra.get(),
             )
         };
@@ -1993,8 +2008,8 @@ impl PopupController {
             let s = self.0.borrow();
             let delta = s.resize_pending.take();
             let client = s.preview_client_resize.get() || s.backend.is_none();
-            let client_width =
-                client.then(|| s.current_settings.window_size.0 + s.preview_extra.get());
+            let client_width = client
+                .then(|| rest_width(s.current_settings.window_size.0) + s.preview_extra.get());
             (delta, s.backend.clone(), client_width)
         };
         if delta == 0 {
@@ -2040,7 +2055,7 @@ impl PopupController {
         s.preview_toggle.remove_css_class("active");
         update_toggle_tooltip(&s);
         s.preview.cancel_auto_open();
-        let current_width = s.current_settings.window_size.0;
+        let current_width = rest_width(s.current_settings.window_size.0);
         s.window
             .set_default_size(current_width, s.window.default_height());
     }
@@ -2840,6 +2855,11 @@ impl PopupController {
             .await;
     }
 
+    /// The pointer of the shortcut event that opens the popup next; it is what the cursor mode places by.
+    pub fn set_pointer_hint(&self, pointer: (i32, i32)) {
+        self.0.borrow().pointer_hint.set(Some(pointer));
+    }
+
     /// `request` overrides the configured placement for a panel-icon click (TASK-3.2.4).
     pub async fn open_with_target_at(
         &self,
@@ -2858,6 +2878,7 @@ impl PopupController {
             if let Some(request) = request {
                 s.current_settings.present_request = request;
             }
+            s.open_pointer.set(s.pointer_hint.take());
         }
         // Outside the borrow: clearing a non-empty field emits `search-changed` synchronously.
         self.search_entry().set_text("");
@@ -2997,4 +3018,18 @@ fn stylesheet_match_colors(widget: &impl IsA<gtk4::Widget>) -> Option<(gdk::RGBA
         style.lookup_color("coppy_match_highlight")?,
         style.lookup_color("coppy_on_match_highlight")?,
     ))
+}
+
+#[cfg(test)]
+mod rest_width_tests {
+    use super::*;
+
+    /// A window asked for less than its content needs is shrunk by the difference after the shell
+    /// widened it, and grows back as the pane fills (C-079).
+    #[test]
+    fn the_rest_width_is_the_list_column_plus_its_margins() {
+        assert_eq!(rest_width(450), 460);
+        assert_eq!(rest_width(200), 210);
+        assert_eq!(rest_width(100), 210, "the 200 px floor holds");
+    }
 }
