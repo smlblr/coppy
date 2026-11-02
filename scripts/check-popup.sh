@@ -233,6 +233,10 @@ slide_case() {
     # 48 shows the popup before the extension's placement lands (C-069): the opening x is the settled one,
     # read well inside the 800 ms preview delay.
     [[ "${COPPY_SHELL_MAJOR:-50}" -ge 50 ]] || { sleep 0.4; r="$(popup_rect)"; }
+    # The first rect can be Mutter's own (the screen's centre) a read before the extension's placement lands
+    # (seen once in five runs, 2026-11-02): the opening x is the one two reads agree on.
+    local again
+    for _ in $(seq 1 20); do sleep 0.05; again="$(popup_rect)"; [[ "$again" == "$r" ]] && break; r="$again"; done
     IFS=, read -r bx by bw bh <<<"$r"
     (( bw >= 440 && bw <= 460 )) || fail "opening width $bw, expected the 450 list width"
     local target=$((bw + 411)) ax="" aw=""
