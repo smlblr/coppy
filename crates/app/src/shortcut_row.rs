@@ -179,6 +179,36 @@ impl ShortcutRow {
             });
         }
         button.add_controller(focus);
+
+        // A click on blank space or the title bar moves no focus, so `leave` never fires; the
+        // window watches presses and cancels one outside the button (TASK-3.2.2-R4).
+        let watching = Rc::new(Cell::new(false));
+        {
+            let this = this.clone();
+            button.connect_map(move |button| {
+                let Some(root) = button.root() else { return };
+                if watching.replace(true) {
+                    return;
+                }
+                let click = gtk4::GestureClick::new();
+                click.set_button(0);
+                click.set_propagation_phase(gtk4::PropagationPhase::Capture);
+                let this = this.clone();
+                click.connect_pressed(move |gesture, _, x, y| {
+                    if !this.recording.get() {
+                        return;
+                    }
+                    let on_button = gesture
+                        .widget()
+                        .and_then(|window| window.pick(x, y, gtk4::PickFlags::DEFAULT))
+                        .is_some_and(|w| w == this.button || w.is_ancestor(&this.button));
+                    if !on_button {
+                        this.cancel_recording();
+                    }
+                });
+                root.add_controller(click);
+            });
+        }
         this
     }
 

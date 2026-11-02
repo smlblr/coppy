@@ -3924,6 +3924,27 @@ fn recorder_says_what_it_waits_for(
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
     assert!(!press(gdk::Key::k), "after leaving, keys are not recorded");
     assert_eq!(settings.string("pin-shortcut"), stored);
+
+    // A click on blank space or the title bar moves no focus; it cancels too (TASK-3.2.2-R4).
+    button.emit_clicked();
+    let root = button.root().expect("the recorder is in a window");
+    let clicks: Vec<gtk4::GestureClick> = (0..root.observe_controllers().n_items())
+        .filter_map(|i| root.observe_controllers().item(i).and_downcast())
+        .collect();
+    assert!(
+        !clicks.is_empty(),
+        "the window has the recorders' click watch"
+    );
+    for click in &clicks {
+        click.emit_by_name::<()>("pressed", &[&1i32, &1.0f64, &1.0f64]);
+    }
+    assert_eq!(subtitle_of(&row), before, "a click elsewhere cancels");
+    assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
+    assert!(
+        !press(gdk::Key::k),
+        "after the click, keys are not recorded"
+    );
+    assert_eq!(settings.string("pin-shortcut"), stored);
 }
 
 /// Presses `key` on the recorder row titled `title`, as the user would after clicking it.
