@@ -310,11 +310,14 @@ const THUMBNAIL_CACHE: usize = 64;
 
 impl RowContext {
     /// Thumbnails are cached at the height they were decoded for, so a new height drops them;
-    /// the rows already listed kept the old size until a restart (TASK-3.3.3-R1).
-    pub fn set_image_max_height(&self, height: u32) {
-        if self.image_max_height.replace(height) != height {
+    /// the rows already listed kept the old size until a restart (TASK-3.3.3-R1). Returns whether
+    /// the height changed, so the rows can be bound again.
+    pub fn set_image_max_height(&self, height: u32) -> bool {
+        let changed = self.image_max_height.replace(height) != height;
+        if changed {
             self.thumbnails.borrow_mut().clear();
         }
+        changed
     }
 
     fn cached_thumbnail(&self, id: i64) -> Option<gtk4::gdk::Texture> {
@@ -797,11 +800,11 @@ mod tests {
             4,
         )
         .upcast();
-        ctx.set_image_max_height(40);
+        assert!(ctx.set_image_max_height(40));
         ctx.store_thumbnail(1, texture);
-        ctx.set_image_max_height(40);
+        assert!(!ctx.set_image_max_height(40));
         assert!(ctx.cached_thumbnail(1).is_some());
-        ctx.set_image_max_height(70);
+        assert!(ctx.set_image_max_height(70));
         assert!(ctx.cached_thumbnail(1).is_none());
         assert_eq!(ctx.image_max_height.get(), 70);
     }
