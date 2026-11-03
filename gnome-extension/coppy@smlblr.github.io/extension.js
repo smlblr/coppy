@@ -543,7 +543,9 @@ export default class CoppyExtension extends Extension {
         const pending = existing
             ? [existing]
             : global.display.list_all_windows().filter(win =>
-                this._appPid !== null && !win.is_override_redirect() && win.get_pid() === this._appPid);
+                this._appPid !== null && !win.is_override_redirect() && win.get_pid() === this._appPid &&
+                // Preferences or Welcome, already shown, must not take the popup's stock-effect skip (M4 review).
+                !(this._shownWindows.has(win) && !this._isPopup(win)));
         this._armPresent(
             invocation, validation.request, pending,
             existing && this._shownWindows.has(existing) ? existing : null
@@ -1248,10 +1250,9 @@ export default class CoppyExtension extends Extension {
             .filter(win => this._appPid !== null && !win.is_override_redirect() &&
                 win.get_pid() === this._appPid && !this._isPopup(win))
             .sort((a, b) => b.get_stable_sequence() - a.get_stable_sequence());
-        if (open.length > 0) {
+        // Preferences may be the window that does not exist yet (Welcome is open): the armed path below raises it.
+        if (open.length > 0)
             Main.activateWindow(open[0]);
-            return;
-        }
         const createdId = global.display.connect('window-created', (_display, window) => {
             if (window.is_override_redirect() || this._appPid === null || window.get_pid() !== this._appPid)
                 return;

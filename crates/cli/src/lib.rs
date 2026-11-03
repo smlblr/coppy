@@ -16,8 +16,8 @@ use zbus::zvariant::OwnedValue;
 
 pub use args::USAGE;
 pub use client::{
-    CliEnv, Failure, failure, is_no_owner, session_bus_path_from, start_the_app,
-    start_the_app_within,
+    CliEnv, Failure, call_with_start_on, failure, is_no_owner, session_bus_path_from,
+    start_the_app, start_the_app_within,
 };
 pub use output::rfc3339_utc;
 

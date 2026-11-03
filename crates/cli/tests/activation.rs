@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use coppy_cli::{CliEnv, start_the_app, start_the_app_within};
+use coppy_cli::{CliEnv, call_with_start_on, start_the_app, start_the_app_within};
 use coppy_core::app1::BUS_NAME;
 
 struct Daemon {
@@ -147,6 +147,18 @@ fn an_activation_error_ends_the_command_with_its_name() {
         "the error's name is missing: {:?}",
         failure.message
     );
+}
+
+/// The whole command path, not `start_the_app` alone: the call itself used to start the service, and
+/// the failure came back as exit 5 with a raw D-Bus error (found by the M4 test review).
+#[test]
+fn a_command_whose_service_fails_to_start_is_exit_2_not_5() {
+    let daemon = Daemon::start();
+    daemon.service(Path::new("/bin/false"));
+    let connection = daemon.connect();
+    let failure =
+        zbus::block_on(call_with_start_on(&connection, &env(), "TogglePopup", &())).unwrap_err();
+    assert_eq!(failure.exit, 2, "{failure:?}");
 }
 
 #[test]
