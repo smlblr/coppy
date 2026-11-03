@@ -146,11 +146,32 @@ pub async fn call_with_start(
     let connection = session_connection()
         .await
         .map_err(|error| Failure::new(2, format!("cannot reach the session bus: {error}")))?;
+    call_with_start_on(&connection, env, method, body).await
+}
+
+/// [`call_with_start`] on a given connection. Whether the name is owned is asked first: a call to an
+/// unowned name with a service file is started by the bus itself, and a service that fails answers
+/// with an error name the exit table does not know (exit 5), where "could not be started" is 2 (§5.12).
+pub async fn call_with_start_on(
+    connection: &zbus::Connection,
+    env: &CliEnv,
+    method: &str,
+    body: &(impl serde::Serialize + zbus::zvariant::DynamicType),
+) -> Result<zbus::Message, Failure> {
+    let dbus = zbus::fdo::DBusProxy::new(connection)
+        .await
+        .map_err(|error| Failure::new(2, format!("cannot reach the session bus: {error}")))?;
+    let name = zbus::names::BusName::try_from(BUS_NAME)
+        .map_err(|_| Failure::new(2, "bad name".to_string()))?;
+    if !dbus.name_has_owner(name).await.unwrap_or(false) {
+        start_the_app(connection, env).await?;
+    }
     let call = connection.call_method(Some(BUS_NAME), OBJECT_PATH, Some(INTERFACE), method, body);
     match call.await {
         Ok(reply) => Ok(reply),
+        // The owner went away between the question and the call.
         Err(error) if is_no_owner(&error) => {
-            start_the_app(&connection, env).await?;
+            start_the_app(connection, env).await?;
             connection
                 .call_method(Some(BUS_NAME), OBJECT_PATH, Some(INTERFACE), method, body)
                 .await

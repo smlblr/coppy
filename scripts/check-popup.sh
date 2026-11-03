@@ -198,6 +198,8 @@ OTHER_PID=$!
 for _ in $(seq 1 100); do layout | grep -q 'window=other|' && break; sleep 0.05; done
 ts FocusWindow other >/dev/null
 for _ in $(seq 1 40); do [[ "$(prefs_line)" == *"focus=false"* ]] && break; sleep 0.05; done
+# Without this, a Preferences that never lost the focus passes the raise below without anything being raised.
+[[ "$(prefs_line)" == *"focus=false"* ]] || fail "the other window did not take the focus from Preferences: $(prefs_line)"
 ts PanelMenuActivate 3 >/dev/null
 again=""
 for _ in $(seq 1 60); do again="$(prefs_line)"; [[ "$again" == *"focus=true"* ]] && break; sleep 0.05; done
