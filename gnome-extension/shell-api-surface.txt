@@ -106,6 +106,7 @@ method:steal_fds
 method:transfer_async
 method:transfer_finish
 signal:destroy
+signal:first-frame
 signal:grab-op-end
 signal:window-demands-attention
 signal:notify::focus-window
