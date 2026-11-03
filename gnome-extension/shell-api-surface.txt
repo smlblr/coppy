@@ -81,6 +81,7 @@ method:get_pointer
 method:get_sandboxed_app_id
 method:get_selection
 method:get_sender
+method:get_stable_sequence
 method:get_title
 method:get_type_string
 method:get_wm_class
@@ -108,7 +109,6 @@ method:transfer_finish
 signal:destroy
 signal:first-frame
 signal:grab-op-end
-signal:window-demands-attention
 signal:notify::focus-window
 signal:owner-changed
 signal:shown

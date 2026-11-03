@@ -1238,17 +1238,20 @@ export default class CoppyExtension extends Extension {
         this._dbus.emit_signal('PanelMenuActivated', new GLib.Variant('(s)', [action]));
     }
 
-    /// The app holds no activation token for a click that happened in the shell, so Mutter maps
-    /// its Preferences window unfocused, or only marks an open one as wanting attention; the shell,
-    /// which got the click, activates it (TASK-3.3.1-R8, C-076).
+    /// The app holds no activation token for a click that happened in the shell, so Mutter maps its Preferences
+    /// window unfocused; the shell, which got the click, activates it (TASK-3.3.1-R8). A window the app already
+    /// has open is raised from here too: its own `present()` carries no activation, and 46 ignores it where 48
+    /// only marks the window for attention (C-080, found on the 46 container).
     _focusNextAppWindow() {
         this._disarmFocusNext();
-        const attentionId = global.display.connect('window-demands-attention', (_display, window) => {
-            if (this._appPid === null || window.get_pid() !== this._appPid || this._isPopup(window))
-                return;
-            this._disarmFocusNext();
-            Main.activateWindow(window);
-        });
+        const open = global.display.list_all_windows()
+            .filter(win => this._appPid !== null && !win.is_override_redirect() &&
+                win.get_pid() === this._appPid && !this._isPopup(win))
+            .sort((a, b) => b.get_stable_sequence() - a.get_stable_sequence());
+        if (open.length > 0) {
+            Main.activateWindow(open[0]);
+            return;
+        }
         const createdId = global.display.connect('window-created', (_display, window) => {
             if (window.is_override_redirect() || this._appPid === null || window.get_pid() !== this._appPid)
                 return;
@@ -1262,10 +1265,9 @@ export default class CoppyExtension extends Extension {
         const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FOCUS_NEXT_MS, () => {
             this._focusNext = null;
             global.display.disconnect(createdId);
-            global.display.disconnect(attentionId);
             return GLib.SOURCE_REMOVE;
         });
-        this._focusNext = {createdId, attentionId, timeoutId};
+        this._focusNext = {createdId, timeoutId};
     }
 
     _disarmFocusNext() {
@@ -1274,7 +1276,6 @@ export default class CoppyExtension extends Extension {
             return;
         this._focusNext = null;
         global.display.disconnect(armed.createdId);
-        global.display.disconnect(armed.attentionId);
         GLib.source_remove(armed.timeoutId);
     }
 
