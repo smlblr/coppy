@@ -560,6 +560,7 @@ export default class CoppyExtension extends Extension {
             shownHandlers: [],
             timeoutId: 0,
             skippedActor: null,
+            painted: false,
         };
         // The stock map effect starts before `shown` and its identity is empty until then, so
         // the first window the app creates is the one whose effect a panel opening replaces.
@@ -572,12 +573,18 @@ export default class CoppyExtension extends Extension {
                 return;
             Main.wm.skipNextEffect(actor);
             state.skippedActor = actor;
+            // 46 and 48 map the window before this request is handled; a slide begun after that first frame
+            // would flash the popup at rest first, so only the stock effect runs there (C-080).
+            const frameId = actor.connect('first-frame', () => {
+                actor.disconnect(frameId);
+                state.painted = true;
+            });
         };
         const watch = window => {
             const place = () => {
                 // A transient surface like a menu: no dock entry, no Alt+Tab (TASK-2.2.1-R5).
                 compat.hideFromWindowList(window);
-                if (state.skippedActor && state.skippedActor === window.get_compositor_private())
+                if (state.skippedActor && !state.painted && state.skippedActor === window.get_compositor_private())
                     this._slideIn(state.skippedActor);
                 const t0 = this._debugTiming ? GLib.get_monotonic_time() : 0;
                 const result = this._place(window, state.request);

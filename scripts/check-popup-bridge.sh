@@ -262,9 +262,12 @@ run_present_case() {
     settled_xform="$(sed -n 's/.*settled_xform=\([^ ]*\).*/\1/p' <<<"$later_report")"
     local f_op f_sx f_sy f_ty f_pv
     IFS=, read -r f_op f_sx f_sy f_ty f_pv <<<"$first_xform"
-    if [[ "$mode" == panel-icon ]]; then
+    if [[ "$mode" == panel-icon && "$SHELL_MAJOR" -ge 50 ]]; then
         (( f_op < 128 && f_ty < 0 )) || fail "$label: the first frame is not the start of a slide-in ($first_xform)"
         [[ "$f_sx" == 1.00 && "$f_sy" == 1.00 ]] || fail "$label: the slide-in scales the window ($first_xform)"
+    elif [[ "$mode" == panel-icon ]]; then
+        # 46 and 48 map the window before the request arrives: the stock effect, never a slide begun late (C-080).
+        (( f_ty == 0 )) || fail "$label: a slide began on GNOME $SHELL_MAJOR ($first_xform)"
     else
         (( f_ty == 0 )) || fail "$label: only a panel opening slides ($first_xform)"
     fi
@@ -302,7 +305,7 @@ check_close() {
     [[ "$report" == close=unmanaged* ]] || fail "$label: the hidden popup was not closed through the shell ($report)"
     xform="$(sed -n 's/.*close_xform=\([^ ]*\).*/\1/p' <<<"$report")"
     IFS=, read -r op sx sy ty pv <<<"$xform"
-    if [[ "$label" == panel-icon ]]; then
+    if [[ "$label" == panel-icon && "$SHELL_MAJOR" -ge 50 ]]; then
         (( ty <= -8 )) && [[ "$sx" == 1.00 && "$sy" == 1.00 ]] ||
             fail "$label: the close does not rise back under the panel ($xform)"
     else
