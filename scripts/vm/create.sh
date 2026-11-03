@@ -90,8 +90,13 @@ if [[ -n "$test_source" ]]; then
     vm_ssh "$VM_SESSION_ENV gnome-session-quit --logout --no-prompt" || true
     sleep 5
     session="$(vm_wait_session "$session" 300)" || { stamp "no session after the test-source logout"; exit 1; }
-    vm_ssh "$VM_SESSION_ENV gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource --method io.github.smlblr.CoppyTestSource1.WindowApps" >/dev/null ||
-        { stamp "the test source does not answer"; exit 1; }
+    # The shell answers a few seconds after the session shows: ask for up to a minute (the M4 gate's first VM
+    # failed a single early ask while the extension was loading).
+    ask_test_source() {
+        vm_ssh "$VM_SESSION_ENV gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource --method io.github.smlblr.CoppyTestSource1.WindowApps" >/dev/null 2>&1
+    }
+    for _ in $(seq 1 30); do ask_test_source && break; sleep 2; done
+    ask_test_source || { stamp "the test source does not answer"; exit 1; }
     stamp "test source loaded in session $session"
 fi
 
