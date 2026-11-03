@@ -190,6 +190,15 @@ stop_app "$APP_PID"
 APP_PID=""
 DATA2="$TMP_DIR/data2"
 mkdir -p "$DATA2"
+# headless-shell.sh shadows an installed package's service file with one that fails (DR-53), and a service
+# file that fails is reported (exit 5), never spawned around. With a package installed the bus starts the
+# app under test; without one there is no file, and the CLI spawns the executable itself (development build).
+SHADOW="$XDG_DATA_HOME/dbus-1/services/io.github.smlblr.Coppy.service"
+if [[ -e /usr/share/dbus-1/services/io.github.smlblr.Coppy.service ]]; then
+    printf '[D-BUS Service]\nName=io.github.smlblr.Coppy\nExec=%s\n' "$APP_BIN" >"$SHADOW"
+else
+    rm -f "$SHADOW"
+fi
 cli toggle_starts_app 0 toggle
 # The app the CLI started: its pid from this session's bus (never a name-based kill: the user's own Coppy).
 SPAWNED="$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \

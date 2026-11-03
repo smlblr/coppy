@@ -235,6 +235,30 @@ unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY
 mkdir -p "$XDG_DATA_HOME/dbus-1/services"
 printf '[D-BUS Service]\nName=io.github.smlblr.Coppy\nExec=/bin/false\n' >"$XDG_DATA_HOME/dbus-1/services/io.github.smlblr.Coppy.service"
 
+# An installed package's extension under /usr/share/gnome-shell/extensions is found by the shell too, and E10's
+# "not installed" then reads "disabled". A copy of the system data dir without that one extension takes
+# its place in the inner session's XDG_DATA_DIRS (the bus's own service search is the shadow above).
+if [[ -d /usr/share/gnome-shell/extensions/coppy@smlblr.github.io ]]; then
+    farm="$ROOT/sysdata"
+    mkdir -p "$farm/gnome-shell/extensions"
+    for entry in /usr/share/*; do
+        [[ "${entry##*/}" == gnome-shell ]] || ln -s "$entry" "$farm/${entry##*/}"
+    done
+    for entry in /usr/share/gnome-shell/*; do
+        [[ "${entry##*/}" == extensions ]] || ln -s "$entry" "$farm/gnome-shell/${entry##*/}"
+    done
+    for entry in /usr/share/gnome-shell/extensions/*; do
+        [[ "${entry##*/}" == coppy@* ]] || ln -s "$entry" "$farm/gnome-shell/extensions/${entry##*/}"
+    done
+    dirs=""
+    IFS=: read -ra parts <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for part in "${parts[@]}"; do
+        [[ "${part%/}" == /usr/share ]] && part="$farm"
+        dirs="${dirs:+$dirs:}$part"
+    done
+    export COPPY_SYSTEM_DATA_DIRS="$dirs"
+fi
+
 export COPPY_REPO_ROOT="$REPO_ROOT"
 export COPPY_UUID="$UUID"
 export COPPY_WAYLAND_SOCKET="$WAYLAND_SOCKET"
@@ -303,6 +327,7 @@ env -i \
     XDG_STATE_HOME="$XDG_STATE_HOME" \
     XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
     XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-GNOME}" \
+    ${COPPY_SYSTEM_DATA_DIRS:+XDG_DATA_DIRS="$COPPY_SYSTEM_DATA_DIRS"} \
     COPPY_REPO_ROOT="$COPPY_REPO_ROOT" \
     COPPY_EVIDENCE_ROOT="${COPPY_EVIDENCE_ROOT:-$COPPY_REPO_ROOT/target/evidence}" \
     COPPY_UUID="$COPPY_UUID" \
