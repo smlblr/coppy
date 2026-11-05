@@ -4187,6 +4187,16 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             "the footnote follows paste-by-default"
         );
         settings.reset("paste-by-default");
+        settings
+            .set_boolean("remove-formatting-by-default", true)
+            .expect("plain");
+        assert!(
+            description_of(&behavior).contains(
+                "Select with Alt+Return pressed to copy, clear formatting, and paste item."
+            ),
+            "the footnote follows remove-formatting-by-default (TASK-3.3.1-R12)"
+        );
+        settings.reset("remove-formatting-by-default");
 
         // The search combo writes "regexp" for "Regular expressions" and mirrors the key.
         let search = descendants::<adw::ComboRow>(&dialog)
