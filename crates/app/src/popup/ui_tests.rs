@@ -734,6 +734,23 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     assert_eq!(row.subtitle().as_deref().unwrap_or(""), "");
     assert!(offer_buttons().is_empty());
 
+    // A recording on the row is the user's choice and is written, as in Preferences (TASK-3.2.2-R5).
+    let before = writes.get();
+    *next_scan.borrow_mut() = crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>c".to_string()),
+        holders: Vec::new(),
+    };
+    record_in_row(
+        welcome.shortcut_row().widget(),
+        gtk4::gdk::Key::c,
+        gtk4::gdk::ModifierType::ALT_MASK,
+    );
+    assert_eq!(
+        writes.get(),
+        before + 1,
+        "Welcome dropped a recorded shortcut"
+    );
+
     // Two quick presses whose scans finish in reverse order: the newer one draws (test review L3).
     let stale = scan(vec![first.clone(), second.clone()]);
     let fresh = scan(vec![second.clone()]);
@@ -1326,6 +1343,23 @@ fn popup_ui_criterion_4f_hidden_header_and_during_search(app: &adw::Application)
             &controller.window(),
             "headless-scr-01-header-hidden-dark.png",
         );
+
+        // "During search" applies only while the field is shown, as in Maccy (TASK-2.3.2-R11).
+        gsettings
+            .set_string("search-visibility", "during-search")
+            .unwrap();
+        controller.apply_settings(&gsettings);
+        controller.set_snapshot(create_test_snapshot(10, 0));
+        drain_main_context(5);
+        controller.on_search_text_changed("a".to_string());
+        drain_main_context(5);
+        assert!(
+            !controller.header_box().is_visible(),
+            "typing must not show a header that show-search=false hides"
+        );
+        controller.on_search_text_changed(String::new());
+        gsettings.reset("search-visibility");
+        drain_main_context(5);
 
         // Restore setting
         gsettings.set_boolean("show-search", true).unwrap();
@@ -3978,9 +4012,16 @@ fn record_on(
     key: gtk4::gdk::Key,
     modifiers: gtk4::gdk::ModifierType,
 ) -> bool {
+    record_in_row(&row_titled(dialog, title), key, modifiers)
+}
+
+fn record_in_row(
+    row: &adw::ActionRow,
+    key: gtk4::gdk::Key,
+    modifiers: gtk4::gdk::ModifierType,
+) -> bool {
     use gtk4::glib::translate::IntoGlib;
-    let row = row_titled(dialog, title);
-    let button = descendants::<gtk4::Button>(&row).remove(0);
+    let button = descendants::<gtk4::Button>(row).remove(0);
     button.emit_clicked();
     let controllers = button.observe_controllers();
     let controller = (0..controllers.n_items())
@@ -4146,6 +4187,16 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             "the footnote follows paste-by-default"
         );
         settings.reset("paste-by-default");
+        settings
+            .set_boolean("remove-formatting-by-default", true)
+            .expect("plain");
+        assert!(
+            description_of(&behavior).contains(
+                "Select with Alt+Return pressed to copy, clear formatting, and paste item."
+            ),
+            "the footnote follows remove-formatting-by-default (TASK-3.3.1-R12)"
+        );
+        settings.reset("remove-formatting-by-default");
 
         // The search combo writes "regexp" for "Regular expressions" and mirrors the key.
         let search = descendants::<adw::ComboRow>(&dialog)

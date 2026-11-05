@@ -978,7 +978,8 @@ impl PopupController {
                 s.header_box.set_visible(settings.show_search);
             }
             settings::SearchVisibility::DuringSearch => {
-                s.header_box.set_visible(!s.search_entry.text().is_empty());
+                s.header_box
+                    .set_visible(settings.show_search && !s.search_entry.text().is_empty());
             }
         }
         s.window
@@ -1174,9 +1175,10 @@ impl PopupController {
             };
             let mode = s.current_settings.search_mode;
 
-            // Apply visibility for during-search
+            // Apply visibility for during-search; a hidden field stays hidden (TASK-2.3.2-R11).
             if s.current_settings.search_visibility == settings::SearchVisibility::DuringSearch {
-                s.header_box.set_visible(!query.is_empty());
+                s.header_box
+                    .set_visible(s.current_settings.show_search && !query.is_empty());
             }
             (snapshot, mode)
         };

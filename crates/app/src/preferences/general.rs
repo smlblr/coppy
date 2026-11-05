@@ -34,13 +34,14 @@ const MODIFIERS_MSGID: &str = gettext_noop(
     "Customize the behavior when selecting item:\n• Select with %s pressed to copy item.\n• Select with %s pressed to copy and paste item.\n• Select with %s pressed to copy, clear formatting, and paste item.",
 );
 
-/// The chords §5.7 gives each of the three actions; *Paste automatically* swaps the first two and
-/// moves plain pasting to Ctrl+Shift.
-pub fn modifier_footnote(paste_by_default: bool) -> String {
-    let chords = if paste_by_default {
-        ["Alt+Return", "Return", "Ctrl+Shift+Return"]
-    } else {
-        ["Return", "Alt+Return", "Alt+Shift+Return"]
+/// The chords §5.7 gives each of the three actions, for both switches as Maccy's
+/// `refreshModifiers` reads them (TASK-3.3.1-R12): copy, copy and paste, paste without formatting.
+pub fn modifier_footnote(paste_by_default: bool, remove_formatting: bool) -> String {
+    let chords = match (paste_by_default, remove_formatting) {
+        (false, false) => ["Return", "Alt+Return", "Alt+Shift+Return"],
+        (false, true) => ["Return", "Alt+Shift+Return", "Alt+Return"],
+        (true, false) => ["Alt+Return", "Return", "Ctrl+Shift+Return"],
+        (true, true) => ["Alt+Return", "Ctrl+Shift+Return", "Return"],
     };
     let template = gettext(MODIFIERS_MSGID); // i18n-dynamic: marked by `gettext_noop` above
     chords
@@ -93,18 +94,26 @@ pub fn page(
     let describe = {
         let paste = paste.clone();
         move |settings: &gio::Settings| {
-            let text = modifier_footnote(settings.boolean("paste-by-default"));
+            let text = modifier_footnote(
+                settings.boolean("paste-by-default"),
+                settings.boolean("remove-formatting-by-default"),
+            );
             paste.set_description(Some(&glib::markup_escape_text(&text)));
         }
     };
     describe(settings);
-    let weak = paste.downgrade();
-    watch.on(settings, "paste-by-default", move |settings| {
-        if let Some(paste) = weak.upgrade() {
-            let text = modifier_footnote(settings.boolean("paste-by-default"));
-            paste.set_description(Some(&glib::markup_escape_text(&text)));
-        }
-    });
+    for key in ["paste-by-default", "remove-formatting-by-default"] {
+        let weak = paste.downgrade();
+        watch.on(settings, key, move |settings| {
+            if let Some(paste) = weak.upgrade() {
+                let text = modifier_footnote(
+                    settings.boolean("paste-by-default"),
+                    settings.boolean("remove-formatting-by-default"),
+                );
+                paste.set_description(Some(&glib::markup_escape_text(&text)));
+            }
+        });
+    }
     paste.add(&switch_row(
         settings,
         "paste-by-default",
@@ -235,15 +244,55 @@ mod tests {
         }
     }
 
+    /// TASK-3.3.1-R12: each chord the footnote names does what its sentence says, for all four
+    /// combinations of the two switches, as Maccy's `refreshModifiers` does.
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn every_chord_in_the_footnote_does_what_it_says() {
+        use coppy_core::select::{Modifiers, action_for};
+        let modifiers = |chord: &str| Modifiers {
+            ctrl: chord.contains("Ctrl+"),
+            alt: chord.contains("Alt+"),
+            shift: chord.contains("Shift+"),
+        };
+        let chord = |text: &str, ending: &str| -> String {
+            text.lines()
+                .find(|line| line.ends_with(ending))
+                .and_then(|line| line.split("Select with ").nth(1))
+                .and_then(|rest| rest.split(" pressed").next())
+                .expect("a chord for every action")
+                .to_string()
+        };
+        for paste_by_default in [false, true] {
+            for remove_formatting in [false, true] {
+                let text = modifier_footnote(paste_by_default, remove_formatting);
+                let act = |ending| {
+                    action_for(
+                        modifiers(&chord(&text, ending)),
+                        paste_by_default,
+                        remove_formatting,
+                    )
+                };
+                let case = format!("pbd={paste_by_default} rfd={remove_formatting}");
+                let copy = act(" to copy item.");
+                assert!(copy.copy && !copy.paste, "{case}: copy");
+                let paste = act(" to copy and paste item.");
+                assert!(paste.paste && !paste.plain, "{case}: paste");
+                let plain = act(" to copy, clear formatting, and paste item.");
+                assert!(plain.paste && plain.plain, "{case}: plain paste");
+            }
+        }
+    }
+
     #[test]
     fn the_footnote_names_the_chords_for_both_paste_modes() {
-        let off = modifier_footnote(false);
+        let off = modifier_footnote(false, false);
         assert!(off.contains("Select with Return pressed to copy item."));
         assert!(off.contains("Select with Alt+Return pressed to copy and paste item."));
         assert!(off.contains(
             "Select with Alt+Shift+Return pressed to copy, clear formatting, and paste item."
         ));
-        let on = modifier_footnote(true);
+        let on = modifier_footnote(true, false);
         assert!(on.contains("Select with Alt+Return pressed to copy item."));
         assert!(on.contains("Select with Return pressed to copy and paste item."));
         assert!(on.contains(
