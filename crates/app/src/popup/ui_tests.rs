@@ -734,6 +734,23 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     assert_eq!(row.subtitle().as_deref().unwrap_or(""), "");
     assert!(offer_buttons().is_empty());
 
+    // A recording on the row is the user's choice and is written, as in Preferences (TASK-3.2.2-R5).
+    let before = writes.get();
+    *next_scan.borrow_mut() = crate::shortcuts::Scan {
+        popup_shortcut: Some("<Alt>c".to_string()),
+        holders: Vec::new(),
+    };
+    record_in_row(
+        welcome.shortcut_row().widget(),
+        gtk4::gdk::Key::c,
+        gtk4::gdk::ModifierType::ALT_MASK,
+    );
+    assert_eq!(
+        writes.get(),
+        before + 1,
+        "Welcome dropped a recorded shortcut"
+    );
+
     // Two quick presses whose scans finish in reverse order: the newer one draws (test review L3).
     let stale = scan(vec![first.clone(), second.clone()]);
     let fresh = scan(vec![second.clone()]);
@@ -3978,9 +3995,16 @@ fn record_on(
     key: gtk4::gdk::Key,
     modifiers: gtk4::gdk::ModifierType,
 ) -> bool {
+    record_in_row(&row_titled(dialog, title), key, modifiers)
+}
+
+fn record_in_row(
+    row: &adw::ActionRow,
+    key: gtk4::gdk::Key,
+    modifiers: gtk4::gdk::ModifierType,
+) -> bool {
     use gtk4::glib::translate::IntoGlib;
-    let row = row_titled(dialog, title);
-    let button = descendants::<gtk4::Button>(&row).remove(0);
+    let button = descendants::<gtk4::Button>(row).remove(0);
     button.emit_clicked();
     let controllers = button.observe_controllers();
     let controller = (0..controllers.n_items())

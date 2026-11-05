@@ -155,6 +155,7 @@ impl Welcome {
             gettext("The GNOME extension is needed for this shortcut"),
             false,
         );
+        open.write_recordings();
         shortcut_group.add(open.row().widget());
         shortcut_group.add(open.offer());
         body.append(&shortcut_group);
