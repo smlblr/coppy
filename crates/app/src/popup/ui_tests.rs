@@ -1344,6 +1344,23 @@ fn popup_ui_criterion_4f_hidden_header_and_during_search(app: &adw::Application)
             "headless-scr-01-header-hidden-dark.png",
         );
 
+        // "During search" applies only while the field is shown, as in Maccy (TASK-2.3.2-R11).
+        gsettings
+            .set_string("search-visibility", "during-search")
+            .unwrap();
+        controller.apply_settings(&gsettings);
+        controller.set_snapshot(create_test_snapshot(10, 0));
+        drain_main_context(5);
+        controller.on_search_text_changed("a".to_string());
+        drain_main_context(5);
+        assert!(
+            !controller.header_box().is_visible(),
+            "typing must not show a header that show-search=false hides"
+        );
+        controller.on_search_text_changed(String::new());
+        gsettings.reset("search-visibility");
+        drain_main_context(5);
+
         // Restore setting
         gsettings.set_boolean("show-search", true).unwrap();
         drain_main_context(5);
