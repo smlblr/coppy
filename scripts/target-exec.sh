@@ -45,3 +45,20 @@ coppy_reexec_in_target() {
         -e COPPY_IN_CONTAINER=1 -e "COPPY_TARGET=$COPPY_TARGET" -e "CARGO_BUILD_JOBS=$jobs" \
         "${env_args[@]}" -w "$repo_root" "$image" "$repo_root/scripts/container-entry.sh" "$script" "$@"
 }
+
+# COPPY_DESKTOP (gnome default, kde) selects the desktop a check runs on (TASK-5.1.2). A KDE run needs a
+# target, because KWin runs only in a test image. `gnome-only <reason>` names the skip and exits 0, so a
+# KDE run never reports a GNOME check as passed.
+coppy_desktop_gate() {
+    local kind="$1" reason="${2:-}" script
+    script="$(basename "$0")"
+    case "${COPPY_DESKTOP:-gnome}" in
+        gnome) return 0 ;;
+        kde) ;;
+        *) echo "COPPY_DESKTOP must be gnome or kde, got '$COPPY_DESKTOP'" >&2; exit 2 ;;
+    esac
+    [[ -n "${COPPY_TARGET:-}" ]] || { echo "$script: COPPY_DESKTOP=kde needs COPPY_TARGET=debian-13|ubuntu-26.04: this machine has no KWin" >&2; exit 2; }
+    case "$kind" in
+        gnome-only) echo "GNOME only: $script — $reason"; exit 0 ;;
+    esac
+}

@@ -21,7 +21,7 @@ set -- ${ARGS[@]+"${ARGS[@]}"}
 if [[ -n "$EVIDENCE_OVERRIDE" ]]; then
     set -- --evidence "$EVIDENCE_OVERRIDE" "$@"
 fi
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "the popup's envelope on KWin comes with the KDE popup (Phase-5.2)"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 # Inside the container (or without a target) the --evidence pair is read again here.
 if [[ "${1:-}" == --evidence ]]; then
     EVIDENCE_OVERRIDE="$2"

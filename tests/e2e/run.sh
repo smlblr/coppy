@@ -2,7 +2,7 @@
 # E2E runner: E1, E5, E9 (Phase-1.3) and E2, E3, E4, E7, E8 and the round trip (Phase-2.4), each in
 # its own headless GNOME Shell.
 set -euo pipefail
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../scripts/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../scripts/target-exec.sh"; coppy_desktop_gate gnome-only "its KDE flows (e1, e5, e9) arrive with data-control capture (TASK-5.1.4)"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

@@ -5,7 +5,7 @@
 # follows the extension being disabled and re-enabled; the extension logs the app appearing and
 # vanishing; and a non-Shell owner of the bridge name yields `Missing (name held by a non-Shell owner)`, never `Ok`.
 set -euo pipefail
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "GnomeBridge1 exists only in GNOME Shell"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
