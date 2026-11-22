@@ -31,21 +31,32 @@ APP_BIN="$(find_bin coppy)"
 READ_HIST_BIN="$(find_bin read_history)"
 X11_SOURCE_BIN="$(find_bin x11-source)"
 
+# COPPY_DESKTOP=kde (TASK-5.1.4): the flows run in headless KWin, copies come from kde-source, and
+# the app is ready once its data-control reader is attached.
+if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    KDE_SOURCE_BIN="$(find_bin kde-source)"
+    APP_READY_LINE="capture attached"
+    APP_RUST_LOG="info,coppy_desktop::kde=debug"
+else
+    APP_READY_LINE="bridge state: Ok"
+    APP_RUST_LOG="info"
+fi
+
 start_app() {
     local data_dir="$1"
     local log_file="$2"
     mkdir -p "$data_dir"
-    XDG_DATA_HOME="$data_dir" RUST_LOG=info "$APP_BIN" >"$log_file" 2>&1 &
+    XDG_DATA_HOME="$data_dir" RUST_LOG="$APP_RUST_LOG" "$APP_BIN" >"$log_file" 2>&1 &
     local app_pid=$!
     # GTK's start in a container probes EGL first and can take over 3 s under load (TASK-4.3.3).
     for _ in $(seq 1 200); do
-        if grep -Fq "bridge state: Ok" "$log_file" 2>/dev/null; then
+        if grep -Fq "$APP_READY_LINE" "$log_file" 2>/dev/null; then
             break
         fi
         sleep 0.05
     done
-    if ! grep -Fq "bridge state: Ok" "$log_file" 2>/dev/null; then
-        echo "lib.sh: app (PID $app_pid) failed to reach bridge state: Ok" >&2
+    if ! grep -Fq "$APP_READY_LINE" "$log_file" 2>/dev/null; then
+        echo "lib.sh: app (PID $app_pid) failed to reach '$APP_READY_LINE'" >&2
         cat "$log_file" >&2
         kill -9 "$app_pid" 2>/dev/null || true
         return 1
@@ -68,9 +79,21 @@ stop_app() {
     fi
 }
 
+# On KDE a copy is a kde-source process that holds the selection until the next one takes it.
+kde_offer() {
+    "$KDE_SOURCE_BIN" --type "$1=$2" --hold-ms 10000 >/dev/null 2>&1 &
+}
+
 set_clipboard_text() {
     local mime="$1"
     local text="$2"
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        local file
+        file="$(mktemp -t coppy-kde-text.XXXXXX)"
+        printf '%s' "$text" >"$file"
+        kde_offer "$mime" "$file"
+        return
+    fi
     gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \
         --method "$TEST_SOURCE_IFACE.SetText" "$mime" "$text" >/dev/null
 }
@@ -78,6 +101,10 @@ set_clipboard_text() {
 set_clipboard_file() {
     local mime="$1"
     local file_path="$2"
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        kde_offer "$mime" "$file_path"
+        return
+    fi
     gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \
         --method "$TEST_SOURCE_IFACE.SetFile" "$mime" "$file_path" >/dev/null
 }

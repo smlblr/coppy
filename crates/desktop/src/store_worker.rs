@@ -172,6 +172,8 @@ pub(crate) enum WorkerRequest {
         connection: zbus::Connection,
         trusted_unique_name: UniqueName<'static>,
     },
+    #[cfg(feature = "kde")]
+    AttachKdeReader(crate::kde::capture::KdeReader),
     DetachReader,
     NotifyReaderFinished,
 }
@@ -838,6 +840,14 @@ impl StoreWorkerHandle {
         });
     }
 
+    #[cfg(feature = "kde")]
+    pub fn attach_kde_reader(&self, reader: crate::kde::capture::KdeReader) {
+        let _ = self
+            .0
+            .tx
+            .send_blocking(WorkerRequest::AttachKdeReader(reader));
+    }
+
     pub fn detach_reader(&self) {
         let _ = self.0.tx.send_blocking(WorkerRequest::DetachReader);
     }
@@ -1264,6 +1274,24 @@ pub fn start_store_worker(
                         );
                         gnome_reader.set_wake(worker_wake.clone());
                         reader = Some(BoxedReader(Box::new(gnome_reader)));
+                        tracing::info!("capture attached");
+                    }
+                    #[cfg(feature = "kde")]
+                    WorkerRequest::AttachKdeReader(mut kde_reader) => {
+                        let q_pending = Arc::clone(&worker_pending);
+                        let q_rx = worker_rx_loop.clone();
+                        kde_reader.set_queue_check(Box::new(move || {
+                            let mut q = q_pending
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                            while let Ok(req) = q_rx.try_recv() {
+                                q.push_back(req);
+                            }
+                            q.iter()
+                                .any(|req| matches!(req, WorkerRequest::Capture { .. }))
+                        }));
+                        kde_reader.set_wake(worker_wake.clone());
+                        reader = Some(BoxedReader(Box::new(kde_reader)));
                         tracing::info!("capture attached");
                     }
                     WorkerRequest::DetachReader => {

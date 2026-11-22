@@ -11,7 +11,7 @@ workspace = true
 [features]
 default = ["kde"]
 # The KDE Plasma 6 backend (ADR-024); without it a KDE session gets §15 item 23.
-kde = []
+kde = ["dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-wlr"]
 test-support = []
 # Test-only: PROTOCOL_CURRENT = 2 for the upgrade-skew package (TASK-4.4.3). Never in a normal build.
 protocol-skew-test = []
@@ -24,6 +24,10 @@ coppy-core = { path = "../core" }
 rustix = { version = "1.1.5", features = ["pipe", "event"] }
 tracing = "0.1.44"
 zbus = "5.13.2"
+# The KDE data-control client (ADR-024); MSRV of each <= the workspace 1.87.
+wayland-client = { version = "0.31.15", optional = true }
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"], optional = true }
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"], optional = true }
 
 [dev-dependencies]
 coppy-desktop = { path = ".", features = ["test-support"] }

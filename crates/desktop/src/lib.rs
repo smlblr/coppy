@@ -6,6 +6,8 @@
 pub mod boundary;
 pub mod desktop;
 pub mod gnome;
+#[cfg(feature = "kde")]
+pub mod kde;
 pub mod popup;
 pub mod store_worker;
 

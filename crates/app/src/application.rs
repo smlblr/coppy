@@ -166,6 +166,39 @@ async fn announce_ready(connection: &zbus::Connection) {
 /// without the extension gets the item after it.
 const TRAY_BRIDGE_HOLD: Duration = Duration::from_secs(5);
 
+/// Data-control capture on KWin (TASK-5.1.4): its events take the GNOME path's forwarding rules.
+#[cfg(feature = "kde")]
+async fn start_kde_capture(
+    active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings_reader: Rc<CaptureSettingsReader>,
+) {
+    let capture = match coppy_desktop::kde::capture::start() {
+        Ok(capture) => capture,
+        Err(error) => {
+            warn!("desktop: KDE without data control ({error}); capture is off");
+            return;
+        }
+    };
+    info!("kde capture: bound {}", capture.global);
+    let Some(worker) = active_worker.borrow().clone() else {
+        return;
+    };
+    worker.attach_kde_reader(capture.reader());
+    let event_tx = worker.event_sender();
+    while let Ok(event) = capture.events.recv().await {
+        if !should_forward(&event) {
+            continue;
+        }
+        event_tx.set_history_settings(settings_reader.read_history_settings());
+        let settings = settings_reader.snapshot_for_event(glib::monotonic_time());
+        if let Err(e) = event_tx.send(event, settings).await {
+            warn!("event_tx send failed: {e:?}");
+            break;
+        }
+    }
+    info!("kde capture: event stream ended");
+}
+
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -932,15 +965,24 @@ impl CoppyApp {
         let view_state = self.bridge_view.clone();
         let banner_settle = self.banner_settle.clone();
         let welcome = self.welcome.clone();
+        let active_worker = self.active_worker.clone();
+        let settings_reader = self.settings_reader.clone();
         glib::MainContext::ref_thread_default().spawn_local(async move {
             let desktop = coppy_desktop::desktop::detect(&bus).await;
             info!("desktop: {desktop}");
-            if let coppy_desktop::desktop::Desktop::Unsupported(_) = desktop {
-                *view_state.borrow_mut() = BridgeView::Unsupported;
-                if let Some(welcome) = welcome.borrow().as_ref() {
-                    welcome.set_bridge_view(BridgeView::Unsupported);
+            match desktop {
+                coppy_desktop::desktop::Desktop::Unsupported(_) => {
+                    *view_state.borrow_mut() = BridgeView::Unsupported;
+                    if let Some(welcome) = welcome.borrow().as_ref() {
+                        welcome.set_bridge_view(BridgeView::Unsupported);
+                    }
+                    banner_settle.update(BridgeView::Unsupported);
                 }
-                banner_settle.update(BridgeView::Unsupported);
+                #[cfg(feature = "kde")]
+                coppy_desktop::desktop::Desktop::Kde { .. } => {
+                    start_kde_capture(active_worker, settings_reader).await;
+                }
+                _ => drop((active_worker, settings_reader)),
             }
         });
     }
