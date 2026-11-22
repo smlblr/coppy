@@ -84,6 +84,11 @@ pub type AsyncPasteFn = Rc<
 >;
 pub type AsyncSlideFn =
     Rc<dyn Fn(i32) -> std::pin::Pin<Box<dyn std::future::Future<Output = SlideOutcome>>>>;
+pub type AsyncWorkAreasFn = Rc<
+    dyn Fn() -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Option<Vec<preview::MonitorRect>>>>,
+    >,
+>;
 pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
 
 #[derive(Clone)]
@@ -91,6 +96,8 @@ pub struct BackendInvoker {
     pub present: AsyncPresentFn,
     pub paste: AsyncPasteFn,
     pub slide: AsyncSlideFn,
+    /// The desktop's work areas, for the preview side's prediction (TASK-5.1.1); `None` reads none.
+    pub work_areas: Option<AsyncWorkAreasFn>,
 }
 
 impl BackendInvoker {
@@ -118,6 +125,13 @@ impl BackendInvoker {
                     let p = p.clone();
                     Box::pin(async move { p.slide(extra_width).await })
                 })
+            },
+            work_areas: {
+                let p = p.clone();
+                Some(Rc::new(move || {
+                    let p = p.clone();
+                    Box::pin(async move { p.work_areas().await })
+                }))
             },
         }
     }
@@ -181,6 +195,8 @@ struct PopupState {
     pointer_hint: Cell<Option<(i32, i32)>>,
     /// The pointer of the opening in progress.
     open_pointer: Cell<Option<(i32, i32)>>,
+    /// Read from the backend at each opening; empty until it answers (TASK-5.1.1).
+    work_areas: Vec<preview::MonitorRect>,
     /// The side the pane was laid out on when the window grew, before the bridge answered (C-078).
     preview_early_side: Cell<Option<PreviewSide>>,
     preview_grow_tick: RefCell<Option<gtk4::TickCallbackId>>,
@@ -270,6 +286,33 @@ fn monitor_rects(window: &adw::ApplicationWindow) -> Vec<preview::MonitorRect> {
         .map(|monitor| monitor.geometry())
         .map(|g| (g.x(), g.y(), g.width(), g.height()))
         .collect()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The headless shell keeps the popup focused; tests stand in for another app taking it.
+    pub(super) static FORCE_INACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn window_is_active(window: &gtk4::Window) -> bool {
+    #[cfg(test)]
+    if FORCE_INACTIVE.with(|f| f.get()) {
+        return false;
+    }
+    window.is_active()
+}
+
+const MENU_FOCUS_WATCH: &str = "coppy-menu-focus-watch";
+
+/// One watch per open menu: a second focus loss while it is open adds nothing.
+fn menu_is_watched(menu: &gtk4::Popover) -> bool {
+    let controllers = menu.observe_controllers();
+    (0..controllers.n_items()).any(|i| {
+        controllers
+            .item(i)
+            .and_downcast::<gtk4::EventController>()
+            .is_some_and(|c| c.name().as_deref() == Some(MENU_FOCUS_WATCH))
+    })
 }
 
 /// A popover shown inside `widget`, such as a selectable text's context menu.
@@ -801,6 +844,7 @@ impl PopupController {
             preview_reopen: Cell::new(false),
             pointer_hint: Cell::new(None),
             open_pointer: Cell::new(None),
+            work_areas: Vec::new(),
             preview_early_side: Cell::new(None),
             preview_grow_tick: RefCell::new(None),
             preview_parked: Cell::new(false),
@@ -1688,6 +1732,7 @@ impl PopupController {
             s.window.width(),
             extra,
             &monitor_rects(&s.window),
+            &s.work_areas,
         ) else {
             return;
         };
@@ -2921,6 +2966,10 @@ impl PopupController {
                 req.position = PopupPosition::Center;
             }
             let outcome = (b.present)(&req).await;
+            if let Some(read) = &b.work_areas {
+                let areas = read().await.unwrap_or_default();
+                self.0.borrow_mut().work_areas = areas;
+            }
             match outcome {
                 PresentOutcome::Placed => {}
                 PresentOutcome::Degraded => {
@@ -2962,16 +3011,29 @@ impl PopupController {
             // the popup closes only if it is still unfocused once the menu has gone.
             if let Some(menu) = open_popover(s.window.upcast_ref()) {
                 drop(s);
+                if menu_is_watched(&menu) {
+                    return;
+                }
                 let this = self.clone();
+                let focus = gtk4::EventControllerFocus::new();
+                focus.set_name(Some(MENU_FOCUS_WATCH));
+                let this_focus = self.clone();
+                focus.connect_leave(move |controller| {
+                    if let Some(menu) = controller.widget().and_downcast::<gtk4::Popover>() {
+                        this_focus.menu_focus_left(&menu);
+                    }
+                });
+                menu.add_controller(focus.clone());
                 let handler = Rc::new(RefCell::new(None));
                 let handler_in = handler.clone();
                 let id = menu.connect_closed(move |menu| {
                     if let Some(id) = handler_in.take() {
                         menu.disconnect(id);
                     }
+                    menu.remove_controller(&focus);
                     let this = this.clone();
                     glib::idle_add_local_once(move || {
-                        if !this.window().is_active() {
+                        if !window_is_active(this.window().upcast_ref()) {
                             this.on_active_changed(false);
                         }
                     });
@@ -2983,6 +3045,18 @@ impl PopupController {
             drop(s);
             self.hide();
         }
+    }
+
+    /// A menu that kept its surface after the focus went to another window would hold the popup
+    /// open for good: close it, and its `closed` handler re-checks the popup (TASK-5.1.1).
+    pub(crate) fn menu_focus_left(&self, menu: &gtk4::Popover) {
+        let this = self.clone();
+        let menu = menu.clone();
+        glib::idle_add_local_once(move || {
+            if menu.is_mapped() && !window_is_active(this.window().upcast_ref()) {
+                menu.popdown();
+            }
+        });
     }
 
     #[allow(dead_code)]

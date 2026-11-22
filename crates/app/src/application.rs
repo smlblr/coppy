@@ -143,6 +143,14 @@ pub enum Anchor {
 /// Owns [`coppy_core::app1::READY_BUS_NAME`] once the shell's shortcut signal is subscribed. It is
 /// only ever a flag for the extension (`C-061`), so a refusal is logged and nothing else.
 async fn announce_ready(connection: &zbus::Connection) {
+    // check-activation.sh (e) needs a press to land before readiness every time (TASK-5.1.1).
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("COPPY_TEST_READY_DELAY_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        glib::timeout_future(Duration::from_millis(ms)).await;
+    }
     if let Err(err) = connection
         .request_name_with_flags(
             coppy_core::app1::READY_BUS_NAME,

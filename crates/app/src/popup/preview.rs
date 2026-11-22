@@ -110,12 +110,15 @@ pub type MonitorRect = (i32, i32, i32, i32);
 /// The side `computeSlide` will give the pane, worked out from the same inputs `placement.js` places
 /// the popup with, so the pane can be laid out before the bridge answers (C-078). `None` when an
 /// input the app does not have decides it (the paste target's window, an unknown pointer).
+/// `work_areas` are the bridge's, matched to a monitor by their centre; a monitor without one
+/// (an older extension) is its own work area.
 pub fn predicted_preview_side(
     request: &coppy_desktop::popup::PresentRequest,
     pointer: Option<(i32, i32)>,
     width: i32,
     extra: i32,
     monitors: &[MonitorRect],
+    work_areas: &[MonitorRect],
 ) -> Option<PreviewSide> {
     use coppy_desktop::popup::PopupPosition;
     let containing = |p: (i32, i32)| {
@@ -127,28 +130,38 @@ pub fn predicted_preview_side(
         0 => pointer.and_then(containing),
         n => monitors.get(n as usize - 1),
     };
-    let (left, &(mx, _, mw, _)) = match request.position {
-        PopupPosition::PanelIcon => (request.anchor.0, containing(request.anchor)?),
+    let work_area = |&(x, y, w, h): &MonitorRect| {
+        work_areas
+            .iter()
+            .copied()
+            .find(|&(wx, wy, ww, wh)| {
+                let (cx, cy) = (wx + ww / 2, wy + wh / 2);
+                cx >= x && cx < x + w && cy >= y && cy < y + h
+            })
+            .unwrap_or((x, y, w, h))
+    };
+    let (left, (wx, _, ww, _)) = match request.position {
+        PopupPosition::PanelIcon => (request.anchor.0, work_area(containing(request.anchor)?)),
         PopupPosition::Cursor => {
             let p = pointer?;
-            (p.0 + POINTER_OFFSET, containing(p)?)
+            (p.0 + POINTER_OFFSET, work_area(containing(p)?))
         }
         PopupPosition::Center => {
-            let m = chosen(request.screen)?;
-            (m.0 + (m.2 - width) / 2, m)
+            let wa = work_area(chosen(request.screen)?);
+            (wa.0 + (wa.2 - width) / 2, wa)
         }
         PopupPosition::LastPosition => {
-            let m = chosen(request.screen)?;
+            let wa = work_area(chosen(request.screen)?);
             (
-                m.0 + (request.rel.0 * f64::from(m.2) - f64::from(width) / 2.0).round() as i32,
-                m,
+                wa.0 + (request.rel.0 * f64::from(wa.2) - f64::from(width) / 2.0).round() as i32,
+                wa,
             )
         }
         PopupPosition::Window => return None,
     };
-    let right_edge = mx + mw;
-    // The window is kept on its monitor; the pane goes right only if the widened frame still fits.
-    let x = left.min(right_edge - width).max(mx);
+    let right_edge = wx + ww;
+    // The window is kept in its work area; the pane goes right only if the widened frame still fits.
+    let x = left.min(right_edge - width).max(wx);
     Some(if x + width + extra <= right_edge {
         PreviewSide::Right
     } else {
@@ -1376,7 +1389,6 @@ impl PreviewWidget {
     #[allow(dead_code)]
     /// The grid's *Dimensions* label: hidden with the value for anything but an image
     /// (TASK-2.3.4-R5).
-    #[allow(dead_code)]
     pub fn dim_label(&self) -> &gtk4::Label {
         &self.dim_label
     }
@@ -1588,7 +1600,7 @@ mod tests {
         let two = [(0, 0, 1920, 1080), (1920, 0, 2560, 1440)];
         let panel = |x| request(PopupPosition::PanelIcon, (x, 0), 0, (0.5, 0.8));
         let side = |r, pointer, monitors: &[MonitorRect]| {
-            predicted_preview_side(&r, pointer, 460, 411, monitors)
+            predicted_preview_side(&r, pointer, 460, 411, monitors, &[])
         };
         // Panel icon: the left edge at the button, kept on the monitor.
         assert_eq!(side(panel(400), None, &one), Some(PreviewSide::Right));
@@ -1623,6 +1635,18 @@ mod tests {
         // The paste target's window is not the app's to know.
         let window = request(PopupPosition::Window, (0, 0), 0, (0.5, 0.8));
         assert_eq!(side(window, Some((100, 100)), &one), None);
+        // A 64 px dock on the right: the work area, not the monitor, decides (TASK-5.1.1).
+        let docked = [(0, 32, 1856, 1048)];
+        let with_dock = |r| predicted_preview_side(&r, None, 460, 411, &one, &docked);
+        assert_eq!(with_dock(panel(1000)), Some(PreviewSide::Left));
+        assert_eq!(with_dock(panel(985)), Some(PreviewSide::Right));
+        assert_eq!(side(panel(1000), None, &one), Some(PreviewSide::Right));
+        // A work area of another monitor never applies.
+        let elsewhere = [(1920, 0, 2496, 1440)];
+        assert_eq!(
+            predicted_preview_side(&panel(1000), None, 460, 411, &one, &elsewhere),
+            Some(PreviewSide::Right)
+        );
     }
 
     #[test]

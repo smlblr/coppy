@@ -230,6 +230,7 @@ impl Loop {
                 Box::pin(async { PasteOutcome::Pasted })
             }),
             slide: Rc::new(|_| Box::pin(async { SlideOutcome::Right })),
+            work_areas: None,
         }
     }
 

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # The three start files of a package tree (`dpkg-deb -x` output, or a directory laid out the same way):
-#   check-start-files.sh <root>
-# systemd's own verifier runs in the 26.04 build image (it holds systemd; desktop-file-utils is not in it
-# and adding it would rebuild a 1.7 GB image), desktop-file-validate on the host. TASK-4.2.1, ADR-023, C-060.
+#   check-start-files.sh <root> <target>
+# systemd's own verifier runs in the target's build image, so the unit is checked against the systemd it
+# will run under (TASK-5.1.1); desktop-file-validate on the host. TASK-4.2.1, ADR-023, C-060.
 set -euo pipefail
 
 root="${1:-}"
-[[ -d "$root" ]] || { echo "usage: check-start-files.sh <package root>" >&2; exit 2; }
+target="${2:-}"
+case "$target" in
+    ubuntu-24.04 | debian-13 | ubuntu-26.04) ;;
+    *) echo "usage: check-start-files.sh <package root> ubuntu-24.04 | debian-13 | ubuntu-26.04" >&2; exit 2 ;;
+esac
+[[ -d "$root" ]] || { echo "usage: check-start-files.sh <package root> <target>" >&2; exit 2; }
 root="$(realpath "$root")"
 case "$root" in *:*) echo "check-start-files.sh: the path must not hold ':' (docker -v)" >&2; exit 2 ;; esac
 unit="$root/usr/lib/systemd/user/coppy.service"
@@ -31,14 +36,15 @@ fi
 
 desktop-file-validate "$autostart" || fail "desktop-file-validate"
 
-image=coppy-build:ubuntu-26.04
-docker image inspect "$image" >/dev/null 2>&1 || { fail "no $image: run scripts/package/build.sh ubuntu-26.04 first"; exit 1; }
+image="coppy-build:$target"
+docker image inspect "$image" >/dev/null 2>&1 || { fail "no $image: run scripts/package/build.sh $target first"; exit 1; }
 # `--user` mode needs a runtime dir; the stub makes ExecStart resolvable, so a wrong path still fails.
 docker run --rm --user root --cap-drop=ALL --security-opt=no-new-privileges --entrypoint bash \
     -v "$unit:/unit/coppy.service:ro" "$image" -c '
         set -e
         printf "#!/bin/sh\n" >/usr/bin/coppy; chmod 755 /usr/bin/coppy
         mkdir -m 700 /tmp/rt; export XDG_RUNTIME_DIR=/tmp/rt
+        echo "systemd-analyze in '"$image"': $(systemd-analyze --version | head -n 1)"
         systemd-analyze --user verify /unit/coppy.service
         sed "s#/usr/bin/coppy#/usr/bin/absent#" /unit/coppy.service >/tmp/probe.service
         probe="$(systemd-analyze --user verify /tmp/probe.service 2>&1)" && { echo "positive control: a missing ExecStart passed" >&2; exit 3; }

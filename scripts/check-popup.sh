@@ -211,6 +211,36 @@ again="$(prefs_line)"
 echo "    raised: $again"
 kill "$OTHER_PID" 2>/dev/null || true; wait "$OTHER_PID" 2>/dev/null || true
 stop_app
+
+echo "=== TASK-5.1.1: with Welcome open, the panel drops the popup in, and Preferences takes the focus ==="
+if (( $(gnome-shell --version | awk '{split($3, v, "."); print v[1]}') < 50 )); then
+    echo "SKIPPED Welcome open: 46 and 48 have no panel drop-in (C-080) and a headless seat gives no window the keyboard (C-072)"
+else
+    gsettings reset io.github.smlblr.Coppy welcome-shown
+    start_app
+    for _ in $(seq 1 100); do [[ "$(ts WindowApps)" == *"Welcome to Coppy|"* ]] && break; sleep 0.05; done
+    [[ "$(ts WindowApps)" == *"Welcome to Coppy|"* ]] || fail "precondition: Welcome did not open on a first start: $(ts WindowApps)"
+    for _ in $(seq 1 100); do [[ "$(ts PanelState)" == *"Preferences…"* ]] && break; sleep 0.05; done
+    ts ArmPopupObserver >/dev/null
+    ts PanelClick 1 >/dev/null
+    wait_rect >/dev/null || fail "the panel click did not open the popup with Welcome open"
+    report=""
+    for _ in $(seq 1 100); do report="$(ts PopupObserverReport)"; [[ "$report" == *first_xform=* && "$report" != *"first_xform=none"* ]] && break; sleep 0.05; done
+    first_xform="$(sed -n 's/.*first_xform=\([^ ]*\).*/\1/p' <<<"$report")"
+    IFS=, read -r f_op _ _ f_ty _ <<<"$first_xform"
+    # ef93330 (a): an already shown Welcome must not take the popup's stock-effect skip.
+    (( f_op < 128 && f_ty < 0 )) || fail "with Welcome open the panel opening is not the drop-in ($first_xform)"
+    toggle
+    wait_no_popup || fail "TogglePopup did not hide the popup opened from the panel"
+    ts PanelMenuActivate 3 >/dev/null
+    # ef93330 (b): the raise of Welcome must leave the watcher armed for the new Preferences.
+    apps=""
+    for _ in $(seq 1 100); do apps="$(ts WindowApps | sed 's/\\n/\n/g')"; grep -q "Preferences|.*|focus=true|" <<<"$apps" && break; sleep 0.05; done
+    grep -q "Preferences|.*|focus=true|" <<<"$apps" || fail "Preferences opened with Welcome open did not take the focus: $apps"
+    grep -q "Welcome to Coppy|" <<<"$apps" || fail "precondition: Welcome closed before Preferences opened: $apps"
+    echo "    drop-in first frame $first_xform; Preferences focused with Welcome open"
+    stop_app
+fi
 gsettings reset io.github.smlblr.Coppy welcome-shown
 rm -f "$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
 

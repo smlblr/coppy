@@ -181,17 +181,32 @@ if [[ -f "$OUT/never.pid" ]]; then kill "$(cat "$OUT/never.pid")" 2>/dev/null ||
 sleep 1
 
 # (d) a screen lock (disable, enable) while a press waits: nothing fires afterwards, nothing stays stuck.
-install_service "$OUT/never.sh"
+# The app comes up 3 s late, after the enable, so a press the old instance leaked would reach it (TASK-5.1.1).
+cat >"$OUT/late-wrapper.sh" <<LATE
+#!/bin/sh
+sleep 3
+exec '$OUT/coppy-wrapper.sh'
+LATE
+chmod +x "$OUT/late-wrapper.sh"
+reset_app
+install_service "$OUT/late-wrapper.sh"
 before="$(shell_log_count 'coppy: start timed out')"
+starts="$(shell_log_count 'starting the app for a shortcut press')"
 press >/dev/null
+for _ in $(seq 1 20); do (( $(shell_log_count 'starting the app for a shortcut press') > starts )) && break; sleep 0.1; done
+(( $(shell_log_count 'starting the app for a shortcut press') == starts + 1 )) || fail "(d) precondition: the press was not held for a start before the lock"
 gnome-extensions disable coppy@smlblr.github.io
 gnome-extensions enable coppy@smlblr.github.io
-sleep 7
+for _ in $(seq 1 50); do gnome-extensions info coppy@smlblr.github.io | grep -qE 'State: (ACTIVE|ENABLED)' && break; sleep 0.1; done
+gnome-extensions info coppy@smlblr.github.io | grep -qE 'State: (ACTIVE|ENABLED)' || fail "(d) precondition: the extension did not come back after the enable"
+for _ in $(seq 1 100); do grep -q "store worker ready" "$APP_LOG" 2>/dev/null && break; sleep 0.1; done
+grep -q "store worker ready" "$APP_LOG" || fail "(d) precondition: the late app never started"
+sleep 2
+(( $(grep -c "shortcut event received" "$APP_LOG" || true) == 0 )) || fail "(d) the press kept before the lock reached the app after the unlock"
 (( $(shell_log_count 'coppy: start timed out') == before )) || fail "(d) a press kept before the lock was dropped by the new extension instance"
 popup_up && fail "(d) a popup opened after the lock"
-if [[ -f "$OUT/never.pid" ]]; then kill "$(cat "$OUT/never.pid")" 2>/dev/null || true; fi
 sleep 1
-echo "ok (d): a press kept across disable and enable is gone and nothing fires later"
+echo "ok (d): a press held for a start, then disable and enable: the late app gets no press, nothing fires"
 
 # (c3) after the failures, a working service opens the popup: no stuck state.
 install_service "$OUT/coppy-wrapper.sh"
@@ -201,14 +216,26 @@ wait_popup 100 || fail "(c3) the popup did not open after the failed starts"
 echo "ok (c3): a working service after failed starts opens the popup"
 
 # (e) the start-up window: the app owns its name but has not said it listens; the press waits for it.
+# The app holds its ready name back 1.5 s (debug builds only), so the press always lands in the window.
+cat >"$OUT/slow-ready-wrapper.sh" <<SLOW
+#!/bin/sh
+export COPPY_TEST_READY_DELAY_MS=1500
+exec '$OUT/coppy-wrapper.sh'
+SLOW
+chmod +x "$OUT/slow-ready-wrapper.sh"
+install_service "$OUT/slow-ready-wrapper.sh"
 reset_app
 bus StartServiceByName "$APP_NAME" 0 >/dev/null
+starts="$(shell_log_count 'starting the app for a shortcut press')"
 press >/dev/null
+for _ in $(seq 1 20); do (( $(shell_log_count 'starting the app for a shortcut press') > starts )) && break; sleep 0.1; done
+(( $(shell_log_count 'starting the app for a shortcut press') == starts + 1 )) || fail "(e) precondition: the press did not take the wait path (the app was already ready)"
 wait_popup 100 || fail "(e) a press between the name and the app's readiness never opened the popup"
 sleep 1
 opened="$(grep -c "popup opened" "$APP_LOG" || true)"
 [[ "$opened" == 1 ]] || fail "(e) 'popup opened' appears $opened times"
-echo "ok (e): a press while the app owns its name but is not ready opens the popup once"
+echo "ok (e): a press while the app owns its name but is not ready waits and opens the popup once"
+install_service "$OUT/coppy-wrapper.sh"
 
 # (f) the CLI starts the app through activation: the wrapper's log exists only when the bus ran it
 # (the CLI's own spawn would start `coppy` with no wrapper and no log).

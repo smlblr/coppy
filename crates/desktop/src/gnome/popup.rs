@@ -22,6 +22,8 @@ const CALL_PASTE: Duration = Duration::from_secs(2);
 const CALL_TERMINAL: Duration = Duration::from_millis(500);
 const CALL_SLIDE: Duration = Duration::from_secs(2);
 const CALL_WRITE: Duration = Duration::from_secs(2);
+/// A desktop with more monitors than this sends nothing the prediction should trust.
+const MAX_WORK_AREAS: usize = 16;
 
 /// The GNOME `PopupBackend`. Construct only from a [`crate::Probe`] whose state is
 /// [`crate::BridgeState::Ok`]: `trusted_unique_name` is the connection `gnome::probe` verified as
@@ -46,6 +48,18 @@ impl GnomePopup {
             .cache_properties(zbus::proxy::CacheProperties::No)
             .build()
             .await
+    }
+
+    /// `WorkAreas`, one `(x, y, width, height)` per monitor, bounded; `None` from an extension
+    /// without the property or on any failure, and for more rectangles than a desktop has monitors.
+    pub async fn work_areas(&self) -> Option<Vec<(i32, i32, i32, i32)>> {
+        let proxy = self.proxy().await.ok()?;
+        let read = async { proxy.work_areas().await.ok() };
+        let timed = future::or(read, async {
+            async_io::Timer::after(CALL_TERMINAL).await;
+            None
+        });
+        timed.await.filter(|areas| areas.len() <= MAX_WORK_AREAS)
     }
 
     /// `TargetIsTerminal`, bounded; on timeout or failure the answer is `false` — the

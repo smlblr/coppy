@@ -9,6 +9,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
+# shellcheck source=check.sh
+source "$SCRIPT_DIR/check.sh"
 
 target="${1:-}"
 vm_target "$target"
@@ -50,6 +52,7 @@ finish() {
         rec "**T1 − T0 = ${total} s** (limit 120 s): $(awk -v t="$total" 'BEGIN{print (t <= 120) ? "PASS" : "OVER THE LIMIT — a finding, not a retry"}')"
         awk -v t="$total" 'BEGIN{exit (t <= 120) ? 0 : 1}' || code=1
     fi
+    code="$(checks_exit_code "$code")"
     echo "e11 $target: record $REC"
     exit "$code"
 }
@@ -174,29 +177,41 @@ rec ""
 rec "## Lifecycle on the same VM"
 rec ""
 active() { vm_ssh 'systemctl --user is-active coppy.service' || true; }
-rec "1. \`is-active coppy.service\` → \`$(active)\`"
+state="$(active)"
+rec "1. \`is-active coppy.service\` → \`$state\`"
+check "the unit is not active after the login (got $state)" test "$state" = active
 pid0="$(vm_ssh 'systemctl --user show -p MainPID --value coppy.service')"
 read -r tk < <(vm_ssh "kill -9 $pid0; date +%s.%N")
 back="$(poll 10 "[ \"\$(systemctl --user show -p MainPID --value coppy.service)\" != 0 ] && [ \"\$(systemctl --user show -p MainPID --value coppy.service)\" != $pid0 ] && systemctl --user is-active coppy.service | grep -qx active")" || back=""
 pid1="$(vm_ssh 'systemctl --user show -p MainPID --value coppy.service')"
 [[ -n "$back" && "$pid1" != "$pid0" && "$pid1" != 0 ]] || fail "the unit did not come back with a new PID after kill -9 (was $pid0, now $pid1)"
-rec "2. \`kill -9 $pid0\` → \`$(active)\` again with new PID $pid1 after $(awk -v a="$back" -v b="$tk" 'BEGIN{printf "%.2f", a - b}') s (limit 2 s; a poll's own latency is included)"
+restart="$(awk -v a="$back" -v b="$tk" 'BEGIN{printf "%.2f", a - b}')"
+rec "2. \`kill -9 $pid0\` → \`$(active)\` again with new PID $pid1 after $restart s (limit 2 s; a poll's own latency is included)"
+check "the unit came back after $restart s, over the 2 s limit" awk -v t="$restart" 'BEGIN{exit !(t <= 2.0)}'
 vm_ssh "$VM_SESSION_ENV gsettings set io.github.smlblr.Coppy launch-at-login false"
 sleep 1.5
-rec "3. \`launch-at-login false\` → \`$(vm_ssh 'cat ~/.config/autostart/io.github.smlblr.Coppy-autostart.desktop 2>&1 | tr "\n" "|"')\`"
+override="$(vm_ssh 'cat ~/.config/autostart/io.github.smlblr.Coppy-autostart.desktop 2>&1 | tr "\n" "|"')"
+rec "3. \`launch-at-login false\` → \`$override\`"
+check "launch-at-login false wrote no Hidden=true override marked X-Coppy-Managed=true" \
+    bash -c '[[ "$1" == *"|Hidden=true|"* && "$1" == *"|X-Coppy-Managed=true|"* ]]' _ "|$override"
 mgr0="$(vm_ssh 'pgrep -u tester -xo systemd')"
 session="$(logout_and_wait)" || fail "no session after the lifecycle logout"
 mgr1="$(vm_ssh 'pgrep -u tester -xo systemd')"
 sleep 8
-rec "4. After logout and login: \`is-active coppy.service\` → \`$(active)\` (expected \`inactive\`). The user manager's PID before/after the logout: $mgr0 / $mgr1 ($([[ "$mgr0" == "$mgr1" ]] && echo "the same manager survived: the driver's SSH logins keep it alive" || echo "a new manager, as for a person"))"
+state="$(active)"
+check "the unit runs after a login with launch-at-login off (got $state)" test "$state" = inactive
+rec "4. After logout and login: \`is-active coppy.service\` → \`$state\` (expected \`inactive\`). The user manager's PID before/after the logout: $mgr0 / $mgr1 ($([[ "$mgr0" == "$mgr1" ]] && echo "the same manager survived: the driver's SSH logins keep it alive" || echo "a new manager, as for a person"))"
 ts FocusWindow "'x'" >/dev/null 2>&1 || true
 ts TriggerShortcut >/dev/null
 sc="$(poll 20 "gdbus call --session --dest $TS_DEST --object-path $TS_OBJ --method $TS_IFACE.WindowApps | grep -q 'coppy-popup|'")" && sc_ok=yes || sc_ok=no
 rec "5. \`TriggerShortcut\` with the app not running → popup mapped: **$sc_ok**; unit now \`$(active)\`"
+check "the shortcut did not start the app and open the popup" test "$sc_ok" = yes
 vm_drive "tap Escape" >/dev/null 2>&1 || true
 vm_ssh "$VM_SESSION_ENV gsettings set io.github.smlblr.Coppy launch-at-login true"
 sleep 1.5
-rec "6. \`launch-at-login true\` → autostart override: \`$(vm_ssh 'ls ~/.config/autostart/ 2>&1 | tr "\n" " "')\`"
+autostart="$(vm_ssh 'ls ~/.config/autostart/ 2>&1 | tr "\n" " "')"
+rec "6. \`launch-at-login true\` → autostart override: \`$autostart\`"
+check "launch-at-login true left the override in place" bash -c '[[ "$1" != *io.github.smlblr.Coppy-autostart.desktop* ]]' _ "$autostart"
 
 echo "== extras (MC rows)"
 "$SCRIPT_DIR/extras.sh" "$target" >"$ARCHIVE/$target-extras.log" 2>&1 || rec "- extras.sh failed (see $target-extras.log)"

@@ -116,6 +116,13 @@ export default class CoppyExtension extends Extension {
             get ShellVersion() {
                 return shellVersion(Config.PACKAGE_VERSION);
             },
+            // The app predicts the preview's side from these before it asks for the slide (TASK-5.1.1).
+            get WorkAreas() {
+                return Main.layoutManager.monitors.map((_monitor, index) => {
+                    const work = Main.layoutManager.getWorkAreaForMonitor(index);
+                    return [work.x, work.y, work.width, work.height];
+                });
+            },
             ReadSelectionAsync: (params, invocation, fdList) => {
                 this._handleReadSelectionAsync(params, invocation, fdList);
             },

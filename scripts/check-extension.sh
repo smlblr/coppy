@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration check for the GNOME Shell bridge extension inside the isolated headless shell (TASK-0.2.4, TASK-1.3.1, TASK-2.2.1, TASK-2.2.2).
-# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated (exactly fifteen: M2's ten, the two M3 methods, the panel button's three).
+# Asserts live members: ProtocolVersion, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated, WorkAreas (exactly sixteen: M2's ten, the two M3 methods, the panel button's three, WorkAreas of TASK-5.1.1).
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
@@ -48,14 +48,14 @@ if (!iface) {
     printerr("Interface io.github.smlblr.Coppy.GnomeBridge1 missing from introspection");
     System.exit(1);
 }
-if (iface.properties.length !== 2 || iface.methods.length !== 8 || iface.signals.length !== 5) {
-    printerr(`Expected 2 properties, 8 methods and 5 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
+if (iface.properties.length !== 3 || iface.methods.length !== 8 || iface.signals.length !== 5) {
+    printerr(`Expected 3 properties, 8 methods and 5 signals, got ${iface.properties.length} props, ${iface.methods.length} methods, ${iface.signals.length} signals`);
     System.exit(1);
 }
 const propNames = iface.properties.map(p => p.name);
 const signalNames = iface.signals.map(s => s.name);
 const methodNames = iface.methods.map(m => m.name);
-for (const name of ["ProtocolVersion", "ShellVersion"]) {
+for (const name of ["ProtocolVersion", "ShellVersion", "WorkAreas"]) {
     if (!propNames.includes(name)) { printerr(`Missing property ${name}`); System.exit(1); }
 }
 for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved", "PanelIconActivated", "PanelMenuActivated"]) {
@@ -64,7 +64,7 @@ for (const name of ["SelectionChanged", "ShortcutActivated", "PopupMoved", "Pane
 for (const name of ["ReadSelection", "PresentPopup", "ReturnFocusAndPaste", "TargetIsTerminal", "SlidePopup", "FocusTarget", "WriteSelection", "SetPanelIcon"]) {
     if (!methodNames.includes(name)) { printerr(`Missing method ${name}`); System.exit(1); }
 }
-print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated verified (exactly fifteen members)");
+print("GnomeBridge1 ok: ProtocolVersion=1, ShellVersion, SelectionChanged, ReadSelection, ShortcutActivated, PresentPopup, PopupMoved, ReturnFocusAndPaste, TargetIsTerminal, SlidePopup, FocusTarget, WriteSelection, SetPanelIcon, PanelIconActivated, PanelMenuActivated, WorkAreas verified (exactly sixteen members)");
 '\'' "$xml"
 
 # Screen lock disables and re-enables the extension; disable() must release the name and object.
