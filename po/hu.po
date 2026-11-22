@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Vágólap-rögzítés"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "A vágólap rögzítése ki van kapcsolva — a Coppy GNOME-ot vagy KDE Plasma 6-ot igényel Waylanden"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "A vágólap rögzítése ki van kapcsolva — a Coppy GNOME-bővítménye nem támogatja ezt a GNOME-verziót"
 

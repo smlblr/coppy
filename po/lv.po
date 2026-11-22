@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Starpliktuves tveršana"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy nepieciešams GNOME vai KDE Plasma 6 ar Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Starpliktuves tveršana ir izslēgta — Coppy GNOME paplašinājums neatbalsta šo GNOME versiju"
 

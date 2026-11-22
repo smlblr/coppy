@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Perekaman papan klip"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Perekaman papan klip mati — Coppy memerlukan GNOME atau KDE Plasma 6 di Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Perekaman papan klip mati — ekstensi GNOME Coppy tidak mendukung versi GNOME ini"
 

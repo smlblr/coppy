@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Pano yakalama"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Pano yakalama kapalı — Coppy, Wayland üzerinde GNOME ya da KDE Plasma 6 gerektirir"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Pano yakalama kapalı — Coppy GNOME uzantısı bu GNOME sürümünü desteklemiyor"
 

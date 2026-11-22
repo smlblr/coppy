@@ -160,6 +160,10 @@ msgid "Clipboard capture"
 msgstr "ক্লিপবোর্ড ক্যাপচার"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy-র জন্য Wayland-এ GNOME বা KDE Plasma 6 দরকার"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy GNOME এক্সটেনশন এই GNOME সংস্করণ সমর্থন করে না"
 

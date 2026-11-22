@@ -215,7 +215,7 @@ impl Welcome {
     /// Non-`Ok` bridge views must hold for two seconds: GNOME disables and re-enables every
     /// extension on a screen lock, so an instantaneous Disabled is not the user's state.
     pub fn set_bridge_view(&self, view: BridgeView) {
-        if view == BridgeView::Ok {
+        if matches!(view, BridgeView::Ok | BridgeView::Unsupported) {
             self.status
                 .borrow()
                 .settle_generation

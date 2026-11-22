@@ -4,6 +4,7 @@
 //! crate (PHASE-0.3-PLAN §4); the KDE backend joins it in M5.
 
 pub mod boundary;
+pub mod desktop;
 pub mod gnome;
 pub mod popup;
 pub mod store_worker;

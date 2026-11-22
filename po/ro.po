@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Captura clipboardului"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Captura clipboardului este oprită — Coppy are nevoie de GNOME sau KDE Plasma 6 pe Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Captura clipboardului este oprită — extensia GNOME Coppy nu acceptă această versiune de GNOME"
 

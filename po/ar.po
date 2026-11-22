@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "التقاط الحافظة"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "التقاط الحافظة متوقف — يحتاج Coppy إلى GNOME أو KDE Plasma 6 على Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "التقاط الحافظة متوقف — امتداد Coppy لـ GNOME لا يدعم إصدار GNOME هذا"
 

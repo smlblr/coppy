@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Snimanje međuspremnika"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Snimanje međuspremnika je isključeno — Coppy treba GNOME ili KDE Plasma 6 na Waylandu"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Snimanje međuspremnika je isključeno — Coppy GNOME proširenje ne podržava ovu verziju GNOME-a"
 

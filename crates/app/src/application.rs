@@ -177,9 +177,7 @@ pub fn should_forward(event: &coppy_core::rules::SelectionEvent) -> bool {
 
 /// `XDG_CURRENT_DESKTOP` is a colon-separated list (`ubuntu:GNOME`).
 pub fn is_gnome(current_desktop: &str) -> bool {
-    current_desktop
-        .split(':')
-        .any(|part| part.eq_ignore_ascii_case("gnome"))
+    coppy_desktop::desktop::is_gnome(current_desktop)
 }
 
 /// The banner kind for a write failure, from the error's kind only — its `Display` can name a
@@ -928,14 +926,32 @@ impl CoppyApp {
         );
     }
 
+    /// Off GNOME the backend is chosen once (ADR-024): KDE Plasma 6 on Wayland, or §15 item 23.
+    fn start_other_desktop(&self) {
+        let bus = self.bus.clone();
+        let view_state = self.bridge_view.clone();
+        let banner_settle = self.banner_settle.clone();
+        let welcome = self.welcome.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            let desktop = coppy_desktop::desktop::detect(&bus).await;
+            info!("desktop: {desktop}");
+            if let coppy_desktop::desktop::Desktop::Unsupported(_) = desktop {
+                *view_state.borrow_mut() = BridgeView::Unsupported;
+                if let Some(welcome) = welcome.borrow().as_ref() {
+                    welcome.set_bridge_view(BridgeView::Unsupported);
+                }
+                banner_settle.update(BridgeView::Unsupported);
+            }
+        });
+    }
+
     pub fn start_bridge_tracking(&self) {
         let is_gnome = is_gnome_session();
         if !is_gnome {
-            info!(
-                desktop = ?std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
-                "capture is off on this desktop"
-            );
+            self.start_other_desktop();
+            return;
         }
+        info!("desktop: {}", coppy_desktop::desktop::Desktop::Gnome);
 
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();

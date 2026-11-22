@@ -9,6 +9,9 @@ rust-version.workspace = true
 workspace = true
 
 [features]
+default = ["kde"]
+# The KDE Plasma 6 backend (ADR-024); without it a KDE session gets §15 item 23.
+kde = []
 test-support = []
 # Test-only: PROTOCOL_CURRENT = 2 for the upgrade-skew package (TASK-4.4.3). Never in a normal build.
 protocol-skew-test = []

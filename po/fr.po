@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Capture du presse-papiers"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "La capture du presse-papiers est désactivée : Coppy nécessite GNOME ou KDE Plasma 6 sous Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "La capture du presse-papiers est désactivée : l’extension GNOME de Coppy ne prend pas en charge cette version de GNOME"
 

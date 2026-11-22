@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Erfassung der Zwischenablage"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Die Erfassung der Zwischenablage ist aus — Coppy benötigt GNOME oder KDE Plasma 6 unter Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Die Erfassung der Zwischenablage ist aus — die GNOME-Erweiterung von Coppy unterstützt diese GNOME-Version nicht"
 

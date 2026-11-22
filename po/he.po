@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "לכידת לוח הגזירים"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "לכידת לוח הגזירים כבויה — Coppy דורש GNOME או KDE Plasma 6 על Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "לכידת לוח הגזירים כבויה — ההרחבה של Coppy ל־GNOME אינה תומכת בגרסה זו של GNOME"
 

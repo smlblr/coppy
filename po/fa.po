@@ -164,6 +164,10 @@ msgid "Clipboard capture"
 msgstr "ثبت کلیپ‌بورد"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "ثبت کلیپ‌بورد خاموش است — Coppy به GNOME یا KDE Plasma 6 روی Wayland نیاز دارد"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "ثبت کلیپ‌بورد خاموش است — افزونه‌ی GNOME برنامه‌ی Coppy از این نسخه‌ی GNOME پشتیبانی نمی‌کند"
 

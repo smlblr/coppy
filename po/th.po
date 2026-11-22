@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "การเก็บข้อมูลคลิปบอร์ด"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — Coppy ต้องใช้ GNOME หรือ KDE Plasma 6 บน Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "การเก็บข้อมูลคลิปบอร์ดปิดอยู่ — ส่วนขยาย Coppy GNOME ไม่รองรับ GNOME เวอร์ชันนี้"
 

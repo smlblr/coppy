@@ -167,6 +167,10 @@ msgid "Clipboard capture"
 msgstr "Registrering av urklipp"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Registrering av urklipp är avstängd — Coppy behöver GNOME eller KDE Plasma 6 på Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Registrering av urklipp är avstängd — Coppys GNOME-tillägg stöder inte den här GNOME-versionen"
 

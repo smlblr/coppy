@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Zachytávání schránky"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Zachytávání schránky je vypnuto — Coppy potřebuje GNOME nebo KDE Plasma 6 na Waylandu"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Zachytávání schránky je vypnuto — rozšíření Coppy pro GNOME nepodporuje tuto verzi GNOME"
 

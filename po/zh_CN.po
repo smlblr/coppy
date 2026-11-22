@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "剪贴板捕获"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "剪贴板捕获已关闭——Coppy 需要 Wayland 上的 GNOME 或 KDE Plasma 6"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "剪贴板捕获已关闭——Coppy GNOME 扩展不支持当前的 GNOME 版本"
 
