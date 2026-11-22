@@ -7,7 +7,7 @@
 # 4. Stderr logs contain no plain text, titles, or 64-hex content hashes (Criterion 8).
 # 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
 set -euo pipefail
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "its KDE branch arrives with data-control capture (TASK-5.1.4)"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "the KDE capture check is scripts/check-capture-kde.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
