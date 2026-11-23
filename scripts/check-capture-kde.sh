@@ -51,7 +51,9 @@ stored_mime() {
     "$READ_HIST" types "$STORE" | awk -F'\t' -v id="$1" '$1 == id {print $5}' | tr ',' '\n' | grep -m1 "$2"
 }
 
-XDG_DATA_HOME="$TMP/data" RUST_LOG=info "$APP_BIN" >"$LOG" 2>&1 &
+# Debug and the timing lines too, so the leak checks below also read what only debug logs.
+XDG_DATA_HOME="$TMP/data" RUST_LOG="info,coppy=debug,coppy_core=debug,coppy_desktop=debug" COPPY_DEBUG_TIMING=1 \
+    "$APP_BIN" >"$LOG" 2>&1 &
 APP_PID=$!
 for _ in $(seq 1 200); do
     grep -Fq 'capture attached' "$LOG" && break
@@ -94,6 +96,7 @@ SOURCES+=($!)
 types3="$("$READ_HIST" types "$STORE" | awk -F'\t' '$1 == 3 {print $5}')"
 grep -qi png <<<"$types3" && fail "the 12 MiB type was stored ($types3)"
 grep -qi text <<<"$types3" || fail "the small type beside the 12 MiB one was not kept ($types3)"
+grep -Fq 'mime_type="image/png" cause="over cap"' "$LOG" || fail "the 12 MiB type was skipped, but not as over cap"
 echo "4. the 12 MiB type skipped as over cap, the text kept ($types3)"
 
 grep -Fq "$TEXT" "$LOG" && fail "the text leaked into the log"
@@ -111,13 +114,14 @@ for comm in /proc/"$APP_PID"/task/*/comm; do
     fi
 done
 [[ -n "$TID" ]] || fail "no coppy-kde-capture thread"
-ticks() { awk '{print $14 + $15}' "/proc/$APP_PID/task/$TID/stat"; }
+# Context switches, not CPU ticks: a timer costing microseconds per wake still reads 0 ticks.
+wakes() { awk '/ctxt_switches/ {s += $2} END {print s}' "/proc/$APP_PID/task/$TID/status"; }
 # A source that ends clears the selection, which is an event: end them all before measuring.
 kill "${SOURCES[@]}" 2>/dev/null || true
 sleep 2
-before="$(ticks)"
+before="$(wakes)"
 sleep 10
-after="$(ticks)"
-[[ "$after" -eq "$before" ]] || fail "the capture thread used $((after - before)) ticks while idle"
-echo "6. the capture thread idled at 0 ticks over 10 s"
+after="$(wakes)"
+[[ -n "$before" && "$after" -eq "$before" ]] || fail "the capture thread woke $((after - before)) times while idle"
+echo "6. the capture thread did not wake once over 10 s"
 echo "check-capture-kde: all passed on $CHECK_GLOBAL"

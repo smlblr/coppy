@@ -211,8 +211,9 @@ if [[ -z \"\$CAPTURE_TID\" ]]; then
     exit 1
 fi
 
+# Context switches, not CPU ticks: a timer costing microseconds per wake still reads 0 ticks.
 read_ticks() {
-    awk '{print \$14 + \$15}' \"/proc/\$APP_PID/task/\$CAPTURE_TID/stat\" 2>/dev/null || echo '0'
+    awk '/ctxt_switches/ {s += \$2} END {print s}' \"/proc/\$APP_PID/task/\$CAPTURE_TID/status\"
 }
 
 # Copy text
@@ -276,9 +277,9 @@ ticks_idle_start=\$(read_ticks)
 echo 'Waiting 10 s to measure idle CPU ticks (Criterion 10)...'
 sleep 10
 ticks_idle_end=\$(read_ticks)
-echo \"  Capture thread ticks: start=\$ticks_idle_start, end=\$ticks_idle_end\"
-if [[ \"\$ticks_idle_end\" -ne \"\$ticks_idle_start\" ]]; then
-    echo \"Failed: capture thread utime+stime changed while idle: \$ticks_idle_start -> \$ticks_idle_end\" >&2
+echo \"  Capture thread context switches: start=\$ticks_idle_start, end=\$ticks_idle_end\"
+if [[ -z \"\$ticks_idle_start\" || \"\$ticks_idle_end\" -ne \"\$ticks_idle_start\" ]]; then
+    echo \"Failed: the capture thread woke while idle: \$ticks_idle_start -> \$ticks_idle_end\" >&2
     kill -9 \$APP_PID 2>/dev/null || true
     exit 1
 fi

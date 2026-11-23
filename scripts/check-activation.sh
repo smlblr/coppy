@@ -201,6 +201,9 @@ for _ in $(seq 1 50); do gnome-extensions info coppy@smlblr.github.io | grep -qE
 gnome-extensions info coppy@smlblr.github.io | grep -qE 'State: (ACTIVE|ENABLED)' || fail "(d) precondition: the extension did not come back after the enable"
 for _ in $(seq 1 100); do grep -q "store worker ready" "$APP_LOG" 2>/dev/null && break; sleep 0.1; done
 grep -q "store worker ready" "$APP_LOG" || fail "(d) precondition: the late app never started"
+# A leaked press can arrive only once the app listens; ready comes before that in a slow container.
+for _ in $(seq 1 100); do grep -q "shortcut stream subscribed" "$APP_LOG" 2>/dev/null && break; sleep 0.1; done
+grep -q "shortcut stream subscribed" "$APP_LOG" || fail "(d) precondition: the late app never subscribed to shortcuts"
 sleep 2
 (( $(grep -c "shortcut event received" "$APP_LOG" || true) == 0 )) || fail "(d) the press kept before the lock reached the app after the unlock"
 (( $(shell_log_count 'coppy: start timed out') == before )) || fail "(d) a press kept before the lock was dropped by the new extension instance"

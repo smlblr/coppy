@@ -34,6 +34,15 @@ if [[ "$shell_ver" != "(<'\''${expected_shell}'\''>,)" ]]; then
     exit 1
 fi
 
+# The getter itself, not only its introspection: a throw there leaves the app on monitor rectangles.
+areas="$(gdbus call --session --dest "$DEST" --object-path "$OBJ_PATH" \
+    --method org.freedesktop.DBus.Properties.Get "$IFACE" WorkAreas)"
+if ! grep -Eq "^\(<\[\(-?[0-9]+, -?[0-9]+, [1-9][0-9]*, [1-9][0-9]*\)" <<<"$areas"; then
+    echo "unexpected WorkAreas: $areas (expected at least one rectangle with a size)" >&2
+    exit 1
+fi
+echo "WorkAreas ok: $areas"
+
 xml="$(gdbus introspect --session \
     --dest "$DEST" \
     --object-path "$OBJ_PATH" \

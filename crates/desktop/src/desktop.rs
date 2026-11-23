@@ -103,12 +103,15 @@ pub fn kwin_major(support_information: &str) -> Option<u32> {
         .and_then(|version| version.trim().split('.').next()?.parse().ok())
 }
 
+/// `KDE_SESSION_VERSION` as `startplasma-wayland` sets it; anything unparsable falls to the probe.
+fn session_version_major(value: Option<&str>) -> Option<u32> {
+    value?.trim().parse().ok()
+}
+
 /// `startplasma-wayland` sets `KDE_SESSION_VERSION`; a bare KWin answers on the bus instead.
 async fn plasma_major(bus: &zbus::Connection) -> Option<u32> {
-    if let Some(major) = std::env::var("KDE_SESSION_VERSION")
-        .ok()
-        .and_then(|v| v.trim().parse().ok())
-    {
+    let version = std::env::var("KDE_SESSION_VERSION").ok();
+    if let Some(major) = session_version_major(version.as_deref()) {
         return Some(major);
     }
     let call = async {
@@ -153,14 +156,57 @@ pub async fn detect(bus: &zbus::Connection) -> Desktop {
 mod tests {
     use super::*;
 
-    fn session(desktop: &str, kind: &str, major: Option<u32>, kde_built: bool) -> Desktop {
+    fn detect_with(
+        desktop: &str,
+        kind: &str,
+        display: bool,
+        major: Option<u32>,
+        kde_built: bool,
+    ) -> Desktop {
         detect_from(&Session {
             current_desktop: desktop,
             session_type: kind,
-            wayland_display: kind == "wayland",
+            wayland_display: display,
             plasma_major: major,
             kde_built,
         })
+    }
+
+    fn session(desktop: &str, kind: &str, major: Option<u32>, kde_built: bool) -> Desktop {
+        detect_with(desktop, kind, kind == "wayland", major, kde_built)
+    }
+
+    #[test]
+    fn a_unit_without_session_type_but_with_a_wayland_display_is_wayland() {
+        assert_eq!(
+            detect_with("KDE", "", true, Some(6), true),
+            Desktop::Kde { plasma_major: 6 }
+        );
+    }
+
+    #[test]
+    fn wayland_without_a_display_socket_is_not_wayland() {
+        assert_eq!(
+            detect_with("KDE", "wayland", false, Some(6), true),
+            Desktop::Unsupported(UnsupportedReason::NotWayland)
+        );
+    }
+
+    #[test]
+    fn a_desktop_listing_kde_and_gnome_is_gnome() {
+        assert_eq!(
+            session("KDE:GNOME", "wayland", Some(6), true),
+            Desktop::Gnome
+        );
+    }
+
+    #[test]
+    fn kde_session_version_parses_or_falls_to_the_probe() {
+        assert_eq!(session_version_major(Some("6")), Some(6));
+        assert_eq!(session_version_major(Some(" 5\n")), Some(5));
+        assert_eq!(session_version_major(Some("six")), None);
+        assert_eq!(session_version_major(Some("")), None);
+        assert_eq!(session_version_major(None), None);
     }
 
     #[test]

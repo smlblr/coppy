@@ -3272,12 +3272,20 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
         controller.menu_focus_left(&menu);
         drain_main_context(5);
         assert!(menu.is_mapped(), "a focused popup keeps its menu");
+        // A guard, so a timed-out wait cannot leave the seam set for the next case on this thread.
+        struct Inactive;
+        impl Drop for Inactive {
+            fn drop(&mut self) {
+                super::FORCE_INACTIVE.with(|f| f.set(false));
+            }
+        }
         super::FORCE_INACTIVE.with(|f| f.set(true));
+        let inactive = Inactive;
         controller.menu_focus_left(&menu);
         wait_until("the menu and the popup close", || {
             !menu.is_mapped() && !controller.window().is_visible()
         });
-        super::FORCE_INACTIVE.with(|f| f.set(false));
+        drop(inactive);
         menu.unparent();
     });
 }

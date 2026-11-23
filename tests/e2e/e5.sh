@@ -70,6 +70,8 @@ if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
 
     echo "  3. The canary never reaches a log or the store outside the control row..."
     grep -Fq "$CANARY" "$LOG_FILE" && fail "the canary leaked into the app log"
+    FINAL_COUNT="$("$READ_HIST_BIN" count "$STORE_DIR")" || fail "cannot count stored items"
+    [[ "$FINAL_COUNT" -eq 1 ]] || fail "the store holds $FINAL_COUNT items, not only the control row"
     stop_app "$APP_PID"
     cp "$LOG_FILE" "$ARCHIVE_DIR/e5-app.log"
     cat <<EOF >"$ARCHIVE_DIR/e5-result.md"

@@ -172,6 +172,9 @@ async fn start_kde_capture(
     active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings_reader: Rc<CaptureSettingsReader>,
 ) {
+    let Some(worker) = active_worker.borrow().clone() else {
+        return;
+    };
     let capture = match coppy_desktop::kde::capture::start() {
         Ok(capture) => capture,
         Err(error) => {
@@ -180,9 +183,6 @@ async fn start_kde_capture(
         }
     };
     info!("kde capture: bound {}", capture.global);
-    let Some(worker) = active_worker.borrow().clone() else {
-        return;
-    };
     worker.attach_kde_reader(capture.reader());
     let event_tx = worker.event_sender();
     while let Ok(event) = capture.events.recv().await {

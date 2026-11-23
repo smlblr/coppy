@@ -261,7 +261,7 @@ struct State {
     tracker: OfferTracker<Key>,
     offers: HashMap<Key, Offer>,
     events: async_channel::Sender<SelectionEvent>,
-    finished: bool,
+    stopped: Option<&'static str>,
 }
 
 impl State {
@@ -282,7 +282,9 @@ impl State {
                     event.mime_types
                 );
             }
-            let _ = self.events.send_blocking(event);
+            if self.events.send_blocking(event).is_err() {
+                self.stopped = Some("the app stopped listening");
+            }
         }
     }
 
@@ -363,7 +365,9 @@ impl Dispatch<ExtDataControlDeviceV1, ()> for State {
             ext_device::Event::PrimarySelection { id } => {
                 state.primary_selection(id.map(|o| o.id()))
             }
-            ext_device::Event::Finished => state.finished = true,
+            ext_device::Event::Finished => {
+                state.stopped = Some("the data-control device was finished")
+            }
             _ => {}
         }
     }
@@ -390,7 +394,9 @@ impl Dispatch<ZwlrDataControlDeviceV1, ()> for State {
             wlr_device::Event::PrimarySelection { id } => {
                 state.primary_selection(id.map(|o| o.id()))
             }
-            wlr_device::Event::Finished => state.finished = true,
+            wlr_device::Event::Finished => {
+                state.stopped = Some("the data-control device was finished")
+            }
             _ => {}
         }
     }
@@ -477,7 +483,7 @@ pub fn start() -> Result<KdeCapture, String> {
         tracker: OfferTracker::new(),
         offers: HashMap::new(),
         events: events_tx,
-        finished: false,
+        stopped: None,
     };
     queue
         .roundtrip(&mut state)
@@ -507,8 +513,8 @@ fn run(
         queue
             .dispatch_pending(&mut state)
             .map_err(|e| e.to_string())?;
-        if state.finished {
-            return Err("the data-control device was finished".to_string());
+        if let Some(why) = state.stopped {
+            return Err(why.to_string());
         }
         queue.flush().map_err(|e| e.to_string())?;
         let Some(guard) = queue.prepare_read() else {
@@ -716,6 +722,100 @@ mod tests {
             Ok(b"third".to_vec()),
             "the current selection is read"
         );
+        drop(reader);
+        server.join().unwrap();
+    }
+
+    /// A reader served like the Wayland thread; `write` gets its own copy of the write end, as
+    /// the source does, so a large write cannot block the reply.
+    fn reader_with(
+        tracker: OfferTracker<u32>,
+        write: fn(OwnedFd),
+    ) -> (KdeReader, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
+        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let received = Arc::new(AtomicBool::new(false));
+        let seen = received.clone();
+        let server = std::thread::spawn(move || {
+            for request in rx {
+                serve(&tracker, request, |_, _, fd| {
+                    seen.store(true, Ordering::SeqCst);
+                    let fd = fd.try_clone_to_owned().unwrap();
+                    std::thread::spawn(move || write(fd));
+                });
+            }
+        });
+        let reader = KdeReader {
+            requests: tx,
+            thread_wake: Wake::new().unwrap(),
+            queue_check: Box::new(|| false),
+            wake: None,
+        };
+        (reader, received, server)
+    }
+
+    #[test]
+    fn a_current_hinted_offer_fails_as_secret_without_receive() {
+        let mut tracker = OfferTracker::new();
+        offered(&mut tracker, 1, &["text/plain", SECRET_HINT]);
+        let (mut reader, received, server) = reader_with(tracker, |_| {});
+        assert_eq!(
+            reader.read(1, "text/plain"),
+            Err(ReadError::Failed("secret".to_string()))
+        );
+        assert!(!received.load(Ordering::SeqCst));
+        drop(reader);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_newer_queued_copy_answers_stale_before_any_request() {
+        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let mut reader = KdeReader {
+            requests: tx,
+            thread_wake: Wake::new().unwrap(),
+            queue_check: Box::new(|| true),
+            wake: None,
+        };
+        assert_eq!(reader.read(1, "text/plain"), Err(ReadError::Stale));
+        assert!(rx.try_recv().is_err(), "no request reached the thread");
+    }
+
+    #[test]
+    fn a_stopped_capture_thread_fails_the_read() {
+        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        drop(rx);
+        let mut reader = KdeReader {
+            requests: tx,
+            thread_wake: Wake::new().unwrap(),
+            queue_check: Box::new(|| false),
+            wake: None,
+        };
+        assert_eq!(
+            reader.read(1, "text/plain"),
+            Err(ReadError::Failed("kde capture stopped".to_string()))
+        );
+    }
+
+    #[test]
+    fn a_type_over_the_cap_fails_as_over_cap() {
+        let mut tracker = OfferTracker::new();
+        offered(&mut tracker, 1, &["image/png"]);
+        let (mut reader, received, server) = reader_with(tracker, |fd| {
+            let chunk = vec![0u8; 64 * 1024];
+            let mut left = MAX_TYPE_BYTES + 1;
+            while left > 0 {
+                let n = left.min(chunk.len());
+                match rustix::io::write(&fd, &chunk[..n]) {
+                    Ok(written) => left -= written,
+                    Err(_) => return,
+                }
+            }
+        });
+        assert_eq!(
+            reader.read(1, "image/png"),
+            Err(ReadError::Failed("over cap".to_string()))
+        );
+        assert!(received.load(Ordering::SeqCst));
         drop(reader);
         server.join().unwrap();
     }

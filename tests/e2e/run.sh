@@ -36,12 +36,15 @@ if [[ ${#FLOWS[@]} -eq 0 ]]; then
     FLOWS=(e1 e5 e9)
 fi
 if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    kde_flows=()
     for flow in "${FLOWS[@]}"; do
         case "$flow" in
-            e1 | e5 | e9) ;;
-            *) echo "GNOME only: run.sh $flow — the KDE flows are e1, e5 and e9 (TASK-5.1.4)"; exit 0 ;;
+            e1 | e5 | e9) kde_flows+=("$flow") ;;
+            *) echo "GNOME only: run.sh $flow — the KDE flows are e1, e5 and e9 (TASK-5.1.4)" ;;
         esac
     done
+    [[ ${#kde_flows[@]} -gt 0 ]] || { echo "run.sh: none of the flows asked for has a KDE branch" >&2; exit 1; }
+    FLOWS=("${kde_flows[@]}")
 fi
 
 OVERALL_STATUS=0
