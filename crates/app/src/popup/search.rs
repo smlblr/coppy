@@ -253,6 +253,9 @@ impl SearchController {
     pub fn should_apply(&mut self, generation: u64) -> bool {
         if generation >= self.latest_applied {
             self.latest_applied = generation;
+            if generation >= self.latest_dispatched {
+                self.pending_query = None;
+            }
             true
         } else {
             false
@@ -386,6 +389,35 @@ mod tests {
 
             // Second call returns None
             assert!(controller.take_pending().is_none());
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn applied_latest_result_leaves_nothing_to_flush() {
+        let ctx = glib::MainContext::new();
+        let _guard = ctx.acquire().unwrap();
+        ctx.with_thread_default(|| {
+            let mut controller = SearchController::new();
+            let snapshot = Arc::new(Snapshot {
+                generation: 1,
+                rows: Vec::new(),
+            });
+            controller.schedule_search("old".to_string(), SearchMode::Exact, snapshot.clone());
+            let older = controller.latest_dispatched;
+            controller.schedule_search("new".to_string(), SearchMode::Exact, snapshot);
+
+            assert!(controller.should_apply(older));
+            assert!(
+                controller.pending_query.is_some(),
+                "a stale result settles nothing"
+            );
+
+            assert!(controller.should_apply(controller.latest_dispatched));
+            assert!(
+                controller.take_pending().is_none(),
+                "Return re-ran a search already shown, and its results reset the selection"
+            );
         })
         .unwrap();
     }
