@@ -51,6 +51,10 @@ pub(crate) trait GnomeBridge1 {
     #[zbus(property(emits_changed_signal = "false"))]
     fn shell_version(&self) -> zbus::Result<String>;
 
+    /// Read at each opening, never cached: a dock or panel can move between two.
+    #[zbus(property(emits_changed_signal = "false"))]
+    fn work_areas(&self) -> zbus::Result<Vec<(i32, i32, i32, i32)>>;
+
     #[zbus(signal)]
     fn selection_changed(
         &self,

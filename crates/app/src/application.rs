@@ -143,6 +143,14 @@ pub enum Anchor {
 /// Owns [`coppy_core::app1::READY_BUS_NAME`] once the shell's shortcut signal is subscribed. It is
 /// only ever a flag for the extension (`C-061`), so a refusal is logged and nothing else.
 async fn announce_ready(connection: &zbus::Connection) {
+    // check-activation.sh (e) needs a press to land before readiness every time (TASK-5.1.1).
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("COPPY_TEST_READY_DELAY_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        glib::timeout_future(Duration::from_millis(ms)).await;
+    }
     if let Err(err) = connection
         .request_name_with_flags(
             coppy_core::app1::READY_BUS_NAME,
@@ -158,6 +166,39 @@ async fn announce_ready(connection: &zbus::Connection) {
 /// without the extension gets the item after it.
 const TRAY_BRIDGE_HOLD: Duration = Duration::from_secs(5);
 
+/// Data-control capture on KWin (TASK-5.1.4): its events take the GNOME path's forwarding rules.
+#[cfg(feature = "kde")]
+async fn start_kde_capture(
+    active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
+    settings_reader: Rc<CaptureSettingsReader>,
+) {
+    let Some(worker) = active_worker.borrow().clone() else {
+        return;
+    };
+    let capture = match coppy_desktop::kde::capture::start() {
+        Ok(capture) => capture,
+        Err(error) => {
+            warn!("desktop: KDE without data control ({error}); capture is off");
+            return;
+        }
+    };
+    info!("kde capture: bound {}", capture.global);
+    worker.attach_kde_reader(capture.reader());
+    let event_tx = worker.event_sender();
+    while let Ok(event) = capture.events.recv().await {
+        if !should_forward(&event) {
+            continue;
+        }
+        event_tx.set_history_settings(settings_reader.read_history_settings());
+        let settings = settings_reader.snapshot_for_event(glib::monotonic_time());
+        if let Err(e) = event_tx.send(event, settings).await {
+            warn!("event_tx send failed: {e:?}");
+            break;
+        }
+    }
+    info!("kde capture: event stream ended");
+}
+
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -169,9 +210,7 @@ pub fn should_forward(event: &coppy_core::rules::SelectionEvent) -> bool {
 
 /// `XDG_CURRENT_DESKTOP` is a colon-separated list (`ubuntu:GNOME`).
 pub fn is_gnome(current_desktop: &str) -> bool {
-    current_desktop
-        .split(':')
-        .any(|part| part.eq_ignore_ascii_case("gnome"))
+    coppy_desktop::desktop::is_gnome(current_desktop)
 }
 
 /// The banner kind for a write failure, from the error's kind only — its `Display` can name a
@@ -920,14 +959,41 @@ impl CoppyApp {
         );
     }
 
+    /// Off GNOME the backend is chosen once (ADR-024): KDE Plasma 6 on Wayland, or §15 item 23.
+    fn start_other_desktop(&self) {
+        let bus = self.bus.clone();
+        let view_state = self.bridge_view.clone();
+        let banner_settle = self.banner_settle.clone();
+        let welcome = self.welcome.clone();
+        let active_worker = self.active_worker.clone();
+        let settings_reader = self.settings_reader.clone();
+        glib::MainContext::ref_thread_default().spawn_local(async move {
+            let desktop = coppy_desktop::desktop::detect(&bus).await;
+            info!("desktop: {desktop}");
+            match desktop {
+                coppy_desktop::desktop::Desktop::Unsupported(_) => {
+                    *view_state.borrow_mut() = BridgeView::Unsupported;
+                    if let Some(welcome) = welcome.borrow().as_ref() {
+                        welcome.set_bridge_view(BridgeView::Unsupported);
+                    }
+                    banner_settle.update(BridgeView::Unsupported);
+                }
+                #[cfg(feature = "kde")]
+                coppy_desktop::desktop::Desktop::Kde { .. } => {
+                    start_kde_capture(active_worker, settings_reader).await;
+                }
+                _ => drop((active_worker, settings_reader)),
+            }
+        });
+    }
+
     pub fn start_bridge_tracking(&self) {
         let is_gnome = is_gnome_session();
         if !is_gnome {
-            info!(
-                desktop = ?std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
-                "capture is off on this desktop"
-            );
+            self.start_other_desktop();
+            return;
         }
+        info!("desktop: {}", coppy_desktop::desktop::Desktop::Gnome);
 
         let connection = self.bus.clone();
         let state = self.bridge_state.clone();

@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Thu nhận bảng nhớ tạm"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Đã tắt thu nhận bảng nhớ tạm — Coppy cần GNOME hoặc KDE Plasma 6 trên Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Đã tắt thu nhận bảng nhớ tạm — tiện ích mở rộng GNOME của Coppy không hỗ trợ phiên bản GNOME này"
 

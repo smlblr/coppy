@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Захоплення буфера обміну"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Захоплення буфера обміну вимкнено — Coppy потребує GNOME або KDE Plasma 6 на Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Захоплення буфера обміну вимкнено — розширення Coppy для GNOME не підтримує цю версію GNOME"
 

@@ -333,12 +333,12 @@ fn bridge_group(environment: &Rc<Environment>, watch: &Watch) -> adw::Preference
     let refresh = {
         let (environment, row, group) = (environment.clone(), row.clone(), group.clone());
         move || {
-            let is_gnome = (environment.is_gnome)();
-            group.set_visible(is_gnome);
-            if !is_gnome {
+            let status = (environment.bridge)();
+            let shown_here = (environment.is_gnome)() || status.view == BridgeView::Unsupported;
+            group.set_visible(shown_here);
+            if !shown_here {
                 return;
             }
-            let status = (environment.bridge)();
             if matches!(status.view, BridgeView::Transient | BridgeView::NotGnome) {
                 return;
             }

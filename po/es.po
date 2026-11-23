@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Captura del portapapeles"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "La captura del portapapeles está desactivada — Coppy necesita GNOME o KDE Plasma 6 en Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "La captura del portapapeles está desactivada — la extensión de Coppy para GNOME no es compatible con esta versión de GNOME"
 

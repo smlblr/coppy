@@ -165,6 +165,10 @@ msgid "Clipboard capture"
 msgstr "Καταγραφή προχείρου"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — το Coppy χρειάζεται GNOME ή KDE Plasma 6 σε Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — η επέκταση GNOME του Coppy δεν υποστηρίζει αυτήν την έκδοση του GNOME"
 

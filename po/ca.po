@@ -165,6 +165,10 @@ msgid "Clipboard capture"
 msgstr "Captura del porta-retalls"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "La captura del porta-retalls està desactivada — Coppy necessita GNOME o KDE Plasma 6 sobre Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "La captura del porta-retalls està desactivada — l'extensió de GNOME de Coppy no és compatible amb aquesta versió de GNOME"
 

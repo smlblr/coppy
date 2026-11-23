@@ -1,5 +1,5 @@
 //! §15's banner model (TASK-3.1.5): one banner at a time, ranked by SCR-01's table order
-//! (1, 2, 3, 22, 4, 10, 11, paused — C-038), not by the §15 row number. Pure: no GTK, no
+//! (1, 2, 3, 22, 23, 4, 10, 11, paused — C-038, C-086), not by the §15 row number. Pure: no GTK, no
 //! gettext; Phase-3.2 resolves the copy from the condition.
 // Until Phase-3.2 draws it, only these tests read the model.
 #![allow(dead_code)]
@@ -25,6 +25,8 @@ pub enum BridgeView {
     /// Between states (no owner, a squatter, a read failure): no banner.
     Transient,
     NotGnome,
+    /// Neither GNOME nor KDE Plasma 6 on Wayland (§15 item 23, C-085): set at start, never by a probe.
+    Unsupported,
 }
 
 pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
@@ -66,6 +68,7 @@ pub enum Condition {
     Disabled,
     CannotRun { out_of_date: bool },
     ProtocolSkew,
+    UnsupportedDesktop,
     CannotSave(PauseKind),
     SetAside(PathBuf),
     CapturePaused,
@@ -102,6 +105,7 @@ fn ranked(inputs: &BannerInputs) -> Vec<Condition> {
         BridgeView::OutOfDate => conditions.push(Condition::CannotRun { out_of_date: true }),
         BridgeView::Error => conditions.push(Condition::CannotRun { out_of_date: false }),
         BridgeView::ProtocolSkew { .. } => conditions.push(Condition::ProtocolSkew),
+        BridgeView::Unsupported => conditions.push(Condition::UnsupportedDesktop),
         BridgeView::Ok | BridgeView::Transient | BridgeView::NotGnome => {}
     }
     if let Some(pause) = inputs.capture_pause {
@@ -136,6 +140,9 @@ pub fn copy(condition: &Condition) -> String {
             "Clipboard capture is off — the Coppy GNOME extension stopped with an error",
         ),
         Condition::ProtocolSkew => gettext("Log out to finish the update"),
+        Condition::UnsupportedDesktop => gettext(
+            "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland",
+        ),
         Condition::CannotSave(crate::application::PauseKind::DiskFull) => {
             gettext("History can't be saved — disk full")
         }
@@ -171,6 +178,7 @@ pub fn capture_off(inputs: &BannerInputs) -> bool {
             | BridgeView::Disabled
             | BridgeView::OutOfDate
             | BridgeView::Error
+            | BridgeView::Unsupported
     ) || inputs.ignore_events
 }
 
@@ -199,6 +207,7 @@ mod tests {
                 }
             }
             Condition::ProtocolSkew => inputs.bridge = BridgeView::ProtocolSkew { protocol: 9 },
+            Condition::UnsupportedDesktop => inputs.bridge = BridgeView::Unsupported,
             Condition::CannotSave(kind) => inputs.capture_pause = Some(*kind),
             Condition::SetAside(path) => inputs.set_aside = Some(path.clone()),
             Condition::CapturePaused => inputs.ignore_events = true,
@@ -356,6 +365,7 @@ mod tests {
             Condition::Disabled,
             Condition::CannotRun { out_of_date: true },
             Condition::CannotRun { out_of_date: false },
+            Condition::UnsupportedDesktop,
         ] {
             assert!(capture_off(&inputs(&condition)), "{condition:?}");
         }
@@ -367,5 +377,30 @@ mod tests {
             assert!(!capture_off(&inputs(&condition)), "{condition:?}");
         }
         assert!(capture_off(&inputs(&Condition::CapturePaused)));
+    }
+
+    #[test]
+    fn an_unsupported_desktop_outranks_the_capture_and_pause_rows() {
+        let inputs = BannerInputs {
+            bridge: BridgeView::Unsupported,
+            capture_pause: Some(PauseKind::DiskFull),
+            set_aside: None,
+            ignore_events: true,
+        };
+        assert_eq!(
+            banner_for(&inputs),
+            Some(Banner {
+                condition: Condition::UnsupportedDesktop,
+                button: None,
+            })
+        );
+        assert_eq!(
+            ranked(&inputs),
+            vec![
+                Condition::UnsupportedDesktop,
+                Condition::CannotSave(PauseKind::DiskFull),
+                Condition::CapturePaused,
+            ]
+        );
     }
 }

@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Buferni yozib olish"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Bufer yozib olinmayapti — Coppy uchun Wayland'da GNOME yoki KDE Plasma 6 kerak"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Bufer yozib olinmayapti — Coppy GNOME kengaytmasi GNOME'ning bu versiyasini qo'llab-quvvatlamaydi"
 

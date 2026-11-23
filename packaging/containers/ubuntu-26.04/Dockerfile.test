@@ -1,0 +1,26 @@
+# Test image for ubuntu-26.04 (TASK-5.1.2, ADR-024): the build image plus headless KWin 6.6 and the tools the
+# checks call. KWin only: GNOME 50 runs on this machine, so headless-shell.sh refuses this target.
+ARG BASE=coppy-build:ubuntu-26.04
+FROM $BASE
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        dbus file fonts-noto-core jq kwin-wayland libcap2-bin libgl1-mesa-dri libglib2.0-bin librsvg2-common \
+        locales python3 sqlite3 wayland-utils wl-clipboard xwayland \
+    && rm -rf /var/lib/apt/lists/*
+# /run/dbus: the entry script's private system bus (scripts/container-entry.sh); /tmp/.X11-unix: --xwayland
+# fails with "/tmp/.X11-unix does not exist" without it.
+RUN mkdir -p /run/dbus && chown builder /run/dbus \
+    && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+# Headless KWin (TASK-5.1.2): setcap -r, the XDG menu and wayland-info's entry each fix a start-up error
+# named in packaging/README.md → KDE test images.
+RUN setcap -r /usr/bin/kwin_wayland \
+    && mkdir -p /etc/xdg/menus \
+    && printf '%s\n' '<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">' \
+        '<Menu><Name>Applications</Name><DefaultAppDirs/><DefaultDirectoryDirs/><Include><All/></Include></Menu>' \
+        > /etc/xdg/menus/applications.menu \
+    && printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=wayland-info' 'Exec=/usr/bin/wayland-info' 'NoDisplay=true' \
+        'X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input' > /usr/share/applications/wayland-info.desktop
+USER builder

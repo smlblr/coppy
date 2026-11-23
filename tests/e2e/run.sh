@@ -18,6 +18,10 @@ export COPPY_TARGET_DIR
     cargo build -p coppy-core --example read_history
     cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" \
         --target-dir "$COPPY_TARGET_DIR"
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        cargo build --manifest-path "$REPO_ROOT/tests/support/kde-source/Cargo.toml" \
+            --target-dir "$COPPY_TARGET_DIR"
+    fi
 )
 COPPY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test -p coppy --bin coppy --no-run --message-format=json 2>/dev/null \
     | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
@@ -30,6 +34,17 @@ export COPPY_TEST_BIN GSETTINGS_SCHEMA_DIR
 FLOWS=("$@")
 if [[ ${#FLOWS[@]} -eq 0 ]]; then
     FLOWS=(e1 e5 e9)
+fi
+if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    kde_flows=()
+    for flow in "${FLOWS[@]}"; do
+        case "$flow" in
+            e1 | e5 | e9) kde_flows+=("$flow") ;;
+            *) echo "GNOME only: run.sh $flow — the KDE flows are e1, e5 and e9 (TASK-5.1.4)" ;;
+        esac
+    done
+    [[ ${#kde_flows[@]} -gt 0 ]] || { echo "run.sh: none of the flows asked for has a KDE branch" >&2; exit 1; }
+    FLOWS=("${kde_flows[@]}")
 fi
 
 OVERALL_STATUS=0
@@ -50,11 +65,19 @@ for flow in "${FLOWS[@]}"; do
     mkdir -p "$E2E_ARCHIVE_DIR"
     SHELL_LOG="$E2E_ARCHIVE_DIR/shell_${flow}.log"
     echo "------------------------------------------------------------------"
-    echo "Running flow $flow through headless-shell.sh..."
+    echo "Running flow $flow through the headless harness (${COPPY_DESKTOP:-gnome})..."
     echo "------------------------------------------------------------------"
 
     set +e
-    if [[ "$flow" == e10 ]]; then
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-5.1/${COPPY_TARGET}"
+        mkdir -p "$E2E_ARCHIVE_DIR"
+        SHELL_LOG="$E2E_ARCHIVE_DIR/kwin_${flow}.log"
+        "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" --log "$SHELL_LOG" \
+            -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" COPPY_TARGET_DIR="$COPPY_TARGET_DIR" \
+            COPPY_DESKTOP=kde COPPY_DEBUG_TIMING=1 GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$flow_script"
+        FLOW_CODE=$?
+    elif [[ "$flow" == e10 ]]; then
         # A driver of five headless shells (the conditions differ in how the shell starts).
         bash "$flow_script"
         FLOW_CODE=$?

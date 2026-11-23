@@ -66,7 +66,8 @@ forbidden="$(printf '%s\n' /src/crates/ /src/gnome-extension/ /src/po/ /src/scri
 echo "== start files (the unit, the D-Bus service file, the autostart entry)"
 mkdir "$tmp/root"
 dpkg-deb -x "$deb" "$tmp/root"
-"$REPO_ROOT/scripts/package/check-start-files.sh" "$tmp/root" || fail "the start files"
+"$REPO_ROOT/scripts/package/check-start-files.sh" "$tmp/root" "$target" | tee "$tmp/start-files.log" || fail "the start files"
+grep -q "^systemd-analyze in coppy-build:$target: " "$tmp/start-files.log" || fail "the unit was not verified in $target's own image"
 grep -qxF /etc/xdg/autostart/io.github.smlblr.Coppy-autostart.desktop "$tmp/control/conffiles" || fail "the autostart entry is not a conffile"
 [[ "$(wc -l <"$tmp/control/conffiles")" -eq 1 ]] || fail "conffiles lists more than the autostart entry"
 

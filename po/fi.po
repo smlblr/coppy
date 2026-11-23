@@ -170,6 +170,10 @@ msgid "Clipboard capture"
 msgstr "Leikepöydän tallennus"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppy tarvitsee GNOMEn tai KDE Plasma 6:n Waylandissa"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Leikepöydän tallennus on pois käytöstä — Coppyn GNOME-laajennus ei tue tätä GNOME-versiota"
 

@@ -158,6 +158,10 @@ msgid "Clipboard capture"
 msgstr "கிளிப்போர்டு பதிவு"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy-க்கு Wayland-இல் GNOME அல்லது KDE Plasma 6 தேவை"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy GNOME நீட்டிப்பு இந்த GNOME பதிப்பை ஆதரிக்கவில்லை"
 

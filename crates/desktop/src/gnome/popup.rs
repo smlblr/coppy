@@ -22,6 +22,8 @@ const CALL_PASTE: Duration = Duration::from_secs(2);
 const CALL_TERMINAL: Duration = Duration::from_millis(500);
 const CALL_SLIDE: Duration = Duration::from_secs(2);
 const CALL_WRITE: Duration = Duration::from_secs(2);
+/// A desktop with more monitors than this sends nothing the prediction should trust.
+const MAX_WORK_AREAS: usize = 16;
 
 /// The GNOME `PopupBackend`. Construct only from a [`crate::Probe`] whose state is
 /// [`crate::BridgeState::Ok`]: `trusted_unique_name` is the connection `gnome::probe` verified as
@@ -46,6 +48,18 @@ impl GnomePopup {
             .cache_properties(zbus::proxy::CacheProperties::No)
             .build()
             .await
+    }
+
+    /// `WorkAreas`, one `(x, y, width, height)` per monitor, bounded; `None` from an extension
+    /// without the property or on any failure, and for more rectangles than a desktop has monitors.
+    pub async fn work_areas(&self) -> Option<Vec<(i32, i32, i32, i32)>> {
+        let proxy = self.proxy().await.ok()?;
+        let read = async { proxy.work_areas().await.ok() };
+        let timed = future::or(read, async {
+            async_io::Timer::after(CALL_TERMINAL).await;
+            None
+        });
+        timed.await.and_then(checked_work_areas)
     }
 
     /// `TargetIsTerminal`, bounded; on timeout or failure the answer is `false` — the
@@ -533,6 +547,26 @@ fn present_dict(request: &PresentRequest) -> Result<HashMap<String, OwnedValue>,
     Ok(dict)
 }
 
+/// Every other bridge coordinate passes `check_coord`; a rectangle outside it would overflow the
+/// popup's centring arithmetic, so it is dropped.
+fn checked_work_areas(areas: Vec<(i32, i32, i32, i32)>) -> Option<Vec<(i32, i32, i32, i32)>> {
+    if areas.len() > MAX_WORK_AREAS {
+        return None;
+    }
+    let size = 1..=boundary::MAX_COORD;
+    Some(
+        areas
+            .into_iter()
+            .filter(|&(x, y, w, h)| {
+                boundary::check_coord("x", x).is_ok()
+                    && boundary::check_coord("y", y).is_ok()
+                    && size.contains(&w)
+                    && size.contains(&h)
+            })
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
@@ -555,5 +589,25 @@ mod tests {
     fn from_trusted_accepts_only_the_trusted_sender() {
         assert!(from_trusted(&signal_from(":1.7"), ":1.7"));
         assert!(!from_trusted(&signal_from(":1.8"), ":1.7"));
+    }
+
+    #[test]
+    fn work_areas_out_of_range_are_dropped_and_too_many_are_refused() {
+        let good = (0, 32, 1920, 1048);
+        assert_eq!(
+            checked_work_areas(vec![
+                good,
+                (i32::MAX, 0, 1920, 1080),
+                (0, 0, i32::MAX, 1080),
+                (0, 0, 0, 1080),
+                (-1920, 0, 1920, -1),
+            ]),
+            Some(vec![good])
+        );
+        assert_eq!(checked_work_areas(vec![good; MAX_WORK_AREAS + 1]), None);
+        assert_eq!(
+            checked_work_areas(vec![good; MAX_WORK_AREAS]).map(|a| a.len()),
+            Some(MAX_WORK_AREAS)
+        );
     }
 }

@@ -6,6 +6,7 @@
 # `e-loop` (e2 e3 e4 e7 roundtrip) is recorded, not enforced, on 46 and 48: a headless seat there gives no
 # window keyboard focus, so the app cannot set the clipboard through GDK (C-072, MC-70).
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "its steps are the GNOME checks; KDE steps join as their checks gain a KDE branch"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${1:?usage: $0 ubuntu-24.04|debian-13|host <result-dir> [step...]}"
 out="${2:?result dir}"

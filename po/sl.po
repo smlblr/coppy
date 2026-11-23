@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Zajemanje odložišča"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Zajemanje odložišča je izklopljeno — Coppy potrebuje GNOME ali KDE Plasma 6 na Waylandu"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Zajemanje odložišča je izklopljeno — razširitev Coppy za GNOME ne podpira te različice GNOME"
 

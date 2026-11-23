@@ -63,7 +63,7 @@ Nothing enables or starts anything at install time: there is no maintainer scrip
 - **On demand:** any call to the name `io.github.smlblr.Coppy` (the CLI, the extension's shortcut) makes the bus start `coppy.service` through `SystemdService=`. dbus-daemon without a systemd user manager (the headless harness, a container) runs `Exec=` instead.
 - **After a crash:** `Restart=on-failure`, `RestartSec=1`. systemd's default start limit (5 starts in 10 s) ends a loop: a start that exits 1 each time (a name held by a squatter, a missing bus) leaves the unit `failed` after 5 s, not retrying for ever. `Type=dbus` counts the unit started when the name is owned; a second start while the app already runs (from the app grid) hands over and exits 0, which systemd ends as `inactive`, not `failed`.
 
-`scripts/package/check-start-files.sh <package root>` (called by `check-deb.sh` on the extracted package) checks the three files: no `[Install]`, `/usr/bin/coppy` everywhere, the unit named in the service file, `desktop-file-validate` on the entry, and `systemd-analyze --user verify` of the unit in the 26.04 build image (with a stub binary and a positive control: a missing `ExecStart` must fail). `desktop-file-validate` runs on the host, because the build image does not hold `desktop-file-utils` and adding it would rebuild a 1.7 GB image. `scripts/check-activation.sh` proves the activation path on a private bus (below).
+`scripts/package/check-start-files.sh <package root> <target>` (called by `check-deb.sh` on the extracted package) checks the three files: no `[Install]`, `/usr/bin/coppy` everywhere, the unit named in the service file, `desktop-file-validate` on the entry, and `systemd-analyze --user verify` of the unit in the target's own build image, which prints its systemd version (with a stub binary and a positive control: a missing `ExecStart` must fail). `desktop-file-validate` runs on the host, because the build image does not hold `desktop-file-utils` and adding it would rebuild a 1.7 GB image. `scripts/check-activation.sh` proves the activation path on a private bus (below).
 
 ## lintian (run inside each target's container by `build.sh`)
 
@@ -106,6 +106,18 @@ What a headless `gnome-shell` needs in a container, each found by its error (nev
 | `Failed to open display` from `org.gnome.Shell.Extensions` (the service behind `gnome-extensions`) | 46 tells `gnome-session` about `WAYLAND_DISPLAY` and a headless run has none: the harness sends `UpdateActivationEnvironment` to the bus itself before the command runs |
 
 No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.
+
+### KDE test images (TASK-5.1.2, ADR-024)
+
+`coppy-test:debian-13` also carries KWin 6.3.6 (`kwin-wayland`, `wayland-utils`, `libgl1-mesa-dri`, `libcap2-bin`); `coppy-test:ubuntu-26.04` (`Dockerfile.test`, KWin only: GNOME 50 runs on this machine, so `headless-shell.sh` refuses that target) carries KWin 6.6.7 and the tools the checks call. `scripts/headless-kwin.sh --target debian-13|ubuntu-26.04 [--log FILE] -- <command>` starts `dbus-run-session -- kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --xwayland --exit-with-session` with its own `0700` `XDG_RUNTIME_DIR`, `HOME` and XDG dirs, `XDG_CURRENT_DESKTOP=KDE`, `QT_QPA_PLATFORM=wayland`, `LANG=C.UTF-8`; the command runs once `wayland-info` connects (exit 125 if no client can within 30 s), and the log records KWin's version, command line and environment. `KWIN_WAYLAND_NO_PERMISSION_CHECKS` is never set: it would apply to every client, the app included.
+
+| Error | Fix |
+|---|---|
+| `exec kwin_wayland: Operation not permitted` | the binary carries `cap_sys_nice`, which `no-new-privileges` refuses to exec: the image runs `setcap -r /usr/bin/kwin_wayland` (6.6 then logs "Failed to gain real time thread priority" and carries on) |
+| `org_kde_kwin_fake_input` missing even for a client whose `.desktop` lists it (`"applications.menu" not found`) | KService indexes applications only through an XDG menu: the image writes a minimal `/etc/xdg/menus/applications.menu` (`<Include><All/></Include>`); a Plasma install has `plasma-applications.menu`. `wayland-info` gets its own entry (`X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`), so the globals record proves fake-input the way the app will get it |
+| `/tmp/.X11-unix does not exist` (`--xwayland`) | the image creates it `1777` |
+
+No render node is needed: KWin falls back to QPainter by itself ("Configured compositor not supported by Platform. Falling back to defaults").
 
 Trust boundary of a test container: it runs this repository's own code (the checks, the tests, the build) with the repository and the evidence folder (`COPPY_EVIDENCE_ROOT`) mounted read-write at their host paths, the default network, and every `COPPY_*` / `E2E_*` variable of the caller; it is not a sandbox for untrusted code. What it does drop: all capabilities, new privileges, the host's session bus, Wayland and D-Bus sockets, and `--privileged`. Keep secrets out of `COPPY_*` variables.
 

@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "گرتنی کلیپبۆرد"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — Coppy پێویستی بە GNOME یان KDE Plasma 6 لەسەر Wayland هەیە"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — ئێکستێنشنی GNOME ی Coppy پشتگیری ئەم وەشانەی GNOME ناکات"
 

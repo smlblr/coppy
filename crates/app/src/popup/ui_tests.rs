@@ -3251,6 +3251,42 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
             !controller.window().is_visible(),
             "the deferred focus loss hid the popup"
         );
+
+        // A menu still open after the focus went elsewhere keeps the popup until the menu's own
+        // focus leaves; then both close (TASK-5.1.1).
+        controller.window().present();
+        drain_main_context(5);
+        let menu = gtk4::Popover::new();
+        menu.set_parent(&controller.search_entry());
+        menu.popup();
+        wait_until("the menu maps", || menu.is_mapped());
+        controller.0.borrow_mut().was_active = true;
+        controller.on_active_changed(false);
+        controller.on_active_changed(false);
+        drain_main_context(5);
+        assert!(
+            controller.window().is_visible(),
+            "an open menu keeps the popup"
+        );
+        assert!(super::menu_is_watched(&menu), "the open menu is watched");
+        controller.menu_focus_left(&menu);
+        drain_main_context(5);
+        assert!(menu.is_mapped(), "a focused popup keeps its menu");
+        // A guard, so a timed-out wait cannot leave the seam set for the next case on this thread.
+        struct Inactive;
+        impl Drop for Inactive {
+            fn drop(&mut self) {
+                super::FORCE_INACTIVE.with(|f| f.set(false));
+            }
+        }
+        super::FORCE_INACTIVE.with(|f| f.set(true));
+        let inactive = Inactive;
+        controller.menu_focus_left(&menu);
+        wait_until("the menu and the popup close", || {
+            !menu.is_mapped() && !controller.window().is_visible()
+        });
+        drop(inactive);
+        menu.unparent();
     });
 }
 
@@ -3270,6 +3306,7 @@ fn fake_backend(
         }),
         paste: Rc::new(|_, _| Box::pin(async { PasteOutcome::Pasted })),
         slide: Rc::new(|_| Box::pin(async { SlideOutcome::Right })),
+        work_areas: None,
     }
 }
 

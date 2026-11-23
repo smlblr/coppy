@@ -2,12 +2,12 @@
 # Integration check for the GNOME capture backend (TASK-1.3.2).
 # Proves:
 # 1. Running with no GNOME Shell running enters Missing within 2 s and logs no crashes (Criterion 9).
-# 2. Running under XDG_CURRENT_DESKTOP=KDE logs capture off and records nothing (Criterion 9).
+# 2. Running under XDG_CURRENT_DESKTOP=KDE on X11 logs §15 item 23 and records nothing (Criterion 9, TASK-5.1.3).
 # 3. Inside headless GNOME Shell with coppy-test-source, text and ~1MB PNG image are recorded byte-identically (Criterion 7).
 # 4. Stderr logs contain no plain text, titles, or 64-hex content hashes (Criterion 8).
 # 5. Capture thread utime + stime is measured and stays 0 or unchanged over 10 s while idle (Criterion 10).
 set -euo pipefail
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "the KDE capture check is scripts/check-capture-kde.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -99,34 +99,39 @@ TEXT_FIXTURE=\"$TEXT_FIXTURE\"
 PNG_FIXTURE=\"$PNG_FIXTURE\"
 
 # Step 2a: KDE session test (Criterion 9a)
-echo 'Checking criterion 9a: XDG_CURRENT_DESKTOP=KDE logs capture off and records nothing...'
+echo 'Checking criterion 9a: KDE on X11 logs desktop: unsupported (not Wayland) and records nothing...'
 KDE_DATA=\"\$TMP_DIR/kde_data\"
 mkdir -p \"\$KDE_DATA\"
 KDE_LOG=\"\$TMP_DIR/kde_app.log\"
 
-XDG_DATA_HOME=\"\$KDE_DATA\" XDG_CURRENT_DESKTOP=KDE RUST_LOG=info \"\$APP_BIN\" >\"\$KDE_LOG\" 2>&1 &
+XDG_DATA_HOME=\"\$KDE_DATA\" XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=x11 RUST_LOG=info \"\$APP_BIN\" >\"\$KDE_LOG\" 2>&1 &
 KDE_PID=\$!
 
 for _ in \$(seq 1 50); do
-    if grep -Fq 'capture is off on this desktop' \"\$KDE_LOG\" 2>/dev/null; then
+    if grep -Fq 'desktop: unsupported (not Wayland)' \"\$KDE_LOG\" 2>/dev/null; then
         break
     fi
     sleep 0.05
 done
-grep -Fq 'capture is off on this desktop' \"\$KDE_LOG\" || {
-    echo 'Failed: KDE app did not log capture off; log:' >&2
+grep -Fq 'desktop: unsupported (not Wayland)' \"\$KDE_LOG\" || {
+    echo 'Failed: KDE app on X11 did not log item 23; log:' >&2
     cat \"\$KDE_LOG\" >&2
     kill -9 \$KDE_PID 2>/dev/null || true
     exit 1
 }
 
-# Without the gate the app would subscribe once the bridge is Ok, so wait for that first —
-# otherwise the copy below lands before any subscription and proves nothing (test review, finding 7).
+# Off GNOME the app never tracks the bridge (TASK-5.1.3): wait until a reader could have attached,
+# so the copy below does not land before the app is ready and prove nothing (test review, finding 7).
 for _ in \$(seq 1 100); do
-    grep -Fq 'bridge state: Ok' \"\$KDE_LOG\" && break
+    grep -Fq 'store worker ready' \"\$KDE_LOG\" && break
     sleep 0.05
 done
-grep -Fq 'bridge state: Ok' \"\$KDE_LOG\" || { echo 'Failed: KDE app never saw the bridge as Ok' >&2; cat \"\$KDE_LOG\" >&2; exit 1; }
+grep -Fq 'store worker ready' \"\$KDE_LOG\" || { echo 'Failed: KDE app never got its store ready' >&2; cat \"\$KDE_LOG\" >&2; exit 1; }
+sleep 1
+if grep -Fq 'bridge state:' \"\$KDE_LOG\"; then
+    echo 'Failed: the app tracked the GNOME bridge on a KDE session' >&2
+    exit 1
+fi
 
 gdbus call --session --dest \"\$TEST_SOURCE_DEST\" --object-path \"\$TEST_SOURCE_OBJ\" \
     --method \"\$TEST_SOURCE_IFACE.SetText\" text/plain 'kde-ignore-me' >/dev/null
@@ -206,8 +211,9 @@ if [[ -z \"\$CAPTURE_TID\" ]]; then
     exit 1
 fi
 
+# Context switches, not CPU ticks: a timer costing microseconds per wake still reads 0 ticks.
 read_ticks() {
-    awk '{print \$14 + \$15}' \"/proc/\$APP_PID/task/\$CAPTURE_TID/stat\" 2>/dev/null || echo '0'
+    awk '/ctxt_switches/ {s += \$2} END {print s}' \"/proc/\$APP_PID/task/\$CAPTURE_TID/status\"
 }
 
 # Copy text
@@ -271,9 +277,9 @@ ticks_idle_start=\$(read_ticks)
 echo 'Waiting 10 s to measure idle CPU ticks (Criterion 10)...'
 sleep 10
 ticks_idle_end=\$(read_ticks)
-echo \"  Capture thread ticks: start=\$ticks_idle_start, end=\$ticks_idle_end\"
-if [[ \"\$ticks_idle_end\" -ne \"\$ticks_idle_start\" ]]; then
-    echo \"Failed: capture thread utime+stime changed while idle: \$ticks_idle_start -> \$ticks_idle_end\" >&2
+echo \"  Capture thread context switches: start=\$ticks_idle_start, end=\$ticks_idle_end\"
+if [[ -z \"\$ticks_idle_start\" || \"\$ticks_idle_end\" -ne \"\$ticks_idle_start\" ]]; then
+    echo \"Failed: the capture thread woke while idle: \$ticks_idle_start -> \$ticks_idle_end\" >&2
     kill -9 \$APP_PID 2>/dev/null || true
     exit 1
 fi

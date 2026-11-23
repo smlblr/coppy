@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Iškarpinės fiksavimas"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy reikia GNOME arba KDE Plasma 6 su Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Iškarpinės fiksavimas išjungtas — Coppy GNOME plėtinys nepalaiko šios GNOME versijos"
 

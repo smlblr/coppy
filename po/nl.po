@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Klembord vastleggen"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Het vastleggen van het klembord staat uit — Coppy heeft GNOME of KDE Plasma 6 op Wayland nodig"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Het vastleggen van het klembord staat uit — de Coppy GNOME-extensie ondersteunt deze GNOME-versie niet"
 

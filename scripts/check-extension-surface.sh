@@ -4,6 +4,7 @@
 # when the list names one no longer used, or when a pure module imports anything.
 #   check-extension-surface.sh --report [target|host]...   resolves every listed symbol in each headless shell (TASK-4.3.1)
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "the GNOME Shell extension's API surface"
 export LC_ALL=C
 cd "$(dirname "$0")/.."
 

@@ -81,6 +81,7 @@ export const INTERFACE_XML = `<node>
   <interface name="io.github.smlblr.Coppy.GnomeBridge1">
     <property name="ProtocolVersion" type="u" access="read"/>
     <property name="ShellVersion" type="s" access="read"/>
+    <property name="WorkAreas" type="a(iiii)" access="read"/>
     <signal name="SelectionChanged">
       <arg name="serial" type="t"/>
       <arg name="selection" type="s"/>

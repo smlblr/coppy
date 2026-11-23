@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Przechwytywanie schowka"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Przechwytywanie schowka jest wyłączone — Coppy wymaga GNOME lub KDE Plasma 6 na Waylandzie"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Przechwytywanie schowka jest wyłączone — rozszerzenie Coppy dla GNOME nie obsługuje tej wersji GNOME"
 

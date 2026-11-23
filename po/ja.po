@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "クリップボードの取り込み"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "クリップボードの取り込みはオフです — Coppy には Wayland 上の GNOME または KDE Plasma 6 が必要です"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "クリップボードの取り込みはオフです — Coppy の GNOME 拡張機能はこのバージョンの GNOME に対応していません"
 

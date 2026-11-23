@@ -8,6 +8,92 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 
+# KDE (TASK-5.1.4): the offers come from kde-source over data control; the app's own debug lines name
+# each selection's serial with its types and each `receive`, in place of the bus and the shell log.
+if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    echo "=== Running E2E Flow E5 on KWin (secret marker drops the copy before any receive) ==="
+    TMP_DIR="$(mktemp -d -t coppy-e5.XXXXXX)"
+    trap 'rm -rf "$TMP_DIR"' EXIT
+    DATA_DIR="$TMP_DIR/e5_data"
+    LOG_FILE="$TMP_DIR/e5_app.log"
+    STORE_DIR="$DATA_DIR/coppy"
+    CANARY="E5-SECRET-4711"
+    HINT="x-kde-passwordManagerHint"
+    fail() {
+        echo "E5 FAILED: $1" >&2
+        stop_app "${APP_PID:-}"
+        exit 1
+    }
+    selection_serial() {
+        local line
+        if [[ "$1" == with ]]; then
+            line="$(grep -F 'coppy: timing selection serial=' "$LOG_FILE" | grep -F "\"$HINT\"" | tail -1 || true)"
+        else
+            line="$(grep -F 'coppy: timing selection serial=' "$LOG_FILE" | grep -F '"text/plain"' | grep -vF "\"$HINT\"" | tail -1 || true)"
+        fi
+        sed -nE 's/.*timing selection serial=([0-9]+) .*/\1/p' <<<"$line"
+    }
+    receive_lines_for() {
+        grep -cE "coppy: timing receive serial=$1 " "$LOG_FILE" || true
+    }
+
+    APP_PID="$(start_app "$DATA_DIR" "$LOG_FILE")"
+    echo "  App started with PID $APP_PID"
+    TXT_FILE="$TMP_DIR/secret.txt"
+    printf '%s' "$CANARY" >"$TXT_FILE"
+
+    echo "  1. Offering text/plain with $HINT (KeePassXC's offer)..."
+    "$KDE_SOURCE_BIN" --type "text/plain=$TXT_FILE" --type "$HINT=$TXT_FILE" --hold-ms 4000 >/dev/null 2>&1 &
+    for _ in $(seq 1 100); do
+        grep -Fq "SecretMarker" "$LOG_FILE" && break
+        sleep 0.05
+    done
+    grep -Fq "SecretMarker" "$LOG_FILE" || fail "the app did not log a SecretMarker skip"
+    SECRET_SERIAL="$(selection_serial with)"
+    [[ -n "$SECRET_SERIAL" ]] || fail "no selection line carrying $HINT"
+    COUNT="$("$READ_HIST_BIN" count "$STORE_DIR")" || fail "cannot count stored items"
+    [[ "$COUNT" -eq 0 ]] || fail "the secret was stored ($COUNT items)"
+    SECRET_READS="$(receive_lines_for "$SECRET_SERIAL")"
+    [[ "$SECRET_READS" -eq 0 ]] || fail "receive ran $SECRET_READS time(s) for the secret serial $SECRET_SERIAL"
+    echo "  Verified: zero rows and zero receive calls for serial $SECRET_SERIAL."
+
+    echo "  2. The same text without the marker (positive control)..."
+    "$KDE_SOURCE_BIN" --type "text/plain=$TXT_FILE" --hold-ms 4000 >/dev/null 2>&1 &
+    "$READ_HIST_BIN" wait_for_count "$STORE_DIR" 1 5 >/dev/null || fail "the positive control was not stored"
+    STORED_CONTENT="$("$READ_HIST_BIN" read_first "$STORE_DIR" 1)" || fail "cannot read the stored item"
+    [[ "$STORED_CONTENT" == "$CANARY" ]] || fail "positive control content mismatch"
+    UNMARKED_SERIAL="$(selection_serial without)"
+    [[ -n "$UNMARKED_SERIAL" && "$UNMARKED_SERIAL" -gt "$SECRET_SERIAL" ]] || fail "no unmarked selection after serial $SECRET_SERIAL"
+    UNMARKED_READS="$(receive_lines_for "$UNMARKED_SERIAL")"
+    [[ "$UNMARKED_READS" -ge 1 ]] || fail "no receive logged for the positive control serial $UNMARKED_SERIAL"
+    echo "  Verified: serial $UNMARKED_SERIAL stored 1 row after $UNMARKED_READS receive call(s)."
+
+    echo "  3. The canary never reaches a log or the store outside the control row..."
+    grep -Fq "$CANARY" "$LOG_FILE" && fail "the canary leaked into the app log"
+    FINAL_COUNT="$("$READ_HIST_BIN" count "$STORE_DIR")" || fail "cannot count stored items"
+    [[ "$FINAL_COUNT" -eq 1 ]] || fail "the store holds $FINAL_COUNT items, not only the control row"
+    stop_app "$APP_PID"
+    cp "$LOG_FILE" "$ARCHIVE_DIR/e5-app.log"
+    cat <<EOF >"$ARCHIVE_DIR/e5-result.md"
+# E2E Flow E5 Verification Report (KWin, ${COPPY_TARGET:-})
+
+- **Date:** $(date -Iseconds)
+- **Flow:** E5 (password-manager marker drops the copy before any receive)
+- **Status:** PASSED
+
+## Summary
+- **Secret canary:** \`$CANARY\`
+- **Marked offer:** serial $SECRET_SERIAL, \`text/plain\` + \`$HINT\` from \`kde-source\` → \`SecretMarker\`; rows stored: $COUNT; \`timing receive serial=$SECRET_SERIAL\` lines: $SECRET_READS
+- **Positive control (no marker):** serial $UNMARKED_SERIAL → 1 row with the canary text; \`timing receive serial=$UNMARKED_SERIAL\` lines: $UNMARKED_READS
+- **Log redaction:** the canary is absent from the app log
+
+## Artifacts
+- \`e5-app.log\`, \`kwin_e5.log\`
+EOF
+    echo "=== E5 PASSED on KWin ==="
+    exit 0
+fi
+
 echo "=== Running E2E Flow E5 (Password/Secret marker drop before read) ==="
 TMP_DIR="$(mktemp -d -t coppy-e5.XXXXXX)"
 MONITOR_PID=""

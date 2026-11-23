@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Captura da área de transferência"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "A captura da área de transferência está desativada — o Coppy precisa do GNOME ou do KDE Plasma 6 em Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "A captura da área de transferência está desativada — a extensão GNOME do Coppy não suporta esta versão do GNOME"
 

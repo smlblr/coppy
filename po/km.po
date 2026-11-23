@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "ការចាប់យកក្ដារចម្លង"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — Coppy ត្រូវការ GNOME ឬ KDE Plasma 6 លើ Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — ផ្នែកបន្ថែម Coppy GNOME មិនគាំទ្រកំណែ GNOME នេះទេ"
 

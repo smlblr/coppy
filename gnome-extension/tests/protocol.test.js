@@ -91,7 +91,7 @@ export default [
             assertEq(node.interfaces.length, 1, 'interface count');
             const iface = node.lookup_interface(INTERFACE_NAME);
             assert(iface !== null, 'interface GnomeBridge1 not found');
-            assertEq(iface.properties.length, 2, 'properties count');
+            assertEq(iface.properties.length, 3, 'properties count');
             assertEq(iface.signals.length, 5, 'signals count');
             assertEq(iface.methods.length, 8, 'methods count');
 
@@ -113,6 +113,12 @@ export default [
             assert(shellProp !== null, 'ShellVersion property missing');
             assertEq(shellProp.signature, 's', 'ShellVersion signature');
             assertEq(shellProp.flags, Gio.DBusPropertyInfoFlags.READABLE, 'ShellVersion flags');
+
+            // TASK-5.1.1: the work areas the app predicts the preview's side from.
+            const workProp = iface.lookup_property('WorkAreas');
+            assert(workProp !== null, 'WorkAreas property missing');
+            assertEq(workProp.signature, 'a(iiii)', 'WorkAreas signature');
+            assertEq(workProp.flags, Gio.DBusPropertyInfoFlags.READABLE, 'WorkAreas flags');
 
             const sig = iface.lookup_signal('SelectionChanged');
             assert(sig !== null, 'SelectionChanged signal missing');

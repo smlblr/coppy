@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Acquisizione degli appunti"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "L'acquisizione degli appunti è disattivata — Coppy richiede GNOME o KDE Plasma 6 su Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "L'acquisizione degli appunti è disattivata — l'estensione GNOME di Coppy non supporta questa versione di GNOME"
 

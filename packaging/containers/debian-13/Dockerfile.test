@@ -1,4 +1,4 @@
-# Test image for debian-13 (TASK-4.3.1, ADR-022): the build image plus the headless GNOME Shell the checks run
+# Test image for debian-13 (TASK-4.3.1, ADR-022): the build image plus the headless GNOME Shell and KWin the checks run
 # in and the tools the flows call. The app is built in it, against the target's own libraries.
 ARG BASE=coppy-build:debian-13
 FROM $BASE
@@ -13,6 +13,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         dbus dbus-x11 dconf-gsettings-backend dconf-service file fonts-noto-core gjs gnome-menus gnome-shell jq libglib2.0-bin librsvg2-common locales \
         mutter python3 sqlite3 tesseract-ocr tesseract-ocr-eng wl-clipboard xterm xwayland \
+        kwin-wayland libcap2-bin libgl1-mesa-dri wayland-utils \
     && rm -rf /var/lib/apt/lists/*
 # The translated runs read the catalogues under LANG=en_US.UTF-8, which gettext ignores when the locale is missing.
 RUN sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen en_US.UTF-8
@@ -22,4 +23,13 @@ RUN sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen en_US.
 # XWayland (the harness's --x11) needs /tmp/.X11-unix writable by the build user.
 RUN rmdir /run/systemd/seats && mkdir -p /run/dbus && chown builder /run/dbus \
     && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+# Headless KWin (TASK-5.1.2): setcap -r, the XDG menu and wayland-info's entry each fix a start-up error
+# named in packaging/README.md → KDE test images.
+RUN setcap -r /usr/bin/kwin_wayland \
+    && mkdir -p /etc/xdg/menus \
+    && printf '%s\n' '<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">' \
+        '<Menu><Name>Applications</Name><DefaultAppDirs/><DefaultDirectoryDirs/><Include><All/></Include></Menu>' \
+        > /etc/xdg/menus/applications.menu \
+    && printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=wayland-info' 'Exec=/usr/bin/wayland-info' 'NoDisplay=true' \
+        'X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input' > /usr/share/applications/wayland-info.desktop
 USER builder

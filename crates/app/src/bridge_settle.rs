@@ -45,7 +45,8 @@ impl BridgeSettle {
         if matches!(view, BridgeView::Transient | BridgeView::NotGnome) {
             return;
         }
-        if view == BridgeView::Ok {
+        // Item 23 is fixed for the run, so it has no lock-screen flap to wait out (C-085).
+        if matches!(view, BridgeView::Ok | BridgeView::Unsupported) {
             self.state.generation.set(self.state.generation.get() + 1);
             self.state.current.replace(view.clone());
             if let Some(callback) = self.state.callback.borrow().as_ref() {

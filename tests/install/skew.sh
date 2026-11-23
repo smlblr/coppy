@@ -69,6 +69,8 @@ vm_ssh "$VM_SESSION_ENV setsid -f gnome-text-editor ~/e11-target.txt >/dev/null 
 poll 60 "gdbus call --session --dest $TS_DEST --object-path $TS_OBJ --method $TS_IFACE.WindowApps | grep -q org.gnome.TextEditor" >/dev/null || fail "the editor did not appear"
 popup_text before-skew
 rec "- Popup before the upgrade (OCR of \`before-skew.png\`): banner text present = **$(grep -q 'Log out to finish the update' "$ARCHIVE/before-skew.ocr.txt" && echo yes || echo no)**"
+grep -qiE 'copy time|number of copies|search' "$ARCHIVE/before-skew.ocr.txt" || fail "the before-upgrade screenshot shows no popup text (OCR found none of its words): the banner check proves nothing"
+! grep -q 'Log out to finish the update' "$ARCHIVE/before-skew.ocr.txt" || fail "the banner showed before the upgrade, with no skew: the during-skew check would pass for the wrong reason"
 
 echo "== B over A, no logout"
 vm_ssh 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./coppy-b.deb >/var/tmp/apt-b.log 2>&1' || fail "installing B over A failed"

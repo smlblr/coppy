@@ -3,6 +3,7 @@
 # catalogue on the path, once in German with the built catalogues. gettext ignores LANGUAGE under a
 # C locale without a word, so both runs use a generated UTF-8 locale.
 set -euo pipefail
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "reads the popup's strings in headless GNOME Shell"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

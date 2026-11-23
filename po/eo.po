@@ -151,6 +151,10 @@ msgid "Clipboard capture"
 msgstr "Kaptado de la tondujo"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
+msgstr "Kaptado de la tondujo estas malŝaltita — Coppy bezonas GNOME aŭ KDE Plasma 6 sur Wayland"
+
+# machine-translated
 msgid "Clipboard capture is off — the Coppy GNOME extension doesn't support this GNOME version"
 msgstr "Kaptado de la tondujo estas malŝaltita — la GNOME-etendaĵo de Coppy ne subtenas ĉi tiun version de GNOME"
 
