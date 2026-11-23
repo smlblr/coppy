@@ -1710,6 +1710,97 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
     });
 }
 
+fn popup_ui_return_after_search_keeps_the_moved_selection(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(20, 0));
+        drain_main_context(5);
+        controller.search_entry().set_text("History item 1");
+        wait_until("the search to narrow the list", || {
+            controller.history_count() < 20
+        });
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::History(1));
+
+        let this = controller.clone();
+        glib::MainContext::default().spawn_local(async move {
+            this.flush_search_if_pending().await;
+        });
+        drain_main_context(20);
+        assert_eq!(
+            controller.selected_target(),
+            SelectionTarget::History(1),
+            "Return re-ran the shown search and selected its first row"
+        );
+    });
+}
+
+fn popup_ui_double_click_does_not_maximize(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let window = controller.window();
+        let handle = window.content().expect("the window handle");
+        handle
+            .activate_action("window.toggle-maximized", None)
+            .expect("the handle's double-click action");
+        let deadline = std::time::Instant::now() + Duration::from_millis(500);
+        while std::time::Instant::now() < deadline {
+            drain_main_context(5);
+        }
+        assert!(!window.is_maximized(), "a double click maximized the popup");
+    });
+}
+
+fn popup_ui_image_preview_menu(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::with_ocr(
+            vec![new_item(
+                "Image · 32×16",
+                None,
+                1_000,
+                vec![("image/png", small_png(32, 16))],
+            )],
+            &[("Image · 32×16", "Recognised words")],
+        );
+        let snapshot = fixture.attach(controller);
+        select_id(controller, snapshot.rows[0].id);
+        controller.open_preview();
+        let preview = || controller.0.borrow().preview.clone();
+        wait_until("the pane revealed", || {
+            preview().revealer().is_child_revealed()
+        });
+        let picture = preview().body_picture().clone();
+        assert!(
+            picture
+                .first_child()
+                .is_some_and(|child| child.is::<gtk4::PopoverMenu>()),
+            "the image has no right-click menu"
+        );
+
+        super::loop_tests::focus_popup(controller);
+        if super::loop_tests::older_shell() && !controller.window().is_active() {
+            eprintln!(
+                "popup_ui: SKIPPED the image menu's write-back: the shell gave the popup no keyboard focus (C-072)"
+            );
+            return;
+        }
+        let clipboard = gtk4::prelude::WidgetExt::clipboard(&controller.window());
+        picture
+            .activate_action("image.copy-image", None)
+            .expect("Copy image");
+        wait_until("the image on the clipboard", || {
+            clipboard.formats().contain_mime_type("image/png")
+        });
+        picture
+            .activate_action("image.copy-text", None)
+            .expect("Copy text");
+        wait_until("the recognised text on the clipboard", || {
+            let formats = clipboard.formats();
+            formats.contain_mime_type("text/plain;charset=utf-8")
+                && !formats.contain_mime_type("image/png")
+        });
+        assert!(controller.window().is_visible(), "the popup stays open");
+    });
+}
+
 fn popup_ui_banner_slot_and_large_font(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let loaded_snapshot = create_test_snapshot(100, 5);
@@ -5932,6 +6023,9 @@ fn popup_ui_full_suite() {
                 popup_ui_criterion_4k_thumbnail_and_swatch,
                 popup_ui_criterion_4l_accessible_labels,
                 popup_ui_return_with_no_results_copies_the_query,
+                popup_ui_return_after_search_keeps_the_moved_selection,
+                popup_ui_double_click_does_not_maximize,
+                popup_ui_image_preview_menu,
                 popup_ui_r2_state_rules,
                 popup_ui_banner_slot_and_large_font,
                 popup_ui_scr02_preview_frames,
