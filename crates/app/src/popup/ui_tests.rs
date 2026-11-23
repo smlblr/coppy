@@ -4078,10 +4078,55 @@ fn recorder_says_what_it_waits_for(
     assert!(press(gdk::Key::Escape));
     assert_eq!(subtitle_of(&row), before, "Escape puts the subtitle back");
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
+    assert!(
+        !crate::shortcut_row::system_shortcuts_inhibited(),
+        "the desktop's shortcuts come back when recording ends"
+    );
 
     button.emit_clicked();
+    assert!(
+        crate::shortcut_row::system_shortcuts_inhibited(),
+        "recording inhibits the desktop's shortcuts, or Alt+Space opens the window menu"
+    );
+    let dialog_window = || {
+        dialog
+            .root()
+            .and_downcast::<gtk4::Window>()
+            .expect("the dialog's window")
+    };
+    if dialog_window().is_active() {
+        // GNOME's inhibit prompt takes the keyboard from the window; that must not cancel.
+        let other = gtk4::Window::builder()
+            .default_width(120)
+            .default_height(80)
+            .build();
+        other.present();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while dialog_window().is_active() && std::time::Instant::now() < deadline {
+            drain_main_context(5);
+        }
+        if !dialog_window().is_active() {
+            assert_eq!(
+                subtitle_of(&row),
+                "Esc cancels, Backspace restores the default",
+                "the window losing the keyboard cancelled the recording"
+            );
+        }
+        other.close();
+        dialog_window().present();
+        wait_until("the dialog's window active again", || {
+            dialog_window().is_active()
+        });
+    }
     assert!(!press(gdk::Key::Tab), "Tab is left to move the focus");
-    focus_controller.emit_by_name::<()>("leave", &[]);
+    if dialog_window().is_active() {
+        focus_controller.emit_by_name::<()>("leave", &[]);
+    } else {
+        // A headless 46 or 48 hands the keyboard to no window (C-072): a leave there is the
+        // window's, which keeps recording; Escape ends it for the checks below.
+        eprintln!("popup_ui: SKIPPED leaving the recorder: the window is not active (C-072)");
+        press(gdk::Key::Escape);
+    }
     assert_eq!(subtitle_of(&row), before, "leaving the button cancels");
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
     assert!(!press(gdk::Key::k), "after leaving, keys are not recorded");
