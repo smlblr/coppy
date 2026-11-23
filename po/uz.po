@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — bufer tarixi — to'xtatilgan"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Rasmni nusxalash"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Matnni nusxalash"
 

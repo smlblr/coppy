@@ -10,6 +10,7 @@ use coppy_desktop::popup::SlideOutcome;
 use coppy_desktop::store_worker::StoreReaderHandle;
 use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
+use gtk4::gio;
 use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
@@ -505,6 +506,71 @@ impl AutoOpenState {
     }
 }
 
+/// The image body's right-click menu, as a text body has GTK's own: *Copy image*, and *Copy text*
+/// for a recognised image (C-088).
+fn image_menu(
+    picture: &gtk4::Picture,
+    current_item: &Rc<RefCell<Option<Summary>>>,
+    on_copy_image: Rc<dyn Fn(i64)>,
+    on_copy_text: Rc<dyn Fn(String)>,
+) {
+    let actions = gio::SimpleActionGroup::new();
+    let copy_image = gio::SimpleAction::new("copy-image", None);
+    {
+        let current_item = current_item.clone();
+        copy_image.connect_activate(move |_, _| {
+            if let Some(item) = current_item.borrow().as_ref() {
+                on_copy_image(item.id);
+            }
+        });
+    }
+    actions.add_action(&copy_image);
+    let copy_text = gio::SimpleAction::new("copy-text", None);
+    {
+        let current_item = current_item.clone();
+        copy_text.connect_activate(move |_, _| {
+            if let Some(item) = current_item.borrow().as_ref() {
+                on_copy_text(item.title.clone());
+            }
+        });
+    }
+    actions.add_action(&copy_text);
+    picture.insert_action_group("image", Some(&actions));
+
+    let model = gio::Menu::new();
+    model.append(Some(&gettext("Copy image")), Some("image.copy-image"));
+    let text_item = gio::MenuItem::new(Some(&gettext("Copy text")), Some("image.copy-text"));
+    text_item.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+    model.append_item(&text_item);
+    let menu = gtk4::PopoverMenu::from_model(Some(&model));
+    menu.set_parent(picture);
+    menu.set_has_arrow(false);
+    menu.set_halign(gtk4::Align::Start);
+    {
+        let menu = menu.clone();
+        picture.connect_destroy(move |_| menu.unparent());
+    }
+
+    let click = gtk4::GestureClick::builder()
+        .button(gdk::BUTTON_SECONDARY)
+        .build();
+    {
+        let current_item = current_item.clone();
+        click.connect_pressed(move |gesture, _, x, y| {
+            // Claimed, or the window handle beneath shows the desktop's window menu.
+            gesture.set_state(gtk4::EventSequenceState::Claimed);
+            let ocr = current_item
+                .borrow()
+                .as_ref()
+                .is_some_and(|item| item.ocr_text);
+            copy_text.set_enabled(ocr);
+            menu.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+            menu.popup();
+        });
+    }
+    picture.add_controller(click);
+}
+
 /// The GTK4 Preview Pane Widget and controller.
 #[derive(Clone)]
 pub struct PreviewWidget {
@@ -554,6 +620,7 @@ impl PreviewWidget {
         on_pin_toggle: Rc<dyn Fn(i64, bool)>,
         on_delete: Rc<dyn Fn(i64)>,
         on_copy_text: Rc<dyn Fn(String)>,
+        on_copy_image: Rc<dyn Fn(i64)>,
     ) -> Self {
         let revealer = gtk4::Revealer::builder()
             .transition_type(gtk4::RevealerTransitionType::SlideLeft)
@@ -903,6 +970,7 @@ impl PreviewWidget {
                 }
             });
         }
+        image_menu(&body_picture, &current_item, on_copy_image, on_copy_text);
         {
             let current_item = current_item.clone();
             let on_del = on_delete.clone();

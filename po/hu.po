@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — vágólap-előzmények — szüneteltetve"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Kép másolása"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Szöveg másolása"
 

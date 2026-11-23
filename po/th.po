@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — ประวัติคลิปบอร์ด — หยุดชั่วคราว"
 
 # machine-translated
+msgid "Copy image"
+msgstr "คัดลอกรูปภาพ"
+
+# machine-translated
 msgid "Copy text"
 msgstr "คัดลอกข้อความ"
 

@@ -255,6 +255,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — urklippshistorik — pausad"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Kopiera bild"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Kopiera text"
 

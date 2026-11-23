@@ -237,6 +237,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — historio de la tondujo — paŭzigita"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Kopii bildon"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Kopii tekston"
 

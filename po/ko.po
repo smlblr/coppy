@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — 클립보드 기록 — 일시 중지됨"
 
 # machine-translated
+msgid "Copy image"
+msgstr "이미지 복사"
+
+# machine-translated
 msgid "Copy text"
 msgstr "텍스트 복사"
 

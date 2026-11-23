@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — היסטוריית לוח הגזירים — מושהה"
 
 # machine-translated
+msgid "Copy image"
+msgstr "העתקת תמונה"
+
+# machine-translated
 msgid "Copy text"
 msgstr "העתקת טקסט"
 

@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — pano geçmişi — duraklatıldı"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Görseli kopyala"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Metni kopyala"
 

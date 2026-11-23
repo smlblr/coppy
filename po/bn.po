@@ -248,6 +248,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — ক্লিপবোর্ড ইতিহাস — বিরতিতে"
 
 # machine-translated
+msgid "Copy image"
+msgstr "ছবি কপি করুন"
+
+# machine-translated
 msgid "Copy text"
 msgstr "টেক্সট কপি করুন"
 

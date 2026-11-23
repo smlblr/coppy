@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — zgodovina odložišča — začasno ustavljeno"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Kopiraj sliko"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Kopiraj besedilo"
 

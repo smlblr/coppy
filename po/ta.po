@@ -245,6 +245,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — கிளிப்போர்டு வரலாறு — இடைநிறுத்தப்பட்டது"
 
 # machine-translated
+msgid "Copy image"
+msgstr "படத்தை நகலெடு"
+
+# machine-translated
 msgid "Copy text"
 msgstr "உரையை நகலெடு"
 

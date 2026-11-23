@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — histórico da área de transferência — pausado"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Copiar imagem"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Copiar texto"
 
