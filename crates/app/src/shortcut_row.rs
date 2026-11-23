@@ -219,6 +219,10 @@ impl ShortcutRow {
             *self.subtitle_before.borrow_mut() =
                 Some(self.row.subtitle().unwrap_or_default().to_string());
         }
+        // Alt+Space would also open the desktop's window menu; GNOME asks the user once.
+        if let Some(toplevel) = self.toplevel() {
+            toplevel.inhibit_system_shortcuts(None::<&gdk::Event>);
+        }
         let waiting = gettext("Press a shortcut…");
         self.label.set_disabled_text(&waiting);
         self.label.set_accelerator("");
@@ -250,8 +254,19 @@ impl ShortcutRow {
         }
     }
 
+    fn toplevel(&self) -> Option<gdk::Toplevel> {
+        self.button
+            .native()?
+            .surface()?
+            .downcast::<gdk::Toplevel>()
+            .ok()
+    }
+
     fn stop_recording(&self) {
         self.recording.set(false);
+        if let Some(toplevel) = self.toplevel() {
+            toplevel.restore_system_shortcuts();
+        }
         self.label.set_disabled_text("");
         if let Some(subtitle) = self.subtitle_before.borrow_mut().take() {
             self.set_subtitle((!subtitle.is_empty()).then_some(subtitle.as_str()));
