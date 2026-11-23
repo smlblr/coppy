@@ -727,6 +727,11 @@ impl PopupController {
         // Maccy's panel moves by its background (maccy-parity → lastPosition); the margins and the
         // title are that background here, while the entry and rows keep their own clicks.
         let window_handle = gtk4::WindowHandle::builder().child(&content_box).build();
+        // The handle's double click activates `window.toggle-maximized`; a popup has no maximized
+        // state, so the handle's own no-op answers first.
+        let no_maximize = gio::SimpleActionGroup::new();
+        no_maximize.add_action(&gio::SimpleAction::new("toggle-maximized", None));
+        window_handle.insert_action_group("window", Some(&no_maximize));
         window.set_content(Some(&window_handle));
 
         let c_pt = ctrl_cell.clone();
