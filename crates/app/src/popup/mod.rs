@@ -209,6 +209,8 @@ struct PopupState {
     rows_need_rebind: bool,
     /// A pin is being dragged: the drag takes focus, which must not close the popup (R8).
     pin_dragging: Cell<bool>,
+    /// The compositor is moving the window; its grab takes the keyboard (MC-81).
+    window_moving: Cell<bool>,
     search_controller: SearchController,
     banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
@@ -424,11 +426,11 @@ async fn write_back(reader: &StoreReaderHandle, id: i64, plain: bool) -> bool {
 
 /// A drag on `widget` that no child claims moves the window, as `GtkWindowHandle`'s does; the
 /// handle's double click (maximize) and right click (window menu) are a titlebar's, not a popup's.
-fn move_by_background(widget: &gtk4::Box) {
+fn move_by_background(widget: &gtk4::Box, on_move: Rc<dyn Fn()>) {
     let drag = gtk4::GestureDrag::builder()
         .button(gdk::BUTTON_PRIMARY)
         .build();
-    drag.connect_drag_update(|gesture, dx, dy| {
+    drag.connect_drag_update(move |gesture, dx, dy| {
         let Some(widget) = gesture.widget() else {
             return;
         };
@@ -446,6 +448,7 @@ fn move_by_background(widget: &gtk4::Box) {
             .unwrap_or_else(|| gtk4::graphene::Point::new(x as f32, y as f32));
         let (surface_x, surface_y) = native.surface_transform();
         if let Some(toplevel) = native.surface().and_downcast::<gdk::Toplevel>() {
+            on_move();
             toplevel.begin_move(
                 &device,
                 gesture.current_button() as i32,
@@ -793,7 +796,15 @@ impl PopupController {
 
         // Maccy's panel moves by its background (maccy-parity → lastPosition); the margins and the
         // title are that background here, while the entry and rows keep their own clicks.
-        move_by_background(&content_box);
+        let c_move = ctrl_cell.clone();
+        move_by_background(
+            &content_box,
+            Rc::new(move || {
+                if let Some(ref c) = *c_move.borrow() {
+                    c.on_window_move(true);
+                }
+            }),
+        );
         window.set_content(Some(&content_box));
 
         let c_pt = ctrl_cell.clone();
@@ -918,6 +929,7 @@ impl PopupController {
             pending_pin_select: Cell::new(None),
             rows_need_rebind: false,
             pin_dragging: Cell::new(false),
+            window_moving: Cell::new(false),
             search_controller,
             current_snapshot: None,
             current_settings,
@@ -2830,6 +2842,21 @@ impl PopupController {
         }
     }
 
+    /// The background drag began a compositor move, or the move ended (`PopupMoved`); Mutter's
+    /// grab takes the keyboard, so a focus lost meanwhile closes the popup only once it ends.
+    pub fn on_window_move(&self, moving: bool) {
+        tracing::debug!(moving, "window move");
+        self.0.borrow().window_moving.set(moving);
+        if !moving && !self.window().is_active() {
+            let this = self.clone();
+            glib::timeout_add_local_once(Duration::from_millis(200), move || {
+                if !this.window().is_active() {
+                    this.on_active_changed(false);
+                }
+            });
+        }
+    }
+
     /// A pinned row dropped on another pinned row (TASK-2.3.2-R8).
     pub fn drop_pin(&self, dragged: i64, target: i64, after: bool) {
         let (from, onto) = {
@@ -3071,7 +3098,21 @@ impl PopupController {
         );
         if active {
             s.was_active = true;
-        } else if s.was_active && !s.dialog_open && !s.pin_dragging.get() {
+            // The keyboard comes back when the grab ends; a release the bridge never reports
+            // (no `PopupMoved`) must not leave the popup open for good.
+            let button_held = gtk4::prelude::WidgetExt::display(&s.window)
+                .default_seat()
+                .and_then(|seat| seat.pointer())
+                .is_some_and(|pointer| {
+                    pointer
+                        .modifier_state()
+                        .contains(gdk::ModifierType::BUTTON1_MASK)
+                });
+            if !button_held {
+                s.window_moving.set(false);
+            }
+        } else if s.was_active && !s.dialog_open && !s.pin_dragging.get() && !s.window_moving.get()
+        {
             // The preview text's context menu takes the focus without the user leaving (C-075):
             // the popup closes only if it is still unfocused once the menu has gone.
             if let Some(menu) = open_popover(s.window.upcast_ref()) {
@@ -3138,6 +3179,7 @@ impl PopupController {
             s.preview.auto_open.borrow_mut().on_popup_hidden();
             s.preview_parked.set(false);
             s.footer.update_shift_state(false);
+            s.window_moving.set(false);
         }
         let win = self.window();
         win.set_visible(false);
