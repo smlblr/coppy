@@ -116,26 +116,31 @@ else
     before_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
     # The scripted drag lasts ~200 ms; a move request the app answers after the release is ignored.
     sleep 1
-    ts DragPopup 120 80 >/dev/null
+    ts DragPopup -- 120 -60 >/dev/null
     for _ in $(seq 1 50); do [[ "$(gsettings get io.github.smlblr.Coppy window-position)" != "$before_pos" ]] && break; sleep 0.05; done
     after_pos="$(gsettings get io.github.smlblr.Coppy window-position)"
     [[ "$after_pos" != "$before_pos" ]] || fail "DragPopup did not write window-position (still $before_pos)"
 
     # last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
     # placement must agree on which corner they mean (M2 milestone test review 4).
-    IFS=, read -r dx dy _ _ <<<"$(popup_rect)"
+    # The popup stays open through the drag (MC-81) and may open its preview meanwhile, so the
+    # widths differ: compare the top centre, the point `relativeAnchor` stores.
+    IFS=, read -r dx dy dw _ <<<"$(popup_rect)"
+    dcx=$(( dx + dw / 2 ))
     toggle
     wait_no_popup || fail "TogglePopup did not hide the popup"
     gsettings set io.github.smlblr.Coppy popup-position last-position
     toggle
-    IFS=, read -r lx ly _ _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
+    IFS=, read -r lx ly lw _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
     for _ in $(seq 1 50); do
-        (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
+        lcx=$(( lx + lw / 2 ))
+        (( lcx >= dcx - 1 && lcx <= dcx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
         sleep 0.05
-        IFS=, read -r lx ly _ _ <<<"$(popup_rect)"
+        IFS=, read -r lx ly lw _ <<<"$(popup_rect)"
     done
-    (( lx >= dx - 1 && lx <= dx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
-        || fail "last-position reopened at $lx,$ly, the drag left it at $dx,$dy (window-position $after_pos)"
+    lcx=$(( lx + lw / 2 ))
+    (( lcx >= dcx - 1 && lcx <= dcx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
+        || fail "last-position reopened centred at $lcx,$ly, the drag left it at $dcx,$dy (window-position $after_pos)"
     gsettings reset io.github.smlblr.Coppy popup-position
 fi
 
@@ -352,8 +357,17 @@ sleep 0.8
 after="$(popup_rect)"
 [[ "$after" == "$r" ]] || fail "double click on the popup's background changed it ($r -> $after)"
 echo "  double click on the background: OK ($r)"
+
+# A drag on the background moves the popup and leaves it open (MC-81, user report 2026-11-24).
+ts DragAt $((dx + 20)) $((dy + 10)) 150 60 >/dev/null
+sleep 0.8
+moved="$(popup_rect)"
+[[ -n "$moved" ]] || fail "background drag: the popup closed"
+IFS=, read -r mx my mw mh <<<"$moved"
+(( mx > dx && my > dy )) || fail "background drag: the popup did not move ($r -> $moved)"
+echo "  background drag: OK ($r -> $moved)"
 toggle
-wait_no_popup || fail "double click: popup did not hide"
+wait_no_popup || fail "background drag: popup did not hide"
 stop_app
 
 echo "=== Screen lock (2026-10-21): the extension's disable/enable leaves one live subscription ==="

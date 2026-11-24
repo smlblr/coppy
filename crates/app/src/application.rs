@@ -1160,12 +1160,17 @@ impl CoppyApp {
 
                         let b_for_moved = backend.clone();
                         let s_for_moved = gsettings_for_popup.clone();
+                        let p_for_moved = popup_ctrl.clone();
                         let ctx_moved = ctx_for_sub.clone();
                         let task = ctx_moved.spawn_local(async move {
                             let stream = b_for_moved.moved_events();
                             futures_lite::pin!(stream);
                             while let Some((rel_x, rel_y)) = stream.next().await {
                                 let _ = s_for_moved.set("window-position", (rel_x, rel_y));
+                                let popup = p_for_moved.borrow().clone();
+                                if let Some(popup) = popup {
+                                    popup.on_window_move(false);
+                                }
                             }
                         });
                         subscriptions_for_track.borrow_mut().push(task);
