@@ -557,7 +557,6 @@ fn image_menu(
     {
         let current_item = current_item.clone();
         click.connect_pressed(move |gesture, _, x, y| {
-            // Claimed, or the window handle beneath shows the desktop's window menu.
             gesture.set_state(gtk4::EventSequenceState::Claimed);
             let ocr = current_item
                 .borrow()
@@ -759,7 +758,7 @@ impl PreviewWidget {
             .wrap_mode(pango::WrapMode::WordChar)
             .xalign(0.0)
             .yalign(0.0)
-            // A drag the body does not claim falls to the window's handle and moves the popup;
+            // A drag the body does not claim falls to the popup's background and moves it;
             // a selectable body claims it and selects instead.
             .selectable(true)
             .focusable(false)

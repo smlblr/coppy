@@ -59,6 +59,11 @@ const INTERFACE_XML = `<node>
       <arg name="dy" type="i" direction="in"/>
       <arg name="result" type="s" direction="out"/>
     </method>
+    <method name="DoubleClickAt">
+      <arg name="x" type="i" direction="in"/>
+      <arg name="y" type="i" direction="in"/>
+      <arg name="result" type="s" direction="out"/>
+    </method>
     <method name="DragAt">
       <arg name="x" type="i" direction="in"/>
       <arg name="y" type="i" direction="in"/>
@@ -219,6 +224,7 @@ export default class CoppyTestSourceExtension extends Extension {
                 return this._dragPopup(dx, dy);
             },
             DragAt: (x, y, dx, dy) => this._dragFrom(x, y, dx, dy),
+            DoubleClickAt: (x, y) => this._doubleClickAt(x, y),
             Layout: () => {
                 return this._layout();
             },
@@ -511,6 +517,23 @@ export default class CoppyTestSourceExtension extends Extension {
         device.notify_button(time + 700, 1, Clutter.ButtonState.RELEASED);
         this._flush(50);
         return `start=${startX},${startY} end=${startX + dx},${startY + dy}`;
+    }
+
+    /// Two real primary clicks 120 ms apart at (x, y): GTK hands a titlebar double click to the
+    /// compositor, so only a press through Mutter shows what it does.
+    _doubleClickAt(x, y) {
+        const device = this._pointerDevice();
+        this._warpPointer(x, y);
+        this._flush(50);
+        for (let click = 0; click < 2; click++) {
+            const time = global.get_current_time();
+            device.notify_button(time, 1, Clutter.ButtonState.PRESSED);
+            this._flush(30);
+            device.notify_button(time + 30, 1, Clutter.ButtonState.RELEASED);
+            this._flush(90);
+        }
+        this._flush(300);
+        return `at=${x},${y}`;
     }
 
     _flush(milliseconds) {

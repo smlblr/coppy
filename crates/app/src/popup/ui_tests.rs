@@ -1734,21 +1734,6 @@ fn popup_ui_return_after_search_keeps_the_moved_selection(app: &adw::Application
     });
 }
 
-fn popup_ui_double_click_does_not_maximize(app: &adw::Application) {
-    test_with_controller(app, |_, controller| {
-        let window = controller.window();
-        let handle = window.content().expect("the window handle");
-        handle
-            .activate_action("window.toggle-maximized", None)
-            .expect("the handle's double-click action");
-        let deadline = std::time::Instant::now() + Duration::from_millis(500);
-        while std::time::Instant::now() < deadline {
-            drain_main_context(5);
-        }
-        assert!(!window.is_maximized(), "a double click maximized the popup");
-    });
-}
-
 fn popup_ui_image_preview_menu(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let fixture = StoreFixture::with_ocr(
@@ -6069,7 +6054,6 @@ fn popup_ui_full_suite() {
                 popup_ui_criterion_4l_accessible_labels,
                 popup_ui_return_with_no_results_copies_the_query,
                 popup_ui_return_after_search_keeps_the_moved_selection,
-                popup_ui_double_click_does_not_maximize,
                 popup_ui_image_preview_menu,
                 popup_ui_r2_state_rules,
                 popup_ui_banner_slot_and_large_font,

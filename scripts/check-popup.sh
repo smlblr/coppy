@@ -337,6 +337,23 @@ short_text="$(printf 'line %s of a short note\n' $(seq 1 12))"
 long_text="$(printf 'line %s of a long note that goes on and on and on and on and on and on\n' $(seq 1 40))"
 drag_case "short text" "$short_text"
 drag_case "long text" "$long_text"
+
+# A double click on the popup's background left it maximized: GTK sends a titlebar double click to
+# Mutter, so this goes through the compositor (user report 2026-11-23).
+ts WarpPointer 100 300 >/dev/null
+sleep 0.2
+toggle
+r="$(wait_rect)" || fail "double click: popup did not open"
+sleep 1
+r="$(popup_rect)"
+IFS=, read -r dx dy dw dh <<<"$r"
+ts DoubleClickAt $((dx + 20)) $((dy + 10)) >/dev/null
+sleep 0.8
+after="$(popup_rect)"
+[[ "$after" == "$r" ]] || fail "double click on the popup's background changed it ($r -> $after)"
+echo "  double click on the background: OK ($r)"
+toggle
+wait_no_popup || fail "double click: popup did not hide"
 stop_app
 
 echo "=== Screen lock (2026-10-21): the extension's disable/enable leaves one live subscription ==="

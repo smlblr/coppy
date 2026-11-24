@@ -422,6 +422,43 @@ async fn write_back(reader: &StoreReaderHandle, id: i64, plain: bool) -> bool {
     true
 }
 
+/// A drag on `widget` that no child claims moves the window, as `GtkWindowHandle`'s does; the
+/// handle's double click (maximize) and right click (window menu) are a titlebar's, not a popup's.
+fn move_by_background(widget: &gtk4::Box) {
+    let drag = gtk4::GestureDrag::builder()
+        .button(gdk::BUTTON_PRIMARY)
+        .build();
+    drag.connect_drag_update(|gesture, dx, dy| {
+        let Some(widget) = gesture.widget() else {
+            return;
+        };
+        if !widget.drag_check_threshold(0, 0, dx as i32, dy as i32) {
+            return;
+        }
+        gesture.set_state(gtk4::EventSequenceState::Claimed);
+        let (Some((x, y)), Some(native), Some(device)) =
+            (gesture.start_point(), widget.native(), gesture.device())
+        else {
+            return;
+        };
+        let start = widget
+            .compute_point(&native, &gtk4::graphene::Point::new(x as f32, y as f32))
+            .unwrap_or_else(|| gtk4::graphene::Point::new(x as f32, y as f32));
+        let (surface_x, surface_y) = native.surface_transform();
+        if let Some(toplevel) = native.surface().and_downcast::<gdk::Toplevel>() {
+            toplevel.begin_move(
+                &device,
+                gesture.current_button() as i32,
+                f64::from(start.x()) + surface_x,
+                f64::from(start.y()) + surface_y,
+                gesture.current_event_time(),
+            );
+        }
+        gesture.reset();
+    });
+    widget.add_controller(drag);
+}
+
 /// No width cap on the list: the largest a window can offer.
 const UNCLAMPED: i32 = 100_000;
 
@@ -756,13 +793,8 @@ impl PopupController {
 
         // Maccy's panel moves by its background (maccy-parity → lastPosition); the margins and the
         // title are that background here, while the entry and rows keep their own clicks.
-        let window_handle = gtk4::WindowHandle::builder().child(&content_box).build();
-        // The handle's double click activates `window.toggle-maximized`; a popup has no maximized
-        // state, so the handle's own no-op answers first.
-        let no_maximize = gio::SimpleActionGroup::new();
-        no_maximize.add_action(&gio::SimpleAction::new("toggle-maximized", None));
-        window_handle.insert_action_group("window", Some(&no_maximize));
-        window.set_content(Some(&window_handle));
+        move_by_background(&content_box);
+        window.set_content(Some(&content_box));
 
         let c_pt = ctrl_cell.clone();
         preview_toggle.connect_clicked(move |_| {
