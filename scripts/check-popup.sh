@@ -123,10 +123,11 @@ else
 
     # last-position reopens where the drag left it: PopupMoved's stored point and PresentPopup's
     # placement must agree on which corner they mean (M2 milestone test review 4).
-    # The popup stays open through the drag (MC-81) and may open its preview meanwhile, so the
-    # widths differ: compare the top centre, the point `relativeAnchor` stores.
-    IFS=, read -r dx dy dw _ <<<"$(popup_rect)"
-    dcx=$(( dx + dw / 2 ))
+    # last-position reopens with its top-middle on the point PopupMoved stored (§5.9): the two must
+    # agree on which point they mean (M2 milestone test review 4). The stored point is the list's,
+    # so a preview opened during the drag does not count (C-089).
+    read -r ecx ey < <(awk -v p="$after_pos" -v wx="$wx" -v wy="$wy" -v ww="$ww" -v wh="$wh" 'BEGIN {
+        gsub(/[()]/, "", p); split(p, v, ", *"); printf "%d %d\n", wx + v[1] * ww + 0.5, wy + v[2] * wh + 0.5 }')
     toggle
     wait_no_popup || fail "TogglePopup did not hide the popup"
     gsettings set io.github.smlblr.Coppy popup-position last-position
@@ -134,13 +135,13 @@ else
     IFS=, read -r lx ly lw _ <<<"$(wait_rect)" || fail "the popup did not reopen in last-position mode"
     for _ in $(seq 1 50); do
         lcx=$(( lx + lw / 2 ))
-        (( lcx >= dcx - 1 && lcx <= dcx + 1 && ly >= dy - 1 && ly <= dy + 1 )) && break
+        (( lcx >= ecx - 2 && lcx <= ecx + 2 && ly >= ey - 1 && ly <= ey + 1 )) && break
         sleep 0.05
         IFS=, read -r lx ly lw _ <<<"$(popup_rect)"
     done
     lcx=$(( lx + lw / 2 ))
-    (( lcx >= dcx - 1 && lcx <= dcx + 1 && ly >= dy - 1 && ly <= dy + 1 )) \
-        || fail "last-position reopened centred at $lcx,$ly, the drag left it at $dcx,$dy (window-position $after_pos)"
+    (( lcx >= ecx - 2 && lcx <= ecx + 2 && ly >= ey - 1 && ly <= ey + 1 )) \
+        || fail "last-position reopened centred at $lcx,$ly, window-position $after_pos means $ecx,$ey"
     gsettings reset io.github.smlblr.Coppy popup-position
 fi
 
@@ -366,6 +367,22 @@ moved="$(popup_rect)"
 IFS=, read -r mx my mw mh <<<"$moved"
 (( mx > dx && my > dy )) || fail "background drag: the popup did not move ($r -> $moved)"
 echo "  background drag: OK ($r -> $moved)"
+
+# The preview was open through that drag: last-position reopens the list where it was left, not
+# the centre of list and pane together (C-089).
+(( mw > 700 )) || fail "background drag: expected the preview open (width $mw)"
+list_cx=$(( mx + (mw - 411) / 2 ))
+toggle
+wait_no_popup || fail "last-position after a drag: popup did not hide"
+gsettings set io.github.smlblr.Coppy popup-position last-position
+toggle
+IFS=, read -r lx ly lw _ <<<"$(wait_rect)" || fail "last-position after a drag: popup did not reopen"
+reopened_cx=$(( lx + lw / 2 ))
+(( lw < 700 )) || fail "last-position after a drag: the first rect already has the preview ($lw)"
+(( reopened_cx >= list_cx - 2 && reopened_cx <= list_cx + 2 )) \
+    || fail "last-position after a drag: the list reopened centred at $reopened_cx, it was left at $list_cx"
+echo "  last-position after a drag with the preview open: OK (list centre $list_cx)"
+gsettings reset io.github.smlblr.Coppy popup-position
 toggle
 wait_no_popup || fail "background drag: popup did not hide"
 stop_app

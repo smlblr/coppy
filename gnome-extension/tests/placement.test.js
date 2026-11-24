@@ -1,4 +1,4 @@
-import {clampToWorkArea, computePopupPosition, computeSlide, monitorContaining, relativeAnchor} from '../coppy@smlblr.github.io/placement.js';
+import {clampToWorkArea, computePopupPosition, computeSlide, listFrame, monitorContaining, relativeAnchor} from '../coppy@smlblr.github.io/placement.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -266,6 +266,21 @@ export default [
             });
             assert(Math.abs(back.x - frame.x) <= 1, `round-trip x: ${back.x} vs ${frame.x}`);
             assert(Math.abs(back.y - frame.y) <= 1, `round-trip y: ${back.y} vs ${frame.y}`);
+        },
+    },
+    {
+        name: 'listFrame: an open preview is left out of the frame last-position stores',
+        fn() {
+            const workArea = {x: 0, y: 32, width: 1920, height: 1048};
+            const right = {x: 300, y: 200, width: 871, height: 600};
+            assertEq(JSON.stringify(listFrame(right, 460, 'right')),
+                JSON.stringify({x: 300, y: 200, width: 460, height: 600}), 'pane on the right');
+            const left = {x: 900, y: 200, width: 871, height: 600};
+            assertEq(listFrame(left, 460, 'left').x, 900 + 871 - 460, 'pane on the left');
+            assertEq(listFrame(right, null, null), right, 'no preview: the frame itself');
+            // The anchor reopens the list where it was, not 205 px off (user report 2026-11-24).
+            const rel = relativeAnchor(listFrame(right, 460, 'right'), workArea);
+            assert(Math.abs(rel.relX * 1920 - (300 + 230)) < 1e-6, `list centre: ${rel.relX * 1920}`);
         },
     },
     {

@@ -13,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as compat from './compat.js';
-import {clampToWorkArea, computePopupPosition, computeSlide, relativeAnchor} from './placement.js';
+import {clampToWorkArea, computePopupPosition, computeSlide, listFrame, relativeAnchor} from './placement.js';
 import {
     ACCESS_DENIED_ERROR,
     APP_BUS_NAME,
@@ -817,10 +817,17 @@ export default class CoppyExtension extends Extension {
             return;
         const frame = window.get_frame_rect();
         const workArea = Main.layoutManager.getWorkAreaForMonitor(window.get_monitor());
-        const {relX, relY} = relativeAnchor(
+        // The popup reopens without its preview: store the list's top-middle, and move the
+        // pre-slide x with it so closing the pane does not jump back to where the drag began.
+        const pre = this._preSlideX?.get(window) ?? null;
+        const list = listFrame(
             {x: frame.x, y: frame.y, width: frame.width, height: frame.height},
-            workArea
+            pre?.width ?? null,
+            this._lastSlideSide
         );
+        if (pre)
+            this._preSlideX.set(window, {x: list.x, width: pre.width});
+        const {relX, relY} = relativeAnchor(list, workArea);
         this._dbus.emit_signal('PopupMoved', new GLib.Variant('(dd)', [relX, relY]));
     }
 
