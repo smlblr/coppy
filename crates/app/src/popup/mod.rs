@@ -401,6 +401,64 @@ fn copy_to_clipboard(text: &str) {
     }
 }
 
+/// Offers item `id` on the clipboard as a selection does; false when it cannot be loaded.
+async fn write_back(reader: &StoreReaderHandle, id: i64, plain: bool) -> bool {
+    let Ok(Some(item)) = reader.load_item(id, false).await else {
+        return false;
+    };
+    let offer = write_back_offer(&item, plain);
+    let types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
+    info!(id, ?types, "write-back offered");
+    let hashes = item
+        .contents
+        .iter()
+        .map(|c| (c.mime_type.clone(), c.hash))
+        .collect();
+    let provider =
+        CoppyContentProvider::new(offer, Some(id), Some(reader.clone())).with_hashes(hashes);
+    if let Some(display) = gdk::Display::default() {
+        let _ = display.clipboard().set_content(Some(&provider));
+    }
+    true
+}
+
+/// A drag on `widget` that no child claims moves the window, as `GtkWindowHandle`'s does; the
+/// handle's double click (maximize) and right click (window menu) are a titlebar's, not a popup's.
+fn move_by_background(widget: &gtk4::Box) {
+    let drag = gtk4::GestureDrag::builder()
+        .button(gdk::BUTTON_PRIMARY)
+        .build();
+    drag.connect_drag_update(|gesture, dx, dy| {
+        let Some(widget) = gesture.widget() else {
+            return;
+        };
+        if !widget.drag_check_threshold(0, 0, dx as i32, dy as i32) {
+            return;
+        }
+        gesture.set_state(gtk4::EventSequenceState::Claimed);
+        let (Some((x, y)), Some(native), Some(device)) =
+            (gesture.start_point(), widget.native(), gesture.device())
+        else {
+            return;
+        };
+        let start = widget
+            .compute_point(&native, &gtk4::graphene::Point::new(x as f32, y as f32))
+            .unwrap_or_else(|| gtk4::graphene::Point::new(x as f32, y as f32));
+        let (surface_x, surface_y) = native.surface_transform();
+        if let Some(toplevel) = native.surface().and_downcast::<gdk::Toplevel>() {
+            toplevel.begin_move(
+                &device,
+                gesture.current_button() as i32,
+                f64::from(start.x()) + surface_x,
+                f64::from(start.y()) + surface_y,
+                gesture.current_event_time(),
+            );
+        }
+        gesture.reset();
+    });
+    widget.add_controller(drag);
+}
+
 /// No width cap on the list: the largest a window can offer.
 const UNCLAMPED: i32 = 100_000;
 
@@ -717,7 +775,16 @@ impl PopupController {
         // SCR-02's *Copy text*: the recognised title as `text/plain` while the popup has focus,
         // through the same GDK clipboard the write-back uses; the popup stays open (TASK-3.1.4).
         let on_copy_text = Rc::new(move |title: String| copy_to_clipboard(&title));
-        let preview = PreviewWidget::new(on_pin_toggle, on_delete, on_copy_text);
+        let c_copy_image = ctrl_cell.clone();
+        let on_copy_image = Rc::new(move |id: i64| {
+            if let Some(ref c) = *c_copy_image.borrow() {
+                let c = c.clone();
+                glib::MainContext::ref_thread_default().spawn_local(async move {
+                    c.copy_item(id).await;
+                });
+            }
+        });
+        let preview = PreviewWidget::new(on_pin_toggle, on_delete, on_copy_text, on_copy_image);
 
         list_clamp.set_child(Some(&list_column_box));
         content_box.append(&list_clamp);
@@ -726,8 +793,8 @@ impl PopupController {
 
         // Maccy's panel moves by its background (maccy-parity → lastPosition); the margins and the
         // title are that background here, while the entry and rows keep their own clicks.
-        let window_handle = gtk4::WindowHandle::builder().child(&content_box).build();
-        window.set_content(Some(&window_handle));
+        move_by_background(&content_box);
+        window.set_content(Some(&content_box));
 
         let c_pt = ctrl_cell.clone();
         preview_toggle.connect_clicked(move |_| {
@@ -2636,25 +2703,10 @@ impl PopupController {
                     warn!(id, "selection dropped: no store reader");
                     return;
                 };
-                let Ok(Some(item)) = reader.load_item(id, false).await else {
+                // Set clipboard while popup still has focus (§2.2 F)
+                if !write_back(&reader, id, action.plain).await {
                     warn!(id, "selection dropped: item not loaded");
                     return;
-                };
-                let offer = write_back_offer(&item, action.plain);
-                let types: Vec<&str> = offer.iter().map(|e| e.mime_type.as_str()).collect();
-                info!(id, ?types, "write-back offered");
-                let hashes = item
-                    .contents
-                    .iter()
-                    .map(|c| (c.mime_type.clone(), c.hash))
-                    .collect();
-                let provider = CoppyContentProvider::new(offer, Some(id), Some(reader.clone()))
-                    .with_hashes(hashes);
-
-                // Set clipboard while popup still has focus (§2.2 F)
-                let display = gdk::Display::default();
-                if let Some(disp) = display {
-                    let _ = disp.clipboard().set_content(Some(&provider));
                 }
 
                 // Hide popup
@@ -2708,6 +2760,19 @@ impl PopupController {
                 self.search_entry().set_text("");
             }
             SelectionDecision::None => info!(?target, "selection decided: nothing"),
+        }
+    }
+
+    /// The preview's *Copy image*: the item's own write-back, and the popup stays open as for
+    /// *Copy text* (C-088).
+    pub async fn copy_item(&self, id: i64) {
+        let reader = self.0.borrow().reader.clone();
+        let Some(reader) = reader else {
+            warn!(id, "copy dropped: no store reader");
+            return;
+        };
+        if !write_back(&reader, id, false).await {
+            warn!(id, "copy dropped: item not loaded");
         }
     }
 

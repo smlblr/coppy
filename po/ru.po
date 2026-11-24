@@ -236,6 +236,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — история буфера обмена — на паузе"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Копировать изображение"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Копировать текст"
 

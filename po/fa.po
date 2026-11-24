@@ -251,6 +251,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — تاریخچه کلیپ‌بورد — متوقف"
 
 # machine-translated
+msgid "Copy image"
+msgstr "کپی تصویر"
+
+# machine-translated
 msgid "Copy text"
 msgstr "کپی متن"
 

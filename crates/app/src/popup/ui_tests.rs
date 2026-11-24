@@ -1710,6 +1710,82 @@ fn popup_ui_return_with_no_results_copies_the_query(app: &adw::Application) {
     });
 }
 
+fn popup_ui_return_after_search_keeps_the_moved_selection(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        controller.set_snapshot(create_test_snapshot(20, 0));
+        drain_main_context(5);
+        controller.search_entry().set_text("History item 1");
+        wait_until("the search to narrow the list", || {
+            controller.history_count() < 20
+        });
+        controller.move_selection_next();
+        assert_eq!(controller.selected_target(), SelectionTarget::History(1));
+
+        let this = controller.clone();
+        glib::MainContext::default().spawn_local(async move {
+            this.flush_search_if_pending().await;
+        });
+        drain_main_context(20);
+        assert_eq!(
+            controller.selected_target(),
+            SelectionTarget::History(1),
+            "Return re-ran the shown search and selected its first row"
+        );
+    });
+}
+
+fn popup_ui_image_preview_menu(app: &adw::Application) {
+    test_with_controller(app, |_, controller| {
+        let fixture = StoreFixture::with_ocr(
+            vec![new_item(
+                "Image · 32×16",
+                None,
+                1_000,
+                vec![("image/png", small_png(32, 16))],
+            )],
+            &[("Image · 32×16", "Recognised words")],
+        );
+        let snapshot = fixture.attach(controller);
+        select_id(controller, snapshot.rows[0].id);
+        controller.open_preview();
+        let preview = || controller.0.borrow().preview.clone();
+        wait_until("the pane revealed", || {
+            preview().revealer().is_child_revealed()
+        });
+        let picture = preview().body_picture().clone();
+        assert!(
+            picture
+                .first_child()
+                .is_some_and(|child| child.is::<gtk4::PopoverMenu>()),
+            "the image has no right-click menu"
+        );
+
+        super::loop_tests::focus_popup(controller);
+        if super::loop_tests::older_shell() && !controller.window().is_active() {
+            eprintln!(
+                "popup_ui: SKIPPED the image menu's write-back: the shell gave the popup no keyboard focus (C-072)"
+            );
+            return;
+        }
+        let clipboard = gtk4::prelude::WidgetExt::clipboard(&controller.window());
+        picture
+            .activate_action("image.copy-image", None)
+            .expect("Copy image");
+        wait_until("the image on the clipboard", || {
+            clipboard.formats().contain_mime_type("image/png")
+        });
+        picture
+            .activate_action("image.copy-text", None)
+            .expect("Copy text");
+        wait_until("the recognised text on the clipboard", || {
+            let formats = clipboard.formats();
+            formats.contain_mime_type("text/plain;charset=utf-8")
+                && !formats.contain_mime_type("image/png")
+        });
+        assert!(controller.window().is_visible(), "the popup stays open");
+    });
+}
+
 fn popup_ui_banner_slot_and_large_font(app: &adw::Application) {
     test_with_controller(app, |_, controller| {
         let loaded_snapshot = create_test_snapshot(100, 5);
@@ -3987,10 +4063,55 @@ fn recorder_says_what_it_waits_for(
     assert!(press(gdk::Key::Escape));
     assert_eq!(subtitle_of(&row), before, "Escape puts the subtitle back");
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
+    assert!(
+        !crate::shortcut_row::system_shortcuts_inhibited(),
+        "the desktop's shortcuts come back when recording ends"
+    );
 
     button.emit_clicked();
+    assert!(
+        crate::shortcut_row::system_shortcuts_inhibited(),
+        "recording inhibits the desktop's shortcuts, or Alt+Space opens the window menu"
+    );
+    let dialog_window = || {
+        dialog
+            .root()
+            .and_downcast::<gtk4::Window>()
+            .expect("the dialog's window")
+    };
+    if dialog_window().is_active() {
+        // GNOME's inhibit prompt takes the keyboard from the window; that must not cancel.
+        let other = gtk4::Window::builder()
+            .default_width(120)
+            .default_height(80)
+            .build();
+        other.present();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while dialog_window().is_active() && std::time::Instant::now() < deadline {
+            drain_main_context(5);
+        }
+        if !dialog_window().is_active() {
+            assert_eq!(
+                subtitle_of(&row),
+                "Esc cancels, Backspace restores the default",
+                "the window losing the keyboard cancelled the recording"
+            );
+        }
+        other.close();
+        dialog_window().present();
+        wait_until("the dialog's window active again", || {
+            dialog_window().is_active()
+        });
+    }
     assert!(!press(gdk::Key::Tab), "Tab is left to move the focus");
-    focus_controller.emit_by_name::<()>("leave", &[]);
+    if dialog_window().is_active() {
+        focus_controller.emit_by_name::<()>("leave", &[]);
+    } else {
+        // A headless 46 or 48 hands the keyboard to no window (C-072): a leave there is the
+        // window's, which keeps recording; Escape ends it for the checks below.
+        eprintln!("popup_ui: SKIPPED leaving the recorder: the window is not active (C-072)");
+        press(gdk::Key::Escape);
+    }
     assert_eq!(subtitle_of(&row), before, "leaving the button cancels");
     assert_eq!(label.accelerator().as_deref(), Some(stored.as_str()));
     assert!(!press(gdk::Key::k), "after leaving, keys are not recorded");
@@ -5932,6 +6053,8 @@ fn popup_ui_full_suite() {
                 popup_ui_criterion_4k_thumbnail_and_swatch,
                 popup_ui_criterion_4l_accessible_labels,
                 popup_ui_return_with_no_results_copies_the_query,
+                popup_ui_return_after_search_keeps_the_moved_selection,
+                popup_ui_image_preview_menu,
                 popup_ui_r2_state_rules,
                 popup_ui_banner_slot_and_large_font,
                 popup_ui_scr02_preview_frames,

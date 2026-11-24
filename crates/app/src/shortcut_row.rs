@@ -40,6 +40,32 @@ fn is_modifier_key(key: gdk::Key) -> bool {
     .contains(&key)
 }
 
+#[cfg(not(test))]
+fn inhibit_system_shortcuts(toplevel: &gdk::Toplevel, inhibit: bool) {
+    if inhibit {
+        toplevel.inhibit_system_shortcuts(None::<&gdk::Event>);
+    } else {
+        toplevel.restore_system_shortcuts();
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static INHIBITED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The test app has no .desktop file, so GNOME would ask on every recording and its prompt would
+/// take the keyboard from the next test; tests read the request instead (MC-80 runs the real one).
+#[cfg(test)]
+fn inhibit_system_shortcuts(_toplevel: &gdk::Toplevel, inhibit: bool) {
+    INHIBITED.with(|inhibited| inhibited.set(inhibit));
+}
+
+#[cfg(test)]
+pub(crate) fn system_shortcuts_inhibited() -> bool {
+    INHIBITED.with(Cell::get)
+}
+
 /// What the offer's buttons write, and the scan that redraws the row afterwards; injected so a
 /// test can press *Use* or *Take* without touching the desktop (TASK-3.2.2-R2).
 #[derive(Clone)]
@@ -173,7 +199,14 @@ impl ShortcutRow {
         {
             let this = this.clone();
             focus.connect_leave(move |_| {
-                if this.recording.get() {
+                // GTK clears `is-active` before the focus leaves, so this tells a move within the
+                // window from GNOME's shortcut-inhibit prompt taking the keyboard.
+                let window_active = this
+                    .button
+                    .root()
+                    .and_downcast::<gtk4::Window>()
+                    .is_some_and(|window| window.is_active());
+                if this.recording.get() && window_active {
                     this.cancel_recording();
                 }
             });
@@ -219,6 +252,10 @@ impl ShortcutRow {
             *self.subtitle_before.borrow_mut() =
                 Some(self.row.subtitle().unwrap_or_default().to_string());
         }
+        // Alt+Space would also open the desktop's window menu; GNOME asks the user once.
+        if let Some(toplevel) = self.toplevel() {
+            inhibit_system_shortcuts(&toplevel, true);
+        }
         let waiting = gettext("Press a shortcut…");
         self.label.set_disabled_text(&waiting);
         self.label.set_accelerator("");
@@ -250,8 +287,19 @@ impl ShortcutRow {
         }
     }
 
+    fn toplevel(&self) -> Option<gdk::Toplevel> {
+        self.button
+            .native()?
+            .surface()?
+            .downcast::<gdk::Toplevel>()
+            .ok()
+    }
+
     fn stop_recording(&self) {
         self.recording.set(false);
+        if let Some(toplevel) = self.toplevel() {
+            inhibit_system_shortcuts(&toplevel, false);
+        }
         self.label.set_disabled_text("");
         if let Some(subtitle) = self.subtitle_before.borrow_mut().take() {
             self.set_subtitle((!subtitle.is_empty()).then_some(subtitle.as_str()));

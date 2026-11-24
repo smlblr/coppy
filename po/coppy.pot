@@ -252,6 +252,10 @@ msgstr ""
 msgid "Coppy — clipboard history — paused"
 msgstr ""
 
+#: crates/app/src/popup/preview.rs
+msgid "Copy image"
+msgstr ""
+
 #: crates/app/src/popup/preview.rs crates/app/src/shortcuts.rs
 msgid "Copy text"
 msgstr ""

@@ -258,6 +258,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — leikepöydän historia — keskeytetty"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Kopioi kuva"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Kopioi teksti"
 

@@ -253,6 +253,10 @@ msgid "Coppy — clipboard history — paused"
 msgstr "Coppy — ιστορικό προχείρου — σε παύση"
 
 # machine-translated
+msgid "Copy image"
+msgstr "Αντιγραφή εικόνας"
+
+# machine-translated
 msgid "Copy text"
 msgstr "Αντιγραφή κειμένου"
 
