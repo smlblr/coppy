@@ -123,6 +123,15 @@ export function relativeAnchor(frame, workArea) {
     };
 }
 
+/// The list's part of `frame` while the preview widens it: `preWidth` is the frame's width before
+/// the slide and `side` the side the pane opened on; without a slide, the frame itself.
+export function listFrame(frame, preWidth, side) {
+    if (preWidth == null)
+        return frame;
+    const x = side === 'left' ? frame.x + frame.width - preWidth : frame.x;
+    return {x, y: frame.y, width: preWidth, height: frame.height};
+}
+
 export function computeSlide(frame, workArea, extraWidth, lastSide = null, preSlideX = null, preSlideWidth = null) {
     // A widening clamped to the work area cannot be undone arithmetically: narrowing restores
     // the stored pre-slide width (TASK-2.3.4-R2).
