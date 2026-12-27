@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Комбінація клавіш для закріплення елемента історії.\nЗа замовчуванням: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Скоротити історію?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Показувати сповіщення під час копіювання"
 
@@ -813,6 +817,10 @@ msgstr "Підкреслити"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Невідомий монітор"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Незакріплені елементи, які буде видалено з кінця списку під час наступного копіювання: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

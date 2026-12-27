@@ -1,6 +1,10 @@
 //! SCR-07 Storage: which kinds are kept, how many items and megabytes, and in what order
 //! (PROJECT-PLAN §5.11).
 
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
 use gettextrs::gettext;
 use gtk4::gio;
 use gtk4::glib;
@@ -8,7 +12,9 @@ use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use super::{Watch, choice_row, gettext_noop, maccy_label, maccy_plabel, page_named};
+use super::{
+    Environment, Watch, choice_row, gettext_noop, maccy_label, maccy_plabel, number_row, page_named,
+};
 
 #[cfg(test)]
 pub const KEYS: &[&str] = &[
@@ -46,7 +52,11 @@ fn kind_enabled(settings: &gio::Settings, kind: &str) -> bool {
         .any(|entry| entry.as_str() == kind)
 }
 
-pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
+pub fn page(
+    settings: &gio::Settings,
+    environment: &Rc<Environment>,
+    watch: &Watch,
+) -> adw::PreferencesPage {
     let page = page_named("storage", &gettext("Storage"), "drive-harddisk-symbolic");
 
     let save = adw::PreferencesGroup::builder()
@@ -99,15 +109,14 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
     page.add(&save);
 
     let size = adw::PreferencesGroup::new();
-    let items = adw::SpinRow::with_range(1.0, 999.0, 1.0);
+    let items = number_row(1.0, 999.0, 1.0);
     items.set_title(&maccy_plabel("StorageSettings/Size", "Size:"));
     items.set_tooltip_text(Some(&gettext(
         "Number of history items to keep.\nDefault: 200.",
     )));
-    super::note_bound("history-size");
-    settings.bind("history-size", &items, "value").build();
+    ask_before_shortening(&items, settings, environment, watch);
     size.add(&items);
-    let megabytes = adw::SpinRow::with_range(64.0, 4096.0, 64.0);
+    let megabytes = number_row(64.0, 4096.0, 64.0);
     megabytes.set_title(&gettext("Storage limit"));
     megabytes.set_subtitle(&gettext(
         "Megabytes the history may use; the oldest unpinned items go first",
@@ -135,6 +144,95 @@ pub fn page(settings: &gio::Settings, watch: &Watch) -> adw::PreferencesPage {
     ));
     page.add(&sort);
     page
+}
+
+/// Long enough that holding the minus button asks once, at the value it stops on.
+const ASK_AFTER: Duration = Duration::from_millis(800);
+
+/// `history-size` behind `row`: a value the history fits is written at once; one that would delete
+/// items is written only after the user agrees, and closing Preferences first keeps the old one (C-090).
+fn ask_before_shortening(
+    row: &adw::SpinRow,
+    settings: &gio::Settings,
+    environment: &Rc<Environment>,
+    watch: &Watch,
+) {
+    let pending: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
+    let cancel = {
+        let pending = pending.clone();
+        move || {
+            if let Some(source) = pending.borrow_mut().take() {
+                source.remove();
+            }
+        }
+    };
+    row.set_value(f64::from(settings.int("history-size")));
+    {
+        let (settings, environment, cancel) =
+            (settings.clone(), environment.clone(), cancel.clone());
+        row.connect_value_notify(move |row| {
+            cancel();
+            let wanted = row.value() as i32;
+            let current = settings.int("history-size");
+            if wanted == current {
+                return;
+            }
+            if wanted > current || excess(&environment, wanted) == 0 {
+                let _ = settings.set_int("history-size", wanted);
+                return;
+            }
+            let (weak, settings, environment, done) = (
+                row.downgrade(),
+                settings.clone(),
+                environment.clone(),
+                pending.clone(),
+            );
+            let source = glib::timeout_add_local_once(ASK_AFTER, move || {
+                done.borrow_mut().take();
+                if let Some(row) = weak.upgrade() {
+                    ask_to_shorten(&row, &settings, excess(&environment, wanted), wanted);
+                }
+            });
+            *pending.borrow_mut() = Some(source);
+        });
+    }
+    let weak = row.downgrade();
+    watch.on(settings, "history-size", move |settings| {
+        if let Some(row) = weak.upgrade() {
+            row.set_value(f64::from(settings.int("history-size")));
+        }
+    });
+    watch.defer(cancel);
+}
+
+/// How many unpinned items a history of `size` has no room for.
+fn excess(environment: &Environment, size: i32) -> usize {
+    (environment.unpinned)().saturating_sub(usize::try_from(size).unwrap_or(0))
+}
+
+fn ask_to_shorten(row: &adw::SpinRow, settings: &gio::Settings, excess: usize, wanted: i32) {
+    let dialog = adw::AlertDialog::new(
+        Some(&gettext("Shorten the history?")),
+        Some(
+            &gettext("Unpinned items deleted from the end of the list at the next copy: {}")
+                .replace("{}", &excess.to_string()),
+        ),
+    );
+    dialog.add_responses(&[
+        ("cancel", &gettext("Cancel")),
+        ("shorten", &gettext("Delete")),
+    ]);
+    dialog.set_response_appearance("shorten", adw::ResponseAppearance::Destructive);
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    let (row, settings) = (row.clone(), settings.clone());
+    glib::MainContext::ref_thread_default().spawn_local(async move {
+        if dialog.choose_future(Some(&row)).await == "shorten" {
+            let _ = settings.set_int("history-size", wanted);
+        } else {
+            row.set_value(f64::from(settings.int("history-size")));
+        }
+    });
 }
 
 /// Maccy's description, or — with every kind off — the warning, as text in the stock error

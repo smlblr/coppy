@@ -706,6 +706,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "میان‌بر سنجاق کردن مورد تاریخچه.\nپیش‌فرض: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "تاریخچه کوتاه شود؟"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "نمایش اعلان هنگام کپی شدن چیزی"
 
@@ -854,6 +858,10 @@ msgstr "زیرخط‌دار"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "نمایشگر ناشناخته"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "موردهای سنجاق‌نشده‌ای که با رونوشت بعدی از انتهای فهرست حذف می‌شوند: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

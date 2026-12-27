@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Skrót klawiszowy przypinający element historii.\nDomyślnie: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Skrócić historię?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Pokaż powiadomienie po skopiowaniu czegoś"
 
@@ -813,6 +817,10 @@ msgstr "Podkreślone"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Nieznany monitor"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Nieprzypięte elementy, które zostaną usunięte z końca listy przy następnym kopiowaniu: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

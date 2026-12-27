@@ -677,6 +677,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "แป้นพิมพ์ลัดสำหรับปักหมุดรายการประวัติ\nค่าเริ่มต้น: Alt+P"
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "ย่อประวัติให้สั้นลงหรือไม่?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "แสดงการแจ้งเตือนเมื่อมีการคัดลอก"
 
@@ -814,6 +818,10 @@ msgstr "ขีดเส้นใต้"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "จอภาพที่ไม่รู้จัก"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "รายการที่ไม่ได้ปักหมุดซึ่งจะถูกลบจากท้ายรายการเมื่อคัดลอกครั้งถัดไป: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

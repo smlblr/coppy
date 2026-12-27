@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "기록 항목을 고정하는 단축키입니다.\n기본값: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "기록을 줄일까요?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "무언가 복사될 때 알림 표시"
 
@@ -813,6 +817,10 @@ msgstr "밑줄"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "알 수 없는 모니터"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "다음에 복사할 때 목록 끝에서 삭제될 고정되지 않은 항목 수: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

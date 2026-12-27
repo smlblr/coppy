@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Īsinājumtaustiņš vēstures vienuma piespraušanai.\nNoklusējums: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Vai saīsināt vēsturi?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Rādīt paziņojumu, kad kaut kas tiek nokopēts"
 
@@ -813,6 +817,10 @@ msgstr "Pasvītrojot"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Nezināms monitors"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Nepiespraustie vienumi, kas nākamajā kopēšanas reizē tiks dzēsti no saraksta beigām: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

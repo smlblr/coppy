@@ -746,6 +746,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Pikanäppäin historiakohteen kiinnittämiseen.\nOletus: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Lyhennetäänkö historiaa?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Näytä ilmoitus, kun jotain kopioidaan"
 
@@ -900,6 +904,10 @@ msgstr "Alleviivattu"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Tuntematon näyttö"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Kiinnittämättömät kohteet, jotka poistetaan luettelon lopusta seuraavan kopioinnin yhteydessä: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

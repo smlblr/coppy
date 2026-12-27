@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Tastenkürzel zum Anheften eines Verlaufseintrags.\nStandard: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Verlauf kürzen?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Eine Benachrichtigung anzeigen, wenn etwas kopiert wird"
 
@@ -813,6 +817,10 @@ msgstr "Unterstreichen"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Unbekannter Monitor"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Nicht angeheftete Einträge, die beim nächsten Kopieren am Ende der Liste gelöscht werden: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

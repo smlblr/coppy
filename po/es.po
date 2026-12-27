@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Atajo de teclado para anclar un elemento del historial.\nPor defecto: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "¿Acortar el historial?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Mostrar una notificación al copiar algo"
 
@@ -813,6 +817,10 @@ msgstr "Subrayar"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Monitor desconocido"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Elementos sin anclar que se eliminarán del final de la lista con la próxima copia: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"
