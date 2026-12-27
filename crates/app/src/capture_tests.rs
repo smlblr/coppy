@@ -1860,7 +1860,11 @@ fn a_watcher_that_appears_later_registers_the_item() {
                 }),
                 "the item did not register when the watcher appeared"
             );
-            assert!(tray.host_available(), "host_available after the claim");
+            // Set once the host's reply is in, a beat after the host lists the item.
+            assert!(
+                wait_for(&ctx, Duration::from_secs(1), || tray.host_available()),
+                "host_available after the registration"
+            );
             assert_eq!(
                 *watcher.items.lock().unwrap(),
                 vec![crate::tray::last_item_name()]
@@ -1890,7 +1894,11 @@ fn a_watcher_that_appears_later_registers_the_item() {
                 }),
                 "the item did not register with the re-claimed watcher"
             );
-            assert!(tray.host_available());
+            // Set once the host's reply is in, a beat after the host lists the item.
+            assert!(
+                wait_for(&ctx, Duration::from_secs(1), || tray.host_available()),
+                "host_available after the registration"
+            );
             tray.stop().await;
         });
     })
@@ -2327,7 +2335,11 @@ fn an_item_the_host_drops_registers_again() {
             }),
             "the dropped item did not register again"
         );
-        assert!(tray.host_available());
+        // Set once the host's reply is in, a beat after the host lists the item.
+        assert!(
+            wait_for(&ctx, Duration::from_secs(1), || tray.host_available()),
+            "host_available after the registration"
+        );
 
         // A peer that is not the watcher's owner forges the signal: no re-registration.
         let stranger = zbus::block_on(zbus::Connection::session()).unwrap();
