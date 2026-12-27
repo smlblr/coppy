@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "מקש קיצור לנעיצת פריט היסטוריה.\nברירת מחדל: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "לקצר את ההיסטוריה?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "הצגת התראה כשמשהו מועתק"
 
@@ -813,6 +817,10 @@ msgstr "קו תחתי"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "צג לא מוכר"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "פריטים לא נעוצים שיימחקו מסוף הרשימה בהעתקה הבאה: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

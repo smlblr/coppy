@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Phím tắt để ghim mục lịch sử.\nMặc định: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Rút ngắn lịch sử?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Hiển thị thông báo khi có nội dung được sao chép"
 
@@ -813,6 +817,10 @@ msgstr "Gạch chân"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Màn hình không xác định"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Số mục chưa ghim sẽ bị xóa khỏi cuối danh sách ở lần sao chép tiếp theo: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

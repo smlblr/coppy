@@ -732,6 +732,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Drecera de teclat per fixar un element de l'històric.\nPer defecte: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Voleu escurçar l'històric?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Mostra una notificació quan es copiï alguna cosa"
 
@@ -879,6 +883,10 @@ msgstr "Subratllat"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Monitor desconegut"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Elements no fixats que se suprimiran del final de la llista en la pròxima còpia: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

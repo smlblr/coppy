@@ -4227,6 +4227,7 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         let environment = Rc::new(preferences::Environment {
             shortcuts: fake_shortcuts(scan.clone(), written.clone(), taken.clone()),
             monitors: preferences::Monitors::default(),
+            unpinned: Rc::new(|| 0),
             panel_available: Rc::new(|| true),
             placement_degraded: Rc::new(|| false),
             apps: Rc::new(Vec::new),
@@ -4508,6 +4509,7 @@ struct PreferencesFixture {
     settings: gtk4::gio::Settings,
     environment: Rc<crate::preferences::Environment>,
     monitors: crate::preferences::Monitors,
+    unpinned: Rc<std::cell::Cell<usize>>,
     panel: Rc<std::cell::Cell<bool>>,
     degraded: Rc<std::cell::Cell<bool>>,
     apps: Rc<RefCell<Vec<crate::preferences::AppEntry>>>,
@@ -4524,6 +4526,7 @@ fn preferences_fixture() -> PreferencesFixture {
         holders: Vec::new(),
     }));
     let monitors = crate::preferences::Monitors::default();
+    let unpinned = Rc::new(std::cell::Cell::new(0));
     let panel = Rc::new(std::cell::Cell::new(true));
     let degraded = Rc::new(std::cell::Cell::new(false));
     let apps = Rc::new(RefCell::new(Vec::<crate::preferences::AppEntry>::new()));
@@ -4542,6 +4545,10 @@ fn preferences_fixture() -> PreferencesFixture {
             Rc::new(std::cell::Cell::new(0)),
         ),
         monitors: monitors.clone(),
+        unpinned: {
+            let unpinned = unpinned.clone();
+            Rc::new(move || unpinned.get())
+        },
         panel_available: {
             let panel = panel.clone();
             Rc::new(move || panel.get())
@@ -4587,6 +4594,7 @@ fn preferences_fixture() -> PreferencesFixture {
         settings: welcome_test_settings(),
         environment,
         monitors,
+        unpinned,
         panel,
         degraded,
         apps,
@@ -4750,6 +4758,120 @@ fn popup_ui_preferences_storage(app: &adw::Application) {
         wait_until("the dialog to close", || {
             preferences::open_dialog().is_none()
         });
+    });
+}
+
+/// C-090: a number field left blank, or holding no number the key accepts, keeps its value — read
+/// as 0 it became the lowest one, and a history size of 1 deleted the history at the next copy.
+fn popup_ui_preferences_blank_number_keeps_its_value(app: &adw::Application) {
+    use crate::preferences;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            ..
+        } = preferences_fixture();
+        let dialog = preferences::show(&settings, &environment, "storage");
+        drain_main_context(10);
+        for (title, key) in [
+            ("Size", "history-size"),
+            ("Storage limit", "history-max-megabytes"),
+            ("Preview delay", "preview-delay"),
+        ] {
+            let row = spin_titled(&dialog, title);
+            let kept = settings.int(key);
+            for typed in ["", "  ", "abc", "0", "-5"] {
+                row.set_text(typed);
+                row.update();
+                assert_eq!(
+                    settings.int(key),
+                    kept,
+                    "{title}: {typed:?} changed the key"
+                );
+                assert_eq!(
+                    row.text(),
+                    kept.to_string(),
+                    "{title}: {typed:?} stays shown"
+                );
+            }
+            row.set_text(&(kept + 1).to_string());
+            row.update();
+            assert_eq!(settings.int(key), kept + 1, "{title}: a number is taken");
+        }
+        preferences::close_open();
+    });
+}
+
+/// C-090: a history size the items do not fit is written only after *Delete*; *Cancel*, closing
+/// Preferences first and raising it again all leave the key alone.
+fn popup_ui_preferences_shortening_the_history_asks(app: &adw::Application) {
+    use crate::preferences;
+    test_with_controller(app, |_, _| {
+        let PreferencesFixture {
+            settings,
+            environment,
+            unpinned,
+            ..
+        } = preferences_fixture();
+        unpinned.set(150);
+        let dialog = preferences::show(&settings, &environment, "storage");
+        drain_main_context(10);
+        let row = spin_titled(&dialog, "Size");
+        let size = || settings.int("history-size");
+        let alert = || in_toplevels::<adw::AlertDialog>().into_iter().next();
+        let (changes, id) = count_changes(&settings, "history-size");
+
+        // The items still fit: no question.
+        row.set_value(150.0);
+        assert_eq!(size(), 150, "nothing to delete, written at once");
+        // Stepping down asks once, at the value it stops on.
+        for value in [149.0, 148.0, 147.0] {
+            row.set_value(value);
+            drain_main_context(5);
+        }
+        assert_eq!(size(), 150, "not written before the answer");
+        wait_until("the question", || alert().is_some());
+        let question = alert().expect("the question");
+        assert_eq!(
+            question.body(),
+            "Unpinned items deleted from the end of the list at the next copy: 3"
+        );
+        assert_eq!(question.default_response().as_deref(), Some("cancel"));
+        drain_main_context(40);
+        save_window_screenshot(
+            &question
+                .root()
+                .and_downcast::<gtk4::Window>()
+                .expect("the question's window"),
+            archive_dir("C-090").join("headless-scr-07-shorten.png"),
+        )
+        .expect("the question's frame");
+        button_labelled(&question, "Cancel").emit_clicked();
+        wait_until("the old value", || row.value() == 150.0);
+        assert_eq!(size(), 150, "Cancel keeps the size");
+
+        wait_until("the question to go", || alert().is_none());
+        row.set_text("20");
+        row.update();
+        wait_until("the second question", || alert().is_some());
+        let question = alert().expect("the question");
+        button_labelled(&question, "Delete").emit_clicked();
+        wait_until("the new size", || size() == 20);
+        assert_eq!(row.value(), 20.0);
+        wait_until("the question to go", || alert().is_none());
+
+        // Going back up before the question comes withdraws it.
+        row.set_value(10.0);
+        row.set_value(30.0);
+        assert_eq!(size(), 30);
+        // Closing Preferences before the question writes nothing.
+        row.set_value(5.0);
+        let writes = changes.get();
+        preferences::close_open();
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        drain_main_context(20);
+        assert_eq!((size(), changes.get()), (30, writes));
+        settings.disconnect(id);
     });
 }
 
@@ -6071,6 +6193,8 @@ fn popup_ui_full_suite() {
                 popup_ui_footer_hint_says_backspace,
                 popup_ui_preferences_general,
                 popup_ui_preferences_storage,
+                popup_ui_preferences_blank_number_keeps_its_value,
+                popup_ui_preferences_shortening_the_history_asks,
                 popup_ui_preferences_appearance,
                 popup_ui_preferences_ignore,
                 popup_ui_preferences_advanced,
@@ -6504,6 +6628,7 @@ fn popup_locale_screens() {
                 settings,
                 environment,
                 apps,
+                unpinned,
                 ..
             } = preferences_fixture();
             apps.borrow_mut().push(crate::preferences::AppEntry {
@@ -6532,6 +6657,26 @@ fn popup_locale_screens() {
                     .expect("the dialog's window");
                 shoot_locale(&window, &format!("{screen}-{page}"));
             }
+            // C-090: the question a lowered history size asks.
+            unpinned.set(150);
+            let dialog = crate::preferences::show(&settings, &environment, "storage");
+            descendants::<adw::SpinRow>(&dialog)
+                .into_iter()
+                .find(|row| row.adjustment().upper() == 999.0)
+                .expect("the Size row, under any language")
+                .set_value(20.0);
+            let question = || in_toplevels::<adw::AlertDialog>().into_iter().next();
+            wait_until("the question", || question().is_some());
+            let question = question().expect("the question");
+            drain_main_context(40);
+            report_ellipses("SCR-07 shorten", &question);
+            let window = question
+                .root()
+                .and_downcast::<gtk4::Window>()
+                .expect("the question's window");
+            shoot_locale(&window, "scr-07-shorten");
+            question.force_close();
+            drain_main_context(10);
             crate::preferences::close_open();
             drain_main_context(10);
             let about = crate::about::show();

@@ -405,7 +405,7 @@ fn spin_row(
     max: f64,
     step: f64,
 ) -> adw::SpinRow {
-    let row = adw::SpinRow::with_range(min, max, step);
+    let row = super::number_row(min, max, step);
     row.set_title(title);
     super::note_bound(key);
     settings.bind(key, &row, "value").build();

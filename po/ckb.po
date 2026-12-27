@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "دوگمەی کورتبڕ بۆ چەسپاندنی ئایتەمی مێژوو.\nبنەڕەت: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "مێژوو کورت بکرێتەوە؟"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "کاتێک شتێک کۆپی دەکرێت ئاگادارکردنەوەیەک پیشان بدە"
 
@@ -813,6 +817,10 @@ msgstr "ژێرهێڵ"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "شاشەی نەناسراو"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "ئایتەمە نەچەسپێنراوەکان کە لە کۆتایی لیستەکەوە لە کۆپی داهاتوودا دەسڕدرێنەوە: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

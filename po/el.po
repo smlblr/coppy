@@ -734,6 +734,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Συντόμευση πληκτρολογίου για καρφίτσωμα στοιχείου ιστορικού.\nΠροεπιλογή: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Σύντμηση του ιστορικού;"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Εμφάνιση ειδοποίησης όταν αντιγράφεται κάτι"
 
@@ -886,6 +890,10 @@ msgstr "Υπογράμμιση"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Άγνωστη οθόνη"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Μη καρφιτσωμένα στοιχεία που θα διαγραφούν από το τέλος της λίστας στην επόμενη αντιγραφή: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

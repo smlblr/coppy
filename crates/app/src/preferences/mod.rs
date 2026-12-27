@@ -38,6 +38,8 @@ pub const CONTENT_HEIGHT: i32 = 600;
 pub struct Environment {
     pub shortcuts: ShortcutActions,
     pub monitors: appearance::Monitors,
+    /// How many unpinned items the history holds: what `history-size` limits (§5.4).
+    pub unpinned: Rc<dyn Fn() -> usize>,
     /// A panel icon can be drawn: the extension's button, or a tray host (§15 item 13).
     pub panel_available: Rc<dyn Fn() -> bool>,
     /// The popup has reported degraded placement since start-up (§15 item 21, DR-09).
@@ -138,7 +140,7 @@ pub fn show(
     dialog.set_content_width(CONTENT_WIDTH);
     dialog.set_content_height(CONTENT_HEIGHT);
     dialog.add(&general::page(settings, environment, &watch));
-    dialog.add(&storage::page(settings, &watch));
+    dialog.add(&storage::page(settings, environment, &watch));
     dialog.add(&appearance::page(settings, environment, &watch));
     dialog.add(&ignore::page(settings, environment, &watch));
     dialog.add(&advanced::page(settings, environment, &watch));
@@ -320,6 +322,18 @@ pub(crate) fn switch_row(
     }
     note_bound(key);
     settings.bind(key, &row, "active").build();
+    row
+}
+
+/// A spin row that keeps its value when the text is blank, no number, or below `min`: GTK reads those
+/// as 0 and takes `min`, and a `history-size` of 1 deletes the history at the next copy (C-090).
+pub(crate) fn number_row(min: f64, max: f64, step: f64) -> adw::SpinRow {
+    let row = adw::SpinRow::with_range(min, max, step);
+    row.connect_input(move |row| {
+        let typed = row.text().parse::<f64>().ok();
+        let taken = typed.filter(|value| value.is_finite() && *value >= min);
+        Some(Ok(taken.unwrap_or_else(|| row.value())))
+    });
     row
 }
 

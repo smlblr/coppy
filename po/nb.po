@@ -676,6 +676,10 @@ msgid "Shortcut key to pin history item.\nDefault: Alt+P."
 msgstr "Hurtigtast for å feste et historikkelement.\nStandard: Alt+P."
 
 # machine-translated
+msgid "Shorten the history?"
+msgstr "Forkorte historikken?"
+
+# machine-translated
 msgid "Show a notification when something is copied"
 msgstr "Vis et varsel når noe kopieres"
 
@@ -813,6 +817,10 @@ msgstr "Understreke"
 # machine-translated
 msgid "Unknown monitor"
 msgstr "Ukjent skjerm"
+
+# machine-translated
+msgid "Unpinned items deleted from the end of the list at the next copy: {}"
+msgstr "Ikke-festede elementer som slettes fra slutten av listen ved neste kopiering: {}"
 
 # machine-translated
 msgid "Use Alt+Shift+V"

@@ -759,6 +759,14 @@ impl CoppyApp {
                     } else {
                         crate::preferences::Monitors::default()
                     },
+                    unpinned: {
+                        let snapshot = latest_snapshot.clone();
+                        Rc::new(move || {
+                            snapshot.borrow().as_ref().map_or(0, |snapshot| {
+                                snapshot.rows.iter().filter(|row| row.pin.is_none()).count()
+                            })
+                        })
+                    },
                     panel_available: {
                         let tray = tray.clone();
                         Rc::new(move || {
