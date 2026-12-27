@@ -2,7 +2,7 @@
 
 `coppy.pot` lists every msgid in the code; `<code>.po` is one locale of Maccy's 43 (English is the msgids), `LINGUAS` lists the 42 codes. The pipeline is ADR-016, the rule PROJECT-PLAN §3.5 as corrected by C-037 (the maintainer's planning records).
 
-- **Source of Maccy's text:** the Maccy checkout at commit `f0b571e` (`2.8.0`), read in place by `scripts/i18n/maccy_to_po.py` (`MACCY_DIR`, the path to that checkout). It is never copied into this repository; a different commit stops the script unless `--allow-other-commit`.
+- **Source of Maccy's text:** the Maccy checkout at commit `e24f997` (`2.8.0` and two commits), read in place by `scripts/i18n/maccy_to_po.py` (`MACCY_DIR`, the path to that checkout). It is never copied into this repository; a different commit stops the script unless `--allow-other-commit`.
 - **Regenerate:** `python3 scripts/i18n/extract.py && python3 scripts/i18n/maccy_to_po.py` from the repository root. Both are idempotent; a `.po` entry that comes from Maccy is never edited by hand — fix the script.
 - **Entries without a Maccy text** (Linux-only strings, strings Coppy adapted, keys a Maccy locale never translated) are translated by whoever adds them, in all 42 locales, in the same commit, each with the translator comment `# machine-translated` (ADR-016). Never `#, fuzzy`: `msgfmt` drops it silently.
 - **A string that Maccy translates twice** (same English, two keys) is called with `pgettext` and the Maccy key as context; a key name two tables share is written `Table/key` (`StorageSettings/Size`). The conversion script fails when such a text is called with plain `gettext`.

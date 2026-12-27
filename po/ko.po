@@ -1,4 +1,4 @@
-# Coppy translations. Entries without a marker come from Maccy f0b571e (scripts/i18n/maccy_to_po.py, never edited by hand);
+# Coppy translations. Entries without a marker come from Maccy e24f997 (scripts/i18n/maccy_to_po.py, never edited by hand);
 # entries marked "machine-translated" are machine translations that a person may replace (ADR-016).
 msgid ""
 msgstr ""

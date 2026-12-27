@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes po/<code>.po for Maccy's 42 non-English locales from po/coppy.pot and Maccy's `.strings`.
 
-Source: the Maccy checkout at commit f0b571e (2.8.0), read in place and never copied into this
+Source: the Maccy checkout at commit e24f997 (2.8.0 + 2 commits), read in place and never copied into this
 repository (ADR-016). Where Maccy's English value equals a msgid exactly, that key's value in each
 locale becomes the msgstr, with the macOS key glyphs rewritten (command -> Ctrl, option -> Alt) and
 `%@` written `%s`. Every other entry keeps the translation already in the `.po`, which carries its
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from pofile import Entry, dump, header_fields, parse, unquote
 
-MACCY_COMMIT = "f0b571e"
+MACCY_COMMIT = "e24f997"
 MARKER = "machine-translated"
 REPO = Path(__file__).resolve().parents[2]
 
