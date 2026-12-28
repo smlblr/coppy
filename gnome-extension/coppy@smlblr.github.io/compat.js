@@ -16,6 +16,14 @@ export function showInWindowList(window) {
         window.show_in_window_list();
 }
 
+/// 51 removed `Clutter.get_default_backend`; 46's actors have no `get_context` to reach the backend by.
+export function defaultSeat() {
+    const backend = typeof Clutter.get_default_backend === 'function'
+        ? Clutter.get_default_backend()
+        : global.stage.get_context().get_backend();
+    return backend.get_default_seat();
+}
+
 /// Left click → `primary`, middle → `middle`, right → the panel menu. 50's `PanelMenu.Button` opens
 /// its menu from one stock click gesture (ADR-021); 46 and 48 open it from `vfunc_event` on every
 /// button press, so there the `event` signal takes the press first and stops it (C-067).

@@ -9,8 +9,8 @@ coppy_reexec_in_target() {
     shift
     [[ -n "${COPPY_TARGET:-}" && -z "${COPPY_IN_CONTAINER:-}" ]] || return 0
     case "$COPPY_TARGET" in
-        ubuntu-24.04 | debian-13 | ubuntu-26.04) ;;
-        *) echo "COPPY_TARGET must be ubuntu-24.04, debian-13 or ubuntu-26.04, got '$COPPY_TARGET'" >&2; exit 2 ;;
+        ubuntu-24.04 | debian-13 | ubuntu-26.04 | ubuntu-26.10) ;;
+        *) echo "COPPY_TARGET must be ubuntu-24.04, debian-13, ubuntu-26.04 or ubuntu-26.10, got '$COPPY_TARGET'" >&2; exit 2 ;;
     esac
     local repo_root
     repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

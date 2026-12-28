@@ -2,7 +2,7 @@
 # The UI envelope (AGENTS.md, M2 exit gate item 11): the SCR-01..04 display suite once per
 # envelope point, each in its own isolated headless shell, frames at the monitor's scale in
 # $COPPY_EVIDENCE_ROOT/<date>_M2/envelope/<point>/. Prints one result line per point.
-#   check-envelope.sh [--target ubuntu-24.04|debian-13] [--evidence DIR] [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
+#   check-envelope.sh [--target ubuntu-24.04|debian-13|ubuntu-26.10] [--evidence DIR] [--locale CODE] [point...]   points: 1366x768 1.25x 2x text-1.5 floor-200 (default: all)
 # `--locale de|tr|ar|…` runs `popup_locale_screens` (SCR-01..11 in that language, TASK-3.4.3) instead of
 # the English suite, with LANG/LC_ALL on a generated UTF-8 locale (gettext ignores LANGUAGE under C),
 # LANGUAGE=CODE and the built catalogues; frames go to <date>_TASK-3.4.3/envelope/<code>/<point>/.

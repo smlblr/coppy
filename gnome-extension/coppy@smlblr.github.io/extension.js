@@ -106,7 +106,7 @@ export default class CoppyExtension extends Extension {
             menu: ['Open Coppy', 'Pause capture', 'Ignore next copy', 'Preferences…', 'Quit'],
         };
         // One virtual keyboard for every paste, created once (§2.4; spike S3).
-        this._keyboard = Clutter.get_default_backend().get_default_seat()
+        this._keyboard = compat.defaultSeat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
         this._impl = {

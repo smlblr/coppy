@@ -12,7 +12,7 @@ Clutter.ModifierType.MOD4_MASK
 Clutter.ModifierType.SHIFT_MASK
 Clutter.ModifierType.SUPER_MASK
 Clutter.get_current_event_time
-Clutter.get_default_backend
+Clutter.get_default_backend  # until 50
 GLib.PRIORITY_DEFAULT
 GLib.SOURCE_REMOVE
 GLib.Variant
@@ -54,6 +54,7 @@ Meta.SelectionType.SELECTION_CLIPBOARD
 Shell.ActionMode.NORMAL
 St.Settings
 global.display
+global.stage
 global.window_manager
 global.get_pointer
 import:gi://Clutter
@@ -69,7 +70,9 @@ import:resource:///org/gnome/shell/ui/main.js
 method:call_finish
 method:create_virtual_device
 method:emit_signal
+method:get_backend
 method:get_compositor_private
+method:get_context
 method:get_current_monitor
 method:get_default_seat
 method:get_frame_rect
@@ -117,7 +120,7 @@ signal:unmanaged
 signal:window-created
 
 # TASK-3.2.4-R3: the panel button (left click opens the popup, right click the menu).
-# TASK-4.3.2: `# 50+` marks a symbol older shells lack; only compat.js may use it, and the 46 and 48 route
+# TASK-4.3.2: `# 50+` marks a symbol older shells lack and `# until 50` one newer shells lack; only compat.js may use either, and the 46 and 48 route
 # for the same job (the `event` signal) is listed unmarked.
 Clutter.ActorAlign.CENTER
 Clutter.BUTTON_MIDDLE

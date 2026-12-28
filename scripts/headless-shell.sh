@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID="coppy@smlblr.github.io"
 WAYLAND_SOCKET="coppy-test"
 
-USAGE="usage: $0 [--target ubuntu-24.04|debian-13] [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
+USAGE="usage: $0 [--target ubuntu-24.04|debian-13|ubuntu-26.10] [--log FILE] [--no-extension] [--install-disabled] [--extension-source DIR] [--ready-name NAME] [--no-desktop-entry] [--extension UUID]... [--virtual-monitor WxH]... [--x11] -- <command> [args...]"
 LOG_DEST=""
 NO_EXTENSION=0
 NO_DESKTOP_ENTRY=0
@@ -311,6 +311,11 @@ export COPPY_VIRTUAL_MONITORS="${VIRTUAL_MONITORS[*]}"
 export COPPY_X11="$X11"
 export COPPY_READY_NAME="$READY_NAME_OVERRIDE"
 
+FORCE_ANIMATIONS=""
+if [[ -n "${COPPY_IN_CONTAINER:-}" && "$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')" -ge 50 ]]; then
+    FORCE_ANIMATIONS=1
+fi
+
 exec 3>&1 4>&2
 set +e
 # The inner session starts from an environment allow-list (TASK-0.3.1, Phase-0.2 carry-over):
@@ -344,6 +349,7 @@ env -i \
     ${COPPY_UI_ARCHIVE:+COPPY_UI_ARCHIVE="$COPPY_UI_ARCHIVE"} \
     COPPY_SHELL_MAJOR="$(gnome-shell --version | awk '{split($3, v, "."); print v[1]}')" \
     COPPY_TARGET_DIR="${COPPY_TARGET_DIR:-}" \
+    COPPY_FORCE_ANIMATIONS="$FORCE_ANIMATIONS" \
     dbus-run-session -- bash -c '
 set -euo pipefail
 
@@ -386,7 +392,14 @@ if [[ "$COPPY_X11" -eq 1 ]]; then
     x11_args=()
 fi
 
-gnome-shell --headless --wayland "${x11_args[@]}" "${monitor_args[@]}" --wayland-display "$COPPY_WAYLAND_SOCKET" >>"$COPPY_SHELL_LOG" 2>&1 3>&- 4>&- &
+# A container has no GPU and the shell then turns animations off, so the panel slide-in would never run;
+# 46 and 48 have no slide-in to show (C-080).
+animation_args=()
+if [[ -n "$COPPY_FORCE_ANIMATIONS" ]]; then
+    animation_args=(--force-animations)
+fi
+
+gnome-shell --headless --wayland "${x11_args[@]}" "${animation_args[@]}" "${monitor_args[@]}" --wayland-display "$COPPY_WAYLAND_SOCKET" >>"$COPPY_SHELL_LOG" 2>&1 3>&- 4>&- &
 SHELL_PID=$!
 echo "$SHELL_PID" > "$COPPY_PID_FILE"
 

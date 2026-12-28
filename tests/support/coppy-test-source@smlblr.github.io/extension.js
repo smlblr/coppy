@@ -86,6 +86,8 @@ const INTERFACE_XML = `<node>
       <arg type="s" direction="in" name="title"/>
       <arg type="i" direction="in" name="height"/>
     </method>
+    <method name="LeaveOverview"/>
+    <method name="TapShift"/>
     <method name="FocusWindow">
       <arg name="title" type="s" direction="in"/>
     </method>
@@ -117,6 +119,14 @@ const INTERFACE_XML = `<node>
   </interface>
 </node>`;
 
+/// The product's `compat.defaultSeat`, repeated: this extension is installed without the product's files.
+function defaultSeat() {
+    const backend = typeof Clutter.get_default_backend === 'function'
+        ? Clutter.get_default_backend()
+        : global.stage.get_context().get_backend();
+    return backend.get_default_seat();
+}
+
 export default class CoppyTestSourceExtension extends Extension {
     enable() {
         // Harness-only guard: refuse to start unless running under the test harness (TASK-1.3.1).
@@ -128,7 +138,7 @@ export default class CoppyTestSourceExtension extends Extension {
         // On a headless 46 or 48 no client is told it has the keyboard focus, and one that is not cannot set the
         // clipboard, until the seat has a virtual keyboard of its own (TASK-4.3.3).
         if (Number.parseInt(Config.PACKAGE_VERSION) < 50) {
-            this._keyboard = Clutter.get_default_backend().get_default_seat()
+            this._keyboard = defaultSeat()
                 .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         }
 
@@ -286,6 +296,19 @@ export default class CoppyTestSourceExtension extends Extension {
                     window.delete(global.get_current_time());
                 });
             },
+            // A headless shell can start in the overview, which keeps the keyboard from every window (C-091).
+            LeaveOverview: () => {
+                Main.overview.hide();
+            },
+            // A client that never saw a key or a button has no serial for its clipboard writes: Mutter drops
+            // the second one when GTK 4.24 sends it before it destroys the first (C-091).
+            TapShift: () => {
+                this._keyboard ??= defaultSeat()
+                    .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+                const now = GLib.get_monotonic_time();
+                this._keyboard.notify_keyval(now, Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+                this._keyboard.notify_keyval(now + 1000, Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+            },
             FocusWindow: (title) => {
                 // Sloppy-focus hover is unreliable in a headless shell; focus the window directly
                 // so `global.display.focus_window` is deterministic at TriggerShortcut time.
@@ -388,7 +411,7 @@ export default class CoppyTestSourceExtension extends Extension {
 
     _pointerDevice() {
         if (!this._pointer) {
-            const seat = Clutter.get_default_backend().get_default_seat();
+            const seat = defaultSeat();
             this._pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
         }
         return this._pointer;
@@ -396,7 +419,7 @@ export default class CoppyTestSourceExtension extends Extension {
 
     /// Move the pointer; the immediate readback is stale (MEMORY trap), so warp as S1 did.
     _warpPointer(x, y) {
-        const seat = Clutter.get_default_backend().get_default_seat();
+        const seat = defaultSeat();
         this._pointerDevice().notify_absolute_motion(global.get_current_time(), x, y);
         let [px, py] = global.get_pointer();
         if (Math.abs(px - x) > 1 || Math.abs(py - y) > 1) {

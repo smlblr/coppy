@@ -11,14 +11,14 @@ set -euo pipefail
 
 target="${1:-}"
 case "$target" in
-    ubuntu-24.04 | debian-13 | ubuntu-26.04) ;;
-    *) echo "usage: build.sh ubuntu-24.04 | debian-13 | ubuntu-26.04 [--skew]" >&2; exit 2 ;;
+    ubuntu-24.04 | debian-13 | ubuntu-26.04 | ubuntu-26.10) ;;
+    *) echo "usage: build.sh ubuntu-24.04 | debian-13 | ubuntu-26.04 | ubuntu-26.10 [--skew]" >&2; exit 2 ;;
 esac
 skew=""
 case "${2:-}" in
     "") ;;
     --skew) skew=1 ;;
-    *) echo "usage: build.sh ubuntu-24.04 | debian-13 | ubuntu-26.04 [--skew]" >&2; exit 2 ;;
+    *) echo "usage: build.sh ubuntu-24.04 | debian-13 | ubuntu-26.04 | ubuntu-26.10 [--skew]" >&2; exit 2 ;;
 esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=lib.sh
