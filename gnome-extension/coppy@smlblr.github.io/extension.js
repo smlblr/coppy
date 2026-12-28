@@ -758,7 +758,7 @@ export default class CoppyExtension extends Extension {
         this._unwatchPlacementSize();
         if (!workArea)
             return;
-        const state = {window, sizeId: 0, timeoutId: 0, boundId: 0};
+        const state = {window, sizeId: 0, unmanagedId: 0, timeoutId: 0, boundId: 0};
         state.boundId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PLACEMENT_WATCH_MS, () => {
             state.boundId = 0;
             if (this._placedWatch === state)
@@ -792,6 +792,11 @@ export default class CoppyExtension extends Extension {
                 return GLib.SOURCE_REMOVE;
             });
         });
+        // A popup closed before its size settled: Mutter crashes on moving an unmanaged window (C-092).
+        state.unmanagedId = window.connect('unmanaged', () => {
+            if (this._placedWatch === state)
+                this._unwatchPlacementSize();
+        });
         this._placedWatch = state;
     }
 
@@ -807,6 +812,10 @@ export default class CoppyExtension extends Extension {
         if (state.sizeId) {
             state.window.disconnect(state.sizeId);
             state.sizeId = 0;
+        }
+        if (state.unmanagedId) {
+            state.window.disconnect(state.unmanagedId);
+            state.unmanagedId = 0;
         }
     }
 

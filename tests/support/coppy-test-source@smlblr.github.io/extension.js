@@ -82,6 +82,10 @@ const INTERFACE_XML = `<node>
       <arg name="x" type="i" direction="in"/>
       <arg name="y" type="i" direction="in"/>
     </method>
+    <method name="CloseWhenResized">
+      <arg type="s" direction="in" name="title"/>
+      <arg type="i" direction="in" name="height"/>
+    </method>
     <method name="FocusWindow">
       <arg name="title" type="s" direction="in"/>
     </method>
@@ -268,6 +272,19 @@ export default class CoppyTestSourceExtension extends Extension {
                         `|id=${win.get_id()}|listed=${!win.is_skip_taskbar()}|focus=${win.has_focus()}` +
                         `|focus_app=${tracker.focus_app?.get_id() ?? ''}`)
                     .join('\n');
+            },
+            // C-092: the popup closes a few ms after it resizes to `height`, inside the extension's 50 ms settle.
+            CloseWhenResized: (title, height) => {
+                const window = global.display.list_all_windows()
+                    .find(win => win.get_title() === title);
+                if (!window)
+                    throw new Error(`no window titled ${title}`);
+                const id = window.connect('size-changed', () => {
+                    if (window.get_frame_rect().height !== height)
+                        return;
+                    window.disconnect(id);
+                    window.delete(global.get_current_time());
+                });
             },
             FocusWindow: (title) => {
                 // Sloppy-focus hover is unreliable in a headless shell; focus the window directly
