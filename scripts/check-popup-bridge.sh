@@ -1095,6 +1095,18 @@ kill_client
 wait_for_no_window coppy-popup
 echo '  Criterion R3: OK'
 
+echo '  Criterion C-092: a popup closed while its re-clamp waits does not crash the shell'
+gjs -m "$CLIENT_JS" present cursor --grow-steps=500 --grow-after=600 --stay-ms=2500 > "$TEST_DIR/present-closed.out" 2>&1 &
+LAST_CLIENT_PID=$!
+wait_for_window coppy-popup
+# Shrinking at the bottom edge calls for a move; a growing window Mutter keeps on screen itself.
+ts CloseWhenResized coppy-popup 500 >/dev/null
+wait_for_no_window coppy-popup
+sleep 0.3
+kill -0 "$(cat "$COPPY_PID_FILE")" 2>/dev/null || fail "closed before the re-clamp: GNOME Shell crashed"
+kill_client
+echo '  Criterion C-092: OK'
+
 echo '  Criterion R4 (TASK-2.2.1-R4): a widening after the opening is not re-clamped'
 # Near the right edge, so a re-clamp at the widened size would have to move the popup left.
 ts WarpPointer $((wx + ww - 600)) 300 >/dev/null

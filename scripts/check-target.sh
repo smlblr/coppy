@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The headless app checks for one target, in the order of TASK-4.3.3 (cheapest first), each with its exit
 # code and duration, written to <dir>/result.md; stops at the first failure.
-#   check-target.sh ubuntu-24.04|debian-13|host <result-dir> [step...]   steps: extension capture-bridge
+#   check-target.sh ubuntu-24.04|debian-13|ubuntu-26.10|host <result-dir> [step...]   steps: extension capture-bridge
 #   popup-bridge popup activation e1-e5-e9 e-rest e-loop (default: all).
 # `e-loop` (e2 e3 e4 e7 roundtrip) is recorded, not enforced, on 46 and 48: a headless seat there gives no
 # window keyboard focus, so the app cannot set the clipboard through GDK (C-072, MC-70).
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"; coppy_desktop_gate gnome-only "its steps are the GNOME checks; KDE steps join as their checks gain a KDE branch"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-target="${1:?usage: $0 ubuntu-24.04|debian-13|host <result-dir> [step...]}"
+target="${1:?usage: $0 ubuntu-24.04|debian-13|ubuntu-26.10|host <result-dir> [step...]}"
 out="${2:?result dir}"
 shift 2
 mkdir -p "$out"
@@ -62,7 +62,7 @@ for step in "${steps[@]}"; do
     code=$?
     set -e
     shown="$code"
-    if [[ "$step" == e-loop && "$code" -ne 0 && "$target" != host ]]; then
+    if [[ "$step" == e-loop && "$code" -ne 0 && ("$target" == ubuntu-24.04 || "$target" == debian-13) ]]; then
         shown="$code — degraded, C-072 (not enforced)"
         code=0
     fi

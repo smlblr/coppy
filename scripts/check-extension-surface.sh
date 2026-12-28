@@ -13,7 +13,7 @@ LIST="gnome-extension/shell-api-surface.txt"
 
 if [[ "${1:-}" == --report ]]; then
     shift
-    [[ $# -gt 0 ]] || { echo "usage: $0 --report ubuntu-24.04|debian-13|host ..." >&2; exit 2; }
+    [[ $# -gt 0 ]] || { echo "usage: $0 --report ubuntu-24.04|debian-13|ubuntu-26.10|host ..." >&2; exit 2; }
     results=()
     for target in "$@"; do
         args=()
@@ -32,14 +32,16 @@ if [[ "${1:-}" == --report ]]; then
           ($keys[] as $k | "| `\($k)` | " + ([.[] | .results[$k] | if . == true then "yes" elif . == false then "**no**" else tostring end] | join(" | ")) + " |")
     ' "${results[@]}"
     # The markers must say what each shell reported: a `# 50+` symbol absent before 50 and present from it,
+    # a `# until 50` one the reverse,
     # an unmarked one present everywhere (a JS-only signal reports "js" and is skipped).
     python3 - "$LIST" "${results[@]}" <<'PY' || { rm -f "${results[@]}"; exit 1; }
 import json, re, sys
-first = {}
+first, last = {}, {}
 for line in open(sys.argv[1]):
-    m = re.match(r"^(\S+)(?:\s+#\s*(\d+)\+)?", line)
+    m = re.match(r"^(\S+)(?:\s+#\s*(?:(\d+)\+|until (\d+)))?", line)
     if m and not line.lstrip().startswith("#"):
-        first[m.group(1)] = int(m.group(2)) if m.group(2) else 0
+        first[m.group(1)] = int(m.group(2) or 0)
+        last[m.group(1)] = int(m.group(3) or 999)
 bad = []
 for path in sys.argv[2:]:
     data = json.load(open(path))
@@ -47,8 +49,8 @@ for path in sys.argv[2:]:
     for symbol, found in data["results"].items():
         if found == "js":
             continue
-        if found != (major >= first.get(symbol, 0)):
-            bad.append(f"{symbol} on GNOME {major}: found={found}, marker says from {first.get(symbol, 0) or 'every version'}")
+        if found != (first[symbol] <= major <= last[symbol]):
+            bad.append(f"{symbol} on GNOME {major}: found={found}, marker says {first[symbol]}..{last[symbol]}")
 for line in bad:
     print("FAIL: " + line, file=sys.stderr)
 sys.exit(1 if bad else 0)
@@ -74,7 +76,7 @@ used="$(
         true
     } | sort -u
 )"
-# `symbol  # 50+` names the first major that has it (TASK-4.3.2): the marker is not part of the symbol.
+# `symbol  # 50+` names the first major that has it, `# until 50` the last (TASK-4.3.2): the marker is not part of the symbol.
 listed="$(grep -vE '^\s*(#|$)' "$LIST" | sed -E 's/\s+#.*$//' | sort -u || true)"
 
 status=0
@@ -99,10 +101,10 @@ while read -r symbol; do
         *) pattern="\b${symbol//./\\.}\b" ;;
     esac
     if grep -qE "$pattern" <<<"$ext_code"; then
-        echo "FAIL: extension.js uses $symbol, which older shells lack: call it through compat.js" >&2
+        echo "FAIL: extension.js uses $symbol, which not every shell has: call it through compat.js" >&2
         status=1
     fi
-done < <(sed -nE 's/^(\S+)\s+#\s*[0-9]+\+.*$/\1/p' "$LIST")
+done < <(sed -nE 's/^(\S+)\s+#\s*([0-9]+\+|until [0-9]+).*$/\1/p' "$LIST")
 for pure in protocol.js placement.js; do
     if grep -qE '^\s*import\b' "$EXT_DIR/$pure"; then
         echo "FAIL: $pure must stay pure (no imports), it is unit-tested under plain gjs" >&2

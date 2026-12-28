@@ -5722,15 +5722,21 @@ fn popup_ui_about(app: &adw::Application) {
             .expect("the Legal row");
         legal_row.emit_by_name::<()>("activated", &[]);
         drain_main_context(20);
+        // Only the Legal page's labels: the main page repeats the application name, twice from libadwaita 1.10 on.
         let texts: Vec<String> = crate::preferences::descendant_labels(&dialog)
             .iter()
+            .filter(|label| {
+                label
+                    .ancestor(adw::NavigationPage::static_type())
+                    .and_downcast::<adw::NavigationPage>()
+                    .is_some_and(|page| page.title() == "Legal")
+            })
             .map(|label| label.text().to_string())
             .collect();
         for (title, copyright, licence) in about::LEGAL {
             assert_eq!(
                 texts.iter().filter(|text| text.as_str() == title).count(),
-                // The main page keeps its own "Coppy" application name underneath.
-                if title == "Coppy" { 2 } else { 1 },
+                1,
                 "one legal section titled {title}"
             );
             assert!(

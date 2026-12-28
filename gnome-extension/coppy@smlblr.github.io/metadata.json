@@ -2,6 +2,6 @@
   "uuid": "coppy@smlblr.github.io",
   "name": "Coppy",
   "description": "Forwards clipboard changes and popup actions to the Coppy app on this computer. Nothing leaves the machine.",
-  "shell-version": ["46", "48", "50"],
+  "shell-version": ["46", "48", "50", "51"],
   "settings-schema": "org.gnome.shell.extensions.coppy"
 }

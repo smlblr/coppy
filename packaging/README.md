@@ -9,8 +9,9 @@ One package per target, each built inside that target's container so it compiles
 | `ubuntu-24.04` | `ubuntu:24.04` | 4.14.5 | 1.5.0 | 1.6 GB |
 | `debian-13` | `debian:13` | 4.18.6 | 1.7.6 | 1.79 GB |
 | `ubuntu-26.04` | `ubuntu:26.04` | 4.22.4 | 1.9.1 | 1.73 GB |
+| `ubuntu-26.10` (the GNOME 51 test row, not a released package) | `ubuntu:26.10` | 4.24.1 | 1.10.0 | 2.49 GB |
 
-The three Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and `lintian`, `rustup` with the exact toolchain 1.99.1 (`rustup-init` 1.29.2, downloaded from its versioned URL and checked against its published sha256; `rust-toolchain.toml` says `stable` for development, so raise both together), and `cargo-deb` 3.8.0. The base images are the distributions' tags, not digests. The toolchain lives in `/opt` (read-only at build time), `CARGO_HOME` is the named volume `coppy-cargo-home-<target>`, and the build user has the host user's ids so the target dir is not root-owned. The container runs with `--cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048`. `RUSTUP_TOOLCHAIN` is set so rustup never reads `rust-toolchain.toml`, whose extra components the minimal profile lacks.
+The Dockerfiles differ only in `FROM`. Each holds the target's `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and `lintian`, `rustup` with the exact toolchain 1.99.1 (`rustup-init` 1.29.2, downloaded from its versioned URL and checked against its published sha256; `rust-toolchain.toml` says `stable` for development, so raise both together), and `cargo-deb` 3.8.0. The base images are the distributions' tags, not digests. The toolchain lives in `/opt` (read-only at build time), `CARGO_HOME` is the named volume `coppy-cargo-home-<target>`, and the build user has the host user's ids so the target dir is not root-owned. The container runs with `--cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048`. `RUSTUP_TOOLCHAIN` is set so rustup never reads `rust-toolchain.toml`, whose extra components the minimal profile lacks.
 
 ## `scripts/package/build.sh <target>`
 
@@ -95,7 +96,7 @@ What `check-deb.sh` does **not** prove: that the app runs. `coppy --help` shows 
 
 ## The test images (`packaging/containers/<target>/Dockerfile.test`, TASK-4.3.1)
 
-`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the repository and `COPPY_EVIDENCE_ROOT` are mounted at their host paths, the target dir is `$COPPY_PACKAGE_TARGET_ROOT/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`.
+`coppy-test:<target>` is `coppy-build:<target>` plus `gnome-shell`, `mutter`, `gjs`, `dbus`, `dconf-gsettings-backend`, `jq`, `sqlite3`, `tesseract-ocr`, `wl-clipboard`, `xterm` and `xwayland`. It is a separate file (not a stage of the build `Dockerfile`) so a change here never rebuilds the package image. Set `COPPY_TARGET=ubuntu-24.04|debian-13|ubuntu-26.10` (or `scripts/headless-shell.sh --target <t> -- <command>`) and a check script re-runs itself inside it through `scripts/target-exec.sh`: the repository and `COPPY_EVIDENCE_ROOT` are mounted at their host paths, the target dir is `$COPPY_PACKAGE_TARGET_ROOT/coppy-test-<target>` at `/target`, `CARGO_HOME` is the build volume. GNOME Shell: 46.0 (mutter 46.2) on `ubuntu-24.04`, 48.7 on `debian-13`, 51.0 on `ubuntu-26.10`.
 
 What a headless `gnome-shell` needs in a container, each found by its error (never `--privileged`, no seccomp change, `--cap-drop=ALL --security-opt=no-new-privileges` as in the build):
 
@@ -103,6 +104,7 @@ What a headless `gnome-shell` needs in a container, each found by its error (nev
 |---|---|
 | `Gio.IOErrorEnum: Could not connect` in `loginManager.js` | the image's `/run/systemd/seats` makes the shell expect logind and the system bus; the test image removes the directory, so the dummy login manager is used |
 | the same error in `endSessionDialog.js`, `accountsservice` warnings | the shell opens the system bus at start: `scripts/container-entry.sh` starts a private one (`scripts/container-system-bus.conf`) at `/run/dbus/system_bus_socket`, which the image makes writable for the build user |
+| No error, but no panel slide-in from GNOME 50 on | without a GPU the shell turns animations off: the harness starts it with `--force-animations` in a container |
 | `Failed to open display` from `org.gnome.Shell.Extensions` (the service behind `gnome-extensions`) | 46 tells `gnome-session` about `WAYLAND_DISPLAY` and a headless run has none: the harness sends `UpdateActivationEnvironment` to the bus itself before the command runs |
 
 No GPU, seat or `XDG_RUNTIME_DIR` was needed beyond the harness's own (`libmutter` creates a "surfaceless renderer without GPU"). Warnings that stay and do not matter: `Failed to make thread 'KMS thread' realtime scheduled`, `org.gnome.Shell.CalendarServer`, `ibus-daemon`, `PolicyKit1`, `GeoClue2`, `Missing required core component Settings`.

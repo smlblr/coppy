@@ -89,6 +89,29 @@ pub(super) fn focus_popup(controller: &PopupController) {
     }
 }
 
+/// Gives the popup what a user's key press gives it, a serial for its clipboard write (C-091). Bounded, so
+/// a shell that never focuses the popup fails at the assertion that needs it.
+fn tap_real_key(controller: &PopupController) {
+    let window = controller.window();
+    let seen = Rc::new(std::cell::Cell::new(false));
+    let keys = gtk4::EventControllerKey::new();
+    keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    let s = seen.clone();
+    keys.connect_key_released(move |_, _, _, _| s.set(true));
+    window.add_controller(keys.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !window.is_active() && std::time::Instant::now() < deadline {
+        drain_main_context(2);
+    }
+    if window.is_active() {
+        ts_call("TapShift", None);
+        while !seen.get() && std::time::Instant::now() < deadline {
+            drain_main_context(2);
+        }
+    }
+    window.remove_controller(&keys);
+}
+
 fn shell_mimetypes() -> Vec<String> {
     let reply = ts_call("ClipboardMimetypes", None);
     let (types,): (Vec<String>,) = reply.get().unwrap();
@@ -246,6 +269,7 @@ impl Loop {
             wm_class: String::new(),
             is_terminal,
         };
+        ts_call("LeaveOverview", None);
         let done = Rc::new(std::cell::Cell::new(false));
         let (c, d, backend) = (self.controller.clone(), done.clone(), self.backend());
         glib::MainContext::default().spawn_local(async move {
@@ -256,6 +280,7 @@ impl Loop {
         wait_until("the popup to open", || done.get());
         drain_main_context(5);
         focus_popup(&self.controller);
+        tap_real_key(&self.controller);
     }
 
     fn select(&self, id: i64, mods: Modifiers) {
