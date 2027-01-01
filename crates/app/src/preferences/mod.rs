@@ -331,8 +331,11 @@ pub(crate) fn number_row(min: f64, max: f64, step: f64) -> adw::SpinRow {
     let row = adw::SpinRow::with_range(min, max, step);
     row.connect_input(move |row| {
         let typed = row.text().parse::<f64>().ok();
-        let taken = typed.filter(|value| value.is_finite() && *value >= min);
-        Some(Ok(taken.unwrap_or_else(|| row.value())))
+        // The text, not the returned value: libadwaita 1.5.0 drops what this handler returns (C-107).
+        if !typed.is_some_and(|value| value.is_finite() && value >= min) {
+            row.set_text(&row.value().to_string());
+        }
+        None
     });
     row
 }
