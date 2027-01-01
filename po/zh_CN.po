@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "剪贴板捕获"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "剪贴板捕获已关闭——Coppy 无法访问 KDE 剪贴板，正在继续尝试。"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "剪贴板捕获已关闭——Coppy 需要 Wayland 上的 GNOME 或 KDE Plasma 6"
 
@@ -755,6 +759,10 @@ msgstr "已复制图像中的文字由 Tesseract %s 识别（语言：%s）"
 # machine-translated
 msgid "Text recognition"
 msgstr "文字识别"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy 快捷键不可用——KWin 未加载 Coppy 的脚本"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

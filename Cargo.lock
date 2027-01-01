@@ -334,6 +334,8 @@ dependencies = [
  "coppy-desktop",
  "futures-lite",
  "rustix",
+ "serde",
+ "serde_json",
  "tempfile",
  "tracing",
  "tracing-subscriber",

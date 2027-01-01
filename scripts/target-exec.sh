@@ -4,6 +4,22 @@
 # so every path the script computes stays valid; the target dir is per target, never shared with this machine's.
 # Without COPPY_TARGET (or inside the container) it does nothing.
 
+# Builds the target's test image when it is missing or its Dockerfile changed.
+coppy_ensure_test_image() {
+    local repo_root="$1"
+    local image="coppy-test:$COPPY_TARGET" build_image="coppy-build:$COPPY_TARGET"
+    local dockerfile="$repo_root/packaging/containers/$COPPY_TARGET/Dockerfile.test" hash
+    docker image inspect "$build_image" >/dev/null 2>&1 || {
+        echo "target-exec: $build_image is missing: run scripts/package/build.sh $COPPY_TARGET first" >&2
+        exit 3
+    }
+    hash="$(sha256sum "$dockerfile" | cut -c1-16)"
+    if [[ "$(docker image inspect --format '{{index .Config.Labels "coppy.dockerfile"}}' "$image" 2>/dev/null)" != "$hash" ]]; then
+        echo "== building $image" >&2
+        nice -n 10 docker build --label "coppy.dockerfile=$hash" -t "$image" -f "$dockerfile" "$repo_root/packaging/containers/$COPPY_TARGET" >&2
+    fi
+}
+
 coppy_reexec_in_target() {
     local script="$1"
     shift
@@ -17,17 +33,8 @@ coppy_reexec_in_target() {
     # shellcheck source=package/lib.sh
     source "$repo_root/scripts/package/lib.sh"
     guard_disks
-    local image="coppy-test:$COPPY_TARGET" build_image="coppy-build:$COPPY_TARGET"
-    local dockerfile="$repo_root/packaging/containers/$COPPY_TARGET/Dockerfile.test" hash
-    docker image inspect "$build_image" >/dev/null 2>&1 || {
-        echo "target-exec: $build_image is missing: run scripts/package/build.sh $COPPY_TARGET first" >&2
-        exit 3
-    }
-    hash="$(sha256sum "$dockerfile" | cut -c1-16)"
-    if [[ "$(docker image inspect --format '{{index .Config.Labels "coppy.dockerfile"}}' "$image" 2>/dev/null)" != "$hash" ]]; then
-        echo "== building $image" >&2
-        nice -n 10 docker build --label "coppy.dockerfile=$hash" -t "$image" -f "$dockerfile" "$repo_root/packaging/containers/$COPPY_TARGET" >&2
-    fi
+    local image="coppy-test:$COPPY_TARGET"
+    coppy_ensure_test_image "$repo_root"
     local target_dir="$PACKAGE_TARGET_ROOT/coppy-test-$COPPY_TARGET" jobs="${CARGO_BUILD_JOBS:-4}"
     mkdir -p "$target_dir" "$COPPY_EVIDENCE_ROOT"
     # Only the harness's own contract and the flows' knobs cross; the host's session variables never do.

@@ -91,6 +91,15 @@ pub fn bridge_title(view: &BridgeView) -> Option<(String, Option<BannerButton>)>
     Some((banner::copy(&banner.condition), banner.button))
 }
 
+/// The status row exists for GNOME's bridge; elsewhere only a problem is worth a row.
+fn status_shown(is_gnome: bool, view: &BridgeView) -> bool {
+    is_gnome
+        || matches!(
+            view,
+            BridgeView::Unsupported | BridgeView::KdeCaptureLost | BridgeView::KdeScriptMissing
+        )
+}
+
 pub fn page(
     settings: &gio::Settings,
     environment: &Rc<Environment>,
@@ -334,13 +343,19 @@ fn bridge_group(environment: &Rc<Environment>, watch: &Watch) -> adw::Preference
         let (environment, row, group) = (environment.clone(), row.clone(), group.clone());
         move || {
             let status = (environment.bridge)();
-            let shown_here = (environment.is_gnome)() || status.view == BridgeView::Unsupported;
+            let shown_here = status_shown((environment.is_gnome)(), &status.view);
             group.set_visible(shown_here);
             if !shown_here {
                 return;
             }
             if matches!(status.view, BridgeView::Transient | BridgeView::NotGnome) {
                 return;
+            }
+            if matches!(
+                status.view,
+                BridgeView::KdeCaptureLost | BridgeView::KdeScriptMissing
+            ) {
+                group.set_title("KDE Plasma");
             }
             let now = (status.view.clone(), status.versions.clone());
             if shown.borrow().as_ref() == Some(&now) {
@@ -472,6 +487,21 @@ mod tests {
         );
         assert_eq!(with_override(&changed, "  ", "ctrl-v"), None, "an empty id");
         assert!(without_override(&changed, "org.gnome.Ptyxis").is_empty());
+    }
+
+    #[test]
+    fn off_gnome_the_status_row_shows_only_a_problem() {
+        for view in [BridgeView::Ok, BridgeView::Transient, BridgeView::NotGnome] {
+            assert!(super::status_shown(true, &view), "{view:?}");
+            assert!(!super::status_shown(false, &view), "{view:?}");
+        }
+        for view in [
+            BridgeView::Unsupported,
+            BridgeView::KdeCaptureLost,
+            BridgeView::KdeScriptMissing,
+        ] {
+            assert!(super::status_shown(false, &view), "{view:?}");
+        }
     }
 
     #[test]

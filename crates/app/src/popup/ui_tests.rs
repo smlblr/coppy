@@ -485,6 +485,27 @@ fn popup_ui_scr05_welcome(app: &adw::Application) {
     assert!(!logout.is_visible());
     assert!(!later.is_visible());
 
+    // §15 item 23 is fixed for the run, so it shows without the settle.
+    welcome.set_bridge_view(crate::banner::BridgeView::Unsupported);
+    assert!(
+        welcome.status_row().title().contains("KDE Plasma 6"),
+        "item 23 waited: {}",
+        welcome.status_row().title()
+    );
+    // §15 item 24: capture works, so the row keeps saying so; item 26 says it does not.
+    welcome.set_bridge_view(crate::banner::BridgeView::KdeScriptMissing);
+    drain_main_context(210);
+    assert_eq!(welcome.status_row().title().as_str(), "Capture is on");
+    let subtitle = welcome.status_row().subtitle().unwrap_or_default();
+    assert!(subtitle.contains("KWin did not load"), "{subtitle}");
+    welcome.set_bridge_view(crate::banner::BridgeView::KdeCaptureLost);
+    drain_main_context(210);
+    assert!(welcome.status_row().title().contains("KDE clipboard"));
+    assert_eq!(
+        welcome.status_row().subtitle().unwrap_or_default().as_str(),
+        ""
+    );
+
     welcome.set_bridge_view(crate::banner::BridgeView::NotInstalled);
     drain_main_context(210);
     assert!(

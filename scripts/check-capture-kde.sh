@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The KDE capture check (TASK-5.1.4): in headless KWin of a target, data-control capture records text and
 # a ~1 MB PNG byte-identically, skips a 12 MiB type as over cap with the rest kept, logs no content, title
-# or 64-hex hash, names the bound global, and its thread idles at 0 ticks over 10 s.
+# or 64-hex hash, names the bound global, carries the active window's app id, obeys both ignored-app rules,
+# survives an endless type and a 33-type offer, and its thread idles at 0 ticks over 10 s.
 #   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-capture-kde.sh
 set -euo pipefail
 if [[ "${1:-}" != --inner ]]; then
@@ -17,13 +18,14 @@ if [[ "${1:-}" != --inner ]]; then
         cargo build -p coppy --bin coppy
         cargo build -p coppy-core --example read_history
         cargo build --manifest-path tests/support/kde-source/Cargo.toml --target-dir "$TARGET_DIR"
+        cargo build --manifest-path tests/support/kde-window/Cargo.toml --target-dir "$TARGET_DIR"
     )
     case "$COPPY_TARGET" in
         debian-13) global=zwlr_data_control_manager_v1 ;;
         *) global=ext_data_control_manager_v1 ;;
     esac
     exec "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" -- \
-        env CHECK_TARGET_DIR="$TARGET_DIR" CHECK_GLOBAL="$global" bash "$(realpath "$0")" --inner
+        env CHECK_TARGET_DIR="$TARGET_DIR" CHECK_GLOBAL="$global" CHECK_SCRIPT="$REPO_ROOT/packaging/kwin/coppy.js" bash "$(realpath "$0")" --inner
 fi
 
 BIN="$CHECK_TARGET_DIR/debug"
@@ -32,13 +34,16 @@ READ_HIST="$BIN/examples/read_history"
 SOURCE="$BIN/kde-source"
 GSETTINGS_SCHEMA_DIR="$(dirname "$(find -L "$CHECK_TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 export GSETTINGS_SCHEMA_DIR
+# A file both gsettings and the app read: the 26.04 image has no dconf.
+export GSETTINGS_BACKEND=keyfile
 TMP="$(mktemp -d -t coppy-capture-kde.XXXXXX)"
 STORE="$TMP/data/coppy"
 LOG="$TMP/app.log"
 APP_PID=""
 SOURCES=()
+WINDOWS=()
 cleanup() {
-    [[ -n "$APP_PID" ]] && kill -TERM "$APP_PID" 2>/dev/null
+    kill ${APP_PID:+"$APP_PID"} ${WINDOWS[@]+"${WINDOWS[@]}"} 2>/dev/null
     rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -51,15 +56,27 @@ stored_mime() {
     "$READ_HIST" types "$STORE" | awk -F'\t' -v id="$1" '$1 == id {print $5}' | tr ',' '\n' | grep -m1 "$2"
 }
 
+wait_log() {
+    for _ in $(seq 1 200); do
+        grep -Fq -- "$1" "$LOG" && return 0
+        sleep 0.05
+    done
+    fail "$2"
+}
 # Debug and the timing lines too, so the leak checks below also read what only debug logs.
-XDG_DATA_HOME="$TMP/data" RUST_LOG="info,coppy=debug,coppy_core=debug,coppy_desktop=debug" COPPY_DEBUG_TIMING=1 \
-    "$APP_BIN" >"$LOG" 2>&1 &
-APP_PID=$!
-for _ in $(seq 1 200); do
-    grep -Fq 'capture attached' "$LOG" && break
-    sleep 0.05
-done
-grep -Fq 'capture attached' "$LOG" || fail "the app never attached capture"
+start_app() {
+    XDG_DATA_HOME="$TMP/data" RUST_LOG="info,coppy=debug,coppy_core=debug,coppy_desktop=debug" COPPY_DEBUG_TIMING=1 \
+        COPPY_KWIN_SCRIPT="$CHECK_SCRIPT" "$APP_BIN" >"$LOG" 2>&1 &
+    APP_PID=$!
+    wait_log 'capture attached' "the app never attached capture"
+    wait_log "app_id=\"$1\"" "$1 was never reported as the active window"
+}
+open_window() {
+    "$BIN/kde-window" "$1" >/dev/null 2>&1 &
+    WINDOWS+=($!)
+}
+open_window org.example.Listed
+start_app org.example.Listed
 grep -Fq "kde capture: bound $CHECK_GLOBAL" "$LOG" || fail "the log does not name $CHECK_GLOBAL"
 echo "1. bound $CHECK_GLOBAL; capture attached"
 
@@ -103,9 +120,63 @@ grep -Fq "$TEXT" "$LOG" && fail "the text leaked into the log"
 grep -Fq "kept beside the big one" "$LOG" && fail "a copied text leaked into the log"
 grep -Eq '\b[0-9a-f]{64}\b' "$LOG" && fail "a 64-hex hash is in the log"
 echo "5. the log carries no content, title or hash"
-with_app="$(sqlite3 "file:$STORE/history.sqlite3?mode=ro" "select count(*) from items where coalesce(application, '') != ''")"
-[[ "$with_app" -eq 0 ]] || fail "$with_app item(s) carry an application; KDE has no source app before Phase-5.2"
-echo "5b. no stored item names an application (§15 item 15, Phase-5.2 fills it)"
+apps() { sqlite3 "file:$STORE/history.sqlite3?mode=ro" "select distinct coalesce(application, '') from items"; }
+[[ "$(apps)" == org.example.Listed ]] || fail "the items' source apps are '$(apps)', not the active window's"
+echo "5b. every copy names the active window's app"
+
+# An endless type must cost the cap and no more; the type beside it is kept.
+"$SOURCE" --type "image/png=endless" --type "text/plain;charset=utf-8=$TMP/text.txt" --type "text/html=$TMP/small.txt" --hold-ms 8000 >/dev/null 2>&1 &
+SOURCES+=($!)
+for _ in $(seq 1 200); do
+    [[ "$(grep -Fc 'mime_type="image/png" cause="over cap"' "$LOG")" -ge 2 ]] && break
+    sleep 0.05
+done
+[[ "$(grep -Fc 'mime_type="image/png" cause="over cap"' "$LOG")" -ge 2 ]] || fail "an endless type was not stopped at the cap"
+many=()
+for i in $(seq 1 33); do many+=(--type "text/x-$i=$TMP/small.txt"); done
+"$SOURCE" "${many[@]}" --hold-ms 3000 >/dev/null 2>&1 &
+SOURCES+=($!)
+wait_log 'field="mime_types"' "a 33-type offer was not refused"
+echo "5c. an endless type stops at the cap; a 33-type offer is refused whole"
+
+# The rules are read at start, so each case is a start (security review F7). copy <text>: one copy.
+copy() {
+    printf '%s' "$1" >"$TMP/rule.txt"
+    "$SOURCE" --type "text/plain;charset=utf-8=$TMP/rule.txt" --hold-ms 4000 >/dev/null 2>&1 &
+    SOURCES+=($!)
+}
+titles() { sqlite3 "file:$STORE/history.sqlite3?mode=ro" "select title from items"; }
+restart() {
+    kill -TERM "$APP_PID"
+    wait "$APP_PID" 2>/dev/null || true
+    start_app "$1"
+}
+stored() {
+    for _ in $(seq 1 100); do titles | grep -Fxq "$1" && return 0; sleep 0.05; done
+    fail "'$1' was not stored"
+}
+skipped() {
+    wait_log 'reason=IgnoredApp' "'$1' was not skipped as an ignored app's copy"
+    titles | grep -Fxq "$1" && fail "'$1' was stored"
+    return 0
+}
+gsettings set io.github.smlblr.Coppy ignored-apps "['org.example.Listed']"
+restart org.example.Listed
+copy "listed, ignored"
+skipped "listed, ignored"
+gsettings set io.github.smlblr.Coppy ignore-all-apps-except-listed true
+restart org.example.Listed
+copy "listed, the only one kept"
+stored "listed, the only one kept"
+open_window org.example.Other
+wait_log 'app_id="org.example.Other"' "the second window was not reported"
+copy "other, not listed"
+skipped "other, not listed"
+gsettings set io.github.smlblr.Coppy ignore-all-apps-except-listed false
+restart org.example.Other
+copy "other, kept"
+stored "other, kept"
+echo "5d. both ignored-app rules match on the source app"
 
 TID=""
 for comm in /proc/"$APP_PID"/task/*/comm; do

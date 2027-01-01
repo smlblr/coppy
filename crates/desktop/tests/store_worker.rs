@@ -981,3 +981,31 @@ fn a_reader_without_its_database_answers_an_error() {
     let answer = worker.reader().load_item_blocking(1, false);
     assert!(answer.is_err(), "expected an error, got {answer:?}");
 }
+
+/// A KDE reader without a compositor: the capture thread retries, and a read ends the copy as stale
+/// instead of holding the store's thread (R-5.1-1, R-5.1-2).
+#[cfg(feature = "kde")]
+#[test]
+fn a_kde_reader_answers_while_its_thread_has_no_compositor() {
+    use coppy_desktop::kde::{bridge::SharedActive, capture};
+    let temp_dir = TempDir::new().expect("temp dir");
+    let (handle, rx) = create_worker(temp_dir.path(), history_settings());
+    let capture = capture::start(SharedActive::default()).expect("capture thread");
+    let status = capture.status.recv_blocking().expect("a first status");
+    if matches!(status, capture::CaptureStatus::Attached { .. }) {
+        return; // A real data-control compositor is running this suite.
+    }
+    handle.attach_kde_reader(capture.reader());
+    let started = Instant::now();
+    let event = make_text_event(7, "never read", &MockReader::new());
+    handle
+        .event_sender()
+        .send_blocking(event, default_settings())
+        .expect("send");
+    let (outcome, _) = rx.capture_rx.recv_blocking().expect("capture outcome");
+    assert!(
+        matches!(outcome, CaptureOutcome::Aborted { .. }),
+        "{outcome:?}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(1));
+}

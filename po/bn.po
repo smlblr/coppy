@@ -160,6 +160,10 @@ msgid "Clipboard capture"
 msgstr "ক্লিপবোর্ড ক্যাপচার"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy KDE ক্লিপবোর্ডে পৌঁছাতে পারছে না। এটি চেষ্টা চালিয়ে যাচ্ছে।"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "ক্লিপবোর্ড ক্যাপচার বন্ধ — Coppy-র জন্য Wayland-এ GNOME বা KDE Plasma 6 দরকার"
 
@@ -802,6 +806,10 @@ msgstr "কপি করা ছবির লেখা Tesseract %s দিয়�
 # machine-translated
 msgid "Text recognition"
 msgstr "লেখা শনাক্তকরণ"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy-র শর্টকাট উপলভ্য নয় — KWin Coppy-র স্ক্রিপ্ট লোড করেনি"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

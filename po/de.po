@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Erfassung der Zwischenablage"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Die Erfassung der Zwischenablage ist aus — Coppy kann die KDE-Zwischenablage nicht erreichen. Es versucht es weiter."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Die Erfassung der Zwischenablage ist aus — Coppy benötigt GNOME oder KDE Plasma 6 unter Wayland"
 
@@ -755,6 +759,10 @@ msgstr "Text in kopierten Bildern wird mit Tesseract %s erkannt (Sprachen: %s)"
 # machine-translated
 msgid "Text recognition"
 msgstr "Texterkennung"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Das Coppy-Tastenkürzel ist nicht verfügbar — KWin hat das Skript von Coppy nicht geladen"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Registrering av utklippstavlen"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Registrering av utklippstavlen er av — Coppy får ikke tilgang til KDE-utklippstavlen. Den fortsetter å prøve."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Registrering av utklippstavlen er av — Coppy trenger GNOME eller KDE Plasma 6 på Wayland"
 
@@ -755,6 +759,10 @@ msgstr "Tekst i kopierte bilder gjenkjennes med Tesseract %s (språk: %s)"
 # machine-translated
 msgid "Text recognition"
 msgstr "Tekstgjenkjenning"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy-snarveien er ikke tilgjengelig — KWin lastet ikke inn skriptet til Coppy"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

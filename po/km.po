@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "ការចាប់យកក្ដារចម្លង"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — Coppy មិនអាចចូលប្រើក្ដារចម្លងរបស់ KDE បានទេ។ វានៅតែបន្តព្យាយាម។"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — Coppy ត្រូវការ GNOME ឬ KDE Plasma 6 លើ Wayland"
 
@@ -755,6 +759,10 @@ msgstr "អត្ថបទក្នុងរូបភាពដែលបានច
 # machine-translated
 msgid "Text recognition"
 msgstr "ការស្គាល់អត្ថបទ"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "ផ្លូវកាត់របស់ Coppy មិនអាចប្រើបានទេ — KWin មិនបានផ្ទុកស្គ្រីបរបស់ Coppy ទេ"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

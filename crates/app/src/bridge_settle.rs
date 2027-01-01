@@ -72,3 +72,21 @@ impl BridgeSettle {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unsupported_desktop_and_a_recovery_show_at_once() {
+        let settle = BridgeSettle::new(BridgeView::Transient);
+        let seen: Rc<RefCell<Vec<BridgeView>>> = Rc::default();
+        let sink = seen.clone();
+        settle.set_callback(Rc::new(move |view| sink.borrow_mut().push(view)));
+        settle.update(BridgeView::Unsupported);
+        settle.update(BridgeView::Transient);
+        assert_eq!(settle.current(), BridgeView::Unsupported);
+        settle.update(BridgeView::Ok);
+        assert_eq!(*seen.borrow(), [BridgeView::Unsupported, BridgeView::Ok]);
+    }
+}

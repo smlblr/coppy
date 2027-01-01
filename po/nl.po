@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Klembord vastleggen"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Het vastleggen van het klembord staat uit — Coppy kan het klembord van KDE niet bereiken. Het blijft proberen."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Het vastleggen van het klembord staat uit — Coppy heeft GNOME of KDE Plasma 6 op Wayland nodig"
 
@@ -755,6 +759,10 @@ msgstr "Tekst in gekopieerde afbeeldingen wordt herkend met Tesseract %s (talen:
 # machine-translated
 msgid "Text recognition"
 msgstr "Tekstherkenning"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "De sneltoets van Coppy is niet beschikbaar — KWin heeft het script van Coppy niet geladen"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

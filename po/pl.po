@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Przechwytywanie schowka"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Przechwytywanie schowka jest wyłączone — Coppy nie ma dostępu do schowka KDE. Nadal próbuje."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Przechwytywanie schowka jest wyłączone — Coppy wymaga GNOME lub KDE Plasma 6 na Waylandzie"
 
@@ -755,6 +759,10 @@ msgstr "Tekst na skopiowanych obrazach jest rozpoznawany przez Tesseract %s (ję
 # machine-translated
 msgid "Text recognition"
 msgstr "Rozpoznawanie tekstu"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Skrót Coppy jest niedostępny — KWin nie załadował skryptu Coppy"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

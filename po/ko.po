@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "클립보드 캡처"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy가 KDE 클립보드에 접근할 수 없습니다. 계속 시도하고 있습니다."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "클립보드 캡처가 꺼져 있습니다 — Coppy에는 Wayland의 GNOME 또는 KDE Plasma 6이 필요합니다"
 
@@ -755,6 +759,10 @@ msgstr "복사한 이미지 속 텍스트를 Tesseract %s(언어: %s)로 인식�
 # machine-translated
 msgid "Text recognition"
 msgstr "텍스트 인식"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy 단축키를 사용할 수 없습니다 — KWin이 Coppy의 스크립트를 불러오지 않았습니다"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

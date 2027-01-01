@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Captura clipboardului"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Captura clipboardului este oprită — Coppy nu poate accesa clipboardul KDE. Continuă să încerce."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Captura clipboardului este oprită — Coppy are nevoie de GNOME sau KDE Plasma 6 pe Wayland"
 
@@ -755,6 +759,10 @@ msgstr "Textul din imaginile copiate este recunoscut cu Tesseract %s (limbi: %s)
 # machine-translated
 msgid "Text recognition"
 msgstr "Recunoașterea textului"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Scurtătura Coppy nu este disponibilă — KWin nu a încărcat scriptul Coppy"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

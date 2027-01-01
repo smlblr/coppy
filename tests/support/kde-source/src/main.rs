@@ -1,6 +1,8 @@
 //! A data-control clipboard source for the KDE flows (TASK-5.1.4): binds the manager the app would
 //! (ext, else wlr), offers the given types, takes the selection and serves each `send` from its file.
 //!   kde-source --type MIME=FILE [--type MIME=FILE]... [--hold-ms N]   (split at the last `=`: a MIME name can hold one)
+//! `FILE` is read at start, so it may be removed once `owned` is printed (the selection is taken);
+//! `endless` in its place writes until the reader closes its end.
 //! Exits 0 when another client takes the selection (`cancelled`) or after `--hold-ms`.
 
 use std::collections::HashMap;
@@ -24,19 +26,31 @@ use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_source_v1::{self as wlr_source, ZwlrDataControlSourceV1},
 };
 
+#[derive(Clone)]
+enum Payload {
+    Bytes(Vec<u8>),
+    Endless,
+}
+
 struct State {
-    files: HashMap<String, String>,
+    files: HashMap<String, Payload>,
     done: bool,
 }
 
 impl State {
     fn send(&self, mime: &str, fd: OwnedFd) {
-        if let Some(path) = self.files.get(mime) {
-            let bytes = std::fs::read(path).unwrap_or_else(|e| fail(&format!("{path}: {e}")));
-            let mut file = std::fs::File::from(fd);
-            // A reader that stops early (an over-cap type) closes its end: that is not our failure.
-            let _ = file.write_all(&bytes);
-        }
+        let Some(payload) = self.files.get(mime).cloned() else {
+            return;
+        };
+        let mut file = std::fs::File::from(fd);
+        // A reader that stops early (an over-cap type) closes its end: that is not our failure. On a
+        // thread, so an endless type does not hold up the others.
+        std::thread::spawn(move || match payload {
+            Payload::Bytes(bytes) => {
+                let _ = file.write_all(&bytes);
+            }
+            Payload::Endless => while file.write_all(&[b'x'; 65536]).is_ok() {},
+        });
     }
 }
 
@@ -99,7 +113,7 @@ impl Dispatch<ZwlrDataControlSourceV1, ()> for State {
 }
 
 fn main() {
-    let mut types: Vec<(String, String)> = Vec::new();
+    let mut types: Vec<(String, Payload)> = Vec::new();
     let mut hold_ms: Option<u64> = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -107,7 +121,12 @@ fn main() {
             "--type" => {
                 let spec = args.next().unwrap_or_else(|| fail("--type needs MIME=FILE"));
                 let (mime, file) = spec.rsplit_once('=').unwrap_or_else(|| fail("--type needs MIME=FILE"));
-                types.push((mime.to_string(), file.to_string()));
+                let payload = if file == "endless" {
+                    Payload::Endless
+                } else {
+                    Payload::Bytes(std::fs::read(file).unwrap_or_else(|e| fail(&format!("{file}: {e}"))))
+                };
+                types.push((mime.to_string(), payload));
             }
             "--hold-ms" => {
                 hold_ms = Some(args.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| fail("--hold-ms needs a number")));
@@ -147,6 +166,8 @@ fn main() {
         files: types.into_iter().collect(),
         done: false,
     };
+    queue.roundtrip(&mut state).unwrap_or_else(|e| fail(&format!("roundtrip: {e}")));
+    println!("owned");
     while !state.done {
         queue.blocking_dispatch(&mut state).unwrap_or_else(|e| fail(&format!("dispatch: {e}")));
     }

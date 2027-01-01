@@ -165,6 +165,10 @@ msgid "Clipboard capture"
 msgstr ""
 
 #: crates/app/src/banner.rs
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr ""
+
+#: crates/app/src/banner.rs
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr ""
 
@@ -837,6 +841,10 @@ msgstr ""
 
 #: crates/app/src/preferences/advanced.rs
 msgid "Text recognition"
+msgstr ""
+
+#: crates/app/src/banner.rs
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
 msgstr ""
 
 #: crates/cli/src/client.rs

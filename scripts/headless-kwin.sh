@@ -108,10 +108,12 @@ KWIN=(kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --xwayla
     echo "== kwin output:"
 } >"$LOG"
 
-# KWin splits its session command itself, so the arguments travel in a file, not through its parser.
+# KWin splits its session command itself, so the arguments travel in a file, not through its parser, and so
+# does this script: the repository's path may hold a space.
 printf '%s\0' "$@" >"$ROOT/command"
+cp "$SELF" "$ROOT/session-command"
 set +e
-dbus-run-session -- "${KWIN[@]}" "$SELF --session-command $ROOT" 2>>"$LOG"
+dbus-run-session -- "${KWIN[@]}" "bash $ROOT/session-command --session-command $ROOT" 2>>"$LOG"
 kwin_code=$?
 set -e
 if [[ ! -f "$ROOT/exit" ]]; then

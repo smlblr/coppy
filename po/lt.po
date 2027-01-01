@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Iškarpinės fiksavimas"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Iškarpinės fiksavimas išjungtas — Coppy nepasiekia KDE iškarpinės. Bandoma toliau."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Iškarpinės fiksavimas išjungtas — Coppy reikia GNOME arba KDE Plasma 6 su Wayland"
 
@@ -755,6 +759,10 @@ msgstr "Tekstas nukopijuotuose vaizduose atpažįstamas naudojant Tesseract %s (
 # machine-translated
 msgid "Text recognition"
 msgstr "Teksto atpažinimas"
+
+# machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy spartusis klavišas neprieinamas — KWin neįkėlė Coppy scenarijaus"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
