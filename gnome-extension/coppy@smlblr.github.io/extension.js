@@ -805,6 +805,10 @@ export default class CoppyExtension extends Extension {
         if (!state)
             return;
         this._placedWatch = null;
+        if (state.boundId) {
+            GLib.source_remove(state.boundId);
+            state.boundId = 0;
+        }
         if (state.timeoutId) {
             GLib.source_remove(state.timeoutId);
             state.timeoutId = 0;

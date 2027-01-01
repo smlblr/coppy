@@ -996,3 +996,13 @@ fn prepared_folds_give_the_same_hits_as_folding_per_search() {
     assert!(!accent.single_char_graphemes && !accent.one_to_one);
     assert!(format!("{sharp:?}").contains("len: 7"));
 }
+
+#[test]
+fn regexp_search_rejects_oversized_patterns() {
+    let items = make_items(&["aaaa", "hello"]);
+    let too_long = "a".repeat(coppy_core::rules::MAX_PATTERN_CHARS + 1);
+    assert!(search(&too_long, SearchMode::Regexp, &items).is_empty());
+    // Compiles under the regex crate's default 10 MiB limit, not under our 1 MiB limit.
+    assert!(search(r"\pL{100}", SearchMode::Regexp, &items).is_empty());
+    assert_eq!(search("hel+", SearchMode::Regexp, &items).len(), 1);
+}

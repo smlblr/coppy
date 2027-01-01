@@ -2822,7 +2822,7 @@ impl PopupController {
         self.0.borrow().pending_pin_select.set(Some(id));
         glib::spawn_future_local(async move {
             if let Err(error) = worker.move_pin(from, to).await {
-                tracing::warn!(%error, "pin move failed");
+                tracing::warn!(kind = error.kind(), "pin move failed");
             }
         });
     }

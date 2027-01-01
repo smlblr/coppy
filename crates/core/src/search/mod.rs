@@ -338,7 +338,15 @@ fn search_regexp(
     items: &[SearchItem<'_>],
     folded: Option<&[FoldedTitle]>,
 ) -> Vec<SearchHit> {
-    let Ok(re) = regex::Regex::new(query) else {
+    if query.chars().count() > crate::rules::MAX_PATTERN_CHARS {
+        return Vec::new();
+    }
+    const SEARCH_PATTERN_SIZE_LIMIT: usize = 1 << 20;
+    let Ok(re) = regex::RegexBuilder::new(query)
+        .size_limit(SEARCH_PATTERN_SIZE_LIMIT)
+        .dfa_size_limit(SEARCH_PATTERN_SIZE_LIMIT)
+        .build()
+    else {
         return Vec::new();
     };
     let mut hits = Vec::new();

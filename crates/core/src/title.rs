@@ -29,12 +29,23 @@ pub fn generate(
         };
     }
     let source = source_text(contents, existing_title);
-    let cut = cut_text(&source).replace('\u{FFFC}', "");
+    let cut = strip_bidi(&cut_text(&source).replace('\u{FFFC}', ""));
     if show_special_symbols {
         with_special_symbols(&cut)
     } else {
         cut.trim().to_string()
     }
+}
+
+/// Drops Unicode bidirectional override and isolate controls so hostile copied text cannot spoof
+/// how a title, panel label, notification or terminal line reads visually (display only; stored
+/// clipboard bytes stay untouched).
+pub fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+pub fn strip_bidi(text: &str) -> String {
+    text.chars().filter(|&c| !is_bidi_control(c)).collect()
 }
 
 /// PROJECT-PLAN §5.3 rule 3, C-011: at most 1,000 grapheme clusters, capped at 16 KiB of UTF-8 —
@@ -263,6 +274,14 @@ mod tests {
     #[test]
     fn object_replacement_characters_are_removed() {
         assert_eq!(title_of("a\u{FFFC}b"), "ab");
+    }
+
+    #[test]
+    fn bidi_override_and_isolate_controls_are_stripped_from_titles() {
+        assert_eq!(
+            title_of("safe\u{202E}gpj.exe\u{202C}\u{2066}x\u{2069}\u{061C}"),
+            "safegpj.exex"
+        );
     }
 
     #[test]

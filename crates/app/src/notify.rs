@@ -10,7 +10,11 @@ use unicode_segmentation::UnicodeSegmentation;
 pub const MAX_COPIED_GRAPHEMES: usize = 100;
 
 pub fn copied_title(title: &str) -> String {
-    let one_line = title.replace(['\n', '\r', '\t'], " ");
+    let one_line: String = title
+        .replace(['\n', '\r', '\t'], " ")
+        .chars()
+        .filter(|&c| !c.is_control() && !coppy_core::title::is_bidi_control(c))
+        .collect();
     one_line
         .graphemes(true)
         .take(MAX_COPIED_GRAPHEMES)
@@ -81,6 +85,7 @@ mod tests {
     #[test]
     fn a_copied_title_is_one_line_and_cut_to_100_graphemes() {
         assert_eq!(copied_title("a\nb\tc\r\nd"), "a b c  d");
+        assert_eq!(copied_title("a\x1bb\u{202E}c"), "abc");
         assert_eq!(copied_title(&"é".repeat(120)).graphemes(true).count(), 100);
         assert_eq!(copied_title("short"), "short");
     }

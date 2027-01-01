@@ -661,10 +661,12 @@ pub fn panel_label(title: &str) -> String {
     title
         .chars()
         .take(100)
+        .filter(|&c| !coppy_core::title::is_bidi_control(c))
         .collect::<String>()
         .trim()
         .replace(['\n', '\r', '\t'], " ")
         .chars()
+        .filter(|c| !c.is_control())
         .take(20)
         .collect()
 }
@@ -1068,6 +1070,7 @@ mod tests {
         assert_eq!(label.chars().count(), 20);
         assert!(!label.contains('\n'));
         assert!(!label.starts_with(' '));
+        assert_eq!(panel_label("a\x1b[31mb\u{202E}c"), "a[31mbc");
     }
 
     #[test]

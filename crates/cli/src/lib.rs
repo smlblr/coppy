@@ -146,7 +146,10 @@ fn for_terminal(text: &str, terminal: bool) -> std::borrow::Cow<'_, str> {
         return text.into();
     }
     text.chars()
-        .filter(|ch| !ch.is_control() || matches!(ch, '\n' | '\t'))
+        .filter(|&ch| {
+            (!ch.is_control() || matches!(ch, '\n' | '\t'))
+                && !coppy_core::title::is_bidi_control(ch)
+        })
         .collect::<String>()
         .into()
 }
@@ -214,8 +217,8 @@ mod tests {
 
     #[test]
     fn a_terminal_gets_no_control_characters_but_a_pipe_gets_the_text_unchanged() {
-        let title = "a\x1b]0;x\x07b\u{9b}31mc\td\ne\x7f";
-        assert_eq!(for_terminal(title, true), "a]0;xb31mc\td\ne");
+        let title = "a\x1b]0;x\x07b\u{9b}31mc\td\ne\x7f\u{202E}f";
+        assert_eq!(for_terminal(title, true), "a]0;xb31mc\td\nef");
         assert_eq!(for_terminal(title, false), title);
     }
 }
