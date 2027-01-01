@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Writes the package's /usr/share/doc/coppy/copyright (Debian machine-readable format 1.0) to $1:
-# Coppy's own MIT notice and one paragraph per file of LICENSES/ (PROJECT-PLAN §16.2). The licence
-# texts come from those files, so the package and About never disagree.
+# Coppy's own MIT notice and one paragraph per file of LICENSES/ (PROJECT-PLAN §16.2). The MIT texts
+# come from those files, so the package and About never disagree; the LGPL is named by its path in
+# /usr/share/common-licenses, as Debian Policy §12.5 asks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="${1:?usage: copyright.sh <output file>}"
@@ -35,9 +36,25 @@ Files: crates/app/src/about.rs
 Copyright: 2014 SwiftHEXColors contributors
 Comment: The hex colour rule is reimplemented from SwiftHEXColors 1.4.1.
 License: MIT-SwiftHEXColors
+
+Files: crates/app/data/icons/hicolor/symbolic/apps/io.github.smlblr.Coppy-panel-edit-paste-paused-symbolic.svg
+ crates/app/data/icons/hicolor/symbolic/apps/io.github.smlblr.Coppy-panel-edit-cut-paused-symbolic.svg
+ crates/app/data/icons/hicolor/symbolic/apps/io.github.smlblr.Coppy-panel-mail-attachment-paused-symbolic.svg
+Copyright: GNOME Project <https://www.gnome.org>
+Comment: Derived from edit-paste-symbolic, edit-cut-symbolic and mail-attachment-symbolic of
+ adwaita-icon-theme 50.0 (CC-BY-SA-3.0 or LGPL-3), used under the LGPL-3. Modified for Coppy on
+ 2026-10-22: a diagonal gap is cut out of each icon and a bar is drawn along it.
+License: LGPL-3
 HEADER
     for name in Coppy Maccy fuse-swift SwiftHEXColors; do
         printf '\nLicense: MIT-%s\n' "$name"
         body "LICENSES/$name.txt"
     done
+    cat <<'LGPL'
+
+License: LGPL-3
+ On Debian systems, the complete text of the GNU Lesser General Public License version 3 is in
+ /usr/share/common-licenses/LGPL-3, and the GNU General Public License version 3 it builds on is
+ in /usr/share/common-licenses/GPL-3.
+LGPL
 } >"$out"

@@ -15,7 +15,7 @@ const REPOSITORY: &str = "https://github.com/smlblr/coppy";
 
 /// (section title, copyright line, licence text): each file of `LICENSES/`, embedded so a missing
 /// file fails the build and nothing is read from a relative path at run time.
-pub const LEGAL: [(&str, &str, &str); 4] = [
+pub const LEGAL: [(&str, &str, &str); 5] = [
     (
         "Coppy",
         "Copyright (c) 2026 smlblr",
@@ -35,6 +35,11 @@ pub const LEGAL: [(&str, &str, &str); 4] = [
         "SwiftHEXColors",
         "Copyright (c) 2014 SwiftHEXColors contributors",
         include_str!("../../../LICENSES/SwiftHEXColors.txt"),
+    ),
+    (
+        "adwaita-icon-theme",
+        "GNOME Project, https://www.gnome.org",
+        include_str!("../../../LICENSES/adwaita-icon-theme.txt"),
     ),
 ];
 
