@@ -2,29 +2,46 @@
 
 A clipboard history manager for the Linux desktop: press a shortcut, type a few letters, and put something you copied earlier back on the clipboard or straight into the window you were in.
 
-Coppy is a clipboard manager for GNOME and KDE Plasma on Wayland, based on [Maccy](https://github.com/p0deje/Maccy) for macOS. It is written from scratch in Rust with GTK 4 and libadwaita, keeps Maccy's keyboard-first way of working, and adds its own features for Linux.
+Coppy is a clipboard manager for GNOME on Wayland, based on [Maccy](https://github.com/p0deje/Maccy) for macOS; KDE Plasma support is in progress. It is written from scratch in Rust with GTK 4 and libadwaita, keeps Maccy's keyboard-first way of working, and adds its own features for Linux. It is an independent project, not made or endorsed by Maccy's developers.
 
 <p align="center">
   <img src="docs/screenshots/popup-light.png" alt="The Coppy popup: a search field, two pinned items, the clipboard history with Ctrl+1 to Ctrl+8 shortcuts, and the Clear, Preferences, About and Quit footer" height="400">
   <img src="docs/screenshots/popup-preview-dark.png" alt="The Coppy popup in dark mode with the preview pane open on a copied code snippet, showing its source application and copy times" height="400">
 </p>
 
-> **Status:** early, version 0.1.0. It runs on GNOME 46, 48, 50 and 51 (Wayland) and has been tested on Ubuntu 24.04, Debian 13 and Ubuntu 26.04; on GNOME 51 (Ubuntu 26.10) only in an automated headless session so far. KDE Plasma support is not finished yet. There are no prebuilt packages yet: you build the `.deb` yourself (see below).
+> **Status:** early, version 0.1.0. It works on GNOME 46, 48, 50 and 51 on Wayland, not yet on KDE Plasma (see [Supported systems](#supported-systems)). There are no prebuilt packages yet: you build the `.deb` yourself (see [Install](#install)).
 
 ## What it does
 
 - **Opens on `Alt+V`** (changeable) and closes when it loses focus. Everything works from the keyboard.
-- **Search as you type** — exact, fuzzy, regular expression, or mixed — over everything you copied: text, rich text, images and files.
+- **Search as you type** — exact, fuzzy, regular expression, or mixed — over your text, rich text, images and files. Search looks at the first 1,000 characters of each item.
 - **Copy or paste.** `Return` puts the item back on the clipboard; `Alt+Return` pastes it into the window you came from; `Alt+Shift+Return` pastes it without formatting. A setting swaps copy and paste. `Ctrl+1`–`Ctrl+9` pick the first nine items directly.
 - **Pins.** Pin items you use often (`Alt+P`), give each a letter to select it with (`Ctrl+B`, `Ctrl+C`, …), and reorder them.
 - **Preview pane** for long text, images, file lists and copy details (which app, when, how many times), with an editor for an item's title, pin letter and text.
 - **Text from images** (optional): copy the text in a copied screenshot when [Tesseract](https://github.com/tesseract-ocr/tesseract) is installed.
-- **Stays out of private things:** ignore copies from chosen applications, of chosen content types, or matching a regular expression; pause capture, or skip just the next copy, from the panel icon.
+- **Stays out of private things:** copies that a password manager marks as secret are skipped. You can also ignore copies from chosen applications, of chosen content types, or matching a regular expression; pause capture, or skip just the next copy, from the panel icon.
 - **Limits you set:** history size by count and by megabytes; clear the history (pins kept) or clear everything.
 - **A command line** for scripts: `coppy get`, `coppy select`, `coppy delete`, `coppy clear` (see below).
-- **43 languages**, reusing Maccy's translations where the text is the same.
+- **43 languages.** Maccy's translations are reused where the text is the same; the rest is machine-translated, and corrections are welcome.
 
-Nothing leaves your computer. The history is a SQLite database in `$XDG_DATA_HOME/coppy` (by default `~/.local/share/coppy`), readable only by you.
+## Your data
+
+Coppy has no network code: no sync, no telemetry, no update check. The history is stored in `$XDG_DATA_HOME/coppy` (by default `~/.local/share/coppy`), in files only your user account can read. **It is not encrypted.** Anyone who can use your account, and any program running as you, can read it, including through the `coppy` command. Use full-disk encryption if that matters to you.
+
+Not every password manager marks its copies as secret. To be sure, add yours under Preferences → Ignore.
+
+To report a security problem, see [`SECURITY.md`](SECURITY.md).
+
+## Supported systems
+
+| System | State |
+|---|---|
+| Ubuntu 24.04 (GNOME 46), Debian 13 (GNOME 48), Ubuntu 26.04 (GNOME 50), on Wayland | Works, tested |
+| Ubuntu 26.10 (GNOME 51), on Wayland | Tested only in an automated headless session; there is no install check for its package yet |
+| KDE Plasma 6 | In progress: parts of it are in the code, but it is not usable yet |
+| X11 sessions, other desktops, other GNOME versions | Not supported. Coppy starts but records nothing |
+
+Packages are built for `amd64` only. On GNOME 46 and 48 the open popup also appears in the dock.
 
 ## How it is built
 
@@ -37,9 +54,11 @@ Nothing leaves your computer. The history is a SQLite database in `$XDG_DATA_HOM
 | GNOME Shell extension | `gnome-extension/` | A small GJS bridge. On Wayland only the shell can see clipboard changes, place a window and paste into another app, so it does those and forwards them to the app over the session bus. |
 | Packaging | `packaging/`, `scripts/package/` | Builds one `.deb` per distribution inside that distribution's container. |
 
+Coppy is built by one person with AI coding tools, from a written specification, and checked by the automated tests in this repository.
+
 ## Install
 
-You need Docker and about 10 GB of free disk space for the build image. Pick the target that matches your system: `ubuntu-24.04`, `debian-13` or `ubuntu-26.04`.
+Check [Supported systems](#supported-systems) first. You need Docker and about 10 GB of free disk space for the build image. Pick the target that matches your system: `ubuntu-24.04`, `debian-13` or `ubuntu-26.04`.
 
 ```bash
 git clone https://github.com/smlblr/coppy.git
@@ -56,12 +75,18 @@ sudo apt install ./target-packages/ubuntu-24.04/coppy_*.deb
 Then:
 
 1. **Log out and back in.** GNOME Shell loads a newly installed extension only at login.
-2. On first start Coppy shows a Welcome window. If the extension is not enabled yet, press **Enable** there (or run `gnome-extensions enable coppy@smlblr.github.io`) and log out once more.
+2. On first start Coppy shows a Welcome window. If the extension is not enabled yet, press **Enable** there (or run `gnome-extensions enable coppy@smlblr.github.io`). No second logout is needed.
 3. Press `Alt+V`.
 
 Coppy starts at every login after that; turn it off in Preferences → General → *Launch at login*. For text from images, also install `tesseract-ocr` (the package recommends it).
 
-To remove it: `sudo apt purge coppy`. Your history in `~/.local/share/coppy` stays until you delete it.
+**To upgrade,** build the newer version and install its package the same way. Coppy asks you to log out once if its extension changed. It never checks for updates itself.
+
+**To remove it,** run `sudo apt purge coppy`. Your history stays until you delete it:
+
+```bash
+rm -rf ~/.local/share/coppy ~/.cache/coppy
+```
 
 ## Command line
 
@@ -77,7 +102,7 @@ The CLI starts the app if it is not running. `select --paste` pastes into anothe
 
 ## Development
 
-Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain (`rust-toolchain.toml`). The tests also need `dbus` and `gjs`.
+Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain, 1.87 or newer. Debian 13's own Rust (1.85) is too old; [rustup](https://rustup.rs) installs the right one from `rust-toolchain.toml`. The tests also need `dbus` and `gjs`.
 
 ```bash
 cargo run -p coppy                 # the app (stop an installed one first: systemctl --user stop coppy.service)
@@ -91,4 +116,4 @@ IDs such as `TASK-2.3.4`, `ADR-016` or `C-037` in commit messages, comments and 
 
 ## Licence
 
-MIT — see [`LICENSE`](LICENSE). Coppy is derived from Maccy (MIT, © Alex Rodionov); its fuzzy search is a port of fuse-swift. The notices for Maccy, fuse-swift and SwiftHEXColors are in [`LICENSES/`](LICENSES/).
+MIT, except three icons — see [`LICENSE`](LICENSE). Coppy is derived from Maccy (MIT, © Alex Rodionov); its fuzzy search is a port of fuse-swift. Three panel icons are modified from GNOME's adwaita-icon-theme and are under the GNU LGPL v3. The notices for Maccy, fuse-swift, SwiftHEXColors and adwaita-icon-theme are in [`LICENSES/`](LICENSES/).
