@@ -1,19 +1,26 @@
 //! The KDE side of the app (ADR-024): data-control capture and Coppy's script inside KWin, and what
 //! their failures mean to the user (§15 items 24 and 26).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
-use coppy_desktop::kde::bridge::KWinLink;
+use coppy_desktop::kde::bridge::{KWinLink, Press};
 use coppy_desktop::kde::capture::{self, CaptureStatus};
+use coppy_desktop::kde::popup::KdePopup;
 use coppy_desktop::kde::script::{self, ScriptStatus};
-use coppy_desktop::store_worker::StoreWorkerHandle;
+use coppy_desktop::popup::PopupBackend;
+use coppy_desktop::store_worker::{Snapshot, StoreWorkerHandle};
+use futures_lite::StreamExt;
 use gtk4::glib;
+use gtk4::prelude::*;
 use tracing::{info, warn};
 
 use crate::application::should_forward;
 use crate::banner::BridgeView;
 use crate::capture_settings::CaptureSettingsReader;
+use crate::popup::layer::LayerSurface;
+use crate::popup::{BackendInvoker, PopupController};
 
 /// Whether each half works; `None` until it has answered once.
 #[derive(Debug, Clone, Copy, Default)]
@@ -70,6 +77,8 @@ pub(crate) fn start(
     worker: Option<StoreWorkerHandle>,
     settings_reader: Rc<CaptureSettingsReader>,
     publish: Rc<dyn Fn(BridgeView)>,
+    popup: Option<PopupController>,
+    snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
 ) {
     let reporter = Reporter {
         health: Rc::default(),
@@ -100,20 +109,68 @@ pub(crate) fn start(
         }
     });
 
-    let presses = link.presses.clone();
-    ctx.spawn_local(async move {
-        while let Ok(press) = presses.recv().await {
-            info!(
-                pointer = ?press.pointer,
-                work_area = ?press.outputs[press.output].work_area,
-                "kde: shortcut pressed"
-            );
-        }
-    });
+    if let Some(popup) = popup {
+        start_popup(
+            &ctx,
+            popup,
+            link.presses.clone(),
+            settings_reader.clone(),
+            snapshot,
+        );
+    }
 
     if let Some(worker) = worker {
         start_capture(&ctx, link, worker, settings_reader, reporter);
     }
+}
+
+/// The popup becomes a layer surface, and a press opens it.
+fn start_popup(
+    ctx: &glib::MainContext,
+    popup: PopupController,
+    presses: async_channel::Receiver<Press>,
+    settings_reader: Rc<CaptureSettingsReader>,
+    snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
+) {
+    if !gtk4_layer_shell::is_supported() {
+        warn!("kde: KWin offers no layer shell; the popup is a plain window");
+        return;
+    }
+    let desktop = KdePopup::new(Box::new(LayerSurface::new(&popup)), presses);
+    popup.set_own_frame(
+        Rc::new(desktop.clone()),
+        BackendInvoker::from_kde(desktop.clone()),
+    );
+
+    let for_moved = desktop.clone();
+    let settings = settings_reader.settings().clone();
+    ctx.spawn_local(async move {
+        let moved = for_moved.moved_events();
+        futures_lite::pin!(moved);
+        while let Some(rel) = moved.next().await {
+            if settings.set("window-position", rel).is_err() {
+                warn!("window-position could not be written");
+            }
+        }
+    });
+
+    ctx.spawn_local(async move {
+        let events = desktop.shortcut_events();
+        futures_lite::pin!(events);
+        while let Some(event) = events.next().await {
+            if popup.window().is_visible() {
+                popup.on_shortcut_activated();
+                continue;
+            }
+            if let Some(snapshot) = snapshot.borrow().clone() {
+                popup.set_snapshot(snapshot);
+            }
+            popup.set_pointer_hint(event.pointer);
+            popup
+                .open_with_target(None, event.target, true, settings_reader.settings())
+                .await;
+        }
+    });
 }
 
 fn start_capture(

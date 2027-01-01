@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+# The popup on KDE (TASK-5.2.2) in headless KWin of a target, with a panel, real keys and a real pointer: each
+# §5.9 rule places the layer surface before its first frame, it takes the focus without a click and gives it
+# back, opens centred without a press, and a drag and a resize are kept.
+#   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-popup-kde.sh
+# COPPY_TEST_GPU=1 adds the frames (KWin needs a GPU for screenshots), COPPY_FSP=0..4 the focus-stealing level
+# (KWin's default is 1, Low). `check-popup-kde.sh banners` only takes the frames of §15 items 23, 24 and 26 and
+# of Welcome's first start, to be read by eye; it needs COPPY_TEST_GPU=1.
+set -euo pipefail
+if [[ "${1:-}" != --inner ]]; then
+    [[ "${COPPY_DESKTOP:-gnome}" == kde ]] || { echo "KDE only: check-popup-kde.sh — run with COPPY_DESKTOP=kde COPPY_TARGET=<t>"; exit 0; }
+    source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/target-exec.sh"
+    [[ -n "${COPPY_TARGET:-}" ]] || { echo "check-popup-kde.sh: needs COPPY_TARGET=debian-13|ubuntu-26.04: this machine has no KWin" >&2; exit 2; }
+    # The container's clock is UTC; the folder is named by this machine's day.
+    export COPPY_CHECK_DATE="${COPPY_CHECK_DATE:-$(date +%F)}"
+    coppy_reexec_in_target "$(realpath "$0")" "$@"
+
+    REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+    TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
+    (
+        cd "$REPO_ROOT"
+        cargo build -p coppy --bin coppy
+        cargo build -p coppy-core --example coppy-fixture
+        for crate in kde-window kde-input; do
+            cargo build --manifest-path "tests/support/$crate/Cargo.toml" --target-dir "$TARGET_DIR"
+        done
+        [[ "${1:-}" != banners ]] || cargo build --no-default-features -p coppy --bin coppy --target-dir "$TARGET_DIR/no-kde"
+    )
+    exec "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" ${COPPY_KWIN_LOG:+--log "$COPPY_KWIN_LOG"} -- \
+        env CHECK_TARGET_DIR="$TARGET_DIR" CHECK_REPO="$REPO_ROOT" bash "$(realpath "$0")" --inner "${1:-rules}"
+fi
+
+BIN="$CHECK_TARGET_DIR/debug"
+KDE_INPUT="$BIN/kde-input"
+source "$CHECK_REPO/tests/support/kde-input.sh"
+GSETTINGS_SCHEMA_DIR="$(dirname "$(find -L "$CHECK_TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
+export GSETTINGS_SCHEMA_DIR
+# A file both gsettings and the app read: the 26.04 image has no dconf.
+export GSETTINGS_BACKEND=keyfile
+TMP="$(mktemp -d -t coppy-popup-kde.XXXXXX)"
+LOG="$TMP/app.log"
+WATCH="$TMP/watch"
+FIRST="$TMP/first"
+PANEL=40
+# The popup's title label: a background that moves it, clear of the resize corners.
+GRAB_X=20 GRAB_Y=10
+FRAMES=""
+if [[ -n "${COPPY_TEST_GPU:-}" ]]; then
+    FRAMES="$COPPY_EVIDENCE_ROOT/${COPPY_CHECK_DATE}_Phase-5.2/popup-$COPPY_TARGET"
+    mkdir -p "$FRAMES"
+fi
+APP_PID=""
+PIDS=()
+cleanup() {
+    kill ${APP_PID:+"$APP_PID"} ${PIDS[@]+"${PIDS[@]}"} 2>/dev/null
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+fail() {
+    echo "Failed: $1" >&2
+    { echo "--- app"; tail -n 25 "$LOG"; echo "--- geometry"; tail -n 12 "$WATCH"; } >&2
+    exit 1
+}
+# until_ok <what> <command...>: the command succeeds within 5 s.
+until_ok() {
+    local what="$1" _
+    shift
+    for _ in $(seq 1 100); do
+        "$@" && return 0
+        sleep 0.05
+    done
+    fail "$what"
+}
+input() { "$KDE_INPUT" do "$@"; }
+setting() { gsettings get io.github.smlblr.Coppy "$1"; }
+set_to() { gsettings set io.github.smlblr.Coppy "$1" "$2"; }
+logged() { [[ "$(grep -Fc -- "$1" "$LOG")" -ge "${2:-1}" ]]; }
+near() { local d=$(($1 - $2)); ((d >= -1 && d <= 1)); }
+
+# The popup's events since the last `mark`, as KWin told them.
+MARK=0
+mark() { MARK="$(wc -l <"$WATCH")"; }
+events() { tail -n "+$((MARK + 1))" "$WATCH" | jq -c "select(.app == \"coppy\" and .layer == 3 and (.event | IN($1)))"; }
+popup_shown() { [[ -n "$(events '"added"')" ]]; }
+popup_gone() { [[ -n "$(events '"removed"')" ]]; }
+active_is() { [[ "$(jq -r 'select(.event == "active") | .app' "$WATCH" | tail -n 1)" == "$1" ]]; }
+# frame_of first|last: "x y width height".
+frame_of() { events '"added","moved"' | jq -rs "$1.frame | map(round) | join(\" \")"; }
+# Until the geometry has been still for 0.3 s.
+settle() {
+    local before after
+    before="$(wc -l <"$WATCH")"
+    while sleep 0.3; do
+        after="$(wc -l <"$WATCH")"
+        [[ "$after" == "$before" ]] && return 0
+        before="$after"
+    done
+}
+press() {
+    mark
+    input move "$1" "$2" press alt key v release alt
+    until_ok "no popup after Alt+V" popup_shown
+    until_ok "the popup did not take the focus" active_is coppy
+    settle
+}
+close() {
+    input key escape
+    until_ok "Escape did not close the popup" popup_gone
+    until_ok "the previous window did not get the focus back" active_is org.example.First
+}
+start_app() {
+    env XDG_DATA_HOME="$TMP/data" COPPY_KWIN_SCRIPT="$CHECK_REPO/packaging/kwin/coppy.js" RUST_LOG=info,coppy=debug "$@" \
+        "$BIN/coppy" >"$LOG" 2>&1 &
+    APP_PID=$!
+}
+stop_app() {
+    kill -TERM "$APP_PID"
+    wait "$APP_PID" 2>/dev/null || true
+    APP_PID=""
+}
+
+if [[ -n "${COPPY_FSP:-}" ]]; then
+    printf '[Windows]\nFocusStealingPreventionLevel=%s\n' "$COPPY_FSP" >>"$XDG_CONFIG_HOME/kwinrc"
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null
+fi
+"$BIN/examples/coppy-fixture" --dir "$TMP/data/coppy" --items 40 --pins 2 >/dev/null
+set_to welcome-shown true
+set_to open-preview-automatically false
+kde_input_allow
+touch "$WATCH"
+kde_watch "$WATCH"
+PIDS+=("$WATCH_PID")
+"$BIN/kde-window" --panel "$PANEL" >/dev/null 2>&1 &
+PIDS+=($!)
+"$BIN/kde-window" org.example.First 700 400 >"$FIRST" 2>/dev/null &
+PIDS+=($!)
+until_ok "the test window never became active" active_is org.example.First
+read -r wx wy ww wh <<<"$(jq -rs 'map(select(.app == "org.example.First" and .frame)) | last.frame | map(round) | join(" ")' "$WATCH")"
+
+if [[ "$2" == banners ]]; then
+    [[ -n "$FRAMES" ]] || fail "the frames need COPPY_TEST_GPU=1"
+    # banner <name> <what the log says first> [VAR=value...]
+    banner() {
+        local name="$1" line="$2"
+        shift 2
+        start_app "$@"
+        until_ok "$name: the log never said '$line'" logged "$line"
+        # Past the settle that hides a short loss (C-085).
+        sleep 4
+        "$BIN/coppy" >/dev/null 2>&1
+        sleep 1.5
+        "$KDE_INPUT" shot "$FRAMES/$name.png"
+        stop_app
+        echo "$name: $FRAMES/$name.png"
+    }
+    banner banner-24-no-script "kwin script: not running" COPPY_KWIN_SCRIPT=/nonexistent/coppy.js
+    banner banner-26-no-clipboard "kde capture: lost" COPPY_TEST_NO_DATA_CONTROL=1
+    set_to welcome-shown false
+    start_app
+    until_ok "the script never ran" logged "kwin script: running"
+    sleep 2
+    "$KDE_INPUT" shot "$FRAMES/welcome-first-start.png"
+    stop_app
+    echo "welcome: $FRAMES/welcome-first-start.png"
+    set_to welcome-shown true
+    BIN="$CHECK_TARGET_DIR/no-kde/debug"
+    banner banner-23-no-backend "desktop:"
+    exit 0
+fi
+
+open_centred() {
+    local what="$1" x y w h
+    mark
+    "$BIN/coppy" >/dev/null 2>&1 || fail "$what: the second launch failed"
+    until_ok "$what: no popup" popup_shown
+    until_ok "$what: the popup did not take the focus" active_is coppy
+    settle
+    read -r x y w h <<<"$(frame_of last)"
+    { near $((2 * x + w)) 1920 && near $((2 * y + h)) $((1080 + PANEL)); } ||
+        fail "$what: $x,$y ${w}x$h is not the middle of the area under the panel"
+    [[ -z "$FRAMES" ]] || "$KDE_INPUT" shot "$FRAMES/${what// /-}.png"
+    close
+    echo "$what: $x,$y ${w}x$h, in the middle of the free area"
+}
+
+start_app COPPY_KWIN_SCRIPT=/nonexistent/coppy.js
+until_ok "the missing script was not noticed" logged "kwin script: not running"
+open_centred "no script"
+stop_app
+start_app
+until_ok "the script never ran" logged "kwin script: running"
+open_centred "before any press"
+grep -qi "libwayland" "$LOG" && fail "gtk4-layer-shell complains about its link order"
+
+clamped() { local v=$1 min=$2 max=$3; ((v > max)) && v=$max; ((v < min)) && v=$min; echo "$v"; }
+# rule <name> <pointer x> <pointer y>: EX and EY are the rule's formulas, over the popup's w and h.
+rule() {
+    local name="$1" px="$2" py="$3" x y w h fx fy fw fh ex ey shots=""
+    if [[ -n "$FRAMES" ]]; then
+        mkdir -p "$TMP/$name"
+        # Past KWin's fade of the last popup.
+        input move "$px" "$py" sleep 600
+        "$KDE_INPUT" shot "$TMP/$name/before.png"
+        "$KDE_INPUT" shots "$TMP/$name" 25 >"$TMP/$name/times" &
+        shots=$!
+    fi
+    press "$px" "$py"
+    read -r x y w h <<<"$(frame_of last)"
+    ex="$(clamped $((EX)) 0 $((1920 - w)))"
+    ey="$(clamped $((EY)) "$PANEL" $((1080 - h)))"
+    { near "$x" "$ex" && near "$y" "$ey"; } || fail "$name: at $x,$y ${w}x$h, expected $ex,$ey"
+    read -r fx fy fw fh <<<"$(frame_of first)"
+    ((fx == x && fy == y)) || fail "$name: first at $fx,$fy ${fw}x$fh, then moved to $x,$y"
+    if [[ -n "$shots" ]]; then
+        wait "$shots" || fail "$name: no screenshots"
+        "$KDE_INPUT" shot "$FRAMES/$name.png"
+        local shot result seen=0
+        for shot in "$TMP/$name"/[0-9]*.png; do
+            result="$("$KDE_INPUT" strays "$TMP/$name/before.png" "$FRAMES/$name.png" "$shot" "$x" "$y" "$w" "$h" "$wx" "$wy" "$ww" "$wh")"
+            # The window behind fades as it loses the focus, so it is left out.
+            [[ "$result" == "strays=0 "* ]] || { cp "$shot" "$FRAMES/$name-stray.png"; cp "$TMP/$name/before.png" "$FRAMES/$name-before.png"; fail "$name: $(basename "$shot") shows something outside the popup's place: $result"; }
+            if [[ "$result" == *shown=true && "$seen" == 0 ]]; then
+                seen=1
+                cp "$shot" "$FRAMES/$name-first-frame.png"
+            fi
+        done
+        ((seen)) || fail "$name: no captured frame shows the popup"
+    fi
+    close
+    echo "$name from $px,$py: $x,$y ${w}x$h"
+}
+set_to popup-position cursor
+EX='px + 16' EY='py + 16'
+rule cursor 500 100
+rule cursor-corner 1900 1060
+rule cursor-panel 3 2
+set_to popup-position panel-icon
+rule panel-icon-without-anchor 300 120
+set_to popup-position center
+EX='(1920 - w) / 2' EY='PANEL + (1080 - PANEL - h) / 2'
+rule center 200 200
+set_to popup-position window
+EX='wx + (ww - w) / 2' EY='wy + (wh - h) / 2'
+rule window 200 200
+set_to popup-position last-position
+set_to window-position '(0.25, 0.1)'
+EX='480 - w / 2' EY='PANEL + 104'
+rule last-position 1500 700
+set_to popup-position cursor
+
+: >"$FIRST"
+press 500 100
+read -r _ _ _ full <<<"$(frame_of last)"
+input type qzx
+shorter() { local h; read -r _ _ _ h <<<"$(frame_of last)"; ((h < full)); }
+until_ok "the typed text did not reach the search field" shorter
+grep -q text= "$FIRST" && fail "typed text reached the window behind"
+[[ -z "$FRAMES" ]] || "$KDE_INPUT" shot "$FRAMES/typed.png"
+input key escape sleep 200
+popup_gone || close
+until_ok "the focus did not return" active_is org.example.First
+input type ok
+until_ok "the window behind did not get the keys back" grep -q "text=ok" "$FIRST"
+echo "focus at level ${COPPY_FSP:-default}: typed text reached the search field, then the previous window"
+
+# In steps, as a hand moves it.
+drag() {
+    local x="$1" y="$2" dx="$3" dy="$4" step
+    local -a path=(move "$x" "$y" sleep 100 down left sleep 50)
+    for step in 1 2 3 4 5 6 7 8; do path+=(move $((x + dx * step / 8)) $((y + dy * step / 8)) sleep 30); done
+    input "${path[@]}" sleep 200 up left sleep 200
+    settle
+}
+press 500 100
+read -r x y w h <<<"$(frame_of last)"
+drag $((x + GRAB_X)) $((y + GRAB_Y)) 240 96
+read -r mx my _ _ <<<"$(frame_of last)"
+{ near "$mx" $((x + 240)) && near "$my" $((y + 96)); } || fail "a drag by 240,96 moved the popup from $x,$y to $mx,$my"
+saved="$(setting window-position | tr '()' '[]')"
+jq -ne "$saved as [\$x, \$y] | ((\$x - ($mx + $w / 2) / 1920) | fabs) < 0.002 and ((\$y - ($my - $PANEL) / (1080 - $PANEL)) | fabs) < 0.002" >/dev/null ||
+    fail "window-position is $saved after a drag to $mx,$my"
+close
+set_to popup-position last-position
+press 1500 900
+read -r x y w h <<<"$(frame_of last)"
+{ near "$x" "$mx" && near "$y" "$my"; } || fail "last-position opened at $x,$y, the drag ended at $mx,$my"
+echo "drag: by 240,96 to $mx,$my; last-position opens there"
+
+mark
+drag $((x + 2)) $((y + h / 2)) -60 0
+read -r rx ry rw rh <<<"$(frame_of last)"
+{ near "$rx" $((x - 60)) && near "$rw" $((w + 60)) && near "$ry" "$y" && near "$rh" "$h"; } ||
+    fail "the left edge by -60: from $x,$y ${w}x$h to $rx,$ry ${rw}x$rh"
+# KWin tells one commit as a size and then a position, in the same millisecond: the last one counts.
+events '"moved"' | jq -es "[., .[1:]] | transpose | map(select(.[1] == null or .[1].at - .[0].at > 2) | .[0].frame)
+    | all((.[0] + .[2] - $((x + w))) | fabs <= 1)" >/dev/null ||
+    fail "the right edge moved while the left one was dragged"
+[[ "$(setting window-size)" == "($((w + 60 - 10)), 800)" ]] || fail "window-size is $(setting window-size)"
+close
+press 1500 900
+read -r x y aw h <<<"$(frame_of last)"
+near "$aw" $((w + 60)) || fail "the next opening is $aw wide, not $((w + 60))"
+drag $((x + aw / 2)) $((y + h - 2)) 0 -150
+read -r _ ry _ rh <<<"$(frame_of last)"
+{ near "$ry" "$y" && near "$rh" $((h - 150)); } || fail "the bottom edge by -150: from $y+$h to $ry+$rh"
+close
+press 1500 900
+read -r _ _ _ ah <<<"$(frame_of last)"
+near "$ah" $((h - 150)) || fail "the next opening is $ah high, not $((h - 150))"
+close
+echo "resize: the left and bottom edges drag, window-size is $(setting window-size), the next opening uses it"
+
+grep -Eq 'active window changed app_id="(coppy)?"' "$LOG" && fail "the script reported Coppy's own popup as a window"
+echo "check-popup-kde: all passed"

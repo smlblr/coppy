@@ -6,4 +6,5 @@ edition = "2024"
 [workspace]
 
 [dependencies]
+gtk4-layer-shell = "0.7"
 gtk4 = "0.10.3"

@@ -42,10 +42,13 @@ fi
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO_ROOT/Cargo.toml" | head -n 1)${skew:+"+skew"}~${target//-/}"
 echo "== release build, package and lintian ($jobs jobs, --cpus=$jobs), version $version"
+# No Plasma 6 and no gtk4-layer-shell there: that package has no KDE backend (ADR-025).
+features=""
+[[ "$target" != ubuntu-24.04 ]] || features=--no-default-features
 nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_BUILD_MEMORY:-8g}" \
     --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=2048 \
     -v "$REPO_ROOT:/src:ro" -v "$target_dir:/target" -v "coppy-cargo-home-$target:/cargo-home" \
-    -e "CARGO_BUILD_JOBS=$jobs" -e "DEB_VERSION=$version" ${skew:+-e COPPY_SKEW=1} \
+    -e "CARGO_BUILD_JOBS=$jobs" -e "DEB_VERSION=$version" ${skew:+-e COPPY_SKEW=1} ${features:+-e "COPPY_APP_FEATURES=$features"} \
     "$image" /src/scripts/package/container-build.sh
 
 # Exactly one package per target in the repository's ignored output directory.

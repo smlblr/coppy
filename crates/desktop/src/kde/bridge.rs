@@ -7,6 +7,7 @@ use zbus::message::Header;
 use zbus::names::BusName;
 
 use crate::boundary::{self, Violation, check_coord, check_id};
+use crate::placement::{Output, Rect};
 
 pub const OBJECT_PATH: &str = "/io/github/smlblr/Coppy/KWinBridge1";
 /// The `#[interface]` literal, repeated here for callers; `tests/kwin_bridge.rs` uses it.
@@ -16,35 +17,6 @@ pub const PROTOCOL: i32 = 1;
 
 const MAX_PRESS_BYTES: usize = 8 * 1024;
 const MAX_OUTPUTS: usize = 16;
-
-/// Global logical pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "[i32; 4]")]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl From<[i32; 4]> for Rect {
-    fn from([x, y, width, height]: [i32; 4]) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Output {
-    /// The connector (`HDMI-A-1`), which GDK's monitor carries too.
-    pub name: String,
-    pub geometry: Rect,
-    pub work_area: Rect,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct PressWindow {

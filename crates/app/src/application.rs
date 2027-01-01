@@ -951,6 +951,7 @@ impl CoppyApp {
         let active_worker = self.active_worker.clone();
         let settings_reader = self.settings_reader.clone();
         let app = self.app.clone();
+        let (popup, snapshot) = (self.popup_controller.clone(), self.latest_snapshot.clone());
         let link = self.kwin_link.borrow_mut().take();
         let publish: Rc<dyn Fn(BridgeView)> = {
             let (view_state, welcome) = (view_state.clone(), welcome.clone());
@@ -974,10 +975,18 @@ impl CoppyApp {
                     // Unserved, the script stays unheard (§15 item 24); capture works without it.
                     let link = link.unwrap_or_else(crate::KWinLink::unserved);
                     let worker = active_worker.borrow().clone();
-                    crate::kde::start(&bus, link, worker, settings_reader.clone(), publish);
+                    crate::kde::start(
+                        &bus,
+                        link,
+                        worker,
+                        settings_reader.clone(),
+                        publish,
+                        popup.borrow().clone(),
+                        snapshot,
+                    );
                     present_welcome(&app, &welcome, &settings_reader, &bus, &view_state, true);
                 }
-                _ => drop((active_worker, settings_reader, app, link)),
+                _ => drop((active_worker, settings_reader, app, link, popup, snapshot)),
             }
         });
     }

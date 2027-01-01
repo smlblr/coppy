@@ -15,9 +15,10 @@ function rect(r) {
     return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
 }
 
-// A dialog can be copied from and pasted into as well; a panel or a layer-surface popup is neither.
+// A dialog can be copied from and pasted into as well; a panel cannot. Coppy's popup is a layer surface,
+// which KWin calls a normal window named after the program.
 function isSource(window) {
-    return Boolean(window) && (window.normalWindow || window.dialog);
+    return Boolean(window) && (window.normalWindow || window.dialog) && text(window.resourceClass) !== "coppy";
 }
 
 function press() {

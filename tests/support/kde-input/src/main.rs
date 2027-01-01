@@ -1,0 +1,215 @@
+//! Real input, screenshots and window geometry for the KDE checks (TASK-5.2.2). KWin gives a client the
+//! first two only when a `.desktop` file names them for its executable: tests/support/kde-input.sh writes it.
+//!   kde-input do COMMAND...      move X Y · down|up [left|right] · key|press|release NAME · type TEXT · sleep MS
+//!   kde-input shot FILE.png      the whole workspace
+//!   kde-input shots DIR N        N shots in a row: DIR/00.png …, each named with its time on stdout
+//!   kde-input strays BEFORE.png AFTER.png FRAME.png X Y W H  IX IY IW IH
+//!                                `strays=N shown=BOOL`: pixels outside both rectangles that FRAME shares with
+//!                                neither image, and whether the first rectangle has changed since BEFORE
+//!   kde-input watch              prints what tests/support/kde-watch.js reports, one JSON object a line
+
+use std::error::Error;
+use std::fs::File;
+use std::io::{BufWriter, Read, Write};
+use std::path::Path;
+use std::thread::sleep;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::wl_registry::WlRegistry;
+use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
+use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
+use zbus::blocking;
+use zbus::zvariant::{Fd, OwnedValue, Value};
+
+type Outcome<T = ()> = Result<T, Box<dyn Error>>;
+
+struct State;
+impl Dispatch<WlRegistry, GlobalListContents> for State {
+    fn event(
+        _: &mut Self,
+        _: &WlRegistry,
+        _: <WlRegistry as wayland_client::Proxy>::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+delegate_noop!(State: OrgKdeKwinFakeInput);
+
+/// Linux input event codes, US layout.
+fn key_code(name: &str) -> Option<u32> {
+    const LETTERS: [(&str, u32); 3] = [("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44)];
+    Some(match name {
+        "escape" => 1,
+        "backspace" => 14,
+        "tab" => 15,
+        "return" => 28,
+        "ctrl" => 29,
+        "shift" => 42,
+        "alt" => 56,
+        "space" => 57,
+        "up" => 103,
+        "left" => 105,
+        "right" => 106,
+        "down" => 108,
+        "comma" => 51,
+        _ => {
+            let (row, first) = LETTERS.into_iter().find(|(row, _)| name.len() == 1 && row.contains(name))?;
+            first + row.find(name)? as u32
+        }
+    })
+}
+
+fn button_code(name: &str) -> Option<u32> {
+    match name {
+        "left" => Some(0x110),
+        "right" => Some(0x111),
+        _ => None,
+    }
+}
+
+fn run(commands: &[String]) -> Outcome {
+    let connection = Connection::connect_to_env()?;
+    let (globals, queue) = registry_queue_init::<State>(&connection)?;
+    let input: OrgKdeKwinFakeInput = globals.bind(&queue.handle(), 4..=5, ())?;
+    input.authenticate("kde-input".into(), "Coppy's checks".into());
+    let mut words = commands.iter().map(String::as_str);
+    let key = |name: &str, state: u32| -> Outcome {
+        input.keyboard_key(key_code(name).ok_or_else(|| format!("unknown key {name}"))?, state);
+        Ok(())
+    };
+    while let Some(word) = words.next() {
+        let mut next = || words.next().ok_or_else(|| format!("{word}: an argument is missing"));
+        match word {
+            "move" => input.pointer_motion_absolute(next()?.parse()?, next()?.parse()?),
+            "down" | "up" => {
+                let code = button_code(next()?).ok_or("unknown button")?;
+                input.button(code, u32::from(word == "down"));
+            }
+            "press" => key(next()?, 1)?,
+            "release" => key(next()?, 0)?,
+            "key" => {
+                let name = next()?;
+                key(name, 1)?;
+                key(name, 0)?;
+            }
+            "type" => {
+                for letter in next()?.chars() {
+                    let name = if letter == ' ' { "space".to_string() } else { letter.to_string() };
+                    key(&name, 1)?;
+                    key(&name, 0)?;
+                }
+            }
+            "sleep" => {
+                connection.roundtrip()?;
+                sleep(Duration::from_millis(next()?.parse()?));
+            }
+            _ => return Err(format!("unknown command {word}").into()),
+        }
+    }
+    connection.roundtrip()?;
+    Ok(())
+}
+
+fn field(reply: &std::collections::HashMap<String, OwnedValue>, name: &str) -> Outcome<u32> {
+    Ok(u32::try_from(reply.get(name).ok_or_else(|| format!("no {name}"))?)?)
+}
+
+fn shot(bus: &blocking::Connection, path: &Path) -> Outcome {
+    let (mut read, write) = std::io::pipe()?;
+    let options: std::collections::HashMap<&str, Value<'_>> = [("include-cursor", Value::from(false))].into();
+    let message = bus.call_method(
+        Some("org.kde.KWin.ScreenShot2"),
+        "/org/kde/KWin/ScreenShot2",
+        Some("org.kde.KWin.ScreenShot2"),
+        "CaptureWorkspace",
+        &(options, Fd::from(&write)),
+    )?;
+    drop(write);
+    let reply: std::collections::HashMap<String, OwnedValue> = message.body().deserialize()?;
+    let (width, height, stride) = (field(&reply, "width")?, field(&reply, "height")?, field(&reply, "stride")?);
+    let mut raw = Vec::new();
+    read.read_to_end(&mut raw)?;
+    let mut rgb = Vec::with_capacity((width * height * 3) as usize);
+    for line in raw.chunks_exact(stride as usize) {
+        for pixel in line[..(width * 4) as usize].chunks_exact(4) {
+            rgb.extend([pixel[2], pixel[1], pixel[0]]);
+        }
+    }
+    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path)?), width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_compression(png::Compression::Fastest);
+    encoder.write_header()?.write_image_data(&rgb)?;
+    Ok(())
+}
+
+fn pixels(path: &str) -> Outcome<(usize, Vec<u8>)> {
+    let mut reader = png::Decoder::new(std::io::BufReader::new(File::open(path)?)).read_info()?;
+    let mut rgb = vec![0; reader.output_buffer_size().ok_or("an image too large")?];
+    let info = reader.next_frame(&mut rgb)?;
+    Ok((info.width as usize, rgb))
+}
+
+fn strays(files: [&str; 3], rect: [usize; 4], ignored: [usize; 4]) -> Outcome {
+    let [(width, before), (_, after), (_, frame)] = [pixels(files[0])?, pixels(files[1])?, pixels(files[2])?];
+    let near = |a: &[u8], b: &[u8]| a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= 12);
+    let inside = |r: [usize; 4], x: usize, y: usize| (r[0]..r[0] + r[2]).contains(&x) && (r[1]..r[1] + r[3]).contains(&y);
+    let (mut strays, mut shown) = (0, 0);
+    for (index, pixel) in frame.chunks_exact(3).enumerate() {
+        let (x, y, at) = (index % width, index / width, index * 3..index * 3 + 3);
+        let as_before = near(pixel, &before[at.clone()]);
+        if inside(rect, x, y) {
+            shown += usize::from(!as_before);
+        } else if !inside(ignored, x, y) {
+            strays += usize::from(!as_before && !near(pixel, &after[at]));
+        }
+    }
+    println!("strays={strays} shown={}", shown > rect[2] * rect[3] / 2);
+    Ok(())
+}
+
+struct Probe;
+#[zbus::interface(name = "org.example.CoppyWatch1")]
+impl Probe {
+    fn report(&self, line: &str) {
+        println!("{line}");
+        let _ = std::io::stdout().flush();
+    }
+}
+
+fn watch() -> Outcome {
+    let _bus = blocking::connection::Builder::session()?
+        .serve_at("/", Probe)?
+        .name("org.example.CoppyWatch")?
+        .build()?;
+    loop {
+        std::thread::park();
+    }
+}
+
+fn main() -> Outcome {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["do", ..] => run(&args[1..]),
+        ["shot", file] => shot(&blocking::Connection::session()?, Path::new(file)),
+        ["shots", dir, count] => {
+            let bus = blocking::Connection::session()?;
+            for index in 0..count.parse::<u32>()? {
+                let started = Instant::now();
+                let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+                shot(&bus, &Path::new(dir).join(format!("{index:02}.png")))?;
+                println!("{index:02} {at} {}", started.elapsed().as_millis());
+            }
+            Ok(())
+        }
+        ["strays", before, after, frame, x, y, w, h, ix, iy, iw, ih] => strays(
+            [before, after, frame],
+            [x.parse()?, y.parse()?, w.parse()?, h.parse()?],
+            [ix.parse()?, iy.parse()?, iw.parse()?, ih.parse()?],
+        ),
+        ["watch"] => watch(),
+        _ => Err("usage: kde-input do COMMAND... | shot FILE | shots DIR N | strays … | watch".into()),
+    }
+}

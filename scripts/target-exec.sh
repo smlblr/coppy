@@ -8,15 +8,17 @@
 coppy_ensure_test_image() {
     local repo_root="$1"
     local image="coppy-test:$COPPY_TARGET" build_image="coppy-build:$COPPY_TARGET"
-    local dockerfile="$repo_root/packaging/containers/$COPPY_TARGET/Dockerfile.test" hash
+    local context="$repo_root/packaging/containers/$COPPY_TARGET" hash
+    local dockerfile="$context/Dockerfile.test"
     docker image inspect "$build_image" >/dev/null 2>&1 || {
         echo "target-exec: $build_image is missing: run scripts/package/build.sh $COPPY_TARGET first" >&2
         exit 3
     }
-    hash="$(sha256sum "$dockerfile" | cut -c1-16)"
+    # Both files: the test image stands on the build image, whose change must reach it.
+    hash="$(cat "$context/Dockerfile" "$dockerfile" | sha256sum | cut -c1-16)"
     if [[ "$(docker image inspect --format '{{index .Config.Labels "coppy.dockerfile"}}' "$image" 2>/dev/null)" != "$hash" ]]; then
         echo "== building $image" >&2
-        nice -n 10 docker build --label "coppy.dockerfile=$hash" -t "$image" -f "$dockerfile" "$repo_root/packaging/containers/$COPPY_TARGET" >&2
+        nice -n 10 docker build --label "coppy.dockerfile=$hash" -t "$image" -f "$dockerfile" "$context" >&2
     fi
 }
 
@@ -37,6 +39,8 @@ coppy_reexec_in_target() {
     coppy_ensure_test_image "$repo_root"
     local target_dir="$PACKAGE_TARGET_ROOT/coppy-test-$COPPY_TARGET" jobs="${CARGO_BUILD_JOBS:-4}"
     mkdir -p "$target_dir" "$COPPY_EVIDENCE_ROOT"
+    # Ubuntu 24.04 has neither Plasma 6 nor gtk4-layer-shell: its app is the one its package ships (ADR-025).
+    [[ "$COPPY_TARGET" != ubuntu-24.04 ]] || export COPPY_APP_FEATURES=--no-default-features
     # Only the harness's own contract and the flows' knobs cross; the host's session variables never do.
     local -a env_args=()
     local name
@@ -46,7 +50,20 @@ coppy_reexec_in_target() {
             COPPY_* | E2E_*) env_args+=(-e "$name") ;;
         esac
     done < <(compgen -e)
-    exec nice -n 10 docker run --rm --cpus="$jobs" --memory="${COPPY_TEST_MEMORY:-8g}" \
+    # KWin takes screenshots only when it composites with OpenGL: COPPY_TEST_GPU=1 hands it a Mesa render
+    # node, never NVIDIA's, whose driver the images lack.
+    local -a gpu_args=()
+    if [[ -n "${COPPY_TEST_GPU:-}" ]]; then
+        local node
+        for node in /sys/class/drm/renderD*; do
+            [[ "$(cat "$node/device/vendor")" == 0x10de ]] && continue
+            node="/dev/dri/$(basename "$node")"
+            gpu_args=(--device "$node" --group-add "$(stat -c %g "$node")")
+            break
+        done
+        [[ ${#gpu_args[@]} -gt 0 ]] || { echo "target-exec: COPPY_TEST_GPU=1 and no Mesa render node in /dev/dri" >&2; exit 3; }
+    fi
+    exec nice -n 10 docker run --rm ${gpu_args[@]+"${gpu_args[@]}"} --cpus="$jobs" --memory="${COPPY_TEST_MEMORY:-8g}" \
         --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=4096 --shm-size=512m \
         -v "$repo_root:$repo_root" -v "$COPPY_EVIDENCE_ROOT:$COPPY_EVIDENCE_ROOT" -v "$target_dir:/target" -v "coppy-cargo-home-$COPPY_TARGET:/cargo-home" \
         -e COPPY_IN_CONTAINER=1 -e "COPPY_TARGET=$COPPY_TARGET" -e "CARGO_BUILD_JOBS=$jobs" \

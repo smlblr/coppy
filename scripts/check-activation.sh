@@ -13,7 +13,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
-cargo build -p coppy --bin coppy
+cargo build ${COPPY_APP_FEATURES:-} -p coppy --bin coppy
 cargo build -p coppy-core --example coppy-fixture
 FIXTURE_BIN="$TARGET_DIR/debug/examples/coppy-fixture"
 APP_BIN="$TARGET_DIR/debug/coppy"

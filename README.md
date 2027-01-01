@@ -102,7 +102,7 @@ The CLI starts the app if it is not running. `select --paste` pastes into anothe
 
 ## Development
 
-Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain, 1.87 or newer. Debian 13's own Rust (1.85) is too old; [rustup](https://rustup.rs) installs the right one from `rust-toolchain.toml`. The tests also need `dbus` and `gjs`; `cargo-deny` is optional and checks the dependencies for known vulnerabilities.
+Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libgtk4-layer-shell-dev` (the KDE popup; Ubuntu 24.04 has no such package, build there with `--no-default-features`), `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain, 1.87 or newer. Debian 13's own Rust (1.85) is too old; [rustup](https://rustup.rs) installs the right one from `rust-toolchain.toml`. The tests also need `dbus` and `gjs`; `cargo-deny` is optional and checks the dependencies for known vulnerabilities.
 
 ```bash
 cargo run -p coppy                 # the app (stop an installed one first: systemctl --user stop coppy.service)

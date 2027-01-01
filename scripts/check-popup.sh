@@ -12,7 +12,7 @@ cd "$REPO_ROOT"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
 
-cargo build -p coppy --bin coppy
+cargo build ${COPPY_APP_FEATURES:-} -p coppy --bin coppy
 APP_BIN="$TARGET_DIR/debug/coppy"
 export PATH="$(dirname "$APP_BIN"):$PATH"
 
@@ -25,7 +25,7 @@ fi
 TMP_DATA_DIR="$(mktemp -d -t coppy-popup-data.XXXXXX)"
 "$FIXTURE_BIN" --dir "$TMP_DATA_DIR/coppy" --items 10000 --pins 20
 
-TEST_BIN="$(cargo test -p coppy --bin coppy --no-run --message-format=json 2>/dev/null | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+TEST_BIN="$(cargo test ${COPPY_APP_FEATURES:-} -p coppy --bin coppy --no-run --message-format=json 2>/dev/null | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 if [[ -z "$TEST_BIN" || ! -x "$TEST_BIN" ]]; then
     echo "Failed to compile/locate test binary" >&2
     exit 1

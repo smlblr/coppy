@@ -1,12 +1,19 @@
 //! A plain window for the KDE checks (TASK-5.2.1): KWin reports its app id as `desktopFileName`.
 //!   kde-window APP_ID [WIDTH HEIGHT]
+//!   kde-window --panel HEIGHT      a panel along the top edge, which takes its height off the work area
 //! It prints `text=…` when its entry changes and `focus=true|false` when it gains or loses activation.
 
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
+use gtk4_layer_shell::{Edge, LayerShell};
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, height] = args.as_slice()
+        && flag == "--panel"
+    {
+        return panel(height.parse().unwrap_or(40));
+    }
     let Some(app_id) = args.first().cloned() else {
         eprintln!("usage: kde-window APP_ID [WIDTH HEIGHT]");
         return glib::ExitCode::from(2);
@@ -28,4 +35,19 @@ fn main() -> glib::ExitCode {
         window.present();
     });
     app.run_with_args(&[app_id])
+}
+
+fn panel(height: i32) -> glib::ExitCode {
+    let app = gtk4::Application::new(Some("org.example.Panel"), gio::ApplicationFlags::NON_UNIQUE);
+    app.connect_activate(move |app| {
+        let window = gtk4::ApplicationWindow::new(app);
+        window.init_layer_shell();
+        window.set_default_size(1, height);
+        for edge in [Edge::Left, Edge::Right, Edge::Top] {
+            window.set_anchor(edge, true);
+        }
+        window.set_exclusive_zone(height);
+        window.present();
+    });
+    app.run_with_args(&["kde-window"])
 }
