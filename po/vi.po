@@ -22,8 +22,8 @@ msgid ","
 msgstr "."
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "Phiên bản Linux của trình quản lý bảng nhớ tạm Maccy."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Trình quản lý bảng nhớ tạm cho Linux, dựa trên Maccy."
 
 msgid "About"
 msgstr "Thông tin"

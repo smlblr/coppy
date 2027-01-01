@@ -22,8 +22,8 @@ msgid ","
 msgstr " "
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "Port menedżera schowka Maccy na Linuksa."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Menedżer schowka dla Linuksa, oparty na Maccy."
 
 msgid "About"
 msgstr "O aplikacji"

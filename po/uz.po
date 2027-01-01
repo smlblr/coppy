@@ -22,8 +22,8 @@ msgid ","
 msgstr " "
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "Maccy buferlar menejerining Linux uchun varianti."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Linux uchun Maccy asosidagi buferlar menejeri."
 
 msgid "About"
 msgstr "Ilova haqida"

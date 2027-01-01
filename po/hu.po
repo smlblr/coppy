@@ -22,8 +22,8 @@ msgid ","
 msgstr " "
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "A Maccy vágólapkezelő Linuxra portolt változata."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Vágólapkezelő Linuxra, a Maccy alapján."
 
 msgid "About"
 msgstr "Névjegy"

@@ -2,14 +2,14 @@
 
 A clipboard history manager for the Linux desktop: press a shortcut, type a few letters, and put something you copied earlier back on the clipboard or straight into the window you were in.
 
-Coppy is a port of [Maccy](https://github.com/p0deje/Maccy), the lightweight macOS clipboard manager, to GNOME on Wayland. It keeps Maccy's behaviour and keyboard model and is written in Rust with GTK 4 and libadwaita.
+Coppy is a clipboard manager for GNOME and KDE Plasma on Wayland, based on [Maccy](https://github.com/p0deje/Maccy) for macOS. It is written from scratch in Rust with GTK 4 and libadwaita, keeps Maccy's keyboard-first way of working, and adds its own features for Linux.
 
 <p align="center">
   <img src="docs/screenshots/popup-light.png" alt="The Coppy popup: a search field, two pinned items, the clipboard history with Ctrl+1 to Ctrl+8 shortcuts, and the Clear, Preferences, About and Quit footer" height="400">
   <img src="docs/screenshots/popup-preview-dark.png" alt="The Coppy popup in dark mode with the preview pane open on a copied code snippet, showing its source application and copy times" height="400">
 </p>
 
-> **Status:** early, version 0.1.0. It runs on GNOME 46, 48, 50 and 51 (Wayland) and has been tested on Ubuntu 24.04, Debian 13 and Ubuntu 26.04; on GNOME 51 (Ubuntu 26.10) only in an automated headless session so far. KDE Plasma support is planned. There are no prebuilt packages yet: you build the `.deb` yourself (see below).
+> **Status:** early, version 0.1.0. It runs on GNOME 46, 48, 50 and 51 (Wayland) and has been tested on Ubuntu 24.04, Debian 13 and Ubuntu 26.04; on GNOME 51 (Ubuntu 26.10) only in an automated headless session so far. KDE Plasma support is not finished yet. There are no prebuilt packages yet: you build the `.deb` yourself (see below).
 
 ## What it does
 

@@ -22,8 +22,8 @@ msgid ","
 msgstr ","
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "剪貼簿管理程式 Maccy 的 Linux 移植版。"
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "以 Maccy 為基礎的 Linux 剪貼簿管理程式。"
 
 msgid "About"
 msgstr "關於"

@@ -22,8 +22,8 @@ msgid ","
 msgstr " "
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "Maccy iškarpinės tvarkyklės versija, skirta Linux."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Iškarpinės tvarkyklė, skirta Linux, sukurta Maccy pagrindu."
 
 msgid "About"
 msgstr "Apie"

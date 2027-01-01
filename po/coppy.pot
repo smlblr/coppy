@@ -17,7 +17,7 @@ msgid ","
 msgstr ""
 
 #: crates/app/src/about.rs
-msgid "A Linux port of the Maccy clipboard manager."
+msgid "A clipboard manager for Linux, based on Maccy."
 msgstr ""
 
 #: crates/app/src/popup/footer.rs

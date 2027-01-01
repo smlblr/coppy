@@ -22,8 +22,8 @@ msgid ","
 msgstr " "
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "Партаванне мэнэджара буфера абмену Maccy на Linux."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "Мэнэджар буфера абмену для Linux, заснаваны на Maccy."
 
 msgid "About"
 msgstr "Аб дадатку"

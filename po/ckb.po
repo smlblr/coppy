@@ -22,8 +22,8 @@ msgid ","
 msgstr "٬"
 
 # machine-translated
-msgid "A Linux port of the Maccy clipboard manager."
-msgstr "پۆرتێکی لینوکس بۆ بەڕێوەبەری کلیپبۆردی Maccy."
+msgid "A clipboard manager for Linux, based on Maccy."
+msgstr "بەڕێوەبەرێکی کلیپبۆرد بۆ لینوکس، لەسەر بنەمای Maccy."
 
 msgid "About"
 msgstr "دەربارە"

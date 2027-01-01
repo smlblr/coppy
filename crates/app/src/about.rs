@@ -65,7 +65,7 @@ pub fn show() -> adw::AboutDialog {
         .version(env!("CARGO_PKG_VERSION"))
         .developer_name("smlblr")
         .developers(vec!["smlblr".to_string()])
-        .comments(gettext("A Linux port of the Maccy clipboard manager."))
+        .comments(gettext("A clipboard manager for Linux, based on Maccy."))
         .website(REPOSITORY)
         .issue_url(format!("{REPOSITORY}/issues"))
         .license_type(gtk4::License::MitX11)
