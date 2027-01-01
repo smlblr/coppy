@@ -1224,3 +1224,112 @@ fn a_store_that_cannot_open_pauses_capture_instead_of_dying() {
         drop(server_conn);
     });
 }
+
+/// A little-endian D-Bus message as a hostile peer may send it: the header flag `0x80` and the
+/// header field `200`, which no specification defines and a receiver must ignore.
+fn with_unknown_flag_and_field(message: &zbus::Message) -> Vec<u8> {
+    let data = message.data();
+    let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap()) as usize;
+    assert_eq!(
+        data[0], b'l',
+        "the builder writes this machine's byte order"
+    );
+    let fields_end = 16 + word(12);
+    let body = &data[fields_end.next_multiple_of(8)..];
+    let mut out = data[..fields_end].to_vec();
+    out[2] |= 0x80;
+    out.resize(out.len().next_multiple_of(8), 0);
+    // (yv): the code, then a variant of signature "s" holding "x".
+    out.extend([200, 1, b's', 0, 1, 0, 0, 0, b'x', 0]);
+    let length = u32::try_from(out.len() - 16).unwrap();
+    out[12..16].copy_from_slice(&length.to_le_bytes());
+    out.resize(out.len().next_multiple_of(8), 0);
+    out.extend(body);
+    out
+}
+
+/// A peer that speaks the wire protocol itself, so no library refuses what it sends.
+fn raw_peer() -> std::os::unix::net::UnixStream {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::fs::MetadataExt;
+    let address = std::env::var("DBUS_SESSION_BUS_ADDRESS").unwrap();
+    let path = address
+        .strip_prefix("unix:path=")
+        .and_then(|rest| rest.split(',').next())
+        .expect("dbus-run-session gives a unix:path address");
+    let mut socket = std::os::unix::net::UnixStream::connect(path).unwrap();
+    let uid = std::fs::metadata("/proc/self").unwrap().uid().to_string();
+    let hex: String = uid.bytes().map(|byte| format!("{byte:02x}")).collect();
+    write!(socket, "\0AUTH EXTERNAL {hex}\r\n").unwrap();
+    let mut reply = String::new();
+    BufReader::new(socket.try_clone().unwrap())
+        .read_line(&mut reply)
+        .unwrap();
+    assert!(
+        reply.starts_with("OK "),
+        "the bus refused the peer: {reply}"
+    );
+    socket.write_all(b"BEGIN\r\n").unwrap();
+    let hello = zbus::Message::method_call("/org/freedesktop/DBus", "Hello")
+        .unwrap()
+        .destination("org.freedesktop.DBus")
+        .unwrap()
+        .interface("org.freedesktop.DBus")
+        .unwrap()
+        .build(&())
+        .unwrap();
+    socket.write_all(hello.data()).unwrap();
+    socket
+}
+
+/// RUSTSEC-2026-0724, RUSTSEC-2026-0740: one message from any peer on the bus must not end the
+/// stream capture reads from, which stopped recording with nothing shown to the user.
+#[test]
+fn a_message_with_unknown_header_parts_does_not_end_capture() {
+    use futures_lite::StreamExt;
+    use std::io::Write;
+    assert_private_bus();
+    let _guard = bus_lock();
+    zbus::block_on(async {
+        let app = zbus::Connection::session().await.unwrap();
+        let bridge = zbus::Connection::session().await.unwrap();
+        let bridge_name = bridge.unique_name().unwrap().clone();
+        let stream = subscribe_selection_changed(&app, &bridge_name)
+            .await
+            .unwrap();
+        futures_lite::pin!(stream);
+
+        let hostile = zbus::Message::signal("/x", "org.example.Hostile", "Ping")
+            .unwrap()
+            .destination(app.unique_name().unwrap())
+            .unwrap()
+            .build(&("hello",))
+            .unwrap();
+        let mut peer = raw_peer();
+        peer.write_all(&with_unknown_flag_and_field(&hostile))
+            .unwrap();
+        // The bus handles the peer's own messages in order; give it time to pass this one on.
+        thread::sleep(Duration::from_millis(300));
+
+        bridge
+            .emit_signal(
+                None::<&str>,
+                BRIDGE_OBJECT_PATH,
+                "io.github.smlblr.Coppy.GnomeBridge1",
+                "SelectionChanged",
+                &(7u64, "clipboard", vec!["text/plain"], "app", "app", false),
+            )
+            .await
+            .unwrap();
+        let event = futures_lite::future::or(async { stream.next().await }, async {
+            async_io::Timer::after(Duration::from_secs(5)).await;
+            None
+        })
+        .await;
+        assert_eq!(
+            event.map(|event| event.serial),
+            Some(7),
+            "the copy made after the hostile message still arrives"
+        );
+    });
+}

@@ -97,7 +97,11 @@ pub fn failure(error: &zbus::Error) -> Failure {
 /// app's own first choice is a socket connected here (main.rs `session_connection`).
 pub async fn session_connection() -> zbus::Result<zbus::Connection> {
     match session_bus_path().and_then(|path| std::os::unix::net::UnixStream::connect(path).ok()) {
-        Some(stream) => zbus::connection::Builder::unix_stream(stream).build().await,
+        Some(stream) => {
+            zbus::connection::Builder::async_io_unix_stream(stream)
+                .build()
+                .await
+        }
         None => zbus::Connection::session().await,
     }
 }

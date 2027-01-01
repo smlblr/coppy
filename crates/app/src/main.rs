@@ -71,7 +71,7 @@ pub fn toggle_channel() -> (
 /// the pool (ADR-013).
 async fn session_connection() -> zbus::Result<zbus::Connection> {
     match session_bus_path().and_then(|path| std::os::unix::net::UnixStream::connect(path).ok()) {
-        Some(stream) => zbus::connection::Builder::unix_stream(stream).build().await,
+        Some(stream) => zbus::connection::Builder::async_io_unix_stream(stream).build().await,
         None => zbus::Connection::session().await,
     }
 }
