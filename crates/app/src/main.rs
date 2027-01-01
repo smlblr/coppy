@@ -71,7 +71,11 @@ pub fn toggle_channel() -> (
 /// the pool (ADR-013).
 async fn session_connection() -> zbus::Result<zbus::Connection> {
     match session_bus_path().and_then(|path| std::os::unix::net::UnixStream::connect(path).ok()) {
-        Some(stream) => zbus::connection::Builder::async_io_unix_stream(stream).build().await,
+        Some(stream) => {
+            zbus::connection::Builder::async_io_unix_stream(stream)
+                .build()
+                .await
+        }
         None => zbus::Connection::session().await,
     }
 }
@@ -191,6 +195,19 @@ fn init_gettext() {
     let _ = bind_textdomain_codeset("coppy", "UTF-8");
 }
 
+/// A crash must not write the history in memory to a dump. One byte, not zero: the kernel ignores a
+/// zero limit when `core_pattern` is a pipe, as Ubuntu's apport is, and dumps anyway (C-096).
+fn refuse_core_dumps() {
+    use rustix::process::{Resource, Rlimit, setrlimit};
+    let limit = Rlimit {
+        current: Some(1),
+        maximum: Some(1),
+    };
+    if let Err(err) = setrlimit(Resource::Core, limit) {
+        eprintln!("coppy: core dumps stay on: {err}");
+    }
+}
+
 fn init_logging() {
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
@@ -222,6 +239,7 @@ fn init_logging() {
 }
 
 fn main() -> ExitCode {
+    refuse_core_dumps();
     init_gettext();
     // ADR-003: the CLI path runs before logging, the bus and GTK, and `init_gettext` must run
     // before any thread starts (RUSTSEC-2026-0244). No subcommand falls through to today's app.

@@ -136,3 +136,36 @@ fn name_held_by_a_real_coppy_exits_zero() {
         "stderr must say it is already running, got: {stderr}"
     );
 }
+
+/// C-096: one byte, since a zero limit still dumps into a `core_pattern` pipe. The silent owner
+/// keeps the app in its bounded `App1.Version` read long enough to look at it.
+#[test]
+fn the_app_refuses_core_dumps() {
+    assert_private_bus();
+    let _guard = bus_lock();
+    let _squatter = zbus::block_on(async {
+        let connection = zbus::Connection::session().await.unwrap();
+        request_app_name(&connection).await;
+        connection
+    });
+
+    let mut app = Command::new(env!("CARGO_BIN_EXE_coppy"))
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("run the coppy binary");
+    let limits = format!("/proc/{}/limits", app.id());
+    let mut seen = Vec::new();
+    for _ in 0..100 {
+        let text = std::fs::read_to_string(&limits).unwrap_or_default();
+        let line = text.lines().find(|l| l.starts_with("Max core file size"));
+        seen = line
+            .map(|l| l.split_whitespace().skip(4).map(String::from).collect())
+            .unwrap_or(seen);
+        if seen.first().is_some_and(|soft| soft == "1") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    app.wait().unwrap();
+    assert_eq!(seen, ["1", "1", "bytes"], "soft and hard limit");
+}

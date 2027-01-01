@@ -28,7 +28,7 @@ libadwaita = { version = "0.8.1", features = ["v1_5"] }
 coppy-cli = { path = "../cli" }
 coppy-core = { path = "../core" }
 coppy-desktop = { path = "../desktop", default-features = false }
-rustix = { version = "1.1.5", features = ["event", "fs"] }
+rustix = { version = "1.1.5", features = ["event", "fs", "process"] }
 serde_json = "1.0.151"
 tracing = "0.1.44"
 tracing-journald = "0.3.2"
