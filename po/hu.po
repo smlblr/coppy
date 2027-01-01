@@ -792,6 +792,10 @@ msgstr "Az elemnek nincs ilyen típusa"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ez az elem túl nagy ahhoz, hogy fókusz nélkül beállítható legyen (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ez a billentyű nem tudja megnyitni a Coppyt ezen az asztali környezeten. Próbáljon másikat."
+
 msgid "Time of first copy"
 msgstr "Első másolás ideje"
 

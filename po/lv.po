@@ -792,6 +792,10 @@ msgstr "Vienumam nav šāda veida"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Šis vienums ir pārāk liels, lai to iestatītu bez fokusa (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Šis taustiņš nevar atvērt Coppy šajā darbvirsmā. Izmēģiniet citu."
+
 msgid "Time of first copy"
 msgstr "Pirmās kopijas laiks"
 

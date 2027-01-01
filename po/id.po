@@ -792,6 +792,10 @@ msgstr "Item tidak memiliki jenis tersebut"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Item ini terlalu besar untuk diatur tanpa fokus (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tombol ini tidak dapat membuka Coppy di desktop ini. Coba yang lain."
+
 msgid "Time of first copy"
 msgstr "Waktu menyalin pertama"
 

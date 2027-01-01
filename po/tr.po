@@ -792,6 +792,10 @@ msgstr "Ögenin böyle bir türü yok"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Bu öge odaksız ayarlanamayacak kadar büyük (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Bu tuş bu masaüstünde Coppy’yi açamaz. Başka bir tuş deneyin."
+
 msgid "Time of first copy"
 msgstr "İlk kopyanın zamanı"
 

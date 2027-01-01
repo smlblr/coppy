@@ -850,6 +850,10 @@ msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Posten är för stor för att sättas utan fokus (1 MiB)"
 
 # machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Den här tangenten kan inte öppna Coppy på det här skrivbordet. Prova en annan."
+
+# machine-translated
 msgid "Time of first copy"
 msgstr "Tid för första kopiering"
 

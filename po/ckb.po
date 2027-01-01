@@ -792,6 +792,10 @@ msgstr "ئایتەمەکە ئەو جۆرەی نییە"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "ئەم ئایتەمە زۆر گەورەیە بۆ دانان بەبێ فۆکەس (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "ئەم کلیلە ناتوانێت Coppy لەم دێسکتۆپەدا بکاتەوە. یەکێکی تر تاقی بکەرەوە."
+
 msgid "Time of first copy"
 msgstr "کاتی یەکەم کۆپی"
 

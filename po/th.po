@@ -793,6 +793,10 @@ msgstr "รายการไม่มีประเภทดังกล่า
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "รายการนี้ใหญ่เกินกว่าจะตั้งค่าโดยไม่มีโฟกัส (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "ปุ่มนี้เปิด Coppy บนเดสก์ท็อปนี้ไม่ได้ ลองปุ่มอื่น"
+
 msgid "Time of first copy"
 msgstr "เวลาคัดลอกครั้งแรก"
 

@@ -854,6 +854,10 @@ msgstr "L'element no té aquest tipus"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Aquest element és massa gran per establir-lo sense el focus (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Aquesta tecla no pot obrir Coppy en aquest escriptori. Proveu-ne una altra."
+
 msgid "Time of first copy"
 msgstr "Temps de la primera còpia"
 

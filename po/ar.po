@@ -792,6 +792,10 @@ msgstr "العنصر لا يحتوي على هذا النوع"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "هذا العنصر كبير جدًا بحيث لا يمكن تعيينه دون تركيز (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "لا يمكن لهذا المفتاح فتح Coppy على سطح المكتب هذا. جرّب مفتاحًا آخر."
+
 msgid "Time of first copy"
 msgstr "وقت النسخة الأولى"
 

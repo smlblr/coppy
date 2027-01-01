@@ -792,6 +792,10 @@ msgstr "Stavka nema takvu vrstu"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ova stavka je prevelika za postavljanje bez fokusa (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ova tipka ne može otvoriti Coppy na ovom radnom okruženju. Pokušajte s drugom."
+
 msgid "Time of first copy"
 msgstr "Vrijeme prve kopije"
 

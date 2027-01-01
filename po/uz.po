@@ -792,6 +792,10 @@ msgstr "Elementda bunday tur yo'q"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Bu element fokussiz o'rnatish uchun juda katta (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Bu tugma ushbu ish stolida Coppy ilovasini ocha olmaydi. Boshqasini sinab ko‘ring."
+
 msgid "Time of first copy"
 msgstr "Birinchi nusxaning vaqti"
 

@@ -5,7 +5,8 @@
 #   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-popup-kde.sh
 # COPPY_TEST_GPU=1 adds the frames (KWin needs a GPU for screenshots), COPPY_FSP=0..4 the focus-stealing level
 # (KWin's default is 1, Low). `check-popup-kde.sh banners` only takes the frames of §15 items 23, 24 and 26 and
-# of Welcome's first start, to be read by eye; it needs COPPY_TEST_GPU=1.
+# of Welcome's first start, to be read by eye; it needs COPPY_TEST_GPU=1. `check-popup-kde.sh shortcut` holds
+# the keys: cycling, rebinding and a key another action has (TASK-5.2.3).
 set -euo pipefail
 if [[ "${1:-}" != --inner ]]; then
     [[ "${COPPY_DESKTOP:-gnome}" == kde ]] || { echo "KDE only: check-popup-kde.sh — run with COPPY_DESKTOP=kde COPPY_TARGET=<t>"; exit 0; }
@@ -123,7 +124,7 @@ if [[ -n "${COPPY_FSP:-}" ]]; then
     printf '[Windows]\nFocusStealingPreventionLevel=%s\n' "$COPPY_FSP" >>"$XDG_CONFIG_HOME/kwinrc"
     gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null
 fi
-"$BIN/examples/coppy-fixture" --dir "$TMP/data/coppy" --items 40 --pins 2 >/dev/null
+"$BIN/examples/coppy-fixture" --dir "$TMP/data/coppy" --items 40 --pins "$([[ "$2" == shortcut ]] && echo 0 || echo 2)" >/dev/null
 set_to welcome-shown true
 set_to open-preview-automatically false
 kde_input_allow
@@ -136,6 +137,12 @@ PIDS+=($!)
 PIDS+=($!)
 until_ok "the test window never became active" active_is org.example.First
 read -r wx wy ww wh <<<"$(jq -rs 'map(select(.app == "org.example.First" and .frame)) | last.frame | map(round) | join(" ")' "$WATCH")"
+
+load_holder() {
+    local kwin=(gdbus call --session --dest org.kde.KWin --object-path /Scripting --method)
+    "${kwin[@]}" org.kde.kwin.Scripting.loadScript "$CHECK_REPO/tests/support/kde-holder.js" coppy-holder >/dev/null
+    "${kwin[@]}" org.kde.kwin.Scripting.start >/dev/null
+}
 
 if [[ "$2" == banners ]]; then
     [[ -n "$FRAMES" ]] || fail "the frames need COPPY_TEST_GPU=1"
@@ -165,6 +172,182 @@ if [[ "$2" == banners ]]; then
     set_to welcome-shown true
     BIN="$CHECK_TARGET_DIR/no-kde/debug"
     banner banner-23-no-backend "desktop:"
+    exit 0
+fi
+
+if [[ "$2" == shortcut ]]; then
+    # OTHER is Ctrl+Alt+Meta+F9, which Plasma gives nobody.
+    ALT_V=134217814 ALT_SHIFT_V=167772246 ALT_EXCLAM=134217761 OTHER=486539320
+    accel() { gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method "org.kde.KGlobalAccel.$@"; }
+    COPPY_ID="['kwin','coppy-popup','KWin','Coppy: Open the popup']"
+    HOLDER_ID="['kwin','coppy-check-holder','KWin','Check holder']"
+    # keys <id>: the keys an action holds, 0 left out.
+    keys() { accel shortcut "$1" | grep -oE '[0-9]+' | grep -vx 0 | sort -n | paste -sd' ' || true; }
+    holds() { [[ "$(keys "$1")" == "$2" ]]; }
+    give() { accel setShortcut "$1" "$2" 6 >/dev/null; }
+    named() { until_ok "$1: the holder was not named" logged "is held by “Check holder (KWin)”" "$2"; }
+    # Held keys, then the last one; both released.
+    chord() {
+        local key="${*: -1}" name
+        local -a held=("${@:1:$#-1}") words=()
+        for name in "${held[@]}"; do words+=(press "$name"); done
+        words+=(sleep 60 key "$key" sleep 60)
+        for name in "${held[@]}"; do words+=(release "$name"); done
+        input "${words[@]}"
+    }
+    opens() {
+        mark
+        chord "$@"
+        until_ok "$* did not open the popup" popup_shown
+        until_ok "$*: the popup did not take the focus" active_is coppy
+        settle
+        input key escape
+        until_ok "Escape did not close the popup" popup_gone
+        sleep 0.3
+    }
+    opens_nothing() {
+        mark
+        chord "$@"
+        sleep 0.8
+        popup_shown && fail "$* still opens the popup"
+        return 0
+    }
+    tabs() { local _; for _ in $(seq 1 "$1"); do input key tab sleep 60; done; }
+    picture() { [[ -z "$FRAMES" ]] || { sleep 0.5; "$KDE_INPUT" shot "$FRAMES/$1.png"; }; }
+    start_with_welcome() {
+        set_to welcome-shown false
+        start_app
+        until_ok "the script never ran" logged "kwin script: running"
+        until_ok "Welcome did not take the focus" active_is io.github.smlblr.Coppy
+        sleep 0.5
+    }
+    preferences() {
+        mark
+        "$BIN/coppy" >/dev/null 2>&1
+        until_ok "no popup" popup_shown
+        until_ok "the popup did not take the focus" active_is coppy
+        settle
+        input press ctrl key comma release ctrl
+        until_ok "Preferences did not take the focus" active_is io.github.smlblr.Coppy
+        sleep 0.7
+    }
+    # Tab stops in Preferences: the recorder is the 2nd, the offer's buttons the 10th and the 12th (Welcome: 2, 4, 6).
+    record() {
+        tabs 2
+        input key return sleep 200
+        chord "$@"
+        sleep 0.3
+    }
+
+    # The holder had Alt+V before Coppy's script ever registered.
+    load_holder
+    until_ok "the other action did not register" holds "$HOLDER_ID" "$ALT_V"
+    give "$HOLDER_ID" "[$ALT_V,$OTHER]"
+    holds "$HOLDER_ID" "$ALT_V $OTHER" || fail "the other action holds '$(keys "$HOLDER_ID")'"
+    start_with_welcome
+    named Welcome 1
+    holds "$COPPY_ID" "" || fail "Coppy has $(keys "$COPPY_ID") although another action holds Alt+V"
+    opens_nothing alt v
+    picture welcome-shortcut-taken
+    tabs 4
+    input key space
+    until_ok "Welcome: Use Alt+Shift+V wrote nothing" holds "$COPPY_ID" "$ALT_SHIFT_V"
+    holds "$HOLDER_ID" "$ALT_V $OTHER" || fail "Use Alt+Shift+V touched the holder: $(keys "$HOLDER_ID")"
+    picture welcome-rebound
+    input key escape sleep 300
+    opens alt shift v
+    opens_nothing alt v
+    echo "Welcome: the earlier holder is named, Use Alt+Shift+V leaves it alone"
+
+    preferences
+    before="$(grep -Fc "is held by" "$LOG")"
+    record alt v
+    named Preferences $((before + 1))
+    holds "$COPPY_ID" "$ALT_SHIFT_V" || fail "a refused recording left Coppy with '$(keys "$COPPY_ID")'"
+    picture preferences-shortcut-taken
+    tabs 10
+    input key space
+    until_ok "Preferences: Take did not give Coppy Alt+V" holds "$COPPY_ID" "$ALT_V"
+    holds "$HOLDER_ID" "$OTHER" || fail "Take left the holder with '$(keys "$HOLDER_ID")'"
+    picture preferences-taken-over
+    input key escape sleep 300
+    opens alt v
+    echo "Preferences: recording a held key names the holder, Take clears that key only"
+
+    preferences
+    record alt shift v
+    until_ok "a recording was not written" holds "$COPPY_ID" "$ALT_SHIFT_V"
+    picture preferences-rebound
+    input key escape sleep 300
+    opens alt shift v
+    opens_nothing alt v
+    stop_app
+    set_to welcome-shown true
+    start_app
+    until_ok "the script never ran" logged "kwin script: running"
+    opens alt shift v
+    opens_nothing alt v
+    echo "rebinding: Alt+Shift+V opens, Alt+V does not, also after an app restart"
+    preferences
+    record alt shift 1
+    until_ok "Alt+Shift+1 was stored as '$(keys "$COPPY_ID")'" holds "$COPPY_ID" "$ALT_EXCLAM"
+    input key escape sleep 300
+    opens alt shift 1
+    stop_app
+
+    give "$COPPY_ID" "[0]"
+    give "$HOLDER_ID" "[$ALT_V,$OTHER]"
+    holds "$HOLDER_ID" "$ALT_V $OTHER" || fail "the other action holds '$(keys "$HOLDER_ID")'"
+    start_with_welcome
+    named Welcome 1
+    tabs 6
+    input key space
+    until_ok "Welcome: Take did not give Coppy Alt+V" holds "$COPPY_ID" "$ALT_V"
+    holds "$HOLDER_ID" "$OTHER" || fail "Welcome: Take left the holder with '$(keys "$HOLDER_ID")'"
+    stop_app
+    give "$COPPY_ID" "[0]"
+    give "$HOLDER_ID" "[$ALT_V,$OTHER]"
+    holds "$HOLDER_ID" "$ALT_V $OTHER" || fail "the other action holds '$(keys "$HOLDER_ID")'"
+    set_to welcome-shown true
+    start_app
+    until_ok "the script never ran" logged "kwin script: running"
+    preferences
+    named Preferences 1
+    tabs 10
+    input key space
+    until_ok "Preferences: Use Alt+Shift+V wrote nothing" holds "$COPPY_ID" "$ALT_SHIFT_V"
+    input key escape sleep 300
+    give "$HOLDER_ID" "[$OTHER]"
+    give "$COPPY_ID" "[$ALT_V]"
+    echo "the other button works in Welcome and in Preferences as well"
+
+    second="$("$BIN/coppy" get 2)"
+    mark
+    # One process holds Alt: KWin lets go of a fake device's keys when its client leaves.
+    input press alt key v sleep 1000 key v sleep 2500 release alt &
+    HOLD_PID=$!
+    until_ok "no popup after Alt+V" popup_shown
+    sleep 1.4
+    picture cycle-second-row
+    popup_gone && fail "a second V with Alt held closed the popup"
+    wait "$HOLD_PID"
+    until_ok "releasing Alt did not select" popup_gone
+    sleep 0.3
+    [[ "$(timeout 3 wl-paste -n)" == "$second" ]] || fail "the clipboard holds '$(timeout 3 wl-paste -n)', not the second row '$second'"
+    for _ in 1 2 3; do
+        mark
+        # Alt is up before the popup can have the keyboard.
+        input press alt key v release alt
+        until_ok "no popup after Alt+V" popup_shown
+        until_ok "the popup did not take the focus" active_is coppy
+        settle
+        popup_gone && fail "releasing Alt after one press closed the popup"
+        input press alt key v release alt
+        until_ok "the next Alt+V did not close the popup" popup_gone
+        sleep 0.3
+    done
+    echo "cycling: Alt held and a second V, then the release, put the second row on the clipboard; a single press toggles"
+    echo "check-popup-kde shortcut: all passed"
     exit 0
 fi
 

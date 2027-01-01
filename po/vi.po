@@ -792,6 +792,10 @@ msgstr "Mục này không có loại đó"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Mục này quá lớn để đặt khi cửa sổ không được chọn (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Phím này không thể mở Coppy trên môi trường này. Hãy thử phím khác."
+
 msgid "Time of first copy"
 msgstr "Sao chép cũ nhất"
 

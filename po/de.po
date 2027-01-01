@@ -792,6 +792,10 @@ msgstr "Der Eintrag hat keinen solchen Typ"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Dieser Eintrag ist zu groß, um ihn ohne Fokus zu setzen (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Diese Taste kann Coppy auf diesem Desktop nicht öffnen. Versuchen Sie eine andere."
+
 msgid "Time of first copy"
 msgstr "Zeitpunkt des ersten Eintrags"
 

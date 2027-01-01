@@ -792,6 +792,10 @@ msgstr "項目にそのタイプはありません"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "この項目は大きすぎるため、フォーカスなしでは設定できません（1 MiB）"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "このキーでは、このデスクトップで Coppy を開けません。別のキーを試してください。"
+
 msgid "Time of first copy"
 msgstr "最初にコピーした日時"
 

@@ -792,6 +792,10 @@ msgstr "Položka takový typ nemá"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Tato položka je příliš velká na nastavení bez zaměření okna (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tato klávesa nemůže v tomto prostředí otevírat Coppy. Zkuste jinou."
+
 msgid "Time of first copy"
 msgstr "Čas prvního kopírování"
 

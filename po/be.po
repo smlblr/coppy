@@ -792,6 +792,10 @@ msgstr "У элемента няма такога тыпу"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Гэты элемент занадта вялікі, каб задаць яго без фокусу (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Гэтая клавіша не можа адкрываць Coppy на гэтым працоўным стале. Паспрабуйце іншую."
+
 msgid "Time of first copy"
 msgstr "Час першага капіявання"
 

@@ -55,6 +55,8 @@ fn key_code(name: &str) -> Option<u32> {
         "right" => 106,
         "down" => 108,
         "comma" => 51,
+        "0" => 11,
+        _ if name.len() == 1 && name.as_bytes()[0].is_ascii_digit() => u32::from(name.as_bytes()[0] - b'0') + 1,
         _ => {
             let (row, first) = LETTERS.into_iter().find(|(row, _)| name.len() == 1 && row.contains(name))?;
             first + row.find(name)? as u32

@@ -798,6 +798,10 @@ msgstr "La ero ne havas tian specon"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ĉi tiu ero estas tro granda por esti metita sen fokuso (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ĉi tiu klavo ne povas malfermi Coppy en ĉi tiu labortablo. Provu alian."
+
 msgid "Time of first copy"
 msgstr "Momento de unua kopio"
 

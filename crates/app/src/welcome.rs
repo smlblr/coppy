@@ -193,6 +193,11 @@ impl Welcome {
         self.open.set_scan(scan);
     }
 
+    /// KWin's script registers the shortcut after Welcome is up (TASK-5.2.3).
+    pub fn rescan_shortcut(&self) {
+        self.open.rescan();
+    }
+
     pub fn window(&self) -> &adw::Window {
         &self.window
     }

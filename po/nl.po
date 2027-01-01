@@ -792,6 +792,10 @@ msgstr "Het item heeft dit type niet"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Dit item is te groot om zonder focus in te stellen (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Deze toets kan Coppy niet openen op dit bureaublad. Probeer een andere."
+
 msgid "Time of first copy"
 msgstr "Tijd van eerste kopie"
 

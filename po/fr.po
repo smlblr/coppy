@@ -792,6 +792,10 @@ msgstr "L’élément n’a pas ce type"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Cet élément est trop volumineux pour être défini sans que la fenêtre soit active (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Cette touche ne peut pas ouvrir Coppy sur ce bureau. Essayez-en une autre."
+
 msgid "Time of first copy"
 msgstr "Date de première copie"
 

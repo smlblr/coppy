@@ -821,6 +821,10 @@ msgstr "உருப்படிக்கு அப்படிப்பட்�
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "கவனம் இல்லாமல் அமைக்க இந்த உருப்படி மிகப் பெரியது (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "இந்த டெஸ்க்டாப்பில் இந்த விசையால் Coppy ஐத் திறக்க முடியாது. வேறொன்றை முயற்சிக்கவும்."
+
 msgid "Time of first copy"
 msgstr "முதல் நகலின் நேரம்"
 

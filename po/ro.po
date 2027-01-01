@@ -792,6 +792,10 @@ msgstr "Elementul nu are un astfel de tip"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Acest element este prea mare pentru a fi setat fără focalizare (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Această tastă nu poate deschide Coppy pe acest desktop. Încercați alta."
+
 msgid "Time of first copy"
 msgstr "Data primei copii"
 

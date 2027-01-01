@@ -28,7 +28,6 @@ use crate::capture_settings::CaptureSettingsReader;
 use crate::popup::banner_view::BannerActions;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
-use crate::shortcuts;
 use crate::tray::{MenuAction, Tray, TrayEvent};
 use crate::welcome::{Welcome, WelcomeActions};
 
@@ -722,7 +721,7 @@ impl CoppyApp {
                 &app,
                 settings_reader.settings().clone(),
                 Rc::new(crate::preferences::Environment {
-                    shortcuts: crate::shortcut_row::ShortcutActions::system(),
+                    shortcuts: crate::shortcut_row::ShortcutActions::for_session(&bus),
                     monitors: if gtk4::is_initialized() {
                         crate::preferences::Monitors::from_display()
                     } else {
@@ -959,6 +958,7 @@ impl CoppyApp {
                 *view_state.borrow_mut() = view.clone();
                 if let Some(welcome) = welcome.borrow().as_ref() {
                     welcome.set_bridge_view(view.clone());
+                    welcome.rescan_shortcut();
                 }
                 banner_settle.update(view);
             })
@@ -1705,17 +1705,14 @@ fn present_welcome(
         app,
         settings_reader.settings().clone(),
         WelcomeActions::from_connection(bus),
-        crate::welcome::ShortcutActions::system(),
+        crate::welcome::ShortcutActions::for_session(bus),
         None,
     );
     window.set_bridge_view(bridge_view.borrow().clone());
     *welcome.borrow_mut() = Some(window.clone());
     window.present();
     // The collision line follows once the scan's file reads finish off the main loop.
-    let window_for_scan = window.clone();
-    glib::MainContext::ref_thread_default().spawn_local(async move {
-        window_for_scan.set_scan(shortcuts::system_async().await);
-    });
+    window.rescan_shortcut();
 }
 
 /// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the

@@ -792,6 +792,10 @@ msgstr "Element nima take vrste"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ta element je prevelik, da bi ga bilo mogoče nastaviti brez fokusa (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ta tipka v tem namizju ne more odpreti Coppyja. Poskusite z drugo."
+
 msgid "Time of first copy"
 msgstr "Čas prvega kopiranja"
 

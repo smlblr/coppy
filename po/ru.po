@@ -792,6 +792,10 @@ msgstr "У записи нет такого типа"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Эта запись слишком велика, чтобы задать её без фокуса (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Эта клавиша не может открывать Coppy в этой среде. Попробуйте другую."
+
 msgid "Time of first copy"
 msgstr "Время первого копирования"
 

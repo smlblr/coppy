@@ -875,6 +875,10 @@ msgstr ""
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr ""
 
+#: crates/app/src/shortcut_row.rs
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr ""
+
 #: crates/app/src/preferences/storage.rs
 msgid "Time of first copy"
 msgstr ""

@@ -792,6 +792,10 @@ msgstr "该项目没有此类型"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "该项目过大，无法在无焦点时设置（1 MiB）"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "此按键无法在此桌面上打开 Coppy。请尝试其他按键。"
+
 msgid "Time of first copy"
 msgstr "首次复制时间"
 

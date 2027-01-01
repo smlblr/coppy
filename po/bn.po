@@ -840,6 +840,10 @@ msgid "This item is too large to set without focus (1 MiB)"
 msgstr "এই আইটেমটি ফোকাস ছাড়া সেট করার জন্য খুব বড় (1 MiB)"
 
 # machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "এই ডেস্কটপে এই কী দিয়ে Coppy খোলা যায় না। অন্য একটি চেষ্টা করুন।"
+
+# machine-translated
 msgid "Time of first copy"
 msgstr "প্রথম কপির সময়"
 

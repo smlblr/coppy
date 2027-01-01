@@ -874,6 +874,10 @@ msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Tämä kohde on liian suuri asetettavaksi ilman kohdistusta (1 MiB)"
 
 # machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tämä näppäin ei voi avata Coppya tässä työpöytäympäristössä. Kokeile toista."
+
+# machine-translated
 msgid "Time of first copy"
 msgstr "Ensimmäisen kopioinnin aika"
 

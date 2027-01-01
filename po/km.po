@@ -792,6 +792,10 @@ msgstr "ធាតុនេះមិនមានប្រភេទបែបនេ
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "ធាតុនេះធំពេកក្នុងការកំណត់ដោយគ្មានការផ្ដោត (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "គ្រាប់ចុចនេះមិនអាចបើក Coppy លើផ្ទៃតុនេះបានទេ។ សាកល្បងគ្រាប់ចុចផ្សេង។"
+
 msgid "Time of first copy"
 msgstr "ពេលវេលាចម្លងដំបូង"
 

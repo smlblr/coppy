@@ -792,6 +792,10 @@ msgstr "Elementas tokio tipo neturi"
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Šis elementas per didelis, kad būtų nustatytas be fokuso (1 MiB)"
 
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Šis klavišas negali atverti „Coppy“ šioje darbalaukio aplinkoje. Išbandykite kitą."
+
 msgid "Time of first copy"
 msgstr "Pirmosios kopijos laikas"
 
