@@ -347,7 +347,8 @@ fn decode_thumbnail(bytes: Vec<u8>, max_w: u32, max_h: u32) -> Option<gtk4::gdk:
         return None;
     };
     let (tw, th) = thumbnail_size(width, height, max_w, max_h);
-    let stream = gtk4::gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
+    let input = super::preview::decoder_input(bytes)?;
+    let stream = gtk4::gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(input));
     let pixbuf = gtk4::gdk_pixbuf::Pixbuf::from_stream_at_scale(
         &stream,
         tw as i32,

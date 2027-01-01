@@ -365,6 +365,45 @@ pub fn decide_image_decode(bytes: &[u8]) -> ImageDecision {
     }
 }
 
+/// The bytes to hand to the decoder for an image `decide_image_decode` accepted. A PNG is rebuilt
+/// from the chunks that draw it: text and unknown chunks can unpack to gigabytes behind a small
+/// header (C-095). `None` when its chunks do not add up.
+pub fn decoder_input(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    const SIGNATURE: usize = 8;
+    /// Colour profile and orientation: one each, and no larger than a real one.
+    const SMALL_CHUNK: usize = 64 * 1024;
+    if read_png_dimensions(&bytes).is_none() {
+        return Some(bytes);
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    out.extend_from_slice(&bytes[..SIGNATURE]);
+    let mut once: Vec<[u8; 4]> = Vec::new();
+    let mut rest = &bytes[SIGNATURE..];
+    loop {
+        let (length, kind) = (rest.first_chunk::<4>()?, rest.get(4..8)?);
+        let length = u32::from_be_bytes(*length) as usize;
+        let kind: [u8; 4] = kind.try_into().ok()?;
+        // Length, type and checksum around the data.
+        let chunk = rest.get(..length.checked_add(12)?)?;
+        let keep = match &kind {
+            b"IDAT" | b"IEND" => true,
+            b"IHDR" | b"PLTE" | b"tRNS" | b"gAMA" | b"cHRM" | b"sRGB" | b"cICP" | b"sBIT"
+            | b"pHYs" | b"iCCP" | b"eXIf" => length <= SMALL_CHUNK && !once.contains(&kind),
+            _ => false,
+        };
+        if keep {
+            out.extend_from_slice(chunk);
+            if &kind != b"IDAT" {
+                once.push(kind);
+            }
+        }
+        if &kind == b"IEND" {
+            return Some(out);
+        }
+        rest = &rest[chunk.len()..];
+    }
+}
+
 /// Extract JPEG dimensions from Start of Frame (SOF) marker if present.
 pub fn read_jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
@@ -1237,16 +1276,18 @@ impl PreviewWidget {
                         dim_val.set_text(&format_dimensions(width, height));
 
                         let res = off_thread(move || {
-                            gdk::Texture::from_bytes(&glib::Bytes::from(&bytes))
+                            let input = decoder_input(bytes)?;
+                            gdk::Texture::from_bytes(&glib::Bytes::from_owned(input)).ok()
                         })
-                        .await;
+                        .await
+                        .flatten();
                         drop(_slot);
 
                         if current_item_ref.borrow().as_ref().map(|s| s.id) != Some(item_id) {
                             return;
                         }
 
-                        if let Some(Ok(tex)) = res {
+                        if let Some(tex) = res {
                             pic.set_paintable(Some(&tex));
                             pic.set_visible(true);
                             label.set_visible(false);
@@ -1796,6 +1837,135 @@ mod tests {
         assert!(cut.trim_end_matches("\n…").chars().all(|c| c == '😀'));
 
         assert_eq!(cut_text_preview("short".to_string(), 10), "short");
+    }
+
+    fn png_chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut chunk = u32::try_from(data.len()).unwrap().to_be_bytes().to_vec();
+        chunk.extend_from_slice(kind);
+        chunk.extend_from_slice(data);
+        let mut crc = u32::MAX;
+        for &byte in &chunk[4..] {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+            }
+        }
+        chunk.extend_from_slice(&(!crc).to_be_bytes());
+        chunk
+    }
+
+    fn deflate(data: &[u8]) -> Vec<u8> {
+        use gtk4::gio;
+        use gtk4::gio::prelude::*;
+        let out = gio::MemoryOutputStream::new_resizable();
+        let zlib = gio::ZlibCompressor::new(gio::ZlibCompressorFormat::Zlib, 9);
+        let stream = gio::ConverterOutputStream::new(&out, &zlib);
+        let none = None::<&gio::Cancellable>;
+        stream.write_all(data, none).unwrap();
+        stream.close(none).unwrap();
+        out.steal_as_bytes().to_vec()
+    }
+
+    /// C-095: 16×16 PNGs that unpack to far more than their size says, through the real decoder.
+    /// 150 text chunks are about 1 MB and took over 1 GB; a profile and pixel data are kept.
+    #[test]
+    fn a_small_png_cannot_make_the_decoder_use_gigabytes() {
+        let header = [0, 0, 0, 16, 0, 0, 0, 16, 8, 0, 0, 0, 0];
+        let pixels = deflate(&[0; 16 * 17]);
+        let mut text = b"Comment\0\0".to_vec();
+        text.extend(deflate(&vec![b'a'; 7_500_000]));
+        let mut profile = b"icc\0\0".to_vec();
+        profile.extend(deflate(&vec![0; 60_000_000]));
+        assert!(profile.len() <= 64 * 1024, "the filter keeps this profile");
+        let flood = deflate(&vec![0; 300_000_000]);
+
+        let end: (&[u8; 4], &[u8]) = (b"IEND", b"");
+        let mut texts: Vec<(&[u8; 4], &[u8])> = vec![(b"IHDR", &header)];
+        texts.extend(std::iter::repeat_n((b"zTXt", text.as_slice()), 150));
+        texts.extend([(b"IDAT", pixels.as_slice()), end]);
+        decode_within_200_mb("text chunks", png_of(&texts));
+        decode_within_200_mb(
+            "colour profile",
+            png_of(&[
+                (b"IHDR", &header),
+                (b"iCCP", &profile),
+                (b"IDAT", &pixels),
+                end,
+            ]),
+        );
+        decode_within_200_mb(
+            "pixel data",
+            png_of(&[(b"IHDR", &header), (b"IDAT", &flood), end]),
+        );
+    }
+
+    fn decode_within_200_mb(what: &str, bomb: Vec<u8>) {
+        assert!(matches!(
+            decide_image_decode(&bomb),
+            ImageDecision::Decode { .. }
+        ));
+
+        let peak = || -> u64 {
+            let status = std::fs::read_to_string("/proc/self/status").unwrap();
+            let line = status.lines().find(|l| l.starts_with("VmHWM:")).unwrap();
+            line.split_whitespace().nth(1).unwrap().parse().unwrap()
+        };
+        // 5 resets this process's peak (proc_pid_clear_refs(5)).
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+        let before = peak();
+        let input = decoder_input(bomb).expect("the chunks add up");
+        // Refusing the image is fine; what it may not do is take the memory.
+        let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(input));
+        let grown = (peak() - before) / 1024;
+        println!("{what}: {grown} MB, decoded: {}", texture.is_ok());
+        assert!(grown < 200, "{what}: decoding took {grown} MB");
+    }
+
+    fn png_of(chunks: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        for (kind, data) in chunks {
+            png.extend(png_chunk(kind, data));
+        }
+        png
+    }
+
+    /// C-095: what does not draw the image never reaches the decoder; what does is untouched.
+    #[test]
+    fn decoder_input_drops_the_chunks_that_expand() {
+        let header = [0, 0, 0, 16, 0, 0, 0, 16, 8, 3, 0, 0, 0];
+        let clean: &[(&[u8; 4], &[u8])] = &[
+            (b"IHDR", &header),
+            (b"gAMA", &[0, 0, 177, 143]),
+            (b"iCCP", b"profile"),
+            (b"PLTE", &[1, 2, 3]),
+            (b"tRNS", &[0]),
+            (b"IDAT", b"first"),
+            (b"IDAT", b"second"),
+            (b"IEND", b""),
+        ];
+        let clean_png = png_of(clean);
+        assert_eq!(decoder_input(clean_png.clone()), Some(clean_png.clone()));
+
+        let big = vec![0; 70_000];
+        let mut hostile = clean.to_vec();
+        for _ in 0..200 {
+            hostile.insert(3, (b"zTXt", b"bomb"));
+            hostile.insert(3, (b"iTXt", b"bomb"));
+            hostile.insert(3, (b"iCCP", b"another profile"));
+        }
+        hostile.insert(1, (b"eXIf", &big));
+        hostile.insert(1, (b"fdAT", b"frame"));
+        hostile.push((b"zTXt", b"after the end"));
+        assert_eq!(decoder_input(png_of(&hostile)), Some(clean_png.clone()));
+
+        // A length past the end, and a file that stops before IEND.
+        assert_eq!(decoder_input(png_header(16, 16)), None);
+        let mut long = clean_png;
+        long[33..37].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert_eq!(decoder_input(long), None);
+
+        let jpeg = jpeg_with_fill(640, 480);
+        assert_eq!(decoder_input(jpeg.clone()), Some(jpeg));
     }
 
     #[test]
