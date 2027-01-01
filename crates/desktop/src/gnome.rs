@@ -198,12 +198,14 @@ pub async fn track(
     let bridge_changes = signal_stream(
         connection,
         "org.freedesktop.DBus",
+        "org.freedesktop.DBus",
         "NameOwnerChanged",
         Some(BRIDGE_BUS_NAME),
     )
     .await?;
     let shell_changes = signal_stream(
         connection,
+        "org.freedesktop.DBus",
         "org.freedesktop.DBus",
         "NameOwnerChanged",
         Some(SHELL_BUS_NAME),
@@ -213,6 +215,7 @@ pub async fn track(
     // is checked against the shell's connection in the loop (TASK-3.1.5).
     let state_changes = signal_stream(
         connection,
+        SHELL_BUS_NAME,
         EXTENSIONS_INTERFACE,
         "ExtensionStateChanged",
         Some(EXTENSION_UUID),
@@ -367,14 +370,18 @@ async fn bounded(
         .unwrap_or_else(|| Err(zbus::Error::Failure("bridge call timed out".to_string())))
 }
 
+/// The bus filters by `sender`, so another peer's signal never wakes the app or reaches the parser.
 async fn signal_stream(
     connection: &zbus::Connection,
+    sender: &str,
     interface: &str,
     member: &str,
     arg0: Option<&str>,
 ) -> zbus::Result<zbus::MessageStream> {
     let mut rule = zbus::MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
+        .sender(sender)
+        .map_err(|_| zbus::Error::Failure("signal rule".to_string()))?
         .interface(interface)
         .map_err(|_| zbus::Error::Failure("signal rule".to_string()))?
         .member(member)

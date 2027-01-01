@@ -1,6 +1,7 @@
 # Build image for the debian-13 package (TASK-4.1.2, ADR-022): the target's own GTK 4 and libadwaita
 # headers, the pinned Rust toolchain, cargo-deb and lintian. The three Dockerfiles differ only in FROM.
-FROM debian:13
+# The base is pinned by digest (the tag's index on 2027-01-01); raise it before a release: packaging/README.md.
+FROM debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

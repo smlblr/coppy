@@ -102,12 +102,12 @@ The CLI starts the app if it is not running. `select --paste` pastes into anothe
 
 ## Development
 
-Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain, 1.87 or newer. Debian 13's own Rust (1.85) is too old; [rustup](https://rustup.rs) installs the right one from `rust-toolchain.toml`. The tests also need `dbus` and `gjs`.
+Build dependencies (Debian/Ubuntu names): `libgtk-4-dev`, `libadwaita-1-dev`, `libglib2.0-dev-bin`, `gettext`, `pkg-config`, `build-essential` and a stable Rust toolchain, 1.87 or newer. Debian 13's own Rust (1.85) is too old; [rustup](https://rustup.rs) installs the right one from `rust-toolchain.toml`. The tests also need `dbus` and `gjs`; `cargo-deny` is optional and checks the dependencies for known vulnerabilities.
 
 ```bash
 cargo run -p coppy                 # the app (stop an installed one first: systemctl --user stop coppy.service)
 scripts/install-extension.sh       # copy the extension to ~/.local/share/gnome-shell/extensions, then log out and in
-scripts/verify.sh                  # format, clippy, unit and D-Bus tests, extension tests, translation check
+scripts/verify.sh                  # format, clippy, dependency check, unit and D-Bus tests, extension tests, translation check
 ```
 
 `scripts/headless-shell.sh -- <command>` runs a command inside an isolated headless GNOME Shell; the `scripts/check-*.sh` and `tests/e2e/run.sh` integration checks use it. Screenshots and measurements from the checks go to `target/evidence/`; a `scripts/local.env` (ignored by git, variables in `.env.example`) can move that and the package build folder. Translations live in `po/` (see `po/README.md`), packaging and its test machines are described in `packaging/README.md`. `spikes/` holds early experiments and is not part of the product.

@@ -1,6 +1,7 @@
 # Build image for the ubuntu-24.04 package (TASK-4.1.2, ADR-022): the target's own GTK 4 and libadwaita
 # headers, the pinned Rust toolchain, cargo-deb and lintian. The three Dockerfiles differ only in FROM.
-FROM ubuntu:24.04
+# The base is pinned by digest (the tag's index on 2027-01-01); raise it before a release: packaging/README.md.
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

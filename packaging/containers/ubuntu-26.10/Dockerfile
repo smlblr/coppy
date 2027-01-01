@@ -1,6 +1,7 @@
 # Build image for the GNOME 51 test row (ADR-022): the target's own GTK 4 and libadwaita
 # headers, the pinned Rust toolchain, cargo-deb and lintian. The Dockerfiles differ only in FROM.
-FROM ubuntu:26.10
+# The base is pinned by digest (the tag's index on 2027-01-01); raise it before a release: packaging/README.md.
+FROM ubuntu:26.10@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf4399868f64f38dd
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

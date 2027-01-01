@@ -713,6 +713,35 @@ fn a_deleted_item_leaves_neither_the_database_nor_the_wal() {
     worker.stop_and_join();
 }
 
+/// An item the trim drops leaves the WAL too, once no capture waits (C-099).
+#[test]
+fn a_trimmed_item_leaves_neither_the_database_nor_the_wal() {
+    let temp_dir = TempDir::new().expect("temp dir");
+    let secret = "TRIMMED_SECRET_CANARY_2b7e";
+    let settings = HistorySettings {
+        history_size: 1,
+        ..history_settings()
+    };
+    let (worker, rx) = create_worker(temp_dir.path(), settings);
+    let _ = rx.snapshot_rx.recv_blocking().expect("initial snapshot");
+    capture_text(&worker, &rx, secret);
+    assert!(
+        on_disk(temp_dir.path(), secret),
+        "the canary is stored first"
+    );
+
+    capture_text(&worker, &rx, "the next copy");
+    let deadline = Instant::now() + Duration::from_secs(1);
+    while on_disk(temp_dir.path(), secret) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        !on_disk(temp_dir.path(), secret),
+        "the trimmed text is still on disk"
+    );
+    worker.stop_and_join();
+}
+
 /// The same for an edit that replaces an item's text.
 #[test]
 fn an_edited_item_leaves_no_old_text_on_disk() {

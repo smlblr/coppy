@@ -1103,10 +1103,20 @@ pub fn start_store_worker(
 
                 let req = match next_req {
                     Some(r) => r,
-                    None => match worker_rx_loop.recv_blocking() {
-                        Ok(r) => r,
-                        Err(_) => break,
-                    },
+                    None => {
+                        // Idle: what a trim deleted leaves the WAL too. Waiting for the queue to
+                        // empty keeps a burst of copies to one checkpoint (C-099).
+                        if let Some(h) = history.as_mut() {
+                            checkpoint_pending |= h.take_trimmed();
+                            if checkpoint_pending && worker_rx_loop.is_empty() {
+                                checkpoint_pending = !try_checkpoint(h);
+                            }
+                        }
+                        match worker_rx_loop.recv_blocking() {
+                            Ok(r) => r,
+                            Err(_) => break,
+                        }
+                    }
                 };
 
                 match req {

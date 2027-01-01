@@ -1,6 +1,7 @@
 # Build image for the ubuntu-26.04 package (TASK-4.1.2, ADR-022): the target's own GTK 4 and libadwaita
 # headers, the pinned Rust toolchain, cargo-deb and lintian. The three Dockerfiles differ only in FROM.
-FROM ubuntu:26.04
+# The base is pinned by digest (the tag's index on 2027-01-01); raise it before a release: packaging/README.md.
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

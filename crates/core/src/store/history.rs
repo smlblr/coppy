@@ -163,6 +163,7 @@ pub struct History {
     settings: HistorySettings,
     pin_alphabet: Vec<char>,
     set_aside: Option<PathBuf>,
+    trimmed: bool,
 }
 
 impl History {
@@ -181,6 +182,7 @@ impl History {
             settings,
             pin_alphabet: order::pin_alphabet(&order::DEFAULT_RESERVED_SHORTCUTS),
             set_aside,
+            trimmed: false,
         };
         history.repair_pin_order()?;
         let cap = history.settings.history_size;
@@ -190,8 +192,15 @@ impl History {
         // what the trim deleted (Phase-1.1 review).
         if count_trimmed > 0 || byte_trimmed > 0 {
             history.store.remove_orphans()?;
+            history.trimmed = true;
         }
         Ok(history)
+    }
+
+    /// Whether a trim deleted items since the last call: their bytes stay in the WAL until a
+    /// checkpoint, which the caller runs when no capture waits (C-099).
+    pub fn take_trimmed(&mut self) -> bool {
+        std::mem::take(&mut self.trimmed)
     }
 
     /// The file the previous database was set aside under, for M3's banner (§15 item 11).
@@ -435,6 +444,8 @@ impl History {
         transaction
             .commit()
             .map_err(|error| items::write_error(&db_path, error))?;
+
+        self.trimmed |= !trimmed.is_empty() || byte_trimmed > 0;
 
         // the item is committed: a failed sweep only leaves orphans for the next start-up's
         // sweep, so it must not report the capture as failed (Phase-1.1 review)

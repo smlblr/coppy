@@ -225,7 +225,8 @@ impl Tray {
         gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
             let Ok(rule) = zbus::MatchRule::builder()
                 .msg_type(zbus::message::Type::Signal)
-                .interface(WATCHER_NAME)
+                .sender(WATCHER_NAME)
+                .and_then(|rule| rule.interface(WATCHER_NAME))
                 .and_then(|rule| rule.member("StatusNotifierItemUnregistered"))
             else {
                 return;

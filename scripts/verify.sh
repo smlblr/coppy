@@ -11,6 +11,14 @@ cargo fmt --all --check
 echo "== cargo clippy"
 cargo clippy --workspace --all-targets -- -D warnings
 
+echo "== cargo deny (known vulnerabilities, licences, sources: deny.toml)"
+if command -v cargo-deny >/dev/null; then
+    cargo deny fetch >/dev/null 2>&1 || echo "verify.sh: no network, checking against the last advisory database"
+    cargo deny --offline --log-level error check
+else
+    echo "verify.sh: SKIPPED, cargo-deny is not installed (cargo install cargo-deny --locked)"
+fi
+
 echo "== cargo test"
 dbus-run-session -- cargo test --workspace -- --test-threads=1
 

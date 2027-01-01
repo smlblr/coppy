@@ -242,6 +242,34 @@ pub fn extract_editor_data(
     (kind, initial, key_choices)
 }
 
+/// The one representation the editor shows: plain text, else the HTML or RTF it derives text from.
+fn editable_type(contents: &[StoredContent]) -> Option<&str> {
+    let first = |wanted: &[&str]| {
+        contents
+            .iter()
+            .map(|content| content.mime_type.as_str())
+            .find(|name| wanted.contains(name))
+    };
+    first(&[TEXT_PLAIN_STORED])
+        .or_else(|| first(&[HTML]))
+        .or_else(|| first(&RTF_NAMES))
+}
+
+/// The item with only its editable representation's bytes: an item may carry 64 MiB of others.
+async fn load_editable(reader: &StoreReaderHandle, item_id: i64) -> Option<StoredItem> {
+    let mut item = reader.load_item(item_id, false).await.ok().flatten()?;
+    if let Some(mime_type) = editable_type(&item.contents).map(str::to_owned) {
+        let bytes = reader.read_content(item_id, &mime_type).await.ok()?;
+        for content in &mut item.contents {
+            if content.mime_type == mime_type {
+                content.value = Some(bytes);
+                break;
+            }
+        }
+    }
+    Some(item)
+}
+
 /// Constructs and presents the SCR-03 Item Editor dialog.
 #[allow(clippy::too_many_arguments)]
 pub fn open_item_editor(
@@ -260,7 +288,7 @@ pub fn open_item_editor(
     // Async loader for item content
     glib::MainContext::ref_thread_default().spawn_local(async move {
         let loaded_item: Option<StoredItem> = if let Some(r) = reader {
-            r.load_item(item_id, true).await.ok().flatten()
+            load_editable(&r, item_id).await
         } else {
             None
         };
@@ -604,6 +632,78 @@ mod tests {
 
         let multi_paragraph = format!("short\n{}\nshort", "a".repeat(10_001));
         assert!(has_oversized_paragraph(&multi_paragraph));
+    }
+
+    #[test]
+    fn the_editor_reads_only_the_representation_it_shows() {
+        use coppy_desktop::store_worker::ReaderRequest;
+
+        let content = |mime_type: &str| StoredContent {
+            mime_type: mime_type.to_string(),
+            hash: [0; 32],
+            size: 4,
+            value: None,
+        };
+        let cases: [(&[&str], Option<&str>); 5] = [
+            (
+                &[HTML, TEXT_PLAIN_STORED, "image/png"],
+                Some(TEXT_PLAIN_STORED),
+            ),
+            (&["text/rtf", HTML], Some(HTML)),
+            (&["application/rtf", "text/rtf"], Some("application/rtf")),
+            (&["image/png"], None),
+            (&[], None),
+        ];
+        for (types, wanted) in cases {
+            let (tx, rx) = async_channel::unbounded();
+            let reader = StoreReaderHandle::new_mock(tx);
+            let contents: Vec<_> = types.iter().map(|name| content(name)).collect();
+            let answers = std::thread::spawn(move || {
+                let mut read = Vec::new();
+                while let Ok(request) = rx.recv_blocking() {
+                    match request {
+                        ReaderRequest::LoadItem {
+                            with_values, reply, ..
+                        } => {
+                            assert!(!with_values, "every representation was read");
+                            let item = StoredItem {
+                                id: 1,
+                                application: None,
+                                first_copied_at: 0,
+                                last_copied_at: 0,
+                                number_of_copies: 1,
+                                pin: None,
+                                title: String::new(),
+                                title_is_alias: false,
+                                contents: contents.clone(),
+                            };
+                            let _ = reply.send_blocking(Ok(Some(item)));
+                        }
+                        ReaderRequest::ReadContent {
+                            mime_type, reply, ..
+                        } => {
+                            read.push(mime_type);
+                            let _ = reply.send_blocking(Ok(b"text".to_vec()));
+                        }
+                        _ => panic!("unexpected request"),
+                    }
+                }
+                read
+            });
+            let item = glib::MainContext::new()
+                .block_on(load_editable(&reader, 1))
+                .expect("the item");
+            drop(reader);
+            let read = answers.join().expect("the reader thread");
+            assert_eq!(read, wanted.into_iter().collect::<Vec<_>>());
+            let filled: Vec<_> = item
+                .contents
+                .iter()
+                .filter(|content| content.value.is_some())
+                .map(|content| content.mime_type.as_str())
+                .collect();
+            assert_eq!(filled, wanted.into_iter().collect::<Vec<_>>());
+        }
     }
 
     #[test]
