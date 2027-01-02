@@ -790,8 +790,8 @@ msgid "Text recognition"
 msgstr "உரை அடையாளம் காணல்"
 
 # machine-translated
-msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
-msgstr "Coppy குறுக்குவழி கிடைக்கவில்லை — KWin Coppy-இன் ஸ்கிரிப்ட்டை ஏற்றவில்லை"
+msgid "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
+msgstr "Coppy குறுக்குவழி கிடைக்கவில்லை, மேலும் புறக்கணிக்கப்பட்ட பயன்பாடுகளின் நகல்கள் பதிவு செய்யப்படுகின்றன — KWin Coppy-இன் ஸ்கிரிப்ட்டை ஏற்றவில்லை"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

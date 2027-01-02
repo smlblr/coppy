@@ -155,7 +155,7 @@ pub fn copy(condition: &Condition) -> String {
             "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying.",
         ),
         Condition::KdeScriptMissing => gettext(
-            "The Coppy shortcut is unavailable — KWin did not load Coppy's script",
+            "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script",
         ),
         Condition::CannotSave(crate::application::PauseKind::DiskFull) => {
             gettext("History can't be saved — disk full")

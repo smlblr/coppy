@@ -7,6 +7,7 @@ use futures_lite::{StreamExt, future};
 use zbus::names::BusName;
 
 use super::bridge::{KWIN_NAME, PROTOCOL};
+use super::capture::retry_delay;
 
 const PLUGIN: &str = "coppy";
 const INSTALLED: &str = "/usr/share/coppy/kwin/coppy.js";
@@ -109,7 +110,8 @@ async fn load_and_greet(
     ScriptStatus::Missing { why }
 }
 
-/// Loads the script now and again for every new KWin; each outcome goes to `status`. The script
+/// Loads the script now and for every new KWin, and again after 1, 2, 4, then every 8 s while it does not
+/// run; `status` hears of a change only. The script
 /// stays loaded when the app quits, so that a press can start it (§15 item 5).
 pub async fn keep_loaded(
     connection: zbus::Connection,
@@ -121,21 +123,31 @@ pub async fn keep_loaded(
     let mut owners = dbus
         .receive_name_owner_changed_with_args(&[(0, KWIN_NAME)])
         .await?;
-    if dbus
+    let mut kwin = dbus
         .name_has_owner(BusName::from_static_str(KWIN_NAME)?)
-        .await?
-    {
-        let outcome = load_and_greet(&connection, &path, &hellos).await;
-        let _ = status.send(outcome).await;
-    }
-    while let Some(change) = owners.next().await {
-        if change.args()?.new_owner().is_none() {
-            continue;
+        .await?;
+    let mut failures = 0;
+    loop {
+        let mut retry = None;
+        if kwin {
+            let outcome = load_and_greet(&connection, &path, &hellos).await;
+            let runs = outcome == ScriptStatus::Running;
+            if (runs || failures == 0) && status.send(outcome).await.is_err() {
+                break;
+            }
+            failures = if runs { 0 } else { failures + 1 };
+            retry = (!runs).then(|| retry_delay(failures - 1));
         }
-        let outcome = load_and_greet(&connection, &path, &hellos).await;
-        if status.send(outcome).await.is_err() {
-            break;
-        }
+        let change = match retry {
+            Some(delay) => match within(delay, owners.next()).await {
+                Some(change) => change,
+                None => continue,
+            },
+            None => owners.next().await,
+        };
+        let Some(change) = change else { break };
+        kwin = change.args()?.new_owner().is_some();
+        failures = 0;
     }
     Ok(())
 }

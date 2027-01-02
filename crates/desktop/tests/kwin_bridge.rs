@@ -2,6 +2,7 @@
 #![cfg(feature = "kde")]
 #![allow(clippy::unwrap_used)]
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -52,6 +53,12 @@ fn only_the_owner_of_the_kwin_name_is_heard() {
             call(&stranger, &app, "ActiveWindowChanged", &window).await,
             denied
         );
+        let outputs = r#"[{"name":"V","geometry":[0,0,100,100],"work_area":[0,10,100,90]}]"#;
+        assert_eq!(
+            call(&stranger, &app, "OutputsChanged", &(outputs,)).await,
+            denied
+        );
+        assert!(link.outputs.lock().unwrap().is_empty());
         assert!(link.hellos.is_empty() && link.presses.is_empty());
         assert_eq!(link.active.get().app_id, "");
 
@@ -68,6 +75,14 @@ fn only_the_owner_of_the_kwin_name_is_heard() {
             "ok"
         );
         assert_eq!(link.active.get().app_id, "org.kde.kate");
+
+        assert_eq!(
+            link.outputs.lock().unwrap()[0].work_area.height,
+            90,
+            "a press reports the outputs too"
+        );
+        assert_eq!(call(&kwin, &app, "OutputsChanged", &(outputs,)).await, "ok");
+        assert_eq!(link.outputs.lock().unwrap()[0].work_area.y, 10);
 
         // A panel or nothing is active: the window stays a copy's source but takes no paste.
         assert!(link.active.focused().is_some());
@@ -108,6 +123,8 @@ fn only_the_owner_of_the_kwin_name_is_heard() {
 struct Scripting {
     calls: Arc<Mutex<Vec<String>>>,
     hello: Option<i32>,
+    /// Loads that run a script which never greets, before the one that does.
+    silent: std::sync::atomic::AtomicU32,
     app: String,
 }
 
@@ -130,7 +147,10 @@ impl Scripting {
     #[zbus(name = "start")]
     async fn start(&self, #[zbus(connection)] connection: &zbus::Connection) {
         self.calls.lock().unwrap().push("start".to_string());
-        if let Some(protocol) = self.hello {
+        let silent = &self.silent;
+        if silent.load(Ordering::Relaxed) > 0 {
+            silent.fetch_sub(1, Ordering::Relaxed);
+        } else if let Some(protocol) = self.hello {
             connection
                 .call_method(
                     Some(self.app.as_str()),
@@ -149,11 +169,20 @@ async fn fake_kwin(
     app: &zbus::Connection,
     hello: Option<i32>,
 ) -> (zbus::Connection, Arc<Mutex<Vec<String>>>) {
+    fake_kwin_after(app, hello, 0).await
+}
+
+async fn fake_kwin_after(
+    app: &zbus::Connection,
+    hello: Option<i32>,
+    silent: u32,
+) -> (zbus::Connection, Arc<Mutex<Vec<String>>>) {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let kwin = zbus::Connection::session().await.unwrap();
     let scripting = Scripting {
         calls: calls.clone(),
         hello,
+        silent: silent.into(),
         app: app.unique_name().unwrap().to_string(),
     };
     kwin.object_server()
@@ -206,6 +235,36 @@ fn the_script_is_loaded_again_for_each_new_kwin() {
                 "{why:?}"
             );
             newer.release_name(KWIN_NAME).await.unwrap();
+        };
+        or(async { keeper.await.unwrap() }, checks).await;
+    });
+}
+
+#[test]
+fn a_script_that_did_not_greet_is_loaded_again_and_told_once() {
+    let _guard = KWIN.lock().unwrap_or_else(|e| e.into_inner());
+    block_on(async {
+        let app = zbus::Connection::session().await.unwrap();
+        let link = bridge::serve(&app).await.unwrap();
+        let (kwin, calls) = fake_kwin_after(&app, Some(1), 2).await;
+        let (tx, rx) = async_channel::unbounded();
+        let keeper = keep_loaded(app.clone(), "/x/coppy.js".into(), link.hellos.clone(), tx);
+        let checks = async {
+            assert!(matches!(status_of(&rx).await, ScriptStatus::Missing { .. }));
+            // Two silent loads of 3 s, with 1 s and 2 s between: the second loss is not told.
+            let next = or(async { rx.recv().await.ok() }, async {
+                async_io::Timer::after(Duration::from_secs(15)).await;
+                None
+            });
+            assert_eq!(next.await, Some(ScriptStatus::Running));
+            let starts = calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| *c == "start")
+                .count();
+            assert_eq!(starts, 3);
+            kwin.release_name(KWIN_NAME).await.unwrap();
         };
         or(async { keeper.await.unwrap() }, checks).await;
     });

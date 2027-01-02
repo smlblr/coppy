@@ -63,6 +63,8 @@ fn panel(height: i32) -> glib::ExitCode {
     app.connect_activate(move |app| {
         let window = gtk4::ApplicationWindow::new(app);
         window.init_layer_shell();
+        // KWin makes a dock of this scope alone, as of Plasma's own panel.
+        window.set_namespace(Some("dock"));
         window.set_default_size(1, height);
         for edge in [Edge::Left, Edge::Right, Edge::Top] {
             window.set_anchor(edge, true);

@@ -823,8 +823,8 @@ msgid "Text recognition"
 msgstr "Reconeixement de text"
 
 # machine-translated
-msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
-msgstr "La drecera de Coppy no està disponible — KWin no ha carregat l'script de Coppy"
+msgid "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
+msgstr "La drecera de Coppy no està disponible i les còpies de les aplicacions ignorades es desen — KWin no ha carregat l'script de Coppy"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

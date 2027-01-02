@@ -844,7 +844,7 @@ msgid "Text recognition"
 msgstr ""
 
 #: crates/app/src/banner.rs
-msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgid "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
 msgstr ""
 
 #: crates/cli/src/client.rs

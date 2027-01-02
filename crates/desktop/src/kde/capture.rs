@@ -563,7 +563,7 @@ pub fn start(active: SharedActive) -> Result<KdeCapture, String> {
 }
 
 /// 1, 2, 4, then every 8 s.
-fn retry_delay(failures: u32) -> Duration {
+pub(super) fn retry_delay(failures: u32) -> Duration {
     Duration::from_secs(1 << failures.min(3))
 }
 

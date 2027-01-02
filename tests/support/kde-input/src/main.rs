@@ -7,12 +7,16 @@
 //!   kde-input strays BEFORE.png AFTER.png FRAME.png X Y W H  IX IY IW IH
 //!                                `strays=N shown=BOOL`: pixels outside both rectangles that FRAME shares with
 //!                                neither image, and whether the first rectangle has changed since BEFORE
+//!   kde-input tray               stands in for Plasma's tray (TASK-5.3.3): owns the watcher and plasmashell names
+//!                                on two connections, prints `registered NAME`, and sends what stdin says:
+//!                                host|watcher|stranger activate X Y · secondary · menu ID
 //!   kde-input watch              prints what tests/support/kde-watch.js reports, one JSON object a line
 
 use std::error::Error;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -196,6 +200,57 @@ fn watch() -> Outcome {
     }
 }
 
+struct Watcher(Arc<Mutex<String>>);
+#[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
+impl Watcher {
+    fn register_status_notifier_item(&self, service: &str) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = service.to_string();
+        println!("registered {service}");
+        let _ = std::io::stdout().flush();
+    }
+    #[zbus(property)]
+    fn is_status_notifier_host_registered(&self) -> bool {
+        true
+    }
+}
+
+fn tray() -> Outcome {
+    let item = Arc::new(Mutex::new(String::new()));
+    let watcher = blocking::connection::Builder::session()?
+        .serve_at("/StatusNotifierWatcher", Watcher(item.clone()))?
+        .name("org.kde.StatusNotifierWatcher")?
+        .build()?;
+    let host = blocking::connection::Builder::session()?.name("org.kde.plasmashell")?.build()?;
+    let stranger = blocking::Connection::session()?;
+    for line in std::io::stdin().lines() {
+        let line = line?;
+        let words: Vec<&str> = line.split(' ').collect();
+        let from = match words[0] {
+            "host" => &host,
+            "watcher" => &watcher,
+            _ => &stranger,
+        };
+        let item = item.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let to = Some(item.as_str());
+        let sni = Some("org.kde.StatusNotifierItem");
+        let sent = match words[1..] {
+            ["activate", x, y] => {
+                let at: (i32, i32) = (x.parse()?, y.parse()?);
+                from.call_method(to, "/StatusNotifierItem", sni, "Activate", &at)
+            }
+            ["secondary"] => from.call_method(to, "/StatusNotifierItem", sni, "SecondaryActivate", &(0, 0)),
+            ["menu", id] => {
+                let event = (id.parse::<i32>()?, "clicked", Value::from(0i32), 0u32);
+                from.call_method(to, "/MenuBar", Some("com.canonical.dbusmenu"), "Event", &event)
+            }
+            _ => return Err(format!("unknown tray command {line}").into()),
+        };
+        println!("sent {line}: {}", sent.map_or_else(|error| error.to_string(), |_| "ok".into()));
+        std::io::stdout().flush()?;
+    }
+    Ok(())
+}
+
 fn main() -> Outcome {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
@@ -217,6 +272,7 @@ fn main() -> Outcome {
             [ix.parse()?, iy.parse()?, iw.parse()?, ih.parse()?],
         ),
         ["watch"] => watch(),
-        _ => Err("usage: kde-input do COMMAND... | shot FILE | shots DIR N | strays … | watch".into()),
+        ["tray"] => tray(),
+        _ => Err("usage: kde-input do COMMAND... | shot FILE | shots DIR N | strays … | watch | tray".into()),
     }
 }

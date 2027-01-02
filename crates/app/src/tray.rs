@@ -72,7 +72,7 @@ pub const ID_OPEN_SEPARATOR: i32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuAction {
-    /// Carries whether the host is gnome-shell, which alone may hand over a paste target.
+    /// Carries whether the host may hand over a paste target: gnome-shell or Plasma's panel (ADR-018).
     Open(bool),
     PauseCapture,
     IgnoreNext,
@@ -82,7 +82,7 @@ pub enum MenuAction {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
-    /// Carries whether the host is gnome-shell, which alone may hand over a paste target.
+    /// Carries the same as `MenuAction::Open`.
     Activate(i32, i32, bool),
     SecondaryActivate,
     Menu(MenuAction),
@@ -110,6 +110,8 @@ pub struct Tray {
     /// microseconds, and the watcher saw the item twice (TASK-3.2.4-R5).
     registering: Arc<AtomicBool>,
     host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    /// The session is Plasma's: its panel is the host, whoever owns the watcher.
+    plasma: bool,
     bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
     item_name: Arc<str>,
     /// `show-in-panel` is on: a watcher that appears later is registered with.
@@ -141,6 +143,16 @@ pub fn menu_labels() -> [String; 5] {
 
 impl Tray {
     pub fn new(connection: zbus::Connection, events: Sender<TrayEvent>) -> Self {
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let plasma = cfg!(feature = "kde") && coppy_desktop::desktop::is_kde(&desktop);
+        Self::for_host(connection, events, plasma)
+    }
+
+    pub(crate) fn for_host(
+        connection: zbus::Connection,
+        events: Sender<TrayEvent>,
+        plasma: bool,
+    ) -> Self {
         let tray = Self {
             state: Arc::new(Mutex::new(TrayState {
                 icon_name: "io.github.smlblr.Coppy-panel-symbolic".to_string(),
@@ -156,6 +168,7 @@ impl Tray {
             host_available: Arc::new(AtomicBool::new(false)),
             registering: Arc::new(AtomicBool::new(false)),
             host_owner: Arc::new(Mutex::new(None)),
+            plasma,
             bridge_owner: Arc::new(Mutex::new(None)),
             item_name: item_name().into(),
             enabled: Arc::new(AtomicBool::new(false)),
@@ -280,23 +293,7 @@ impl Tray {
     }
 
     async fn refresh_watcher(&self) {
-        let owner = self
-            .connection
-            .call_method(
-                Some("org.freedesktop.DBus"),
-                "/org/freedesktop/DBus",
-                Some("org.freedesktop.DBus"),
-                "GetNameOwner",
-                &(WATCHER_NAME),
-            )
-            .await
-            .ok()
-            .and_then(|reply| {
-                let (name,): (String,) = reply.body().deserialize().ok()?;
-                zbus::names::OwnedUniqueName::try_from(name)
-                    .ok()
-                    .map(|owner| owner.into_inner())
-            });
+        let owner = owner_of(&self.connection, WATCHER_NAME).await;
         *self
             .host_owner
             .lock()
@@ -387,17 +384,20 @@ impl Tray {
         if self.objects_served.load(Ordering::Relaxed) {
             return;
         }
+        let host = HostCheck {
+            host_owner: self.host_owner.clone(),
+            bridge_owner: self.bridge_owner.clone(),
+            plasma: self.plasma,
+        };
         let item = TrayItem {
             state: self.state.clone(),
             events: self.events.clone(),
-            host_owner: self.host_owner.clone(),
-            bridge_owner: self.bridge_owner.clone(),
+            host: host.clone(),
         };
         let menu = TrayMenu {
             state: self.state.clone(),
             events: self.events.clone(),
-            host_owner: self.host_owner.clone(),
-            bridge_owner: self.bridge_owner.clone(),
+            host: host.clone(),
         };
         let server = self.connection.object_server();
         if server.at(ITEM_PATH, item).await.is_err() {
@@ -797,37 +797,76 @@ fn menu_layout(state: &TrayState, parent: i32) -> MenuNode {
     }
 }
 
-/// `None` unless the sender is the current owner of `org.kde.StatusNotifierWatcher` (ADR-018);
-/// otherwise whether that owner is also the GnomeBridge1 owner, which alone may hand the popup a
-/// paste target: a free watcher name lets any process become the "host" (TASK-3.2.4-R2).
-fn host_call(
-    host_owner: &Mutex<Option<UniqueName<'static>>>,
-    bridge_owner: &Mutex<Option<UniqueName<'static>>>,
-    header: &Header<'_>,
-) -> Option<bool> {
-    let owner = host_owner
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone();
-    let sender = header.sender().map(UniqueName::as_str);
-    if sender.is_none() || owner.as_ref().map(UniqueName::as_str) != sender {
-        tracing::info!(
-            member = header.member().map(|member| member.as_str()).unwrap_or(""),
-            "tray event ignored: the sender is not the StatusNotifierWatcher owner"
-        );
-        return None;
+/// Plasma's tray runs in `plasmashell`; its StatusNotifierWatcher belongs to `kded6`, which sends no click.
+const PLASMA_HOST: &str = "org.kde.plasmashell";
+
+/// Who may drive the item (ADR-018).
+#[derive(Clone)]
+struct HostCheck {
+    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    plasma: bool,
+}
+
+impl HostCheck {
+    /// `None` for a stranger; otherwise whether the host may hand the popup a paste target.
+    async fn call(&self, connection: &zbus::Connection, header: &Header<'_>) -> Option<bool> {
+        let sender = header.sender().map(UniqueName::as_str);
+        let answer = if self.plasma {
+            let owner = owner_of(connection, PLASMA_HOST).await;
+            (owner.is_some() && owner.as_ref().map(UniqueName::as_str) == sender).then_some(true)
+        } else {
+            self.watcher_call(sender)
+        };
+        if answer.is_none() {
+            tracing::info!(
+                member = header.member().map(|member| member.as_str()).unwrap_or(""),
+                "tray event ignored: the sender is not the desktop's tray"
+            );
+        }
+        answer
     }
-    let bridge = bridge_owner
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    Some(bridge.as_ref().map(UniqueName::as_str) == sender)
+
+    /// Only the watcher's owner counts, and only gnome-shell, the GnomeBridge1 owner, brings a paste
+    /// target: a free watcher name lets any process become the "host" (TASK-3.2.4-R2).
+    fn watcher_call(&self, sender: Option<&str>) -> Option<bool> {
+        let owner = self
+            .host_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if sender.is_none() || owner.as_ref().map(UniqueName::as_str) != sender {
+            return None;
+        }
+        let bridge = self
+            .bridge_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        Some(bridge.as_ref().map(UniqueName::as_str) == sender)
+    }
+}
+
+async fn owner_of(connection: &zbus::Connection, name: &str) -> Option<UniqueName<'static>> {
+    let reply = connection
+        .call_method(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            Some("org.freedesktop.DBus"),
+            "GetNameOwner",
+            &(name),
+        )
+        .await
+        .ok()?;
+    let (owner,): (String,) = reply.body().deserialize().ok()?;
+    zbus::names::OwnedUniqueName::try_from(owner)
+        .ok()
+        .map(|owner| owner.into_inner())
 }
 
 struct TrayItem {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
-    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
-    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    host: HostCheck,
 }
 
 #[zbus::interface(name = "org.kde.StatusNotifierItem")]
@@ -911,29 +950,46 @@ impl TrayItem {
         false
     }
 
-    fn activate(&self, #[zbus(header)] header: Header<'_>, x: i32, y: i32) {
-        if let Some(shell) = host_call(&self.host_owner, &self.bridge_owner, &header) {
+    async fn activate(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+        x: i32,
+        y: i32,
+    ) {
+        if let Some(shell) = self.host.call(connection, &header).await {
             let _ = self.events.try_send(TrayEvent::Activate(x, y, shell));
         }
     }
 
-    fn secondary_activate(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
-        if host_call(&self.host_owner, &self.bridge_owner, &header).is_some() {
+    async fn secondary_activate(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+        _x: i32,
+        _y: i32,
+    ) {
+        if self.host.call(connection, &header).await.is_some() {
             let _ = self.events.try_send(TrayEvent::SecondaryActivate);
         }
     }
 
-    fn context_menu(&self, #[zbus(header)] header: Header<'_>, _x: i32, _y: i32) {
+    async fn context_menu(
+        &self,
+        #[zbus(connection)] connection: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+        _x: i32,
+        _y: i32,
+    ) {
         // Ubuntu's host opens the menu itself; nothing here may run on a stranger's call.
-        let _ = host_call(&self.host_owner, &self.bridge_owner, &header);
+        let _ = self.host.call(connection, &header).await;
     }
 }
 
 struct TrayMenu {
     state: Arc<Mutex<TrayState>>,
     events: Sender<TrayEvent>,
-    host_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
-    bridge_owner: Arc<Mutex<Option<UniqueName<'static>>>>,
+    host: HostCheck,
 }
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
@@ -988,8 +1044,9 @@ impl TrayMenu {
             .collect()
     }
 
-    fn event(
+    async fn event(
         &self,
+        #[zbus(connection)] connection: &zbus::Connection,
         #[zbus(header)] header: Header<'_>,
         id: i32,
         event_id: String,
@@ -999,7 +1056,7 @@ impl TrayMenu {
         if event_id != "clicked" {
             return;
         }
-        let Some(shell) = host_call(&self.host_owner, &self.bridge_owner, &header) else {
+        let Some(shell) = self.host.call(connection, &header).await else {
             return;
         };
         let action = match id {

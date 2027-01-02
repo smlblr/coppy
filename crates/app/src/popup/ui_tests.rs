@@ -389,8 +389,8 @@ fn offer_text(button: &gtk4::Button) -> String {
 fn no_shortcut_writes() -> crate::welcome::ShortcutActions {
     crate::welcome::ShortcutActions {
         accepts: None,
-        use_offered: Rc::new(|_| false),
-        take: Rc::new(|_| false),
+        use_offered: Rc::new(|_| Box::pin(std::future::ready(false))),
+        take: Rc::new(|_| Box::pin(std::future::ready(false))),
         rescan: Rc::new(|| Box::pin(async { welcome_scan() })),
     }
 }
@@ -615,7 +615,7 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
             let writes = writes.clone();
             Rc::new(move |_| {
                 writes.set(writes.get() + 1);
-                true
+                Box::pin(std::future::ready(true))
             })
         },
         take: {
@@ -623,7 +623,7 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
             Rc::new(move |holder| {
                 writes.set(writes.get() + 1);
                 taken.borrow_mut().push(holder.name.clone());
-                true
+                Box::pin(std::future::ready(true))
             })
         },
         rescan: {
@@ -782,8 +782,8 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     let calls = Rc::new(Cell::new(0));
     let ordered = crate::welcome::ShortcutActions {
         accepts: None,
-        use_offered: Rc::new(|_| true),
-        take: Rc::new(|_| true),
+        use_offered: Rc::new(|_| Box::pin(std::future::ready(true))),
+        take: Rc::new(|_| Box::pin(std::future::ready(true))),
         rescan: {
             let (calls, stale, fresh) = (calls.clone(), stale.clone(), fresh.clone());
             Rc::new(move || {
@@ -827,6 +827,81 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     );
     racing.window().close();
     welcome.window().close();
+    drain_main_context(5);
+}
+
+#[cfg(not(feature = "kde"))]
+fn popup_ui_silent_kglobalaccel(_app: &adw::Application) {}
+
+/// R-5.2-1: a KGlobalAccel that does not answer costs the row, not the window's frames.
+#[cfg(feature = "kde")]
+fn popup_ui_silent_kglobalaccel(app: &adw::Application) {
+    println!("popup_ui_silent_kglobalaccel: the window keeps drawing");
+    // Without its executor running, the name has an owner that never answers.
+    let silent = zbus::block_on(
+        zbus::connection::Builder::session()
+            .expect("session bus")
+            .name("org.kde.kglobalaccel")
+            .expect("name")
+            .internal_executor(false)
+            .build(),
+    )
+    .expect("the stand-in owns the name");
+    let bus = zbus::block_on(zbus::Connection::session()).expect("session bus");
+    let holder = crate::shortcuts::Holder {
+        global: None,
+        schema_id: String::new(),
+        key: String::new(),
+        name: "Other".to_string(),
+        accelerators: vec!["<Alt>v".to_string()],
+        path: None,
+        schema_dir: None,
+    };
+    let welcome = crate::welcome::Welcome::new(
+        app,
+        welcome_test_settings(),
+        crate::welcome::WelcomeActions {
+            enable: Rc::new(|| {}),
+            logout: Rc::new(|| {}),
+        },
+        crate::shortcuts::kde::actions(&bus),
+        Some(crate::shortcuts::Scan {
+            popup_shortcut: Some("<Alt>v".to_string()),
+            holders: vec![holder],
+        }),
+    );
+    welcome.present();
+    drain_main_context(50);
+    let frames = Rc::new(RefCell::new(vec![std::time::Instant::now()]));
+    let seen = frames.clone();
+    welcome.window().add_tick_callback(move |_, _| {
+        seen.borrow_mut().push(std::time::Instant::now());
+        glib::ControlFlow::Continue
+    });
+    let offer = welcome.offer().clone();
+    descendants::<gtk4::Button>(&offer)
+        .into_iter()
+        .find(|button| offer_text(button) == "Use Alt+Shift+V")
+        .expect("the offer")
+        .emit_clicked();
+    let row = welcome.shortcut_row().widget().clone();
+    assert!(!row.is_sensitive() && !offer.is_sensitive());
+    let started = std::time::Instant::now();
+    wait_until("the write to give up", || offer.is_sensitive());
+    assert!(started.elapsed() >= std::time::Duration::from_millis(900));
+    let frames = frames.borrow();
+    let longest = frames
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .max()
+        .unwrap_or_default();
+    println!(
+        "popup_ui_silent_kglobalaccel: {} frames, longest gap {longest:?}",
+        frames.len()
+    );
+    assert!(frames.len() > 10 && longest < std::time::Duration::from_millis(100));
+    welcome.window().close();
+    drop(silent);
     drain_main_context(5);
 }
 
@@ -3999,12 +4074,12 @@ fn fake_shortcuts(
             Rc::new(move |accelerator| {
                 written.borrow_mut().push(accelerator.to_string());
                 scan.borrow_mut().popup_shortcut = Some(accelerator.to_string());
-                true
+                Box::pin(std::future::ready(true))
             })
         },
         take: Rc::new(move |_| {
             taken.set(taken.get() + 1);
-            true
+            Box::pin(std::future::ready(true))
         }),
         rescan: Rc::new(move || {
             let scan = scan.borrow().clone();
@@ -4544,7 +4619,7 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         on_kde.set_scan(crate::shortcuts::Scan::default());
         assert_eq!(
             subtitle_of(on_kde.row().widget()),
-            "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+            "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
         );
 
         // The default frame, with the extension present and nothing in the way.
@@ -6227,6 +6302,7 @@ fn popup_ui_full_suite() {
             application,
             [
                 popup_ui_scr05_welcome,
+                popup_ui_silent_kglobalaccel,
                 popup_ui_welcome_on_a_real_start,
                 popup_ui_welcome_names_every_holder,
                 popup_ui_scr01_banners,

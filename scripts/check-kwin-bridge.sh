@@ -104,6 +104,7 @@ refused() {
 refused Hello 1
 refused ShortcutActivated '{}'
 refused ActiveWindowChanged '{1}' org.example.Forged forged
+refused OutputsChanged '[]'
 grep -Fq Forged "$LOG" && fail "a forged window reached the app"
 echo "4. a foreign caller gets AccessDenied from every method"
 

@@ -4,11 +4,12 @@
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 use futures_lite::{Stream, StreamExt};
 
-use super::bridge::{Press, SharedActive};
+use super::bridge::{KWinLink, Press, SharedActive, SharedOutputs};
 use super::paste::{FakeInput, SendError};
 use crate::placement::{
     Output, Rect, Scene, Side, clamp_to_work_area, list_frame, popup_position, relative_anchor,
@@ -72,6 +73,7 @@ struct Inner {
     surface: Box<dyn Surface>,
     presses: async_channel::Receiver<Press>,
     active: SharedActive,
+    outputs: SharedOutputs,
     input: FakeInput,
     /// §15 item 25 is logged once per run.
     refusal_logged: Cell<bool>,
@@ -91,16 +93,13 @@ struct Inner {
 pub struct KdePopup(Rc<Inner>);
 
 impl KdePopup {
-    pub fn new(
-        surface: Box<dyn Surface>,
-        presses: async_channel::Receiver<Press>,
-        active: SharedActive,
-    ) -> Self {
+    pub fn new(surface: Box<dyn Surface>, link: &KWinLink) -> Self {
         let (moved_tx, moved_rx) = async_channel::unbounded();
         Self(Rc::new(Inner {
             surface,
-            presses,
-            active,
+            presses: link.presses.clone(),
+            active: link.active.clone(),
+            outputs: link.outputs.clone(),
             input: FakeInput::default(),
             refusal_logged: Cell::new(false),
             moved_tx,
@@ -295,6 +294,32 @@ impl KdePopup {
         }
     }
 
+    /// At the panel icon that was clicked, in the work area KWin last reported (§5.9).
+    fn beside_icon(&self, request: &PresentRequest, size: (i32, i32)) -> Option<(Output, Rect)> {
+        let outputs = self
+            .0
+            .outputs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let clicked = outputs.iter().position(|output| {
+            let (x, y) = request.anchor;
+            let area = output.geometry;
+            (area.x..area.right()).contains(&x) && (area.y..area.bottom()).contains(&y)
+        })?;
+        let scene = Scene {
+            pointer: request.anchor,
+            pointer_output: clicked,
+            outputs: &outputs,
+            target: None,
+        };
+        let at = popup_position(request, &scene, size);
+        Some((
+            outputs[at.output].clone(),
+            Rect::new(at.x, at.y, size.0, size.1),
+        ))
+    }
+
     /// KWin centred the popup and does not tell where: it is taken over in the output's middle.
     fn take_over(&self) -> Option<(Output, Spot)> {
         if self.0.spot.borrow().is_none() {
@@ -322,6 +347,12 @@ impl OwnFrame for KdePopup {
         self.0.dragging.take();
         self.0.pane.set(None);
         let size = self.0.surface.size();
+        if request.position == PopupPosition::PanelIcon && request.anchor != (0, 0) {
+            if let Some((output, frame)) = self.beside_icon(request, size) {
+                self.put(output, frame, false, false);
+                return;
+            }
+        }
         let last_press = self.0.last_press.borrow();
         // Without a press of its own, an opening trusts the last one only while its output is there.
         let press = last_press.as_ref().filter(|press| {
@@ -604,8 +635,7 @@ mod tests {
     fn popup(size: (i32, i32)) -> (KdePopup, Fake) {
         let fake = Fake::default();
         fake.size.set(size);
-        let (_, presses) = async_channel::bounded(1);
-        let popup = KdePopup::new(Box::new(fake.clone()), presses, SharedActive::default());
+        let popup = KdePopup::new(Box::new(fake.clone()), &KWinLink::unserved());
         (popup, fake)
     }
 
@@ -735,6 +765,26 @@ mod tests {
         fake.unplugged.set(true);
         popup.place(&cursor(), None);
         assert_eq!(*fake.spot.borrow(), None, "the last press's output is gone");
+    }
+
+    #[test]
+    fn a_panel_click_opens_at_the_icon_beside_the_panel() {
+        let at_icon = |anchor| PresentRequest {
+            position: PopupPosition::PanelIcon,
+            anchor,
+            ..cursor()
+        };
+        let (popup, fake) = popup((460, 600));
+        popup.place(&at_icon((1800, 15)), None);
+        assert_eq!(*fake.spot.borrow(), None, "no work area reported: centred");
+        *popup.0.outputs.lock().unwrap() = press((0, 0)).outputs;
+        // A panel of 30 px above the work area and one of 50 px below it.
+        popup.place(&at_icon((1800, 15)), None);
+        assert_eq!(fake.frame(), Rect::new(1460, 30, 460, 600), "top panel");
+        popup.place(&at_icon((300, 1060)), None);
+        assert_eq!(fake.frame(), Rect::new(300, 430, 460, 600), "bottom panel");
+        popup.place(&at_icon((5000, 15)), None);
+        assert_eq!(*fake.spot.borrow(), None, "no such output: centred");
     }
 
     #[test]

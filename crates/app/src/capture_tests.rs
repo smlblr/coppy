@@ -2431,6 +2431,50 @@ fn only_the_shell_as_host_hands_over_a_paste_target() {
     .unwrap();
 }
 
+/// ADR-018 on KDE: the click comes from plasmashell, and the watcher is another process (C-115).
+#[test]
+fn on_plasma_only_plasmashell_drives_the_item() {
+    let _lock = bus_lock();
+    let ctx = glib::MainContext::new();
+    ctx.with_thread_default(|| {
+        zbus::block_on(async {
+            let watcher = claim_watcher().await;
+            let connection = zbus::Connection::session().await.unwrap();
+            let (tx, rx) = async_channel::unbounded();
+            let tray = crate::tray::Tray::for_host(connection.clone(), tx, true);
+            tray.serve().await;
+            assert!(tray.host_available());
+
+            // Nobody owns the name yet, then plasmashell does.
+            activate_item(&watcher.connection, 1, 1).await;
+            let plasmashell = zbus::Connection::session().await.unwrap();
+            plasmashell
+                .request_name("org.kde.plasmashell")
+                .await
+                .unwrap();
+            let stranger = zbus::Connection::session().await.unwrap();
+            for other in [&watcher.connection, &stranger] {
+                activate_item(other, 1, 1).await;
+                dbusmenu_event(other, crate::tray::ID_QUIT).await;
+            }
+            assert!(rx.is_empty(), "a stranger drove the item");
+
+            activate_item(&plasmashell, 100, 20).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Activate(100, 20, true)
+            );
+            dbusmenu_event(&plasmashell, crate::tray::ID_OPEN).await;
+            assert_eq!(
+                rx.recv().await.unwrap(),
+                crate::tray::TrayEvent::Menu(crate::tray::MenuAction::Open(true))
+            );
+            tray.stop().await;
+        });
+    })
+    .unwrap();
+}
+
 #[test]
 fn ignore_next_copy_from_the_menu_skips_one_copy() {
     let _lock = bus_lock();

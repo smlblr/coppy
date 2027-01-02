@@ -47,6 +47,29 @@ fn check_rect(field: &'static str, rect: &Rect) -> Result<(), Violation> {
     Ok(())
 }
 
+fn check_outputs(outputs: &[Output]) -> Result<(), Violation> {
+    if outputs.is_empty() || outputs.len() > MAX_OUTPUTS {
+        return Err(Violation::count("outputs", outputs.len()));
+    }
+    for output in outputs {
+        check_id("output name", &output.name)?;
+        check_rect("output geometry", &output.geometry)?;
+        check_rect("work area", &output.work_area)?;
+    }
+    Ok(())
+}
+
+/// `OutputsChanged`: the press's own `outputs`, under the same bounds.
+pub fn parse_outputs(json: &str) -> Result<Vec<Output>, Violation> {
+    if json.len() > MAX_PRESS_BYTES {
+        return Err(Violation::length("outputs", json.len()));
+    }
+    let outputs: Vec<Output> =
+        serde_json::from_str(json).map_err(|_| Violation::character("outputs"))?;
+    check_outputs(&outputs)?;
+    Ok(outputs)
+}
+
 /// A window whose ids break the bounds is left out and named beside the press (C-112).
 pub fn parse_press(json: &str) -> Result<(Press, Option<Violation>), Violation> {
     if json.len() > MAX_PRESS_BYTES {
@@ -55,16 +78,9 @@ pub fn parse_press(json: &str) -> Result<(Press, Option<Violation>), Violation> 
     let mut press: Press = serde_json::from_str(json).map_err(|_| Violation::character("press"))?;
     check_coord("pointer", press.pointer.0)?;
     check_coord("pointer", press.pointer.1)?;
-    if press.outputs.is_empty() || press.outputs.len() > MAX_OUTPUTS {
-        return Err(Violation::count("outputs", press.outputs.len()));
-    }
+    check_outputs(&press.outputs)?;
     if press.output >= press.outputs.len() {
         return Err(Violation::range("output"));
-    }
-    for output in &press.outputs {
-        check_id("output name", &output.name)?;
-        check_rect("output geometry", &output.geometry)?;
-        check_rect("work area", &output.work_area)?;
     }
     let mut unidentified = None;
     if let Some(window) = &press.window {
@@ -178,6 +194,9 @@ impl SharedActive {
     }
 }
 
+/// The outputs and their work areas as KWin last reported them; empty until it has.
+pub type SharedOutputs = Arc<Mutex<Vec<Output>>>;
+
 /// The app's end of a served bridge.
 #[derive(Clone)]
 pub struct KWinLink {
@@ -185,6 +204,7 @@ pub struct KWinLink {
     pub hellos: async_channel::Receiver<i32>,
     pub presses: async_channel::Receiver<Press>,
     pub active: SharedActive,
+    pub outputs: SharedOutputs,
 }
 
 impl KWinLink {
@@ -194,6 +214,7 @@ impl KWinLink {
             hellos: async_channel::bounded(1).1,
             presses: async_channel::bounded(1).1,
             active: SharedActive::default(),
+            outputs: SharedOutputs::default(),
         }
     }
 }
@@ -237,6 +258,7 @@ struct KWinBridge1 {
     hellos: async_channel::Sender<i32>,
     presses: async_channel::Sender<Press>,
     active: SharedActive,
+    outputs: SharedOutputs,
 }
 
 /// ADR-005's rule, mirrored: the sender must own `org.kde.KWin` now, not when the app started.
@@ -292,6 +314,10 @@ impl KWinBridge1 {
                 unidentified: false,
             });
         }
+        self.outputs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone_from(&press.outputs);
         // Full means the main loop is stuck: presses it could only replay late are dropped.
         let _ = self.presses.try_send(press);
         Ok(())
@@ -325,6 +351,19 @@ impl KWinBridge1 {
         Ok(())
     }
 
+    async fn outputs_changed(
+        &self,
+        outputs: &str,
+        #[zbus(connection)] connection: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), Refusal> {
+        check_caller(connection, &header).await?;
+        let outputs = parse_outputs(outputs).map_err(refuse("OutputsChanged"))?;
+        tracing::debug!(count = outputs.len(), work_area = ?outputs[0].work_area, "kde: outputs changed");
+        *self.outputs.lock().unwrap_or_else(PoisonError::into_inner) = outputs;
+        Ok(())
+    }
+
     #[zbus(property)]
     fn protocol_version(&self) -> u32 {
         PROTOCOL.unsigned_abs()
@@ -337,6 +376,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
     let (hellos_tx, hellos) = async_channel::bounded(1);
     let (presses_tx, presses) = async_channel::bounded(8);
     let active = SharedActive::default();
+    let outputs = SharedOutputs::default();
     connection
         .object_server()
         .at(
@@ -345,6 +385,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
                 hellos: hellos_tx,
                 presses: presses_tx,
                 active: active.clone(),
+                outputs: outputs.clone(),
             },
         )
         .await?;
@@ -352,6 +393,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
         hellos,
         presses,
         active,
+        outputs,
     })
 }
 
@@ -410,6 +452,27 @@ mod tests {
         assert_eq!(
             change("[718,382,484,316]", "[718,382,-1,316]"),
             "window frame"
+        );
+    }
+
+    #[test]
+    fn reported_outputs_have_the_presss_bounds() {
+        let list = |count: usize| {
+            let output = r#"{"name":"V","geometry":[0,0,10,10],"work_area":[0,2,10,8]}"#;
+            format!("[{}]", vec![output; count].join(","))
+        };
+        assert_eq!(parse_outputs(&list(16)).unwrap()[15].work_area.y, 2);
+        let refused = |json: &str| parse_outputs(json).unwrap_err().field;
+        assert_eq!(refused(&list(0)), "outputs");
+        assert_eq!(refused(&list(17)), "outputs");
+        assert_eq!(refused("{}"), "outputs");
+        assert_eq!(
+            refused(&format!("{}{}", list(1), " ".repeat(8192))),
+            "outputs"
+        );
+        assert_eq!(
+            refused(&list(1).replace("[0,2,10,8]", "[0,2,10,0]")),
+            "work area"
         );
     }
 

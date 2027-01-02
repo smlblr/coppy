@@ -188,11 +188,7 @@ fn start_popup(
         warn!("kde: KWin offers no layer shell; the popup is a plain window");
         return None;
     }
-    let desktop = KdePopup::new(
-        Box::new(LayerSurface::new(&popup)),
-        link.presses.clone(),
-        link.active.clone(),
-    );
+    let desktop = KdePopup::new(Box::new(LayerSurface::new(&popup)), link);
     popup.set_own_frame(
         Rc::new(desktop.clone()),
         BackendInvoker::from_kde(desktop.clone()),
