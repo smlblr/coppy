@@ -172,7 +172,8 @@ note() {
 out="$(note || true)"
 [[ "$out" == *"InvalidApp"* ]] || fail "without the desktop entry AddNotification answered: $out"
 mkdir -p "$XDG_DATA_HOME/applications"
-cp "$DESKTOP_FILE" "$XDG_DATA_HOME/applications/"
+# GLib of 46 and 48 skips an entry whose program is not installed.
+sed "s#^Exec=.*#Exec=$APP_BIN#" "$DESKTOP_FILE" >"$XDG_DATA_HOME/applications/$(basename "$DESKTOP_FILE")"
 # 46 rescans its menu tree after a delay a loaded container stretches past 5 s (TASK-4.3.3).
 for _ in $(seq 1 150); do out="$(note || true)"; [[ "$out" == "()" ]] && break; sleep 0.1; done
 [[ "$out" == "()" ]] || fail "with the desktop entry AddNotification answered: $out"
