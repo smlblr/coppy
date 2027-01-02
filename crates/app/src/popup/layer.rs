@@ -42,6 +42,7 @@ impl LayerSurface {
         window.set_namespace(Some(POPUP_TITLE));
         window.set_layer(Layer::Top);
         window.set_keyboard_mode(KeyboardMode::None);
+        super::shadow::follow(&window);
         window.connect_map(ask_for_keyboard_after_first_frame);
         window.connect_unmap(|window| window.set_keyboard_mode(KeyboardMode::None));
         Self {
@@ -223,6 +224,10 @@ pub fn resize_by_edges(popup: &PopupController) {
             return;
         }
         gesture.set_state(gtk4::EventSequenceState::Claimed);
+        let earlier = steady_begin.take();
+        if let Some(earlier) = earlier {
+            earlier.finish_now();
+        }
         c.grab_frame(Grab::Resize(edges), (x, y));
         if edges.left || edges.top {
             let (apply, finish) = (c.clone(), c.clone());
@@ -244,7 +249,7 @@ pub fn resize_by_edges(popup: &PopupController) {
         }
     });
     let c = popup.clone();
-    drag.connect_drag_end(move |_, _, _| match steady.take() {
+    drag.connect_drag_end(move |_, _, _| match &*steady.borrow() {
         Some(steady) => steady.end(),
         None => c.release_frame(),
     });

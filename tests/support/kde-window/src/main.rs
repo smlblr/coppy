@@ -2,7 +2,8 @@
 //!   kde-window APP_ID [WIDTH HEIGHT]
 //!   kde-window --panel HEIGHT      a panel along the top edge, which takes its height off the work area
 //! It prints `text=…` when its entry changes and `focus=true|false` when it gains or loses activation; with
-//! KDE_WINDOW_TIMES set, also `at=<epoch ms>` before each text and `key=<modifiers and name>` for each key.
+//! KDE_WINDOW_TIMES set, also `at=<epoch ms>` before each text and `key=<modifiers and name>` for each key. KDE_WINDOW_WHITE
+//! paints it white (TASK-5.3.5).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -51,6 +52,12 @@ fn main() -> glib::ExitCode {
                 glib::Propagation::Proceed
             });
             window.add_controller(keys);
+        }
+        if std::env::var_os("KDE_WINDOW_WHITE").is_some() {
+            let css = gtk4::CssProvider::new();
+            css.load_from_data("window, entry { background: white; box-shadow: none; outline: none; }");
+            let display = WidgetExt::display(&window);
+            gtk4::style_context_add_provider_for_display(&display, &css, gtk4::STYLE_PROVIDER_PRIORITY_USER);
         }
         window.connect_is_active_notify(|window| println!("focus={}", window.is_active()));
         window.present();

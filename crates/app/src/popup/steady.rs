@@ -37,9 +37,12 @@ fn from_new_corner(told: Told, grown: &[Grown], moving: (bool, bool)) -> (f64, f
     )
 }
 
+type Finish = Box<dyn FnOnce()>;
+
 pub struct SteadyDrag {
     told: Rc<Cell<Option<Told>>>,
     ended: Rc<Cell<bool>>,
+    finish: Rc<RefCell<Option<Finish>>>,
 }
 
 impl SteadyDrag {
@@ -54,8 +57,9 @@ impl SteadyDrag {
         let drag = Self {
             told: Rc::default(),
             ended: Rc::default(),
+            finish: Rc::default(),
         };
-        let (told, ended) = (drag.told.clone(), drag.ended.clone());
+        let (told, ended, last) = (drag.told.clone(), drag.ended.clone(), drag.finish.clone());
         let still = Rc::new(Cell::new(0));
         let grown: Rc<RefCell<Vec<Grown>>> = Rc::default();
         // The compositor moves the corner when it gets the frame, which is sent here.
@@ -78,8 +82,16 @@ impl SteadyDrag {
             });
             (clock, id)
         });
-        let finish = RefCell::new(Some((finish, sent)));
+        drag.finish.replace(Some(Box::new(move || {
+            if let Some((clock, id)) = sent {
+                clock.disconnect(id);
+            }
+            finish();
+        })));
         window.add_tick_callback(move |_, _| {
+            if last.borrow().is_none() {
+                return glib::ControlFlow::Break;
+            }
             still.set(still.get() + 1);
             if still.get() <= STILL_FRAMES {
                 return glib::ControlFlow::Continue;
@@ -92,10 +104,8 @@ impl SteadyDrag {
             if !ended.get() {
                 return glib::ControlFlow::Continue;
             }
-            if let Some((finish, sent)) = finish.take() {
-                if let Some((clock, id)) = sent {
-                    clock.disconnect(id);
-                }
+            let finish = last.take();
+            if let Some(finish) = finish {
                 finish();
             }
             glib::ControlFlow::Break
@@ -120,6 +130,15 @@ impl SteadyDrag {
 
     pub fn end(&self) {
         self.ended.set(true);
+    }
+
+    /// Ends the drag now if it has not finished: a late `finish` would cancel the next grab (R-5.2-4).
+    /// A position not yet applied is dropped, because it counts from a corner that is still moving.
+    pub fn finish_now(self) {
+        let finish = self.finish.take();
+        if let Some(finish) = finish {
+            finish();
+        }
     }
 }
 

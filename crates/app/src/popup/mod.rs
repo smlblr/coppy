@@ -16,6 +16,8 @@ pub mod row;
 pub mod search;
 pub mod select;
 pub mod settings;
+#[cfg(feature = "kde")]
+mod shadow;
 mod steady;
 #[cfg(test)]
 pub mod ui_tests;

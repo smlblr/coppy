@@ -8,7 +8,8 @@
 # of Welcome's first start, to be read by eye; it needs COPPY_TEST_GPU=1. `check-popup-kde.sh shortcut` holds
 # the keys: cycling, rebinding and a key another action has (TASK-5.2.3). `panes`: the preview, the dialogs and the
 # context menu (TASK-5.2.4). `envelope`: SCR-01 and SCR-02 at 1366x768, text 1.0 and 1.5, light and dark, to be
-# read by eye; it needs COPPY_TEST_GPU=1.
+# read by eye; it needs COPPY_TEST_GPU=1. `shadow`, `shadow-2x`: the shadow over a white window, from the pixels
+# (TASK-5.3.5); they need COPPY_TEST_GPU=1.
 set -euo pipefail
 if [[ "${1:-}" != --inner ]]; then
     [[ "${COPPY_DESKTOP:-gnome}" == kde ]] || { echo "KDE only: check-popup-kde.sh — run with COPPY_DESKTOP=kde COPPY_TARGET=<t>"; exit 0; }
@@ -30,6 +31,7 @@ if [[ "${1:-}" != --inner ]]; then
         [[ "${1:-}" != banners ]] || cargo build --no-default-features -p coppy --bin coppy --target-dir "$TARGET_DIR/no-kde"
     )
     [[ "${1:-}" != envelope ]] || export COPPY_KWIN_SIZE=1366x768
+    [[ "${1:-}" != shadow-2x ]] || export COPPY_KWIN_SIZE=3840x2160
     exec "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" ${COPPY_KWIN_LOG:+--log "$COPPY_KWIN_LOG"} -- \
         env CHECK_TARGET_DIR="$TARGET_DIR" CHECK_REPO="$REPO_ROOT" bash "$(realpath "$0")" --inner "${1:-rules}"
 fi
@@ -51,6 +53,7 @@ GRAB_X=20 GRAB_Y=10
 FRAMES=""
 if [[ -n "${COPPY_TEST_GPU:-}" ]]; then
     FRAMES="$COPPY_EVIDENCE_ROOT/${COPPY_CHECK_DATE}_Phase-5.2/popup-$COPPY_TARGET"
+    [[ "$2" != shadow* ]] || FRAMES="$COPPY_EVIDENCE_ROOT/${COPPY_CHECK_DATE}_TASK-5.3.5/$COPPY_TARGET"
     mkdir -p "$FRAMES"
 fi
 APP_PID=""
@@ -139,6 +142,7 @@ fi
 set_to welcome-shown true
 set_to open-preview-automatically false
 kde_input_allow
+[[ "$2" != shadow-2x ]] || "$KDE_INPUT" scale 2
 # A seat whose only keyboard and mouse leave with each `input` is no desktop's: GDK 4.18 crashes when they go
 # while a menu is open (C-109).
 "$KDE_INPUT" do sleep 1200000 &
@@ -612,6 +616,71 @@ if [[ "$2" == envelope ]]; then
     exit 0
 fi
 
+if [[ "$2" == shadow || "$2" == shadow-2x ]]; then
+    [[ -n "$FRAMES" ]] || fail "the frames need COPPY_TEST_GPU=1"
+    SCALE=1
+    [[ "$2" == shadow ]] || SCALE=2
+    # Shorter than the white window, so that every edge has it behind.
+    set_to window-size "(450, 400)"
+    KDE_WINDOW_WHITE=1 "$BIN/kde-window" org.example.White 1700 900 >/dev/null 2>&1 &
+    PIDS+=($!)
+    until_ok "the white window never became active" active_is org.example.White
+    sleep 1
+    shade() { "$KDE_INPUT" shade "$TMP/before.png" "$1" $((x * SCALE)) $((y * SCALE)) $((w * SCALE)) $((h * SCALE)); }
+    # has_shadow <name>: dark at each side's edge, fading to nothing by 20 px, and the corner outside the radius
+    # shows the window under its shadow, not the popup or a black square. KWin scales the tiles, so at 2 the
+    # first logical pixel is uneven.
+    has_shadow() {
+        local lines
+        input move 5 1000 sleep 500
+        read -r x y w h <<<"$(frame_of last)"
+        "$KDE_INPUT" shot "$FRAMES/$2-$1.png"
+        [[ "$(od -An -tu1 -j18 -N2 "$FRAMES/$2-$1.png" | awk '{ print $1 * 256 + $2 }')" == $((1920 * SCALE)) ]] || fail "the output is not at scale $SCALE"
+        lines="$(shade "$FRAMES/$2-$1.png")"
+        awk -v scale="$SCALE" '
+            $1 == "corner" { if ($2 < 5 || $2 > 60) bad = 1; next }
+            { sides++; if ($2 < 40 || $2 > 70) bad = 1
+              for (i = 1 + 2 * scale; i <= NF; i++) if ($i > $(i - 1) + 1) bad = 1
+              if ($(2 + 8 * scale) < 5) bad = 1
+              for (i = 2 + 20 * scale; i <= NF; i++) if ($i > 1) bad = 1 }
+            END { exit bad || sides != 4 }' <<<"$lines" || fail "$1: no shadow as GTK draws it around $x,$y ${w}x$h: $lines"
+        echo "$1 at scale $SCALE: $(grep ^left <<<"$lines" | cut -d' ' -f2-$((21 * SCALE)))"
+    }
+    for mode in light dark; do
+        start_app ADW_DEBUG_COLOR_SCHEME="prefer-$mode"
+        until_ok "the script never ran" logged "kwin script: running"
+        input move 700 300 sleep 600
+        "$KDE_INPUT" shot "$TMP/before.png"
+        press 700 300
+        has_shadow "$mode" "$2"
+        if [[ "$mode" == light ]]; then
+            input press ctrl key space release ctrl sleep 800
+            settle
+            has_shadow "preview" "$2"
+            ((w > 800)) || fail "the preview did not open: $w wide"
+            input press ctrl key space release ctrl sleep 800
+            settle
+            drag $((x + 2)) $((y + h / 2)) -60 0
+            has_shadow "resized" "$2"
+            ((w > 500 && w < 800)) || fail "the left edge was not dragged: $w wide"
+            input press alt key e release alt sleep 800
+            settle
+            has_shadow "dialog" "$2"
+            input key escape sleep 500
+        fi
+        mark
+        input key escape
+        until_ok "Escape did not close the popup" popup_gone
+        sleep 1
+        "$KDE_INPUT" shot "$TMP/after.png"
+        shade "$TMP/after.png" | grep -E " -?([2-9]|[1-9][0-9])" && fail "$mode: the closed popup left its shadow"
+        grep -qi "libwayland\|has no shadow" "$LOG" && fail "the app's log warns about the shadow or the link order"
+        stop_app
+    done
+    echo "check-popup-kde $2: all passed"
+    exit 0
+fi
+
 open_centred() {
     local what="$1" x y w h
     mark
@@ -746,6 +815,25 @@ press 1500 900
 read -r _ _ _ ah <<<"$(frame_of last)"
 near "$ah" $((h - 150)) || fail "the next opening is $ah high, not $((h - 150))"
 close
+
+press 1500 400
+read -r x y w h <<<"$(frame_of last)"
+# The second drag begins while the first one's last frames are still on their way (R-5.2-4).
+# Slow towards its end: the edge follows a few frames behind, and the second press has to land on it.
+twice=(move $((x + 4)) $((y + h / 2)) sleep 100 down left sleep 50)
+for step in $(seq 1 20); do twice+=(move $((x + 4 - step)) $((y + h / 2)) sleep 4); done
+twice+=(sleep 100)
+for step in $(seq 21 30); do twice+=(move $((x + 4 - step)) $((y + h / 2)) sleep 30); done
+twice+=(up left sleep 5 down left sleep 10)
+for step in $(seq 1 30); do twice+=(move $((x - 26 - step)) $((y + h / 2)) sleep 4); done
+input "${twice[@]}" sleep 200 up left sleep 200
+settle
+read -r rx _ rw _ <<<"$(frame_of last)"
+# The first drag's last step may be dropped; cancelled, the second one leaves the width at 30 more.
+((rw >= w + 50 && rw <= w + 61)) && near $((rx + rw)) $((x + w)) || fail "two left-edge drags by -30 in a row: from $x, $w wide to $rx, $rw wide"
+[[ "$(setting window-size)" == "($((rw - 10)),"* ]] || fail "window-size is $(setting window-size) after the second drag"
+close
+echo "a second drag right after the first: followed to its end and saved"
 echo "resize: the left and bottom edges drag, window-size is $(setting window-size), the next opening uses it"
 
 grep -Eq 'active window changed app_id="(coppy)?"' "$LOG" && fail "the script reported Coppy's own popup as a window"

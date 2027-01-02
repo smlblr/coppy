@@ -27,6 +27,8 @@ allow = [
     "Unlicense",
     "Zlib",
 ]
+# Permissive like MIT. wayland-backend needs it to share GTK's connection for the KDE shadow (DR-74).
+exceptions = [{ allow = ["ISC"], crate = "libloading" }]
 
 [bans]
 multiple-versions = "allow"
