@@ -164,7 +164,7 @@ msgstr ""
 msgid "Clipboard capture"
 msgstr ""
 
-#: crates/app/src/banner.rs
+#: crates/app/src/banner.rs crates/cli/src/client.rs
 msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
 msgstr ""
 

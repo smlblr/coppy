@@ -3578,8 +3578,16 @@ fn popup_ui_token_less_openings(app: &adw::Application) {
                 done.clone(),
             );
             glib::MainContext::default().spawn_local(async move {
-                crate::application::toggle_without_shortcut(&c, Some(&b), &g, None, anchor, mint)
-                    .await;
+                let side = crate::application::DesktopSide::Gnome(b);
+                crate::application::toggle_without_shortcut(
+                    &c,
+                    Some(&side),
+                    &g,
+                    None,
+                    anchor,
+                    mint,
+                )
+                .await;
                 d.set(true);
             });
             wait_until("the token-less opening", || done.get());

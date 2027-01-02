@@ -69,6 +69,13 @@ fn only_the_owner_of_the_kwin_name_is_heard() {
         );
         assert_eq!(link.active.get().app_id, "org.kde.kate");
 
+        // A panel or nothing is active: the window stays a copy's source but takes no paste.
+        assert!(link.active.focused().is_some());
+        let none = ("", "", "");
+        assert_eq!(call(&kwin, &app, "ActiveWindowChanged", &none).await, "ok");
+        assert_eq!(link.active.focused(), None);
+        assert_eq!(link.active.get().app_id, "org.kde.kate");
+
         let invalid = "org.freedesktop.DBus.Error.InvalidArgs";
         assert_eq!(
             call(&kwin, &app, "ShortcutActivated", &("{}",)).await,

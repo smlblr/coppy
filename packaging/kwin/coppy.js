@@ -43,13 +43,12 @@ function press() {
     }));
 }
 
+// Three empty strings: nothing that can be pasted into is active.
 function reportActive(window) {
-    if (!isSource(window)) {
-        return;
-    }
-    const id = text(window.internalId);
-    const appId = text(window.desktopFileName);
-    const resourceClass = text(window.resourceClass);
+    const source = isSource(window);
+    const id = source ? text(window.internalId) : "";
+    const appId = source ? text(window.desktopFileName) : "";
+    const resourceClass = source ? text(window.resourceClass) : "";
     // The service is D-Bus activatable: a report to a quit app would start it again.
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", SERVICE,
         running => {

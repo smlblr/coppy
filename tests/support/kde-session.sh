@@ -10,6 +10,7 @@ kde_session() {
     (
         cd "$repo"
         cargo build -p coppy --bin coppy
+        cargo build -p coppy-core --example read_history
         for crate in kde-window kde-input kde-source; do
             cargo build --manifest-path "tests/support/$crate/Cargo.toml" --target-dir "$target_dir"
         done

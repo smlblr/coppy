@@ -105,6 +105,8 @@ impl ActiveWindow {
 #[derive(Debug, Default)]
 struct Reported {
     window: ActiveWindow,
+    /// False while a panel, a launcher, Coppy itself or nothing is active: keys would not reach `window`.
+    focused: bool,
     /// Counts the reports: the popup itself is never reported, so a paste can only tell that the focus came
     /// back from a report made after the popup closed (C-113).
     reports: u64,
@@ -135,9 +137,23 @@ impl SharedActive {
         {
             let mut reported = self.lock();
             reported.window = window;
+            reported.focused = true;
             reported.reports += 1;
         }
         let _ = self.changed.0.force_send(());
+    }
+
+    /// No window that can be pasted into is active; a copy still belongs to the last one.
+    pub fn lost_focus(&self) {
+        let mut reported = self.lock();
+        reported.focused = false;
+        reported.reports += 1;
+    }
+
+    /// The window that gets the keys now, when it is one KWin named.
+    pub fn focused(&self) -> Option<ActiveWindow> {
+        let reported = self.lock();
+        (reported.focused && !reported.window.id.is_empty()).then(|| reported.window.clone())
     }
 
     pub fn reports(&self) -> u64 {
@@ -149,7 +165,7 @@ impl SharedActive {
         loop {
             {
                 let reported = self.lock();
-                if reported.reports > mark && reported.window.id == id {
+                if reported.reports > mark && reported.focused && reported.window.id == id {
                     return;
                 }
             }
@@ -290,6 +306,11 @@ impl KWinBridge1 {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<(), Refusal> {
         check_caller(connection, &header).await?;
+        if window_id.is_empty() {
+            tracing::debug!("kde: no window has the focus");
+            self.active.lost_focus();
+            return Ok(());
+        }
         if let Err(violation) = check_window(window_id, app_id, resource_class) {
             self.active.set(ActiveWindow::unidentified());
             return Err(refuse("ActiveWindowChanged")(violation));

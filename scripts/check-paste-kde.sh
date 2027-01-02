@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A selection pastes into the window the popup was opened from, in headless KWin of a target with real keys
-# (TASK-5.3.1, C-113).
-#   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-paste-kde.sh [paste|hundred]
+# (TASK-5.3.1, C-113); `select`: the clipboard without focus, `coppy select --paste` and clearing (TASK-5.3.2).
+#   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-paste-kde.sh [paste|hundred|select]
 # `paste` (default): each case once. `hundred`: 100 pastes, their loss count and P50/P95 from the Return key
 # to the text's arrival (COPPY_PASTES=n changes the count). Headless timings are not §14's.
 set -euo pipefail
@@ -53,6 +53,135 @@ if [[ "$2" == hundred ]]; then
     at() { sed -n "$(((n * $1 + 99) / 100))p" "$times"; }
     echo "pastes on $COPPY_TARGET: $((total - lost))/$total delivered, P50 $(at 50) ms, P95 $(at 95) ms, max $(at 100) ms"
     [[ "$lost" == 0 ]] || fail "$lost pastes were lost"
+    exit 0
+fi
+
+if [[ "$2" == select ]]; then
+    set_to suppress-clear-alert true
+    allow_app
+    start_app
+    window "$FIRST" org.example.First 700 400
+    coppy() { XDG_DATA_HOME="$TMP/data" XDG_CURRENT_DESKTOP=KDE timeout 20 "$BIN/coppy" "$@"; }
+    stored_is() { [[ "$("$BIN/examples/read_history" count "$TMP/data/coppy")" == "$1" ]]; }
+    times_copied() { coppy get 1 --json | jq .number_of_copies; }
+    copied_times() { [[ "$(times_copied)" == "$1" ]]; }
+    # offer <type=file>...: a copy by another program.
+    offer() {
+        local args=() type
+        for type in "$@"; do args+=(--type "$type"); done
+        "$BIN/kde-source" "${args[@]}" >"$TMP/source" &
+        PIDS+=($!)
+        until_ok "the copy was not taken" grep -q owned "$TMP/source"
+    }
+    # pasted <type> <file>: a paste of the type yields the file's bytes. wl-paste may take the focus.
+    pasted() {
+        timeout 20 wl-paste -n -t "$1" >"$TMP/pasted" || fail "no paste of $1"
+        cmp -s "$2" "$TMP/pasted" || fail "$1 came back changed ($(stat -c %s "$2") bytes, got $(stat -c %s "$TMP/pasted"))"
+    }
+    first_active() { until_ok "the window is not active again" active_is org.example.First; sleep 0.1; }
+
+    printf 'three kinds' >"$TMP/text"
+    printf '<b>three</b> kinds' >"$TMP/html"
+    printf '{\\rtf1 {\\b three} kinds}' >"$TMP/rtf"
+    offer "text/plain;charset=utf-8=$TMP/text" "text/html=$TMP/html" "text/rtf=$TMP/rtf"
+    until_ok "the item was not stored" stored_is 1
+    copy in-between
+    until_ok "the second item was not stored" stored_is 2
+    coppy select 2 >/dev/null || fail "select 2 exited $?"
+    types="$(timeout 5 wl-paste --list-types)"
+    for type in $(coppy get 1 --json | jq -r '.types[]') application/x-coppy; do
+        grep -Fxq -- "$type" <<<"$types" || fail "select does not offer $type"
+    done
+    pasted "text/plain;charset=utf-8" "$TMP/text"
+    pasted text/html "$TMP/html"
+    pasted text/rtf "$TMP/rtf"
+    stored_is 2 || fail "the selection was recorded as a new item"
+    echo "select: text, HTML and RTF offered and byte-equal"
+
+    head -c $((5 * 1024 * 1024)) /dev/zero | tr '\0' 'L' >"$TMP/large"
+    offer "text/plain;charset=utf-8=$TMP/large"
+    until_ok "the large item was not stored" stored_is 3
+    copies="$(times_copied)"
+    coppy select 1 >/dev/null || fail "select of the 5 MiB item exited $?"
+    pasted "text/plain;charset=utf-8" "$TMP/large"
+    until_ok "the copy count did not rise by one" copied_times $((copies + 1))
+    stored_is 3 || fail "the large selection was recorded as a new item"
+    echo "select: 5 MiB whole, no new item, one more copy"
+
+    # A reader that stops: the next copy is captured while its pipe is full.
+    timeout 20 wl-paste -n -t "text/plain;charset=utf-8" | sleep 8 &
+    PIDS+=($!)
+    sleep 0.5
+    started="$(date +%s%3N)"
+    copy after-the-stall
+    until_ok "a stalled reader held up capture" stored_is 4
+    echo "a stalled reader: the next copy was stored within $(($(date +%s%3N) - started)) ms"
+    first_active
+
+    set_to cli-paste false
+    sleep 0.2
+    coppy select 1 --paste >"$TMP/out" 2>&1 || fail "select --paste with cli-paste off exited $?"
+    grep -q "Pasting from the command line is off" "$TMP/out" || fail "no notice with cli-paste off: $(cat "$TMP/out")"
+    sleep 0.5
+    [[ "$(count 'key=' "$FIRST")" == 0 ]] || fail "cli-paste off: a key was sent"
+    set_to cli-paste true
+    sleep 0.2
+    coppy select 1 --paste >/dev/null || fail "select --paste exited $?"
+    until_ok "select --paste did not paste" text_is "$FIRST" after-the-stall
+    echo "select --paste: copies and says so with cli-paste off, pastes with it on"
+
+    # no_paste <case>: select --paste succeeds, sends no key and notifies.
+    no_paste() {
+        local notes keys
+        notes="$(count 'member=Notify' "$NOTES")" keys="$(count 'key=' "$FIRST")"
+        coppy select 1 --paste >/dev/null || fail "$1: select --paste exited $?"
+        until_ok "$1: no notification" notified $((notes + 1))
+        sleep 0.3
+        [[ "$(count 'key=' "$FIRST")" == "$keys" ]] || fail "$1: a key was sent"
+        [[ "$(grep -F 'select: pasted' "$LOG" | tail -n 1)" == *NoTarget* ]] || fail "$1: the outcome is not NoTarget"
+    }
+    open_popup
+    no_paste "the popup is open"
+    input key escape
+    until_ok "the popup stayed" popup_gone
+    first_active
+
+    # Clearing, each way, from a clipboard that holds something.
+    empty() { [[ "$(timeout 5 wl-paste -n 2>/dev/null | wc -c)" == 0 ]]; }
+    set_to clear-system-clipboard true
+    copy to-clear-1
+    empty && fail "the clipboard was empty before the clear"
+    coppy clear --yes >/dev/null || fail "clear exited $?"
+    until_ok "coppy clear left the clipboard full" empty
+    first_active
+    copy to-clear-2
+    open_popup
+    input press ctrl press alt key backspace release alt release ctrl
+    until_ok "the popup's Clear did not empty the history" stored_is 0
+    until_ok "the popup's Clear left the clipboard full" empty
+    timeout 5 wl-paste --list-types | grep -Fxq application/x-coppy || fail "nobody owns the emptied clipboard"
+    stored_is 0 || fail "the empty clipboard was recorded"
+    first_active
+    copy before-the-last-window
+    kill "$WINDOW_PID"
+    sleep 0.5
+    no_paste "the last window closed"
+    set_to clear-on-quit true
+    sleep 0.2
+    kill -TERM "$APP_PID"
+    wait "$APP_PID" || true
+    APP_PID=""
+    empty || fail "quitting left the clipboard full"
+    stored_is 0 || fail "quitting left the history"
+    echo "clear: empty after coppy clear, Clear in the popup and a quit"
+
+    start_app
+    printf x >"$TMP/one"
+    offer "text/plain;charset=utf-8=$TMP/one"
+    until_ok "the item was not stored" stored_is 1
+    no_paste "no window was ever reported"
+    echo "select --paste without a target: copies and notifies"
+    echo "check-paste-kde.sh select: all passed on $COPPY_TARGET"
     exit 0
 fi
 

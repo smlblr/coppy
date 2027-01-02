@@ -79,6 +79,8 @@ struct Inner {
     moved_rx: async_channel::Receiver<(f64, f64)>,
     last_press: RefCell<Option<Press>>,
     tokens: Cell<u32>,
+    /// The window the last token stands for.
+    target: RefCell<Option<String>>,
     /// The output and the place the popup was last put; `None` while KWin centres it.
     spot: RefCell<Option<(Output, Spot)>>,
     dragging: RefCell<Option<Dragging>>,
@@ -105,6 +107,7 @@ impl KdePopup {
             moved_rx,
             last_press: RefCell::default(),
             tokens: Cell::new(0),
+            target: RefCell::default(),
             spot: RefCell::default(),
             dragging: RefCell::default(),
             pane: Cell::new(None),
@@ -118,23 +121,55 @@ impl KdePopup {
             work_area = ?press.outputs[press.output].work_area,
             "kde: shortcut pressed"
         );
-        let token = self.0.tokens.get().checked_add(1).unwrap_or(1);
-        self.0.tokens.set(token);
         let window = press.window.clone();
         let event = ShortcutEvent {
-            target: Target {
-                token: FocusToken(window.as_ref().map_or(0, |_| token)),
-                app_id: window
-                    .as_ref()
-                    .map(|w| w.app_id.clone())
-                    .unwrap_or_default(),
-                wm_class: window.map(|w| w.resource_class).unwrap_or_default(),
-                is_terminal: false,
-            },
+            target: self.name_target(window.map(|w| (w.id, w.app_id, w.resource_class))),
             pointer: press.pointer,
         };
         *self.0.last_press.borrow_mut() = Some(press);
         event
+    }
+
+    /// A fresh token for `window`, given as its id, app id and resource class; older tokens lose theirs.
+    fn name_target(&self, window: Option<(String, String, String)>) -> Target {
+        let token = self.0.tokens.get().checked_add(1).unwrap_or(1);
+        self.0.tokens.set(token);
+        let named = window.is_some();
+        let (id, app_id, wm_class) = window.unwrap_or_default();
+        *self.0.target.borrow_mut() = named.then_some(id);
+        Target {
+            token: FocusToken(if named { token } else { 0 }),
+            app_id,
+            wm_class,
+            is_terminal: false,
+        }
+    }
+
+    /// The target of an opening without a press. Focused or not: the paste waits for its focus to return.
+    pub fn last_active_target(&self) -> Target {
+        let active = self.0.active.get();
+        self.name_target((!active.id.is_empty()).then_some((
+            active.id,
+            active.app_id,
+            active.resource_class,
+        )))
+    }
+
+    /// Pastes into the window that has the focus now, without a popup in between (`coppy select --paste`).
+    pub async fn paste_into_active(
+        &self,
+        combo_for: impl FnOnce(&Target) -> Combo,
+    ) -> PasteOutcome {
+        let Some(active) = self.0.active.focused() else {
+            return PasteOutcome::NoTarget;
+        };
+        let combo = combo_for(&Target {
+            token: FocusToken(0),
+            app_id: active.app_id,
+            wm_class: active.resource_class,
+            is_terminal: false,
+        });
+        self.send_key(&active.id, combo).await
     }
 
     fn put(&self, output: Output, frame: Rect, hold_right: bool, hold_bottom: bool) {
@@ -193,11 +228,10 @@ impl KdePopup {
         )
     }
 
-    /// The window of the press `token` names.
+    /// The window `token` stands for.
     fn window_of(&self, token: FocusToken) -> Option<String> {
-        let press = self.0.last_press.borrow();
-        let window = press.as_ref()?.window.as_ref()?;
-        (token.0 == self.0.tokens.get()).then(|| window.id.clone())
+        let window = self.0.target.borrow().clone()?;
+        (token.0 == self.0.tokens.get()).then_some(window)
     }
 
     /// Call it before the popup closes and await it after: only a report made after the call says that the
@@ -234,7 +268,15 @@ impl KdePopup {
             return PasteOutcome::Focused;
         }
         let sent = match self.0.input.modifiers_lifted().await {
-            Ok(()) if self.0.active.get().id != window => return PasteOutcome::NoTarget,
+            Ok(())
+                if self
+                    .0
+                    .active
+                    .focused()
+                    .is_none_or(|active| active.id != window) =>
+            {
+                return PasteOutcome::NoTarget;
+            }
             Ok(()) => self.0.input.send(combo).await,
             Err(error) => Err(error),
         };
@@ -652,6 +694,34 @@ mod tests {
         let paste = popup.paste_on_return(&old, Combo::None);
         now_active(&popup, "{1}");
         assert_eq!(block_on(paste), PasteOutcome::NoTarget);
+    }
+
+    #[test]
+    fn a_paste_without_a_popup_goes_only_to_a_focused_window() {
+        let (popup, _) = popup((460, 600));
+        let paste = || block_on(popup.paste_into_active(|_| Combo::None));
+        assert_eq!(paste(), PasteOutcome::NoTarget, "no window reported");
+        now_active(&popup, "{1}");
+        assert_eq!(paste(), PasteOutcome::Focused);
+        popup.0.active.lost_focus();
+        assert_eq!(paste(), PasteOutcome::NoTarget, "a panel is active");
+        popup.0.active.set(ActiveWindow {
+            unidentified: true,
+            ..ActiveWindow::default()
+        });
+        assert_eq!(paste(), PasteOutcome::NoTarget, "unidentified");
+    }
+
+    #[test]
+    fn an_opening_without_a_press_targets_the_last_window() {
+        let (popup, _) = popup((460, 600));
+        assert_eq!(popup.last_active_target().token, FocusToken(0));
+        now_active(&popup, "{1}");
+        popup.0.active.lost_focus();
+        let target = popup.last_active_target();
+        let paste = popup.paste_on_return(&target, Combo::None);
+        now_active(&popup, "{1}");
+        assert_eq!(block_on(paste), PasteOutcome::Focused);
     }
 
     #[test]

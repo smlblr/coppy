@@ -95,6 +95,9 @@ pub type AsyncWorkAreasFn = Rc<
 >;
 pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
 
+pub type EmptyClipboardFn =
+    Rc<dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = bool>>>>;
+
 #[derive(Clone)]
 pub struct BackendInvoker {
     pub present: AsyncPresentFn,
@@ -258,6 +261,7 @@ struct PopupState {
     home_backend: Option<BackendInvoker>,
     /// Set where the app places, moves and resizes the popup itself (KDE, C-104).
     own_frame: Option<Rc<dyn OwnFrame>>,
+    empty_clipboard: Option<EmptyClipboardFn>,
     /// The height the empty viewport asks for; the popup stays this far under `window-size.1`.
     empty_viewport: Cell<i32>,
     target: Target,
@@ -999,6 +1003,7 @@ impl PopupController {
             backend: None,
             home_backend: None,
             own_frame: None,
+            empty_clipboard: None,
             empty_viewport: Cell::new(0),
             target: default_target,
             worker: None,
@@ -1680,7 +1685,11 @@ impl PopupController {
         for action in actions {
             match action {
                 clear::ClearSequenceAction::EmptyClipboard => {
-                    clear::clear_system_clipboard_if_needed(true, window);
+                    let emptier = controller.0.borrow().empty_clipboard.clone();
+                    match emptier {
+                        Some(empty) => drop(empty().await),
+                        None => clear::clear_system_clipboard_if_needed(true, window),
+                    }
                 }
                 clear::ClearSequenceAction::SendCommand(kind) => {
                     if let Some(worker) = worker {
@@ -2973,6 +2982,12 @@ impl PopupController {
         };
         layer::follow_size(&window, Rc::new(move || frame.fit()));
         layer::resize_by_edges(self);
+    }
+
+    /// *Clear*'s way to empty the clipboard where GTK's own would not last (C-114).
+    #[cfg(feature = "kde")]
+    pub fn set_clipboard_emptier(&self, empty: EmptyClipboardFn) {
+        self.0.borrow_mut().empty_clipboard = Some(empty);
     }
 
     fn own_frame(&self) -> Option<Rc<dyn OwnFrame>> {

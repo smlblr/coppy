@@ -111,10 +111,64 @@ pub(crate) fn copied_still_current(
     })
 }
 
+/// What the app asks of the desktop while no window of its own has the focus.
+#[derive(Clone)]
+pub enum DesktopSide {
+    Gnome(Rc<GnomePopup>),
+    #[cfg(feature = "kde")]
+    Kde(crate::kde::KdeSide),
+}
+
+impl DesktopSide {
+    /// The popup's backend for an opening; on KDE the popup has its own.
+    fn invoker(&self) -> Option<BackendInvoker> {
+        match self {
+            Self::Gnome(backend) => Some(BackendInvoker::from_gnome((**backend).clone())),
+            #[cfg(feature = "kde")]
+            Self::Kde(_) => None,
+        }
+    }
+
+    /// The window a popup opened without a shortcut pastes into (ADR-015).
+    async fn target(&self) -> Option<Target> {
+        match self {
+            Self::Gnome(backend) => {
+                let (token, app_id, wm_class) = backend.focus_target().await?;
+                if token == FocusToken(0) {
+                    return None;
+                }
+                Some(Target {
+                    token,
+                    app_id,
+                    wm_class,
+                    is_terminal: backend.target_is_terminal(token).await,
+                })
+            }
+            #[cfg(feature = "kde")]
+            Self::Kde(side) => side.last_active_target(),
+        }
+    }
+
+    /// Empties the clipboard without focus (§5.4): zero bytes own it (TASK-3.1.1 case 8g measured it on GNOME).
+    pub(crate) async fn empty_clipboard(&self, bridge: &RefCell<BridgeState>) {
+        let emptied = match self {
+            Self::Gnome(backend) => {
+                let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
+                !bridge_ok || backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await
+            }
+            #[cfg(feature = "kde")]
+            Self::Kde(side) => side.empty_clipboard().await,
+        };
+        if !emptied {
+            warn!("clear: emptying the system clipboard was refused");
+        }
+    }
+}
+
 /// A visible popup hides; a hidden one opens with the newest snapshot.
 pub(crate) async fn toggle_without_shortcut(
     popup: &PopupController,
-    backend: Option<&GnomePopup>,
+    backend: Option<&DesktopSide>,
     settings: &gio::Settings,
     snapshot: Option<Arc<Snapshot>>,
     anchor: Anchor,
@@ -207,7 +261,7 @@ pub struct CoppyApp {
     latest_snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
     active_unique: Rc<RefCell<Option<UniqueName<'static>>>>,
     popup_controller: Rc<RefCell<Option<PopupController>>>,
-    popup_backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    desktop_side: Rc<RefCell<Option<DesktopSide>>>,
     bus: zbus::Connection,
     settings_reader: Rc<CaptureSettingsReader>,
     kwin_link: RefCell<Option<crate::KWinLink>>,
@@ -246,7 +300,7 @@ impl CoppyApp {
         } else {
             Rc::new(RefCell::new(None))
         };
-        let popup_backend = Rc::new(RefCell::new(None));
+        let desktop_side = Rc::new(RefCell::new(None));
 
         let data_dir_resolved = data_dir.clone().or_else(Store::data_dir);
         let active_worker: Rc<RefCell<Option<StoreWorkerHandle>>> = Rc::new(RefCell::new(None));
@@ -265,7 +319,7 @@ impl CoppyApp {
         // Wire D-Bus App1.TogglePopup channel
         if let Some(toggle_rx) = toggle_rx {
             let popup_ctrl_for_toggle = popup_controller.clone();
-            let backend_cell_for_toggle = popup_backend.clone();
+            let backend_cell_for_toggle = desktop_side.clone();
             let gsettings_for_toggle = settings_reader.settings().clone();
             let snap_cell_for_toggle = latest_snapshot.clone();
             let ctx = glib::MainContext::ref_thread_default();
@@ -278,7 +332,7 @@ impl CoppyApp {
                         let (anchor, mint) = toggle_popup_opening(&gsettings_for_toggle);
                         toggle_without_shortcut(
                             &p,
-                            backend_opt.as_deref(),
+                            backend_opt.as_ref(),
                             &gsettings_for_toggle,
                             snapshot,
                             anchor,
@@ -291,7 +345,7 @@ impl CoppyApp {
         }
 
         let popup_for_tray = popup_controller.clone();
-        let backend_for_tray = popup_backend.clone();
+        let backend_for_tray = desktop_side.clone();
         let settings_for_tray = settings_reader.settings().clone();
         let app_for_tray = app.clone();
         let snapshot_for_tray = latest_snapshot.clone();
@@ -305,7 +359,7 @@ impl CoppyApp {
                             let backend = backend_for_tray.borrow().clone();
                             toggle_without_shortcut(
                                 &popup,
-                                backend.as_deref(),
+                                backend.as_ref(),
                                 &settings_for_tray,
                                 snapshot,
                                 anchor,
@@ -704,7 +758,7 @@ impl CoppyApp {
             is_gnome_session().then(|| bus.clone()),
             active_worker.clone(),
             settings_reader.clone(),
-            popup_backend.clone(),
+            desktop_side.clone(),
             bridge_state.clone(),
         );
 
@@ -798,7 +852,7 @@ impl CoppyApp {
             latest_snapshot,
             active_unique: Rc::new(RefCell::new(None)),
             popup_controller,
-            popup_backend,
+            desktop_side,
             bus,
             settings_reader,
             kwin_link: RefCell::new(None),
@@ -928,7 +982,7 @@ impl CoppyApp {
                 snapshot: self.latest_snapshot.clone(),
                 worker: self.active_worker.clone(),
                 popup: self.popup_controller.clone(),
-                backend: self.popup_backend.clone(),
+                backend: self.desktop_side.clone(),
                 bridge_state: self.bridge_state.clone(),
                 app: self.app.clone(),
                 gsettings: self.settings_reader.settings().clone(),
@@ -952,6 +1006,7 @@ impl CoppyApp {
         let app = self.app.clone();
         let (popup, snapshot) = (self.popup_controller.clone(), self.latest_snapshot.clone());
         let link = self.kwin_link.borrow_mut().take();
+        let desktop_side = self.desktop_side.clone();
         let publish: Rc<dyn Fn(BridgeView)> = {
             let (view_state, welcome) = (view_state.clone(), welcome.clone());
             Rc::new(move |view| {
@@ -975,7 +1030,7 @@ impl CoppyApp {
                     // Unserved, the script stays unheard (§15 item 24); capture works without it.
                     let link = link.unwrap_or_else(crate::KWinLink::unserved);
                     let worker = active_worker.borrow().clone();
-                    crate::kde::start(
+                    let side = crate::kde::start(
                         &bus,
                         link,
                         worker,
@@ -984,9 +1039,18 @@ impl CoppyApp {
                         popup.borrow().clone(),
                         snapshot,
                     );
+                    *desktop_side.borrow_mut() = Some(DesktopSide::Kde(side));
                     present_welcome(&app, &welcome, &settings_reader, &bus, &view_state, true);
                 }
-                _ => drop((active_worker, settings_reader, app, link, popup, snapshot)),
+                _ => drop((
+                    active_worker,
+                    settings_reader,
+                    app,
+                    link,
+                    popup,
+                    snapshot,
+                    desktop_side,
+                )),
             }
         });
     }
@@ -1009,7 +1073,7 @@ impl CoppyApp {
         let tray_for_bridge = self.tray.clone();
         let settings_reader = self.settings_reader.clone();
         let popup_ctrl = self.popup_controller.clone();
-        let popup_backend = self.popup_backend.clone();
+        let desktop_side = self.desktop_side.clone();
         let gsettings_for_popup = self.settings_reader.settings().clone();
         let app_for_tracking = self.app.clone();
         let snap_for_tracking = self.latest_snapshot.clone();
@@ -1100,7 +1164,7 @@ impl CoppyApp {
 
                         let backend: Rc<GnomePopup> =
                             Rc::new(GnomePopup::new(connection.clone(), unique.clone()));
-                        *popup_backend.borrow_mut() = Some(backend.clone());
+                        *desktop_side.borrow_mut() = Some(DesktopSide::Gnome(backend.clone()));
 
                         // The shortcut and the panel button both create the popup on first use.
                         let p_for_shortcut = popup_ctrl.clone();
@@ -1263,7 +1327,7 @@ impl CoppyApp {
                                 tray.use_bridge_button(false).await;
                             });
                         }
-                        *popup_backend.borrow_mut() = None;
+                        *desktop_side.borrow_mut() = None;
                         if let Some(ref worker) = *active_worker.borrow() {
                             worker.detach_reader();
                         }
@@ -1334,7 +1398,7 @@ pub(crate) async fn toggle_from_panel(
 /// the tray host's own events; `TogglePopup` and a re-launch paste only with `cli-paste` on.
 pub(crate) async fn open_without_shortcut(
     popup: &PopupController,
-    backend: Option<&GnomePopup>,
+    backend: Option<&DesktopSide>,
     settings: &gio::Settings,
     anchor: Anchor,
     mint_token: bool,
@@ -1347,22 +1411,13 @@ pub(crate) async fn open_without_shortcut(
     };
     if mint_token {
         if let Some(backend) = backend {
-            if let Some((token, app_id, wm_class)) = backend.focus_target().await {
-                if token != FocusToken(0) {
-                    target = Target {
-                        token,
-                        app_id,
-                        wm_class,
-                        is_terminal: backend.target_is_terminal(token).await,
-                    };
-                }
-            }
+            target = backend.target().await.unwrap_or(target);
         }
     }
     let request = request_for(anchor, settings);
     popup
         .open_with_target_at(
-            backend.map(|backend| BackendInvoker::from_gnome(backend.clone())),
+            backend.and_then(DesktopSide::invoker),
             target,
             false,
             settings,
@@ -1480,7 +1535,7 @@ fn install_quit_path(
     bus: Option<zbus::Connection>,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
-    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    backend: Rc<RefCell<Option<DesktopSide>>>,
     bridge: Rc<RefCell<BridgeState>>,
 ) {
     let pending = Rc::new(QuitState::default());
@@ -1533,7 +1588,7 @@ pub(crate) async fn serve_session_end(
     bus: zbus::Connection,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
-    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    backend: Rc<RefCell<Option<DesktopSide>>>,
     bridge: Rc<RefCell<BridgeState>>,
     state: Rc<QuitState>,
 ) {
@@ -1595,7 +1650,7 @@ pub(crate) fn request_quit(
     app: adw::Application,
     worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     settings: Rc<CaptureSettingsReader>,
-    backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    backend: Rc<RefCell<Option<DesktopSide>>>,
     bridge: Rc<RefCell<BridgeState>>,
     state: Rc<QuitState>,
 ) {
@@ -1628,7 +1683,7 @@ async fn clear_for_quit(
     app: &adw::Application,
     worker: StoreWorkerHandle,
     settings: &CaptureSettingsReader,
-    backend: &RefCell<Option<Rc<GnomePopup>>>,
+    backend: &RefCell<Option<DesktopSide>>,
     bridge: &RefCell<BridgeState>,
 ) {
     let work = async move { gio::spawn_blocking(move || worker.clear_blocking()).await };
@@ -1650,11 +1705,8 @@ async fn clear_for_quit(
     crate::notify::withdraw(app);
     if cleared && settings.settings().boolean("clear-system-clipboard") {
         let backend = backend.borrow().clone();
-        let bridge_ok = matches!(*bridge.borrow(), BridgeState::Ok { .. });
         if let Some(backend) = backend {
-            if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
-                warn!("quit: emptying the system clipboard was refused");
-            }
+            backend.empty_clipboard(bridge).await;
         }
     }
 }
@@ -2014,7 +2066,7 @@ mod quit_tests {
                     app(),
                     Rc::new(RefCell::new(Some(worker.clone()))),
                     Rc::new(CaptureSettingsReader::new(gsettings.clone())),
-                    Rc::new(RefCell::new(Some(backend.clone()))),
+                    Rc::new(RefCell::new(Some(DesktopSide::Gnome(backend.clone())))),
                     Rc::new(RefCell::new(bridge_ok())),
                     Rc::new(QuitState::default()),
                 );
