@@ -1,6 +1,7 @@
 //! Real input, screenshots and window geometry for the KDE checks (TASK-5.2.2). KWin gives a client the
 //! first two only when a `.desktop` file names them for its executable: tests/support/kde-input.sh writes it.
 //!   kde-input do COMMAND...      move X Y · down|up [left|right] · key|press|release NAME · type TEXT · sleep MS
+//!                                time: prints the epoch in ms, once KWin has the commands before it
 //!   kde-input shot FILE.png      the whole workspace
 //!   kde-input shots DIR N        N shots in a row: DIR/00.png …, each named with its time on stdout
 //!   kde-input strays BEFORE.png AFTER.png FRAME.png X Y W H  IX IY IW IH
@@ -107,6 +108,10 @@ fn run(commands: &[String]) -> Outcome {
             "sleep" => {
                 connection.roundtrip()?;
                 sleep(Duration::from_millis(next()?.parse()?));
+            }
+            "time" => {
+                connection.roundtrip()?;
+                println!("{}", SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis());
             }
             _ => return Err(format!("unknown command {word}").into()),
         }

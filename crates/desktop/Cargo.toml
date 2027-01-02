@@ -11,7 +11,7 @@ workspace = true
 [features]
 default = ["kde"]
 # The KDE Plasma 6 backend (ADR-024); without it a KDE session gets §15 item 23.
-kde = ["dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-wlr", "dep:serde", "dep:serde_json"]
+kde = ["dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-plasma", "dep:wayland-protocols-wlr", "dep:serde", "dep:serde_json"]
 test-support = []
 # Test-only: PROTOCOL_CURRENT = 2 for the upgrade-skew package (TASK-4.4.3). Never in a normal build.
 protocol-skew-test = []
@@ -27,6 +27,7 @@ zbus = "5.13.2"
 # The KDE data-control client (ADR-024); MSRV of each <= the workspace 1.87.
 wayland-client = { version = "0.31.15", optional = true }
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"], optional = true }
+wayland-protocols-plasma = { version = "0.3.12", features = ["client"], optional = true }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"], optional = true }
 # The KWin script sends a press as one JSON string (C-101).
 serde = { version = "1.0.228", features = ["derive"], optional = true }

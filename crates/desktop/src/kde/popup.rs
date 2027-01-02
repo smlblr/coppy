@@ -2,11 +2,14 @@
 //! layer surface, whose place and size belong to the app (§5.9, C-102, C-104).
 
 use std::cell::{Cell, RefCell};
+use std::future::Future;
 use std::rc::Rc;
+use std::time::Duration;
 
 use futures_lite::{Stream, StreamExt};
 
-use super::bridge::Press;
+use super::bridge::{Press, SharedActive};
+use super::paste::{FakeInput, SendError};
 use crate::placement::{
     Output, Rect, Scene, Side, clamp_to_work_area, list_frame, popup_position, relative_anchor,
     resize, resize_pane, slide,
@@ -45,6 +48,9 @@ pub trait Surface {
     fn set_list_width(&self, width: i32);
 }
 
+/// How long KWin may take to give the focus back to the target (§11.3).
+const FOCUS_RETURN: Duration = Duration::from_millis(500);
+
 /// The preview pane is open: what its closing restores.
 #[derive(Clone, Copy)]
 struct Pane {
@@ -65,6 +71,10 @@ struct Dragging {
 struct Inner {
     surface: Box<dyn Surface>,
     presses: async_channel::Receiver<Press>,
+    active: SharedActive,
+    input: FakeInput,
+    /// §15 item 25 is logged once per run.
+    refusal_logged: Cell<bool>,
     moved_tx: async_channel::Sender<(f64, f64)>,
     moved_rx: async_channel::Receiver<(f64, f64)>,
     last_press: RefCell<Option<Press>>,
@@ -79,11 +89,18 @@ struct Inner {
 pub struct KdePopup(Rc<Inner>);
 
 impl KdePopup {
-    pub fn new(surface: Box<dyn Surface>, presses: async_channel::Receiver<Press>) -> Self {
+    pub fn new(
+        surface: Box<dyn Surface>,
+        presses: async_channel::Receiver<Press>,
+        active: SharedActive,
+    ) -> Self {
         let (moved_tx, moved_rx) = async_channel::unbounded();
         Self(Rc::new(Inner {
             surface,
             presses,
+            active,
+            input: FakeInput::default(),
+            refusal_logged: Cell::new(false),
             moved_tx,
             moved_rx,
             last_press: RefCell::default(),
@@ -174,6 +191,66 @@ impl KdePopup {
             frame,
             self.0.pane.get().map(|pane| (pane.pre_width, pane.side)),
         )
+    }
+
+    /// The window of the press `token` names.
+    fn window_of(&self, token: FocusToken) -> Option<String> {
+        let press = self.0.last_press.borrow();
+        let window = press.as_ref()?.window.as_ref()?;
+        (token.0 == self.0.tokens.get()).then(|| window.id.clone())
+    }
+
+    /// Call it before the popup closes and await it after: only a report made after the call says that the
+    /// focus came back (C-113).
+    pub fn paste_on_return(
+        &self,
+        target: &Target,
+        combo: Combo,
+    ) -> impl Future<Output = PasteOutcome> + 'static {
+        let (popup, window) = (self.clone(), self.window_of(target.token));
+        let mark = self.0.active.reports();
+        async move {
+            let Some(window) = window else {
+                return PasteOutcome::NoTarget;
+            };
+            let returned = async {
+                popup.0.active.returned_to(&window, mark).await;
+                true
+            };
+            let late = async {
+                async_io::Timer::after(FOCUS_RETURN).await;
+                false
+            };
+            if !futures_lite::future::or(returned, late).await {
+                return PasteOutcome::Timeout;
+            }
+            popup.send_key(&window, combo).await
+        }
+    }
+
+    /// Sends `combo` once the user's modifiers are up, if `window` still has the focus then.
+    async fn send_key(&self, window: &str, combo: Combo) -> PasteOutcome {
+        if combo == Combo::None {
+            return PasteOutcome::Focused;
+        }
+        let sent = match self.0.input.modifiers_lifted().await {
+            Ok(()) if self.0.active.get().id != window => return PasteOutcome::NoTarget,
+            Ok(()) => self.0.input.send(combo).await,
+            Err(error) => Err(error),
+        };
+        match sent {
+            Ok(()) => PasteOutcome::Pasted,
+            Err(SendError::NotOffered) => {
+                if !self.0.refusal_logged.replace(true) {
+                    tracing::warn!(
+                        "kde paste: KWin does not offer fake input; selections only copy"
+                    );
+                }
+                PasteOutcome::NoTarget
+            }
+            Err(SendError::ModifiersHeld) => PasteOutcome::Timeout,
+            Err(SendError::Connection) => PasteOutcome::Failed,
+        }
     }
 
     /// KWin centred the popup and does not tell where: it is taken over in the output's middle.
@@ -384,9 +461,8 @@ impl PopupBackend for KdePopup {
         PresentOutcome::Placed
     }
 
-    /// Fake input arrives with TASK-5.3.1; until then a selection copies.
-    async fn paste(&self, _target: &Target, _combo: Combo) -> PasteOutcome {
-        PasteOutcome::NoTarget
+    async fn paste(&self, target: &Target, combo: Combo) -> PasteOutcome {
+        self.paste_on_return(target, combo).await
     }
 
     /// The width and the held edge change together, and the held edge is the list's: the list stays
@@ -440,8 +516,12 @@ impl PopupBackend for KdePopup {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
+    use std::time::Instant;
+
+    use futures_lite::future::block_on;
+
     use super::*;
-    use crate::kde::bridge::PressWindow;
+    use crate::kde::bridge::{ActiveWindow, PressWindow};
     use crate::placement::Edges;
 
     #[derive(Clone, Default)]
@@ -483,7 +563,8 @@ mod tests {
         let fake = Fake::default();
         fake.size.set(size);
         let (_, presses) = async_channel::bounded(1);
-        (KdePopup::new(Box::new(fake.clone()), presses), fake)
+        let popup = KdePopup::new(Box::new(fake.clone()), presses, SharedActive::default());
+        (popup, fake)
     }
 
     fn press(pointer: (i32, i32)) -> Press {
@@ -534,6 +615,43 @@ mod tests {
             ..press((10, 10))
         });
         assert_eq!(nowhere.target.token, FocusToken(0));
+    }
+
+    fn now_active(popup: &KdePopup, id: &str) {
+        popup.0.active.set(ActiveWindow {
+            id: id.into(),
+            ..ActiveWindow::default()
+        });
+    }
+
+    #[test]
+    fn a_paste_waits_for_a_report_made_after_it_was_asked_for() {
+        let (popup, _) = popup((460, 600));
+        let target = popup.on_press(press((10, 10))).target;
+        // Reported with the press: the popup has the focus now, and KWin never says so.
+        now_active(&popup, "{1}");
+        let started = Instant::now();
+        let paste = popup.paste_on_return(&target, Combo::None);
+        assert_eq!(block_on(paste), PasteOutcome::Timeout);
+        assert!(started.elapsed() >= FOCUS_RETURN);
+
+        let paste = popup.paste_on_return(&target, Combo::None);
+        now_active(&popup, "{2}");
+        assert_eq!(block_on(paste), PasteOutcome::Timeout, "another window");
+
+        let paste = popup.paste_on_return(&target, Combo::None);
+        now_active(&popup, "{1}");
+        assert_eq!(block_on(paste), PasteOutcome::Focused);
+    }
+
+    #[test]
+    fn a_paste_for_an_older_press_has_no_target() {
+        let (popup, _) = popup((460, 600));
+        let old = popup.on_press(press((10, 10))).target;
+        popup.on_press(press((10, 10)));
+        let paste = popup.paste_on_return(&old, Combo::None);
+        now_active(&popup, "{1}");
+        assert_eq!(block_on(paste), PasteOutcome::NoTarget);
     }
 
     #[test]
@@ -634,7 +752,7 @@ mod tests {
     }
 
     fn slid(popup: &KdePopup, by: i32) -> SlideOutcome {
-        futures_lite::future::block_on(popup.slide(by))
+        block_on(popup.slide(by))
     }
 
     #[test]

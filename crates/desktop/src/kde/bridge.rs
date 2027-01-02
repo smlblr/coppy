@@ -102,20 +102,63 @@ impl ActiveWindow {
     }
 }
 
-/// Written on zbus's executor, read by the capture thread for each copy.
-#[derive(Debug, Clone, Default)]
-pub struct SharedActive(Arc<Mutex<ActiveWindow>>);
+#[derive(Debug, Default)]
+struct Reported {
+    window: ActiveWindow,
+    /// Counts the reports: the popup itself is never reported, so a paste can only tell that the focus came
+    /// back from a report made after the popup closed (C-113).
+    reports: u64,
+}
+
+/// Written on zbus's executor, read by the capture thread for each copy and by a paste.
+#[derive(Debug, Clone)]
+pub struct SharedActive {
+    reported: Arc<Mutex<Reported>>,
+    changed: (async_channel::Sender<()>, async_channel::Receiver<()>),
+}
+
+impl Default for SharedActive {
+    fn default() -> Self {
+        Self {
+            reported: Arc::default(),
+            changed: async_channel::bounded(1),
+        }
+    }
+}
 
 impl SharedActive {
     pub fn get(&self) -> ActiveWindow {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.lock().window.clone()
     }
 
     pub fn set(&self, window: ActiveWindow) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = window;
+        {
+            let mut reported = self.lock();
+            reported.window = window;
+            reported.reports += 1;
+        }
+        let _ = self.changed.0.force_send(());
+    }
+
+    pub fn reports(&self) -> u64 {
+        self.lock().reports
+    }
+
+    /// Returns once KWin reports `id` active after the first `mark` reports. For one waiter at a time.
+    pub async fn returned_to(&self, id: &str, mark: u64) {
+        loop {
+            {
+                let reported = self.lock();
+                if reported.reports > mark && reported.window.id == id {
+                    return;
+                }
+            }
+            let _ = self.changed.1.recv().await;
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Reported> {
+        self.reported.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

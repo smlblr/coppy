@@ -3,6 +3,7 @@
 
 pub mod bridge;
 pub mod capture;
+pub mod paste;
 pub mod popup;
 pub mod script;
 pub mod shortcut;

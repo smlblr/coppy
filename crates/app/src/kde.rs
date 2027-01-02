@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use coppy_desktop::kde::bridge::{KWinLink, Press};
+use coppy_desktop::kde::bridge::KWinLink;
 use coppy_desktop::kde::capture::{self, CaptureStatus};
 use coppy_desktop::kde::popup::KdePopup;
 use coppy_desktop::kde::script::{self, ScriptStatus};
@@ -110,13 +110,7 @@ pub(crate) fn start(
     });
 
     if let Some(popup) = popup {
-        start_popup(
-            &ctx,
-            popup,
-            link.presses.clone(),
-            settings_reader.clone(),
-            snapshot,
-        );
+        start_popup(&ctx, popup, &link, settings_reader.clone(), snapshot);
     }
 
     if let Some(worker) = worker {
@@ -128,7 +122,7 @@ pub(crate) fn start(
 fn start_popup(
     ctx: &glib::MainContext,
     popup: PopupController,
-    presses: async_channel::Receiver<Press>,
+    link: &KWinLink,
     settings_reader: Rc<CaptureSettingsReader>,
     snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
 ) {
@@ -136,7 +130,11 @@ fn start_popup(
         warn!("kde: KWin offers no layer shell; the popup is a plain window");
         return;
     }
-    let desktop = KdePopup::new(Box::new(LayerSurface::new(&popup)), presses);
+    let desktop = KdePopup::new(
+        Box::new(LayerSurface::new(&popup)),
+        link.presses.clone(),
+        link.active.clone(),
+    );
     popup.set_own_frame(
         Rc::new(desktop.clone()),
         BackendInvoker::from_kde(desktop.clone()),

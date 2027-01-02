@@ -98,6 +98,7 @@ pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
 #[derive(Clone)]
 pub struct BackendInvoker {
     pub present: AsyncPresentFn,
+    /// Called before the popup closes, awaited after (C-113).
     pub paste: AsyncPasteFn,
     pub slide: AsyncSlideFn,
     /// The desktop's work areas, for the preview side's prediction (TASK-5.1.1); `None` reads none.
@@ -117,10 +118,7 @@ impl BackendInvoker {
             },
             paste: {
                 let p = p.clone();
-                Rc::new(move |target, combo| {
-                    let (p, target) = (p.clone(), target.clone());
-                    Box::pin(async move { p.paste(&target, combo).await })
-                })
+                Rc::new(move |target, combo| Box::pin(p.paste_on_return(target, combo)))
             },
             slide: Rc::new(move |extra_width| {
                 let p = p.clone();
@@ -2846,22 +2844,19 @@ impl PopupController {
                     return;
                 }
 
-                // Hide popup
+                let overrides = self.0.borrow().current_settings.paste_key_overrides.clone();
+                let combo = choose_combo(&target_info, &overrides);
+                let paste = backend
+                    .filter(|_| action.paste && target_info.token.0 != 0)
+                    .map(|b| (b.paste)(&target_info, combo));
+
                 self.hide();
 
                 // Deliver paste if requested
                 if action.paste {
-                    let overrides = self.0.borrow().current_settings.paste_key_overrides.clone();
-                    let combo = choose_combo(&target_info, &overrides);
-
-                    let outcome = if let Some(ref b) = backend {
-                        if target_info.token.0 != 0 {
-                            Some((b.paste)(&target_info, combo).await)
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
+                    let outcome = match paste {
+                        Some(paste) => Some(paste.await),
+                        None => None,
                     };
 
                     info!(
