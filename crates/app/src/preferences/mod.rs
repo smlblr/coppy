@@ -185,7 +185,10 @@ pub fn close_open() {
             "Preferences did not close on libadwaita 1.{}",
             adw::minor_version()
         );
-        open.force_close();
+        // libadwaita 1.5 keeps a pointer to the dialog's own window after that window is destroyed.
+        if open.root().is_some() {
+            open.force_close();
+        }
         while context.iteration(false) {}
         if open_dialog().is_some() {
             open.emit_by_name::<()>("closed", &[]);
