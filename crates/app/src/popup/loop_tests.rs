@@ -70,6 +70,11 @@ pub(super) fn older_shell() -> bool {
         .is_some_and(|major| major < 50)
 }
 
+/// The flow runs in headless KWin (`COPPY_DESKTOP`, set by `run.sh`), with `kde-test-source` as the test source.
+fn on_kde() -> bool {
+    std::env::var("COPPY_DESKTOP").is_ok_and(|desktop| desktop == "kde")
+}
+
 /// 46 and 48 give a new window no keyboard focus, and a client without it cannot set the clipboard through
 /// GDK: the shell is asked for the focus a desktop gives a popup, retried until the window is listed
 /// (TASK-4.3.3, C-072). Bounded, so a shell that never focuses it fails at the assertion that needs it.
@@ -133,7 +138,8 @@ fn shell_bytes(mime: &str) -> Vec<u8> {
 }
 
 /// What an X11 app gets when it pastes `target` through XWayland (C-032), read asynchronously
-/// so this process keeps serving its own clipboard to the compositor meanwhile.
+/// so this process keeps serving its own clipboard to the compositor meanwhile. KWin offers a selection to
+/// X11 only while an X11 window is active, so there the reader has one.
 fn xwayland_read(target: &str) -> Vec<u8> {
     let bin = std::env::var("COPPY_X11_SOURCE").expect("COPPY_X11_SOURCE");
     let out = Rc::new(RefCell::new(None));
@@ -141,7 +147,7 @@ fn xwayland_read(target: &str) -> Vec<u8> {
     let proc = gio::Subprocess::newv(
         &[
             std::ffi::OsStr::new(&bin),
-            "--read".as_ref(),
+            if on_kde() { "--read-focused" } else { "--read" }.as_ref(),
             target.as_ref(),
         ],
         gio::SubprocessFlags::STDOUT_PIPE,
@@ -215,6 +221,10 @@ impl Loop {
             start_store_worker(store_dir.clone(), reader.read_history_settings()).expect("worker");
         worker.set_pin_alphabet(reader.read_pin_alphabet());
         let controller = PopupController::new(app, &gsettings);
+        #[cfg(feature = "kde")]
+        if on_kde() {
+            super::layer::LayerSurface::new(&controller);
+        }
         controller.set_worker(worker.clone());
         controller.set_reader(worker.reader().clone());
         let this = Self {
@@ -531,6 +541,91 @@ fn flow_e3_ocr(l: &Loop) {
         "Copy text puts the recognised title on the clipboard"
     );
     result(&format!("e3-ocr id={id} copy-text clipboard=title"));
+}
+
+/// E10 on KDE (TASK-5.3.4): what the app itself finds in this session becomes §15's text in the banner and in
+/// SCR-10's row. Item 23 comes from a build without the `kde` feature, item 24 from a script that is not there.
+fn flow_e10_kde(l: &Loop) {
+    use crate::banner::{self, BannerInputs, BridgeView};
+    let case = std::env::var("COPPY_E10_CASE").expect("COPPY_E10_CASE");
+    let bus = futures_lite::future::block_on(zbus::Connection::session()).expect("bus");
+    let (view, expected, text, paused) = match case.as_str() {
+        "no-backend" => {
+            let desktop = futures_lite::future::block_on(coppy_desktop::desktop::detect(&bus));
+            result(&format!("e10 {case}: the app finds {desktop}"));
+            assert_eq!(
+                desktop,
+                coppy_desktop::desktop::Desktop::Unsupported(
+                    coppy_desktop::desktop::UnsupportedReason::NoKdeBackend
+                )
+            );
+            (
+                BridgeView::Unsupported,
+                BridgeView::Unsupported,
+                "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland",
+                true,
+            )
+        }
+        #[cfg(feature = "kde")]
+        "no-script" => {
+            let seen = Rc::new(RefCell::new(BridgeView::Transient));
+            let sink = seen.clone();
+            let _side = crate::kde::start(
+                &bus,
+                crate::KWinLink::unserved(),
+                Some(l.worker.clone()),
+                Rc::new(crate::capture_settings::CaptureSettingsReader::new(
+                    crate::settings::settings(),
+                )),
+                Rc::new(move |view| *sink.borrow_mut() = view),
+                None,
+                Rc::default(),
+            );
+            wait_until("the app to miss its script", || {
+                *seen.borrow() == BridgeView::KdeScriptMissing
+            });
+            let view = seen.borrow().clone();
+            (
+                view,
+                BridgeView::KdeScriptMissing,
+                "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script",
+                false,
+            )
+        }
+        other => panic!("unknown E10 case on KDE {other}"),
+    };
+    assert_eq!(view, expected, "E10 {case}: what the app found (§15)");
+    let shown = banner::banner_for(&BannerInputs {
+        bridge: view.clone(),
+        capture_pause: None,
+        set_aside: None,
+        ignore_events: false,
+    })
+    .expect("a banner");
+    assert_eq!(shown.button, None, "{case}: the banner's button");
+    l.open(false);
+    l.controller.apply_banner(
+        Some(shown),
+        crate::popup::banner_view::BannerActions {
+            enable: Rc::new(|| {}),
+            logout: Rc::new(|| {}),
+            delete: Rc::new(|| {}),
+        },
+    );
+    drain_main_context(5);
+    let widget = l.controller.banner();
+    assert!(widget.is_revealed(), "{case}: the popup banner is shown");
+    assert_eq!(widget.title().as_str(), text, "{case}: the banner's text");
+    let (row, button) = crate::preferences::bridge_title(&view).expect("SCR-10's row");
+    assert_eq!((row.as_str(), button), (text, None), "{case}: SCR-10's row");
+    assert_eq!(
+        crate::application::tray_paused(&view, &crate::settings::settings()),
+        paused,
+        "{case}: the panel icon's paused state"
+    );
+    result(&format!(
+        "e10 {case}: popup banner and SCR-10 row=\"{text}\" panel icon paused={paused}"
+    ));
 }
 
 /// E10 (PROJECT-PLAN §17.2, C-038), one case per headless shell: the real shell's answer to the
@@ -981,6 +1076,7 @@ fn popup_loop_e2e() {
             "e2" => flow_e2(&l),
             "e3" => flow_e3(&l),
             "e3ocr" => flow_e3_ocr(&l),
+            "e10" if on_kde() => flow_e10_kde(&l),
             "e10" => flow_e10(&l),
             "e4" => flow_e4(&l),
             "e7" => flow_e7(&l),

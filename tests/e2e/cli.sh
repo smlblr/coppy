@@ -15,7 +15,9 @@ trap cleanup EXIT
 fail() { echo "CLI FAILED: $1" >&2; exit 1; }
 
 RESULTS="$ARCHIVE_DIR/cli-result.md"
-SHELL_LOG="${COPPY_SHELL_LOG:?the flow runs inside headless-shell.sh}"
+ON_KDE=""
+[[ "${COPPY_DESKTOP:-gnome}" != kde ]] || ON_KDE=1
+[[ -n "$ON_KDE" ]] || SHELL_LOG="${COPPY_SHELL_LOG:?the flow runs inside headless-shell.sh}"
 printf '# CLI end to end — %s\n\n| command | exit | stdout | stderr |\n|---|---|---|---|\n' "$(date -Iseconds)" >"$RESULTS"
 DATA="$TMP_DIR/data"
 STORE="$DATA/coppy"
@@ -41,6 +43,20 @@ BASE="$("$READ_HIST_BIN" count "$STORE")"
 [[ "$(gsettings get io.github.smlblr.Coppy clear-on-quit)" == "false" ]] || fail "clear-on-quit is on: a stop would empty the store"
 settings_set suppress-clear-alert false
 settings_set cli-paste true
+if [[ -n "$ON_KDE" ]]; then
+    kde_services
+    WATCH="$TMP_DIR/watch"
+    kde_watch "$WATCH"
+    export COPPY_KWIN_SCRIPT="$REPO_ROOT/packaging/kwin/coppy.js"
+    # KWin lets the app press keys when its .desktop file names this build (C-113).
+    sed "s#^Exec=/usr/bin/coppy\$#Exec=$APP_BIN#" "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" \
+        >"$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
+fi
+# On KDE after the script's Hello, the last step of the start: a copy the still starting app reads too late is lost.
+if [[ -n "$ON_KDE" ]]; then
+    settings_set welcome-shown true
+    APP_READY_LINE="kwin script: running"
+fi
 APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 # An image, a file list and an item larger than 1 MiB, copied through the real capture path.
@@ -53,7 +69,7 @@ sleep 0.3
 python3 -I -c "import sys; sys.stdout.write('L' * (1024 * 1024 + 512))" >"$TMP_DIR/large.txt"
 set_clipboard_file "text/plain;charset=utf-8" "$TMP_DIR/large.txt"
 COUNT=$((BASE + 3))
-wait_for_count "$STORE" "$COUNT" || fail "the three extra items were not stored"
+wait_for_count "$STORE" "$COUNT" || { tail -n 20 "$TMP_DIR/app.log" >&2; fail "the three extra items were not stored"; }
 
 # Find the display number of the item whose first stored type is MIME (get N --json is the index).
 number_of() {
@@ -77,6 +93,9 @@ printf '\nimage item N=%s, file item N=%s, oversized item N=%s of %s\n\n' "$IMG_
 
 # --- toggle ----------------------------------------------------------------------------------
 popup_rect() { ts_call Layout | tr ';' '\n' | sed -e 's/^ *//' -e 's/ *$//' | sed -n 's/^window=coppy-popup|//p' | head -n1 | cut -d'|' -f1; }
+if [[ -n "$ON_KDE" ]]; then
+    popup_rect() { jq -rs 'map(select(.app == "coppy" and .layer == 3 and (.event | IN("added", "removed")))) | last | select(.event == "added") | .frame | tostring' "$WATCH"; }
+fi
 cli toggle 0 toggle
 for _ in $(seq 1 100); do [[ -n "$(popup_rect)" ]] && break; sleep 0.05; done
 [[ -n "$(popup_rect)" ]] || fail "toggle did not open the popup"
@@ -132,6 +151,20 @@ AFTER="$("$READ_HIST_BIN" count "$STORE")"
 [[ "$BEFORE" == "$AFTER" ]] || fail "select changed the item count $BEFORE → $AFTER (the echo must merge, §5.2)"
 echo "- select 1: clipboard written, count $BEFORE → $AFTER" >>"$RESULTS"
 
+if [[ -n "$ON_KDE" ]]; then
+    KDE_WINDOW_TIMES=1 "$(find_bin kde-window)" org.example.CliTarget 700 400 >"$TMP_DIR/target" 2>/dev/null &
+    XTERM_PID=$!
+    for _ in $(seq 1 100); do grep -qx focus=true "$TMP_DIR/target" && break; sleep 0.05; done
+    grep -qx focus=true "$TMP_DIR/target" || fail "the paste target never had the focus"
+    sleep 0.3
+    cli select_paste 0 select 1 --paste
+    for _ in $(seq 1 100); do grep -q '^text=.' "$TMP_DIR/target" && break; sleep 0.05; done
+    PASTED="$(grep '^text=.' "$TMP_DIR/target" | tail -n 1 | cut -c6-)"
+    [[ -n "$PASTED" && "$(head -n 1 "$TMP_DIR/first.expected")" == "$PASTED"* ]] || fail "--paste put \"$PASTED\" into the window"
+    echo "- select 1 --paste: the window got the item's text" >>"$RESULTS"
+    # KWin's clipboard has no 1 MiB limit for the CLI, unlike the extension's bridge (C-114).
+    cli select_large 0 select "$LARGE_N"
+else
 # A focused window for --paste to target: an xterm, focused by putting the pointer over it (sloppy focus).
 xterm -T cli-paste-target -e sleep 300 >/dev/null 2>&1 &
 XTERM_PID=$!
@@ -156,6 +189,7 @@ echo "- select 1 --paste: ReturnFocusAndPaste in the extension's log $PASTES_BEF
 [[ "$PASTES_AFTER" -gt "$PASTES_BEFORE" ]] || fail "select --paste did not reach ReturnFocusAndPaste"
 
 cli select_large 4 select "$LARGE_N"
+fi
 
 # --- the exit codes ----------------------------------------------------------------------------
 cli get_beyond 3 get $((COUNT + 1))
@@ -170,7 +204,12 @@ wait_for_count "$STORE" "$((COUNT - 1))" || true
 [[ "$("$READ_HIST_BIN" count "$STORE")" == "$((COUNT - 1))" ]] || fail "delete did not drop the item"
 COUNT=$((COUNT - 1))
 
-# The bridge goes away: select answers 4.
+# What reaches the clipboard goes away: select answers 4.
+if [[ -n "$ON_KDE" ]]; then
+    stop_app "$APP_PID"
+    APP_PID="$(APP_READY_LINE="kde capture: lost" COPPY_TEST_NO_DATA_CONTROL=1 start_app "$DATA" "$TMP_DIR/app.log")"
+    cli select_no_clipboard 4 select 1
+else
 gdbus call --session --dest org.gnome.Shell.Extensions --object-path /org/gnome/Shell/Extensions \
     --method org.gnome.Shell.Extensions.DisableExtension "coppy@smlblr.github.io" >/dev/null
 for _ in $(seq 1 100); do
@@ -181,6 +220,7 @@ grep -Fq "bridge state: Missing" "$TMP_DIR/app.log" || fail "the app never notic
 cli select_no_bridge 4 select 1
 gdbus call --session --dest org.gnome.Shell.Extensions --object-path /org/gnome/Shell/Extensions \
     --method org.gnome.Shell.Extensions.EnableExtension "coppy@smlblr.github.io" >/dev/null
+fi
 
 cli clear_all 0 clear --all --yes
 [[ "$("$READ_HIST_BIN" count "$STORE")" == 0 ]] || fail "clear --all --yes left items"

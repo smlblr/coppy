@@ -33,11 +33,12 @@ APP_PID=""
 run_loop e3 "$RESULTS" "$STORE" COPPY_E2E_E3_TITLE="$WANT" || fail "the loop test failed (see $ARCHIVE_DIR/loop-e3.log)"
 
 # --- The OCR half (TASK-3.4.4; MANUAL-SETUP MS-02 installs tesseract) -------------------------
-command -v tesseract >/dev/null || fail "tesseract is not installed (apt install tesseract-ocr)"
-printf '\n## OCR half — tesseract %s\n\n' "$(tesseract --version 2>&1 | head -n 1 | cut -d' ' -f2)" >>"$RESULTS"
+ocr_rows() { "$READ_HIST_BIN" ocr "$1"; }
+printf '\n## OCR half\n\n' >>"$RESULTS"
+recognised() {
+echo "- tesseract $(tesseract --version 2>&1 | head -n 1 | cut -d' ' -f2)" >>"$RESULTS"
 CANARY="COPPY OCR CANARY 2026"
 gjs -m "$REPO_ROOT/tests/support/render-text.js" "$TMP_DIR/canary.png" 1920 1080 "$CANARY" || fail "the canary PNG was not rendered"
-ocr_rows() { "$READ_HIST_BIN" ocr "$1"; }
 
 DATA_OCR="$TMP_DIR/data-ocr"
 STORE_OCR="$DATA_OCR/coppy"
@@ -58,6 +59,14 @@ echo "- ocr id=$ocr_id ocr_state=$state title=\"$ocr_title\" (canary: $CANARY)" 
 stop_app "$APP_PID"
 APP_PID=""
 run_loop e3ocr "$RESULTS" "$STORE_OCR" COPPY_E2E_E3_OCR_WORD=CANARY || fail "the OCR loop test failed (see $ARCHIVE_DIR/loop-e3ocr.log)"
+}
+if command -v tesseract >/dev/null; then
+    recognised
+elif [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    skipped "$RESULTS" "the recognised title" "this KDE image has no tesseract; the other KDE target runs it"
+else
+    fail "tesseract is not installed (apt install tesseract-ocr)"
+fi
 
 # Without tesseract on PATH: the fallback title stays, the item stays pending, SCR-10 would say Off.
 SHIM="$TMP_DIR/shim"
@@ -69,7 +78,7 @@ PATH="$SHIM" command -v tesseract >/dev/null && fail "the PATH shim still finds 
 DATA_OFF="$TMP_DIR/data-off"
 STORE_OFF="$DATA_OFF/coppy"
 APP_PID="$(PATH="$SHIM" start_app "$DATA_OFF" "$TMP_DIR/app-off.log")"
-gjs -m "$REPO_ROOT/tests/support/render-text.js" "$TMP_DIR/second.png" 1920 1080 "SECOND IMAGE WITHOUT OCR" || fail "the second PNG was not rendered"
+make_png 1920 1080 "$TMP_DIR/second.png" || fail "the second PNG was not rendered"
 set_clipboard_file "image/png" "$TMP_DIR/second.png"
 wait_for_count "$STORE_OFF" 1 || fail "the second image was not stored"
 sleep 4

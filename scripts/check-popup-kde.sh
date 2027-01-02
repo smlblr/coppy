@@ -38,6 +38,10 @@ fi
 
 BIN="$CHECK_TARGET_DIR/debug"
 KDE_INPUT="$BIN/kde-input"
+# passed <section> <frame checks>: the last line, which names what a run without a GPU left out (R-5.2-5).
+passed() {
+    echo "check-popup-kde${1:+ $1}: all passed${FRAMES:-"; SKIPPED without COPPY_TEST_GPU=1: $2"}" | sed "s#all passed/.*#all passed, frames in $FRAMES#"
+}
 source "$CHECK_REPO/tests/support/kde-input.sh"
 GSETTINGS_SCHEMA_DIR="$(dirname "$(find -L "$CHECK_TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 export GSETTINGS_SCHEMA_DIR
@@ -366,7 +370,7 @@ if [[ "$2" == shortcut ]]; then
         sleep 0.3
     done
     echo "cycling: Alt held and a second V, then the release, put the second row on the clipboard; a single press toggles"
-    echo "check-popup-kde shortcut: all passed"
+    passed shortcut "the pictures of Welcome, Preferences and the cycled row"
     exit 0
 fi
 
@@ -585,7 +589,7 @@ if [[ "$2" == panes ]]; then
     menu menu-image
     grep -q text= "$FIRST" && fail "keys reached the window behind"
     echo "menus: text and image, at the pointer; Select All and Copy work; Escape gives the keyboard back, a click elsewhere closes the menu, the next one the popup"
-    echo "check-popup-kde panes: all passed"
+    passed panes "the frames while the preview opens, and the pictures of the preview, dialogs and menus"
     exit 0
 fi
 
@@ -837,4 +841,4 @@ echo "a second drag right after the first: followed to its end and saved"
 echo "resize: the left and bottom edges drag, window-size is $(setting window-size), the next opening uses it"
 
 grep -Eq 'active window changed app_id="(coppy)?"' "$LOG" && fail "the script reported Coppy's own popup as a window"
-echo "check-popup-kde: all passed"
+passed "" "each rule's first frame, and that no frame shows the popup elsewhere"

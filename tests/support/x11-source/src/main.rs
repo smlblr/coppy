@@ -34,9 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     targets_spec.push((name, bytes));
                 }
             }
-            "--read" => {
+            "--read" | "--read-focused" => {
                 if let Some(target) = args.next() {
-                    return read_selection(&target);
+                    return read_selection(&target, arg == "--read-focused");
                 }
             }
             "--hold-ms" => {
@@ -187,7 +187,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// The XWayland reader's side (TASK-2.4.1): converts CLIPBOARD to `target` the way an X11 app
 /// pastes and writes the bytes to stdout; exit 2 when the owner refuses or never answers.
-fn read_selection(target: &str) -> Result<(), Box<dyn std::error::Error>> {
+/// `focused`: with a mapped window, asking again while the owner refuses, until KWin has made it the active one.
+fn read_selection(target: &str, focused: bool) -> Result<(), Box<dyn std::error::Error>> {
     use std::io::Write as _;
     let (conn, screen_num) = x11rb::connect(None)?;
     let screen = &conn.setup().roots[screen_num];
@@ -201,18 +202,27 @@ fn read_selection(target: &str) -> Result<(), Box<dyn std::error::Error>> {
         screen.root,
         0,
         0,
-        1,
-        1,
+        if focused { 200 } else { 1 },
+        if focused { 100 } else { 1 },
         0,
         WindowClass::INPUT_OUTPUT,
         screen.root_visual,
         &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE),
     )?;
+    if focused {
+        conn.map_window(wid)?;
+    }
     conn.convert_selection(wid, clipboard, target_atom, property, Time::CURRENT_TIME)?;
     conn.flush()?;
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         if let Some(x11rb::protocol::Event::SelectionNotify(ev)) = conn.poll_for_event()? {
+            if ev.property == x11rb::NONE && focused {
+                std::thread::sleep(Duration::from_millis(50));
+                conn.convert_selection(wid, clipboard, target_atom, property, Time::CURRENT_TIME)?;
+                conn.flush()?;
+                continue;
+            }
             if ev.property == x11rb::NONE {
                 eprintln!("x11-source: owner refused {target}");
                 std::process::exit(2);

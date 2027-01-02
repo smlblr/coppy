@@ -35,12 +35,34 @@ X11_SOURCE_BIN="$(find_bin x11-source)"
 # the app is ready once its data-control reader is attached.
 if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
     KDE_SOURCE_BIN="$(find_bin kde-source)"
+    KDE_INPUT="$(find_bin kde-input)"
+    # A file both gsettings and the app read: the 26.04 KDE image has no dconf.
+    export GSETTINGS_BACKEND=keyfile
     APP_READY_LINE="capture attached"
     APP_RUST_LOG="info,coppy_desktop::kde=debug"
 else
     APP_READY_LINE="bridge state: Ok"
     APP_RUST_LOG="info"
 fi
+
+# skipped <results file> <what> <why>: a case this target cannot run, said aloud and in the result file.
+skipped() {
+    echo "  SKIPPED: $2 — $3"
+    echo "- SKIPPED: $2 — $3" >>"$1"
+}
+
+# On KDE the test source is a program (TASK-5.3.4). Keeps an input device too: GDK 4.18 crashes when the
+# seat's last one leaves (C-109).
+KDE_SERVICES=""
+kde_services() {
+    [[ -z "$KDE_SERVICES" ]] || return 0
+    KDE_SERVICES=1
+    source "$REPO_ROOT/tests/support/kde-input.sh"
+    kde_input_allow
+    "$KDE_INPUT" do sleep 1200000 >/dev/null 2>&1 &
+    "$(find_bin kde-test-source)" "$KDE_INPUT" >/dev/null 2>&1 &
+    gdbus wait --session --timeout 10 "$TEST_SOURCE_DEST"
+}
 
 start_app() {
     local data_dir="$1"
@@ -82,9 +104,10 @@ stop_app() {
 # On KDE a copy is a kde-source process that holds the selection until the next one takes it. Returns
 # once it owns the selection; it has read the file by then.
 kde_offer() {
-    local said owned=""
+    local said owned="" pair args=()
+    for pair in "$@"; do args+=(--type "$pair"); done
     said="$(mktemp -t coppy-kde-owned.XXXXXX)"
-    "$KDE_SOURCE_BIN" --type "$1=$2" --hold-ms 10000 >"$said" 2>/dev/null &
+    "$KDE_SOURCE_BIN" "${args[@]}" --hold-ms 60000 >"$said" 2>/dev/null &
     for _ in $(seq 1 100); do
         grep -qx owned "$said" && { owned=1; break; }
         sleep 0.05
@@ -100,7 +123,7 @@ set_clipboard_text() {
         local file
         file="$(mktemp -t coppy-kde-text.XXXXXX)"
         printf '%s' "$text" >"$file"
-        kde_offer "$mime" "$file"
+        kde_offer "$mime=$file"
         rm -f "$file"
         return
     fi
@@ -112,7 +135,7 @@ set_clipboard_file() {
     local mime="$1"
     local file_path="$2"
     if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
-        kde_offer "$mime" "$file_path"
+        kde_offer "$mime=$file_path"
         return
     fi
     gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \
@@ -158,6 +181,7 @@ run_loop() {
     local flow="$1" results="$2" store="$3"
     shift 3
     local log="$ARCHIVE_DIR/loop-$flow.log" code=0
+    [[ "${COPPY_DESKTOP:-gnome}" != kde ]] || kde_services
     # 46 and 48 send a client no frame while nothing on the stage moves, so a revealer's animation never
     # ends; the test source's moving actor gives them frames (TASK-4.3.3).
     gdbus call --session --dest io.github.smlblr.CoppyTestSource --object-path /io/github/smlblr/CoppyTestSource \
@@ -189,9 +213,14 @@ open(path, "wb").write(png)
 PY
 }
 
-# An XWayland selection owner offering several types at once, as browsers and file managers do;
-# the test source's memory source offers one type only. Arguments: mime=file pairs.
-offer_x11() {
+# A selection owner offering several types at once, as browsers and file managers do. Arguments: mime=file pairs.
+# On GNOME it comes through XWayland, because the test source's memory source offers one type only; on KDE from a
+# Wayland client, as Plasma's programs are.
+offer_types() {
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        kde_offer "$@"
+        return
+    fi
     local args=() pair
     for pair in "$@"; do
         args+=(--target "$pair")
