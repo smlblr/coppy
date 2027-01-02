@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Starpliktuves tveršana"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Starpliktuves tveršana ir izslēgta — Coppy nevar piekļūt KDE starpliktuvei. Tas turpina mēģināt."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Starpliktuves tveršana ir izslēgta — Coppy nepieciešams GNOME vai KDE Plasma 6 ar Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Teksta atpazīšana"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy saīsne nav pieejama — KWin neielādēja Coppy skriptu"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME tilts nav pieejams — skatiet Iestatījumi → Papildu"
 
@@ -783,6 +791,10 @@ msgstr "Vienumam nav šāda veida"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Šis vienums ir pārāk liels, lai to iestatītu bez fokusa (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Šis taustiņš nevar atvērt Coppy šajā darbvirsmā. Izmēģiniet citu."
 
 msgid "Time of first copy"
 msgstr "Pirmās kopijas laiks"

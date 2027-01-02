@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Захват буфера обмена"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Захват буфера обмена выключен — Coppy не может получить доступ к буферу обмена KDE. Попытки продолжаются."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Захват буфера обмена выключен — Coppy требуется GNOME или KDE Plasma 6 на Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Распознавание текста"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Сочетание клавиш Coppy недоступно — KWin не загрузил скрипт Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Мост GNOME недоступен — см. Настройки → Дополнения"
 
@@ -783,6 +791,10 @@ msgstr "У записи нет такого типа"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Эта запись слишком велика, чтобы задать её без фокуса (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Эта клавиша не может открывать Coppy в этой среде. Попробуйте другую."
 
 msgid "Time of first copy"
 msgstr "Время первого копирования"

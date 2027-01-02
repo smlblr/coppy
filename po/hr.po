@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Hvatanje međuspremnika"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Hvatanje međuspremnika je isključeno — Coppy ne može pristupiti KDE međuspremniku. Nastavlja pokušavati."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Hvatanje međuspremnika je isključeno — Coppy treba GNOME ili KDE Plasma 6 na Waylandu"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Prepoznavanje teksta"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Prečac za Coppy nije dostupan — KWin nije učitao Coppyjevu skriptu"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME most nije dostupan — pogledajte Postavke → Napredno"
 
@@ -783,6 +791,10 @@ msgstr "Element nema takvu vrstu"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ovaj element je prevelik za postavljanje bez fokusa (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ova tipka ne može otvoriti Coppy na ovom radnom okruženju. Pokušajte s drugom."
 
 msgid "Time of first copy"
 msgstr "Vrijeme prve kopije"

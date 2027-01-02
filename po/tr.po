@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Pano yakalama"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Pano yakalama kapalı — Coppy, KDE panosuna erişemiyor. Denemeyi sürdürüyor."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Pano yakalama kapalı — Coppy, Wayland üzerinde GNOME ya da KDE Plasma 6 gerektirir"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Metin tanıma"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy kısayolu kullanılamıyor — KWin, Coppy'nin betiğini yüklemedi"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME köprüsü kullanılamıyor — Tercihler → Gelişmiş bölümüne bakın"
 
@@ -783,6 +791,10 @@ msgstr "Ögenin böyle bir türü yok"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Bu öge odaksız ayarlanamayacak kadar büyük (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Bu tuş bu masaüstünde Coppy’yi açamaz. Başka bir tuş deneyin."
 
 msgid "Time of first copy"
 msgstr "İlk kopyanın zamanı"

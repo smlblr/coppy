@@ -14,7 +14,7 @@ COPPY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
 export COPPY_TARGET_DIR
 (
     cd "$REPO_ROOT"
-    cargo build -p coppy --bin coppy
+    cargo build ${COPPY_APP_FEATURES:-} -p coppy --bin coppy
     cargo build -p coppy-core --example read_history
     cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" \
         --target-dir "$COPPY_TARGET_DIR"
@@ -23,7 +23,7 @@ export COPPY_TARGET_DIR
             --target-dir "$COPPY_TARGET_DIR"
     fi
 )
-COPPY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test -p coppy --bin coppy --no-run --message-format=json 2>/dev/null \
+COPPY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test ${COPPY_APP_FEATURES:-} -p coppy --bin coppy --no-run --message-format=json 2>/dev/null \
     | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 [[ -x "$COPPY_TEST_BIN" ]] || { echo "run.sh: the coppy test binary was not built" >&2; exit 1; }
 (cd "$REPO_ROOT" && cargo build -p coppy-core --example coppy-fixture)

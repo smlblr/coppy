@@ -79,9 +79,18 @@ stop_app() {
     fi
 }
 
-# On KDE a copy is a kde-source process that holds the selection until the next one takes it.
+# On KDE a copy is a kde-source process that holds the selection until the next one takes it. Returns
+# once it owns the selection; it has read the file by then.
 kde_offer() {
-    "$KDE_SOURCE_BIN" --type "$1=$2" --hold-ms 10000 >/dev/null 2>&1 &
+    local said owned=""
+    said="$(mktemp -t coppy-kde-owned.XXXXXX)"
+    "$KDE_SOURCE_BIN" --type "$1=$2" --hold-ms 10000 >"$said" 2>/dev/null &
+    for _ in $(seq 1 100); do
+        grep -qx owned "$said" && { owned=1; break; }
+        sleep 0.05
+    done
+    rm -f "$said"
+    [[ -n "$owned" ]] || { echo "kde-source never owned the selection" >&2; return 1; }
 }
 
 set_clipboard_text() {
@@ -92,6 +101,7 @@ set_clipboard_text() {
         file="$(mktemp -t coppy-kde-text.XXXXXX)"
         printf '%s' "$text" >"$file"
         kde_offer "$mime" "$file"
+        rm -f "$file"
         return
     fi
     gdbus call --session --dest "$TEST_SOURCE_DEST" --object-path "$TEST_SOURCE_OBJ" \

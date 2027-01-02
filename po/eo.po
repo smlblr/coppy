@@ -151,6 +151,10 @@ msgid "Clipboard capture"
 msgstr "Kaptado de la tondujo"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Kaptado de la tondujo estas malŝaltita — Coppy ne povas atingi la tondujon de KDE. Ĝi daŭre provas."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Kaptado de la tondujo estas malŝaltita — Coppy bezonas GNOME aŭ KDE Plasma 6 sur Wayland"
 
@@ -763,6 +767,10 @@ msgid "Text recognition"
 msgstr "Teksta rekono"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "La klavkombino de Coppy ne disponeblas — KWin ne ŝargis la skripton de Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "La GNOME-ponto ne disponeblas — vidu Agordoj → Altnivelaj agordoj"
 
@@ -789,6 +797,10 @@ msgstr "La ero ne havas tian specon"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ĉi tiu ero estas tro granda por esti metita sen fokuso (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ĉi tiu klavo ne povas malfermi Coppy en ĉi tiu labortablo. Provu alian."
 
 msgid "Time of first copy"
 msgstr "Momento de unua kopio"

@@ -1,5 +1,5 @@
 //! §15's banner model (TASK-3.1.5): one banner at a time, ranked by SCR-01's table order
-//! (1, 2, 3, 22, 23, 4, 10, 11, paused — C-038, C-086), not by the §15 row number. Pure: no GTK, no
+//! (1, 2, 3, 22, 23, 26, 4, 24, 10, 11, paused — C-038, C-086, C-103), not by the §15 row number. Pure: no GTK, no
 //! gettext; Phase-3.2 resolves the copy from the condition.
 // Until Phase-3.2 draws it, only these tests read the model.
 #![allow(dead_code)]
@@ -27,6 +27,10 @@ pub enum BridgeView {
     NotGnome,
     /// Neither GNOME nor KDE Plasma 6 on Wayland (§15 item 23, C-085): set at start, never by a probe.
     Unsupported,
+    /// KDE: the clipboard connection is gone; it is retried (§15 item 26).
+    KdeCaptureLost,
+    /// KDE: Coppy's script does not run in KWin, so there is no shortcut (§15 item 24).
+    KdeScriptMissing,
 }
 
 pub fn bridge_view(probe: &Probe, is_gnome: bool) -> BridgeView {
@@ -60,7 +64,7 @@ fn bridge_view_with(probe: &Probe, is_gnome: bool, current: u32) -> BridgeView {
     }
 }
 
-/// The one condition the popup shows (§15 items 1–4, 10, 11, 22 + the paused capture).
+/// The one condition the popup shows (§15 items 1–4, 10, 11, 22–24, 26 + the paused capture).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Condition {
     NotInstalled,
@@ -69,6 +73,8 @@ pub enum Condition {
     CannotRun { out_of_date: bool },
     ProtocolSkew,
     UnsupportedDesktop,
+    KdeCaptureLost,
+    KdeScriptMissing,
     CannotSave(PauseKind),
     SetAside(PathBuf),
     CapturePaused,
@@ -106,6 +112,8 @@ fn ranked(inputs: &BannerInputs) -> Vec<Condition> {
         BridgeView::Error => conditions.push(Condition::CannotRun { out_of_date: false }),
         BridgeView::ProtocolSkew { .. } => conditions.push(Condition::ProtocolSkew),
         BridgeView::Unsupported => conditions.push(Condition::UnsupportedDesktop),
+        BridgeView::KdeCaptureLost => conditions.push(Condition::KdeCaptureLost),
+        BridgeView::KdeScriptMissing => conditions.push(Condition::KdeScriptMissing),
         BridgeView::Ok | BridgeView::Transient | BridgeView::NotGnome => {}
     }
     if let Some(pause) = inputs.capture_pause {
@@ -143,6 +151,12 @@ pub fn copy(condition: &Condition) -> String {
         Condition::UnsupportedDesktop => gettext(
             "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland",
         ),
+        Condition::KdeCaptureLost => gettext(
+            "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying.",
+        ),
+        Condition::KdeScriptMissing => gettext(
+            "The Coppy shortcut is unavailable — KWin did not load Coppy's script",
+        ),
         Condition::CannotSave(crate::application::PauseKind::DiskFull) => {
             gettext("History can't be saved — disk full")
         }
@@ -179,6 +193,7 @@ pub fn capture_off(inputs: &BannerInputs) -> bool {
             | BridgeView::OutOfDate
             | BridgeView::Error
             | BridgeView::Unsupported
+            | BridgeView::KdeCaptureLost
     ) || inputs.ignore_events
 }
 
@@ -208,6 +223,8 @@ mod tests {
             }
             Condition::ProtocolSkew => inputs.bridge = BridgeView::ProtocolSkew { protocol: 9 },
             Condition::UnsupportedDesktop => inputs.bridge = BridgeView::Unsupported,
+            Condition::KdeCaptureLost => inputs.bridge = BridgeView::KdeCaptureLost,
+            Condition::KdeScriptMissing => inputs.bridge = BridgeView::KdeScriptMissing,
             Condition::CannotSave(kind) => inputs.capture_pause = Some(*kind),
             Condition::SetAside(path) => inputs.set_aside = Some(path.clone()),
             Condition::CapturePaused => inputs.ignore_events = true,
@@ -222,7 +239,9 @@ mod tests {
             Condition::Disabled,
             Condition::CannotRun { out_of_date: true },
             Condition::CannotRun { out_of_date: false },
+            Condition::KdeCaptureLost,
             Condition::ProtocolSkew,
+            Condition::KdeScriptMissing,
             Condition::CannotSave(PauseKind::DiskFull),
             Condition::SetAside(PathBuf::from("/tmp/history.corrupt-1.sqlite3")),
             Condition::CapturePaused,
@@ -257,8 +276,8 @@ mod tests {
                 assert_eq!(&banner.condition, high, "{high:?} must beat {low:?}");
             }
         }
-        // Six bridge conditions against three others, and the three others among themselves.
-        assert_eq!(pairs, 6 * 3 + 3);
+        // Eight bridge conditions against three others, and the three others among themselves.
+        assert_eq!(pairs, 8 * 3 + 3);
     }
 
     #[test]
@@ -332,6 +351,8 @@ mod tests {
         );
         assert_eq!(button(&Condition::NotInstalled), None);
         assert_eq!(button(&Condition::CapturePaused), None);
+        assert_eq!(button(&Condition::KdeCaptureLost), None);
+        assert_eq!(button(&Condition::KdeScriptMissing), None);
         assert_eq!(button(&Condition::CannotRun { out_of_date: true }), None);
         assert_eq!(button(&Condition::CannotRun { out_of_date: false }), None);
         assert_eq!(button(&Condition::CannotSave(PauseKind::DiskFull)), None);
@@ -366,11 +387,13 @@ mod tests {
             Condition::CannotRun { out_of_date: true },
             Condition::CannotRun { out_of_date: false },
             Condition::UnsupportedDesktop,
+            Condition::KdeCaptureLost,
         ] {
             assert!(capture_off(&inputs(&condition)), "{condition:?}");
         }
         for condition in [
             Condition::ProtocolSkew,
+            Condition::KdeScriptMissing,
             Condition::CannotSave(PauseKind::DiskFull),
             Condition::SetAside(PathBuf::from("/x")),
         ] {

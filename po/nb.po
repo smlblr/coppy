@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Registrering av utklippstavlen"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Registrering av utklippstavlen er av — Coppy får ikke tilgang til KDE-utklippstavlen. Den fortsetter å prøve."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Registrering av utklippstavlen er av — Coppy trenger GNOME eller KDE Plasma 6 på Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Tekstgjenkjenning"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy-snarveien er ikke tilgjengelig — KWin lastet ikke inn skriptet til Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME-broen er utilgjengelig — se Valg → Avansert"
 
@@ -783,6 +791,10 @@ msgstr "Elementet har ingen slik type"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Dette elementet er for stort til å settes uten fokus (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Denne tasten kan ikke åpne Coppy på dette skrivebordet. Prøv en annen."
 
 msgid "Time of first copy"
 msgstr "Tidspunkt første kopiering"

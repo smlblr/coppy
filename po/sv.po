@@ -167,6 +167,10 @@ msgid "Clipboard capture"
 msgstr "Registrering av urklipp"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Registrering av urklipp är avstängd — Coppy kommer inte åt KDE:s urklipp. Den fortsätter att försöka."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Registrering av urklipp är avstängd — Coppy behöver GNOME eller KDE Plasma 6 på Wayland"
 
@@ -814,6 +818,10 @@ msgid "Text recognition"
 msgstr "Textigenkänning"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppys kortkommando är inte tillgängligt — KWin läste inte in Coppys skript"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME-bryggan är inte tillgänglig — se Inställningar → Avancerad"
 
@@ -840,6 +848,10 @@ msgstr "Posten har ingen sådan typ"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Posten är för stor för att sättas utan fokus (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Den här tangenten kan inte öppna Coppy på det här skrivbordet. Prova en annan."
 
 # machine-translated
 msgid "Time of first copy"

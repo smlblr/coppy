@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Captura clipboardului"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Captura clipboardului este oprită — Coppy nu poate accesa clipboardul KDE. Continuă să încerce."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Captura clipboardului este oprită — Coppy are nevoie de GNOME sau KDE Plasma 6 pe Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Recunoașterea textului"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Scurtătura Coppy nu este disponibilă — KWin nu a încărcat scriptul Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Puntea GNOME nu este disponibilă — vezi Configurări → Avansat"
 
@@ -783,6 +791,10 @@ msgstr "Elementul nu are un astfel de tip"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Acest element este prea mare pentru a fi setat fără focalizare (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Această tastă nu poate deschide Coppy pe acest desktop. Încercați alta."
 
 msgid "Time of first copy"
 msgstr "Data primei copii"

@@ -388,6 +388,7 @@ fn offer_text(button: &gtk4::Button) -> String {
 /// Shortcut actions that refuse and record nothing: the Welcome under test writes no binding.
 fn no_shortcut_writes() -> crate::welcome::ShortcutActions {
     crate::welcome::ShortcutActions {
+        accepts: None,
         use_offered: Rc::new(|_| false),
         take: Rc::new(|_| false),
         rescan: Rc::new(|| Box::pin(async { welcome_scan() })),
@@ -485,6 +486,27 @@ fn popup_ui_scr05_welcome(app: &adw::Application) {
     assert!(!logout.is_visible());
     assert!(!later.is_visible());
 
+    // §15 item 23 is fixed for the run, so it shows without the settle.
+    welcome.set_bridge_view(crate::banner::BridgeView::Unsupported);
+    assert!(
+        welcome.status_row().title().contains("KDE Plasma 6"),
+        "item 23 waited: {}",
+        welcome.status_row().title()
+    );
+    // §15 item 24: capture works, so the row keeps saying so; item 26 says it does not.
+    welcome.set_bridge_view(crate::banner::BridgeView::KdeScriptMissing);
+    drain_main_context(210);
+    assert_eq!(welcome.status_row().title().as_str(), "Capture is on");
+    let subtitle = welcome.status_row().subtitle().unwrap_or_default();
+    assert!(subtitle.contains("KWin did not load"), "{subtitle}");
+    welcome.set_bridge_view(crate::banner::BridgeView::KdeCaptureLost);
+    drain_main_context(210);
+    assert!(welcome.status_row().title().contains("KDE clipboard"));
+    assert_eq!(
+        welcome.status_row().subtitle().unwrap_or_default().as_str(),
+        ""
+    );
+
     welcome.set_bridge_view(crate::banner::BridgeView::NotInstalled);
     drain_main_context(210);
     assert!(
@@ -569,6 +591,8 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     use std::cell::{Cell, RefCell};
     let settings = welcome_test_settings();
     let holder = |name: &str| crate::shortcuts::Holder {
+        #[cfg(feature = "kde")]
+        global: None,
         schema_id: "org.gnome.desktop.wm.keybindings".to_string(),
         key: "switch-windows".to_string(),
         name: name.to_string(),
@@ -586,6 +610,7 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     let taken = Rc::new(RefCell::new(Vec::<String>::new()));
     let next_scan = Rc::new(RefCell::new(scan(Vec::new())));
     let shortcut_actions = crate::welcome::ShortcutActions {
+        accepts: None,
         use_offered: {
             let writes = writes.clone();
             Rc::new(move |_| {
@@ -756,6 +781,7 @@ fn popup_ui_welcome_names_every_holder(app: &adw::Application) {
     let fresh = scan(vec![second.clone()]);
     let calls = Rc::new(Cell::new(0));
     let ordered = crate::welcome::ShortcutActions {
+        accepts: None,
         use_offered: Rc::new(|_| true),
         take: Rc::new(|_| true),
         rescan: {
@@ -3357,7 +3383,17 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
         }
         super::FORCE_INACTIVE.with(|f| f.set(true));
         let inactive = Inactive;
-        controller.menu_focus_left(&menu);
+        // Through the watch's own signal: the wiring, not only what it calls (TASK-5.2.4).
+        let controllers = menu.observe_controllers();
+        let watch = (0..controllers.n_items())
+            .filter_map(|i| {
+                controllers
+                    .item(i)
+                    .and_downcast::<gtk4::EventControllerFocus>()
+            })
+            .find(|c| c.name().as_deref() == Some(super::MENU_FOCUS_WATCH))
+            .expect("the watch");
+        watch.emit_by_name::<()>("leave", &[]);
         wait_until("the menu and the popup close", || {
             !menu.is_mapped() && !controller.window().is_visible()
         });
@@ -3949,6 +3985,7 @@ fn fake_shortcuts(
     taken: Rc<std::cell::Cell<u32>>,
 ) -> crate::shortcut_row::ShortcutActions {
     crate::shortcut_row::ShortcutActions {
+        accepts: None,
         use_offered: {
             let (scan, written) = (scan.clone(), written.clone());
             Rc::new(move |accelerator| {
@@ -4459,6 +4496,8 @@ fn popup_ui_preferences_general(app: &adw::Application) {
         *scan.borrow_mut() = crate::shortcuts::Scan {
             popup_shortcut: Some("<Alt>v".to_string()),
             holders: vec![crate::shortcuts::Holder {
+                #[cfg(feature = "kde")]
+                global: None,
                 schema_id: "org.test.keys".to_string(),
                 key: "binding".to_string(),
                 name: "Test binding".to_string(),
@@ -4480,6 +4519,25 @@ fn popup_ui_preferences_general(app: &adw::Application) {
             .expect("the Alt+Shift+V offer");
         offer.emit_clicked();
         assert_eq!(*written.borrow(), vec!["<Alt><Shift>v".to_string()]);
+
+        // KDE: a key KGlobalAccel cannot hold is refused in the row and never written (TASK-5.2.3).
+        let mut actions = fake_shortcuts(scan.clone(), written.clone(), Rc::default());
+        actions.accepts = Some(|accelerator| accelerator != "<Alt>KP_1");
+        let row = crate::shortcut_row::ShortcutRow::with_title("Open", "<Alt>KP_1", "<Alt>v");
+        let on_kde =
+            crate::shortcut_row::OpenShortcut::new(row, actions, "no extension".into(), true);
+        on_kde.write_recordings();
+        on_kde.record("<Alt>KP_1");
+        assert_eq!(
+            subtitle_of(on_kde.row().widget()),
+            "This key cannot open Coppy on this desktop. Try another one."
+        );
+        assert_eq!(written.borrow().len(), 1, "the refused key was written");
+        on_kde.set_scan(crate::shortcuts::Scan::default());
+        assert_eq!(
+            subtitle_of(on_kde.row().widget()),
+            "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+        );
 
         // The default frame, with the extension present and nothing in the way.
         preferences::close_open();

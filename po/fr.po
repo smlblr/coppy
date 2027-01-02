@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Capture du presse-papiers"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "La capture du presse-papiers est désactivée : Coppy n'a pas accès au presse-papiers de KDE. Il continue d'essayer."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "La capture du presse-papiers est désactivée : Coppy nécessite GNOME ou KDE Plasma 6 sous Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Reconnaissance de texte"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Le raccourci de Coppy n'est pas disponible : KWin n'a pas chargé le script de Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "La passerelle GNOME n’est pas disponible — voir Préférences → Avancé"
 
@@ -783,6 +791,10 @@ msgstr "L’élément n’a pas ce type"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Cet élément est trop volumineux pour être défini sans que la fenêtre soit active (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Cette touche ne peut pas ouvrir Coppy sur ce bureau. Essayez-en une autre."
 
 msgid "Time of first copy"
 msgstr "Date de première copie"

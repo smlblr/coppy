@@ -7,6 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential ca-certificates curl gettext libadwaita-1-dev libglib2.0-dev-bin libgtk-4-dev \
+        libgtk4-layer-shell-dev \
         lintian pkg-config \
     && rm -rf /var/lib/apt/lists/*
 

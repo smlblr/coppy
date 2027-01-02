@@ -158,6 +158,10 @@ msgid "Clipboard capture"
 msgstr "கிளிப்போர்டு பதிவு"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy-ஆல் KDE கிளிப்போர்டை அணுக முடியவில்லை. அது தொடர்ந்து முயல்கிறது."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "கிளிப்போர்டு பதிவு அணைக்கப்பட்டுள்ளது — Coppy-க்கு Wayland-இல் GNOME அல்லது KDE Plasma 6 தேவை"
 
@@ -786,6 +790,10 @@ msgid "Text recognition"
 msgstr "உரை அடையாளம் காணல்"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy குறுக்குவழி கிடைக்கவில்லை — KWin Coppy-இன் ஸ்கிரிப்ட்டை ஏற்றவில்லை"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME பாலம் கிடைக்கவில்லை — விருப்பத்தேர்வுகள் → மேம்பட்ட என்பதைப் பார்க்கவும்"
 
@@ -812,6 +820,10 @@ msgstr "உருப்படிக்கு அப்படிப்பட்�
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "கவனம் இல்லாமல் அமைக்க இந்த உருப்படி மிகப் பெரியது (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "இந்த டெஸ்க்டாப்பில் இந்த விசையால் Coppy ஐத் திறக்க முடியாது. வேறொன்றை முயற்சிக்கவும்."
 
 msgid "Time of first copy"
 msgstr "முதல் நகலின் நேரம்"

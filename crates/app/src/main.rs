@@ -8,6 +8,8 @@ mod capture_settings;
 #[cfg(test)]
 mod capture_tests;
 mod color_scheme;
+#[cfg(feature = "kde")]
+mod kde;
 mod notify;
 mod ocr_worker;
 mod popup;
@@ -32,6 +34,12 @@ use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setloca
 use gtk4::{gio, glib};
 
 use application::CoppyApp;
+
+#[cfg(feature = "kde")]
+pub type KWinLink = coppy_desktop::kde::bridge::KWinLink;
+/// Without the KDE backend there is never a link (§15 item 23).
+#[cfg(not(feature = "kde"))]
+pub type KWinLink = std::convert::Infallible;
 
 pub const ALREADY_RUNNING_MSG: &str = "Coppy is already running";
 pub const NAME_HELD_MSG: &str = "io.github.smlblr.Coppy is held by another process";
@@ -118,19 +126,50 @@ fn session_bus_path_from(
     )))
 }
 
-async fn start_bus() -> StartupOutcome<(
-    zbus::Connection,
-    async_channel::Receiver<()>,
-    async_channel::Receiver<app1_handler::App1Request>,
-)> {
+/// Serves `KWinBridge1` in a KDE session. Before the bus name is requested: a press that activates
+/// the app is delivered as soon as the name has an owner.
+#[cfg(feature = "kde")]
+async fn serve_kwin_bridge(connection: &zbus::Connection) -> Option<KWinLink> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    if coppy_desktop::desktop::is_gnome(&desktop) || !coppy_desktop::desktop::is_kde(&desktop) {
+        return None;
+    }
+    match coppy_desktop::kde::bridge::serve(connection).await {
+        Ok(link) => Some(link),
+        Err(error) => {
+            tracing::warn!("could not serve KWinBridge1: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(not(feature = "kde"))]
+async fn serve_kwin_bridge(_connection: &zbus::Connection) -> Option<KWinLink> {
+    None
+}
+
+struct Bus {
+    connection: zbus::Connection,
+    toggle_rx: async_channel::Receiver<()>,
+    app1_rx: async_channel::Receiver<app1_handler::App1Request>,
+    kwin_link: Option<KWinLink>,
+}
+
+async fn start_bus() -> StartupOutcome<Bus> {
     let connection = match session_connection().await {
         Ok(connection) => connection,
         Err(err) => return StartupOutcome::BusError(err.to_string()),
     };
+    let kwin_link = serve_kwin_bridge(&connection).await;
     let (on_toggle, toggle_rx) = toggle_channel();
     let (app1_handler, app1_rx) = app1_handler::app1_channel();
     match startup_outcome(coppy_core::app1::serve(&connection, on_toggle, app1_handler).await) {
-        StartupOutcome::Run(()) => StartupOutcome::Run((connection, toggle_rx, app1_rx)),
+        StartupOutcome::Run(()) => StartupOutcome::Run(Bus {
+            connection,
+            toggle_rx,
+            app1_rx,
+            kwin_link,
+        }),
         StartupOutcome::BusError(err) => StartupOutcome::BusError(err),
         // A taken name means "already running" only when the owner speaks App1. A squatter that
         // owns the name without serving App1 must fail visibly, not exit 0 as the second instance
@@ -256,11 +295,8 @@ fn main() -> ExitCode {
     // program name: as `coppy` the dock cannot match it and shows a gear (TASK-3.3.1-R1).
     glib::set_prgname(Some(coppy_core::app1::BUS_NAME));
 
-    let (connection, toggle_rx, app1_rx) = match glib::MainContext::default().block_on(start_bus())
-    {
-        StartupOutcome::Run((connection, toggle_rx, app1_rx)) => {
-            (connection, Some(toggle_rx), Some(app1_rx))
-        }
+    let bus = match glib::MainContext::default().block_on(start_bus()) {
+        StartupOutcome::Run(bus) => bus,
         StartupOutcome::AlreadyRunning(msg) => {
             if let Ok(connection) = glib::MainContext::default().block_on(session_connection()) {
                 glib::MainContext::default().block_on(call_toggle_popup(&connection));
@@ -283,10 +319,9 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let app = CoppyApp::new(connection, toggle_rx);
-    if let Some(app1_rx) = app1_rx {
-        app.serve_app1(app1_rx);
-    }
+    let app = CoppyApp::new(bus.connection, Some(bus.toggle_rx));
+    app.serve_app1(bus.app1_rx);
+    app.set_kwin_link(bus.kwin_link);
     app.start_bridge_tracking();
     if app.run() == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS

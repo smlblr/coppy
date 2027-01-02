@@ -57,7 +57,7 @@ cd "$REPO_ROOT"
 [[ -z "$LOCALE_CODE" ]] || LOCALE_DIR="$("$SCRIPT_DIR/i18n/build.sh" | tail -n 1)"
 TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export CARGO_TARGET_DIR="$TARGET_DIR"
-TEST_BIN="$(cargo test -p coppy --bin coppy --no-run --message-format=json | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+TEST_BIN="$(cargo test ${COPPY_APP_FEATURES:-} -p coppy --bin coppy --no-run --message-format=json | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
 [[ -x "$TEST_BIN" ]] || { echo "check-envelope: no test binary" >&2; exit 1; }
 SCHEMA_DIR="$(dirname "$(find -L "$TARGET_DIR" -path '*coppy-*/out/schemas/gschemas.compiled' | head -1)")"
 

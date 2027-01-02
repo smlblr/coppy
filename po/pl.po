@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Przechwytywanie schowka"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Przechwytywanie schowka jest wyłączone — Coppy nie ma dostępu do schowka KDE. Nadal próbuje."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Przechwytywanie schowka jest wyłączone — Coppy wymaga GNOME lub KDE Plasma 6 na Waylandzie"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Rozpoznawanie tekstu"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Skrót Coppy jest niedostępny — KWin nie załadował skryptu Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Most GNOME jest niedostępny — zobacz Ustawienia → Zaawansowane"
 
@@ -783,6 +791,10 @@ msgstr "Element nie ma takiego typu"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Ten element jest zbyt duży, aby ustawić go bez fokusu (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Ten klawisz nie może otwierać Coppy w tym środowisku. Spróbuj innego."
 
 msgid "Time of first copy"
 msgstr "Czas pierwszego kopiowania"

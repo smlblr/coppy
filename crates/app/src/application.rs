@@ -28,7 +28,6 @@ use crate::capture_settings::CaptureSettingsReader;
 use crate::popup::banner_view::BannerActions;
 use crate::popup::{BackendInvoker, PopupController};
 use crate::settings;
-use crate::shortcuts;
 use crate::tray::{MenuAction, Tray, TrayEvent};
 use crate::welcome::{Welcome, WelcomeActions};
 
@@ -166,39 +165,6 @@ async fn announce_ready(connection: &zbus::Connection) {
 /// without the extension gets the item after it.
 const TRAY_BRIDGE_HOLD: Duration = Duration::from_secs(5);
 
-/// Data-control capture on KWin (TASK-5.1.4): its events take the GNOME path's forwarding rules.
-#[cfg(feature = "kde")]
-async fn start_kde_capture(
-    active_worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
-    settings_reader: Rc<CaptureSettingsReader>,
-) {
-    let Some(worker) = active_worker.borrow().clone() else {
-        return;
-    };
-    let capture = match coppy_desktop::kde::capture::start() {
-        Ok(capture) => capture,
-        Err(error) => {
-            warn!("desktop: KDE without data control ({error}); capture is off");
-            return;
-        }
-    };
-    info!("kde capture: bound {}", capture.global);
-    worker.attach_kde_reader(capture.reader());
-    let event_tx = worker.event_sender();
-    while let Ok(event) = capture.events.recv().await {
-        if !should_forward(&event) {
-            continue;
-        }
-        event_tx.set_history_settings(settings_reader.read_history_settings());
-        let settings = settings_reader.snapshot_for_event(glib::monotonic_time());
-        if let Err(e) = event_tx.send(event, settings).await {
-            warn!("event_tx send failed: {e:?}");
-            break;
-        }
-    }
-    info!("kde capture: event stream ended");
-}
-
 pub fn is_gnome_session() -> bool {
     is_gnome(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
 }
@@ -244,6 +210,7 @@ pub struct CoppyApp {
     popup_backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
     bus: zbus::Connection,
     settings_reader: Rc<CaptureSettingsReader>,
+    kwin_link: RefCell<Option<crate::KWinLink>>,
     _hold: gio::ApplicationHoldGuard,
     #[allow(dead_code)]
     data_dir: Option<PathBuf>,
@@ -381,6 +348,7 @@ impl CoppyApp {
                     &settings_for_activate,
                     &bus_for_activate,
                     &view_for_activate,
+                    is_gnome_session(),
                 );
             });
         }
@@ -753,7 +721,7 @@ impl CoppyApp {
                 &app,
                 settings_reader.settings().clone(),
                 Rc::new(crate::preferences::Environment {
-                    shortcuts: crate::shortcut_row::ShortcutActions::system(),
+                    shortcuts: crate::shortcut_row::ShortcutActions::for_session(&bus),
                     monitors: if gtk4::is_initialized() {
                         crate::preferences::Monitors::from_display()
                     } else {
@@ -833,6 +801,7 @@ impl CoppyApp {
             popup_backend,
             bus,
             settings_reader,
+            kwin_link: RefCell::new(None),
             _hold: hold_guard,
             data_dir,
         };
@@ -967,6 +936,11 @@ impl CoppyApp {
         );
     }
 
+    /// The served `KWinBridge1`, for the KDE start; `None` off KDE.
+    pub fn set_kwin_link(&self, link: Option<crate::KWinLink>) {
+        *self.kwin_link.borrow_mut() = link;
+    }
+
     /// Off GNOME the backend is chosen once (ADR-024): KDE Plasma 6 on Wayland, or §15 item 23.
     fn start_other_desktop(&self) {
         let bus = self.bus.clone();
@@ -975,22 +949,44 @@ impl CoppyApp {
         let welcome = self.welcome.clone();
         let active_worker = self.active_worker.clone();
         let settings_reader = self.settings_reader.clone();
+        let app = self.app.clone();
+        let (popup, snapshot) = (self.popup_controller.clone(), self.latest_snapshot.clone());
+        let link = self.kwin_link.borrow_mut().take();
+        let publish: Rc<dyn Fn(BridgeView)> = {
+            let (view_state, welcome) = (view_state.clone(), welcome.clone());
+            Rc::new(move |view| {
+                *view_state.borrow_mut() = view.clone();
+                if let Some(welcome) = welcome.borrow().as_ref() {
+                    welcome.set_bridge_view(view.clone());
+                    welcome.rescan_shortcut();
+                }
+                banner_settle.update(view);
+            })
+        };
         glib::MainContext::ref_thread_default().spawn_local(async move {
             let desktop = coppy_desktop::desktop::detect(&bus).await;
             info!("desktop: {desktop}");
             match desktop {
                 coppy_desktop::desktop::Desktop::Unsupported(_) => {
-                    *view_state.borrow_mut() = BridgeView::Unsupported;
-                    if let Some(welcome) = welcome.borrow().as_ref() {
-                        welcome.set_bridge_view(BridgeView::Unsupported);
-                    }
-                    banner_settle.update(BridgeView::Unsupported);
+                    publish(BridgeView::Unsupported);
                 }
                 #[cfg(feature = "kde")]
                 coppy_desktop::desktop::Desktop::Kde { .. } => {
-                    start_kde_capture(active_worker, settings_reader).await;
+                    // Unserved, the script stays unheard (§15 item 24); capture works without it.
+                    let link = link.unwrap_or_else(crate::KWinLink::unserved);
+                    let worker = active_worker.borrow().clone();
+                    crate::kde::start(
+                        &bus,
+                        link,
+                        worker,
+                        settings_reader.clone(),
+                        publish,
+                        popup.borrow().clone(),
+                        snapshot,
+                    );
+                    present_welcome(&app, &welcome, &settings_reader, &bus, &view_state, true);
                 }
-                _ => drop((active_worker, settings_reader)),
+                _ => drop((active_worker, settings_reader, app, link, popup, snapshot)),
             }
         });
     }
@@ -1687,17 +1683,19 @@ fn build_ui(_app: &adw::Application) {
     // Startup does not present a window; the popup is presented on shortcut (SCR-01, TASK-2.3.2; §5.12).
 }
 
-/// SCR-05: the Welcome window on the first GNOME launch. Runs from `activate`, after GTK is up.
+/// SCR-05: the Welcome window on the first launch. GNOME runs it from `activate`; KDE once the
+/// desktop is known to be supported, which is later.
 fn present_welcome(
     app: &adw::Application,
     welcome: &Rc<RefCell<Option<Welcome>>>,
     settings_reader: &Rc<CaptureSettingsReader>,
     bus: &zbus::Connection,
     bridge_view: &Rc<RefCell<BridgeView>>,
+    supported: bool,
 ) {
     if !gtk4::is_initialized()
         || !crate::welcome::should_present(
-            is_gnome_session(),
+            supported,
             settings_reader.settings().boolean("welcome-shown"),
         )
     {
@@ -1707,17 +1705,14 @@ fn present_welcome(
         app,
         settings_reader.settings().clone(),
         WelcomeActions::from_connection(bus),
-        crate::welcome::ShortcutActions::system(),
+        crate::welcome::ShortcutActions::for_session(bus),
         None,
     );
     window.set_bridge_view(bridge_view.borrow().clone());
     *welcome.borrow_mut() = Some(window.clone());
     window.present();
     // The collision line follows once the scan's file reads finish off the main loop.
-    let window_for_scan = window.clone();
-    glib::MainContext::ref_thread_default().spawn_local(async move {
-        window_for_scan.set_scan(shortcuts::system_async().await);
-    });
+    window.rescan_shortcut();
 }
 
 /// Keeps only the newest of a burst of snapshots and rebuilds the list from it only while the

@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "クリップボードの取り込み"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "クリップボードの取り込みはオフです — Coppy は KDE のクリップボードにアクセスできません。再試行を続けています。"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "クリップボードの取り込みはオフです — Coppy には Wayland 上の GNOME または KDE Plasma 6 が必要です"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "テキスト認識"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy のショートカットは利用できません — KWin が Coppy のスクリプトを読み込みませんでした"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME ブリッジを利用できません — 設定 → 詳細 を確認してください"
 
@@ -783,6 +791,10 @@ msgstr "項目にそのタイプはありません"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "この項目は大きすぎるため、フォーカスなしでは設定できません（1 MiB）"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "このキーでは、このデスクトップで Coppy を開けません。別のキーを試してください。"
 
 msgid "Time of first copy"
 msgstr "最初にコピーした日時"

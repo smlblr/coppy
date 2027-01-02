@@ -12,7 +12,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 cd "$REPO_ROOT"
 # Build before the harness: compiling inside it wastes the readiness window (TASK-0.3.1).
-cargo build -p coppy
+cargo build ${COPPY_APP_FEATURES:-} -p coppy
 COPPY_TARGET_DIR="$("$SCRIPT_DIR/target-dir.sh")"
 export COPPY_TARGET_DIR
 

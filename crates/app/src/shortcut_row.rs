@@ -73,14 +73,28 @@ pub struct ShortcutActions {
     pub use_offered: Rc<dyn Fn(&str) -> bool>,
     pub take: Rc<dyn Fn(&shortcuts::Holder) -> bool>,
     pub rescan: Rc<dyn Fn() -> Pin<Box<dyn Future<Output = shortcuts::Scan>>>>,
+    /// KDE only: whether KGlobalAccel can hold this accelerator.
+    pub accepts: Option<fn(&str) -> bool>,
 }
 
 impl ShortcutActions {
-    pub fn system() -> Self {
+    /// Chosen by the session: KGlobalAccel on KDE, the extension's schema elsewhere.
+    #[cfg_attr(not(feature = "kde"), allow(unused_variables))]
+    pub fn for_session(bus: &zbus::Connection) -> Self {
+        #[cfg(feature = "kde")]
+        if coppy_desktop::desktop::is_kde(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
+        {
+            return shortcuts::kde::actions(bus);
+        }
+        Self::system()
+    }
+
+    fn system() -> Self {
         Self {
             use_offered: Rc::new(shortcuts::use_offered_system),
             take: Rc::new(shortcuts::take_from_system),
             rescan: Rc::new(|| Box::pin(shortcuts::system_async())),
+            accepts: None,
         }
     }
 }
@@ -323,11 +337,14 @@ impl ShortcutRow {
     }
 
     fn name_button(&self, accelerator: &str) {
+        let shown = match accelerator {
+            "" => gettext("Record a shortcut"),
+            _ => accelerator_label(accelerator),
+        };
         self.button
             .update_property(&[gtk4::accessible::Property::Label(&format!(
-                "{}: {}",
-                self.title,
-                accelerator_label(accelerator)
+                "{}: {shown}",
+                self.title
             ))]);
     }
 
@@ -341,6 +358,8 @@ impl ShortcutRow {
 
     pub fn set_accelerator(&self, accelerator: &str) {
         *self.shown.borrow_mut() = accelerator.to_string();
+        // A shortcut without a key would leave a blank button.
+        self.label.set_disabled_text(&gettext("Record a shortcut"));
         self.label.set_accelerator(accelerator);
         self.name_button(accelerator);
     }
@@ -375,6 +394,8 @@ pub struct OpenShortcut {
     actions: ShortcutActions,
     missing_text: String,
     dim_when_missing: bool,
+    /// The last scan's accelerator, put back when a recording is refused.
+    live: Rc<RefCell<String>>,
     generation: Rc<Cell<u64>>,
 }
 
@@ -394,12 +415,18 @@ impl OpenShortcut {
             .margin_top(6)
             .visible(false)
             .build();
+        let missing_text = match actions.accepts {
+            Some(_) => crate::banner::copy(&crate::banner::Condition::KdeScriptMissing),
+            None => missing_text,
+        };
+        let live = Rc::new(RefCell::new(row.shown.borrow().clone()));
         Self {
             row,
             offer,
             actions,
             missing_text,
             dim_when_missing,
+            live,
             generation: Rc::new(Cell::new(0)),
         }
     }
@@ -417,6 +444,17 @@ impl OpenShortcut {
     pub fn write_recordings(&self) {
         let this = self.clone();
         self.row.connect_recorded_in(Rc::new(move |_, accelerator| {
+            if this
+                .actions
+                .accepts
+                .is_some_and(|accepts| !accepts(&accelerator))
+            {
+                this.row.set_accelerator(&this.live.borrow());
+                this.row.set_subtitle(Some(&gettext(
+                    "This key cannot open Coppy on this desktop. Try another one.",
+                )));
+                return;
+            }
             if !(this.actions.use_offered)(&accelerator) {
                 tracing::warn!("the recorded popup shortcut could not be written");
             }
@@ -424,10 +462,16 @@ impl OpenShortcut {
         }));
     }
 
+    #[cfg(test)]
+    pub fn record(&self, accelerator: &str) {
+        self.row.record(accelerator.to_string());
+    }
+
     /// Draws the row from a scan; no holder, no offer.
     pub fn set_scan(&self, scan: shortcuts::Scan) {
         if let Some(accelerator) = scan.popup_shortcut.as_deref() {
             self.row.set_accelerator(accelerator);
+            *self.live.borrow_mut() = accelerator.to_string();
         }
         self.row
             .widget()
@@ -449,6 +493,11 @@ impl OpenShortcut {
             .iter()
             .map(|holder| format!("“{}”", holder.name))
             .collect();
+        tracing::debug!(
+            "the popup shortcut {:?} is held by {}",
+            scan.popup_shortcut,
+            names.join(", ")
+        );
         self.row.set_subtitle(Some(
             &gettext("Used by {}").replace("{}", &names.join(", ")),
         ));
@@ -457,10 +506,11 @@ impl OpenShortcut {
         use_offered.connect_clicked(move |_| {
             if (this.actions.use_offered)(shortcuts::OFFERED_SHORTCUT) {
                 this.row.set_accelerator(shortcuts::OFFERED_SHORTCUT);
-                this.rescan();
             } else {
                 tracing::warn!("the offered popup shortcut was refused");
             }
+            // After a refusal too: the scan names who holds the offered key.
+            this.rescan();
         });
         self.offer.append(&use_offered);
         for holder in scan.holders {

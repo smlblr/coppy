@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "گرتنی کلیپبۆرد"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — Coppy ناتوانێت بگات بە کلیپبۆردی KDE. بەردەوام هەوڵ دەدات."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "گرتنی کلیپبۆرد کوژاوەتەوە — Coppy پێویستی بە GNOME یان KDE Plasma 6 لەسەر Wayland هەیە"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "ناسینەوەی دەق"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "کورتەڕێی Coppy بەردەست نییە — KWin سکریپتی Coppyی بار نەکرد"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "پردی GNOME بەردەست نییە — بڕوانە ڕێکخستنەکان → پێشکەوتوو"
 
@@ -783,6 +791,10 @@ msgstr "ئایتەمەکە ئەو جۆرەی نییە"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "ئەم ئایتەمە زۆر گەورەیە بۆ دانان بەبێ فۆکەس (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "ئەم کلیلە ناتوانێت Coppy لەم دێسکتۆپەدا بکاتەوە. یەکێکی تر تاقی بکەرەوە."
 
 msgid "Time of first copy"
 msgstr "کاتی یەکەم کۆپی"

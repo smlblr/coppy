@@ -16,7 +16,7 @@ cd "$REPO_ROOT"
 
 # Build binary and example upfront before entering the harness
 echo "=== Building coppy and read_history example ==="
-cargo build -p coppy -p coppy-core --example read_history
+cargo build ${COPPY_APP_FEATURES:-} -p coppy -p coppy-core --example read_history
 
 COPPY_TARGET_DIR="$("$REPO_ROOT/scripts/target-dir.sh")"
 export COPPY_TARGET_DIR

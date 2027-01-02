@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "التقاط الحافظة"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "التقاط الحافظة متوقف — يتعذر على Coppy الوصول إلى حافظة KDE. وهو يواصل المحاولة."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "التقاط الحافظة متوقف — يحتاج Coppy إلى GNOME أو KDE Plasma 6 على Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "التعرّف على النص"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "اختصار Coppy غير متاح — لم يحمّل KWin البرنامج النصي الخاص بـ Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "جسر GNOME غير متاح — راجع التفضيلات → متقدم"
 
@@ -783,6 +791,10 @@ msgstr "العنصر لا يحتوي على هذا النوع"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "هذا العنصر كبير جدًا بحيث لا يمكن تعيينه دون تركيز (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "لا يمكن لهذا المفتاح فتح Coppy على سطح المكتب هذا. جرّب مفتاحًا آخر."
 
 msgid "Time of first copy"
 msgstr "وقت النسخة الأولى"

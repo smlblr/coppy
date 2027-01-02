@@ -5,6 +5,9 @@
 
 use std::path::PathBuf;
 
+#[cfg(feature = "kde")]
+pub mod kde;
+
 use gettextrs::{gettext, pgettext};
 use gtk4::gdk;
 use gtk4::gio;
@@ -39,6 +42,9 @@ pub struct Holder {
     /// The `schemas/` directory an enabled extension's schema was loaded from: an extension's
     /// schema is not in the system source, so "Take it from …" must write there (TASK-3.2.2-R1).
     pub schema_dir: Option<PathBuf>,
+    /// KDE: the KGlobalAccel action and the key it holds; the settings fields above are then empty.
+    #[cfg(feature = "kde")]
+    pub global: Option<(coppy_desktop::kde::shortcut::Holder, i32)>,
 }
 
 /// One enabled extension whose schema could be read, with the directory it came from.
@@ -132,6 +138,8 @@ pub fn scan_with(
                             accelerators: vec![accel],
                             path: Some(path.to_string()),
                             schema_dir: None,
+                            #[cfg(feature = "kde")]
+                            global: None,
                         });
                     }
                 }
@@ -205,6 +213,8 @@ fn collect_schema(
                 accelerators: values.clone(),
                 path: path.map(ToString::to_string),
                 schema_dir: schema_dir.cloned(),
+                #[cfg(feature = "kde")]
+                global: None,
             });
             break;
         }

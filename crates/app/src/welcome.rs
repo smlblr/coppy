@@ -1,4 +1,4 @@
-//! SCR-05 Welcome (TASK-3.2.2): a stock `AdwWindow`, shown once on the first GNOME launch.
+//! SCR-05 Welcome (TASK-3.2.2): a stock `AdwWindow`, shown once on the first launch.
 //! It informs and asks nothing; capture is already running (topics/first-run-consent.md).
 
 use std::cell::{Cell, RefCell};
@@ -17,8 +17,8 @@ use crate::shortcut_row::{OpenShortcut, ShortcutRow};
 use crate::shortcuts;
 
 #[allow(dead_code)] // the display suite reads the window and its rows
-pub fn should_present(is_gnome: bool, welcome_shown: bool) -> bool {
-    is_gnome && !welcome_shown
+pub fn should_present(supported: bool, welcome_shown: bool) -> bool {
+    supported && !welcome_shown
 }
 
 #[derive(Clone)]
@@ -193,6 +193,11 @@ impl Welcome {
         self.open.set_scan(scan);
     }
 
+    /// KWin's script registers the shortcut after Welcome is up (TASK-5.2.3).
+    pub fn rescan_shortcut(&self) {
+        self.open.rescan();
+    }
+
     pub fn window(&self) -> &adw::Window {
         &self.window
     }
@@ -301,6 +306,11 @@ impl Status {
                         self.row
                             .set_title(&gettext("Log out and back in once to finish setup"));
                     }
+                    // Capture works; only the shortcut does not (§15 item 24).
+                    banner::Condition::KdeScriptMissing => {
+                        self.row.set_title(&gettext("Capture is on"));
+                        self.row.set_subtitle(&banner::copy(&banner.condition));
+                    }
                     _ => self.row.set_title(&banner::copy(&banner.condition)),
                 }
                 match banner.button {
@@ -345,7 +355,7 @@ mod tests {
     use super::should_present;
 
     #[test]
-    fn welcome_is_only_for_the_first_gnome_launch() {
+    fn welcome_is_only_for_the_first_launch_on_a_supported_desktop() {
         assert!(should_present(true, false));
         assert!(!should_present(true, true));
         assert!(!should_present(false, false));

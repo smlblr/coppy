@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Perekaman papan klip"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Perekaman papan klip mati — Coppy tidak dapat mengakses papan klip KDE. Coppy terus mencoba."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Perekaman papan klip mati — Coppy memerlukan GNOME atau KDE Plasma 6 di Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Pengenalan teks"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Pintasan Coppy tidak tersedia — KWin tidak memuat skrip Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Jembatan GNOME tidak tersedia — lihat Pengaturan → Lanjutan"
 
@@ -783,6 +791,10 @@ msgstr "Item tidak memiliki jenis tersebut"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Item ini terlalu besar untuk diatur tanpa fokus (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tombol ini tidak dapat membuka Coppy di desktop ini. Coba yang lain."
 
 msgid "Time of first copy"
 msgstr "Waktu menyalin pertama"

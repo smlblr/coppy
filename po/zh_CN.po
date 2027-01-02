@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "剪贴板捕获"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "剪贴板捕获已关闭——Coppy 无法访问 KDE 剪贴板，正在继续尝试。"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "剪贴板捕获已关闭——Coppy 需要 Wayland 上的 GNOME 或 KDE Plasma 6"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "文字识别"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy 快捷键不可用——KWin 未加载 Coppy 的脚本"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME 桥接不可用——请参阅“偏好设置 → 高级”"
 
@@ -783,6 +791,10 @@ msgstr "该项目没有此类型"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "该项目过大，无法在无焦点时设置（1 MiB）"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "此按键无法在此桌面上打开 Coppy。请尝试其他按键。"
 
 msgid "Time of first copy"
 msgstr "首次复制时间"

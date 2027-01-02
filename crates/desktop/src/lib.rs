@@ -8,6 +8,7 @@ pub mod desktop;
 pub mod gnome;
 #[cfg(feature = "kde")]
 pub mod kde;
+pub mod placement;
 pub mod popup;
 pub mod store_worker;
 

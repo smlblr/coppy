@@ -21,6 +21,7 @@ if [[ "$target" == host ]]; then
     shell_version="$(gnome-shell --version)"
 else
     export COPPY_TARGET="$target"
+    coppy_ensure_test_image "$REPO_ROOT"
     image_id="$(docker image inspect --format '{{.Id}}' "coppy-test:$target")"
     shell_version="$(COPPY_TARGET="$target" "$REPO_ROOT/scripts/headless-shell.sh" --no-extension -- gnome-shell --version 2>/dev/null | tail -n 1)"
 fi

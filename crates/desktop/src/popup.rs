@@ -8,6 +8,8 @@ use std::collections::HashMap;
 
 use futures_lite::Stream;
 
+use crate::placement::Edges;
+
 /// The extension's focus token: a fresh non-zero `u32` per press; `0` means "no target"
 /// (API-CONTRACT §ShortcutActivated).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,6 +202,41 @@ pub trait PopupBackend {
     async fn paste(&self, target: &Target, combo: Combo) -> PasteOutcome;
     /// `SlidePopup`: asks the desktop backend to slide the popup by `extra_width` pixels.
     async fn slide(&self, extra_width: i32) -> SlideOutcome;
+}
+
+/// What a drag on the popup does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grab {
+    Move,
+    Resize(Edges),
+}
+
+/// What a finished drag leaves to save.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Released {
+    Moved,
+    /// The new size along each dragged axis.
+    Resized {
+        width: Option<i32>,
+        height: Option<i32>,
+    },
+}
+
+/// A popup the compositor neither places, moves nor resizes (a layer surface, C-104): the app does it.
+/// Points are in the window's own coordinates.
+pub trait OwnFrame {
+    /// Puts the popup where its next frame shows it. `pointer` is the press's; an opening without
+    /// one is centred (§15 item 24).
+    fn place(&self, request: &PresentRequest, pointer: Option<(i32, i32)>);
+    /// The largest the popup may be where it was placed.
+    fn max_size(&self) -> Option<(i32, i32)>;
+    /// How much wider the open preview pane may get with the list where it is (C-108).
+    fn pane_room(&self) -> Option<i32>;
+    /// The window has this size now: keeps it inside the work area.
+    fn fit(&self);
+    fn grab(&self, grab: Grab, at: (f64, f64));
+    fn drag(&self, to: (f64, f64));
+    fn release(&self) -> Option<Released>;
 }
 
 #[cfg(test)]

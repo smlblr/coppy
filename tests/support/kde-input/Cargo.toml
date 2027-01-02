@@ -1,0 +1,16 @@
+[package]
+name = "kde-input"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+png = "0.18"
+wayland-client = "0.31.15"
+wayland-protocols-plasma = { version = "0.3.12", features = ["client"] }
+zbus = "5.13.2"
+
+# A screen of pixels per frame: unoptimized, the comparison took longer than the check.
+[profile.dev]
+opt-level = 3

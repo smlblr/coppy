@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "Zachytávání schránky"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Zachytávání schránky je vypnuto — Coppy nemá přístup ke schránce KDE. Zkouší to dál."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Zachytávání schránky je vypnuto — Coppy potřebuje GNOME nebo KDE Plasma 6 na Waylandu"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "Rozpoznávání textu"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Zkratka Coppy není dostupná — KWin nenačetl skript Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Most pro GNOME není dostupný — viz Předvolby → Pokročilé"
 
@@ -783,6 +791,10 @@ msgstr "Položka takový typ nemá"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Tato položka je příliš velká na nastavení bez zaměření okna (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tato klávesa nemůže v tomto prostředí otevírat Coppy. Zkuste jinou."
 
 msgid "Time of first copy"
 msgstr "Čas prvního kopírování"

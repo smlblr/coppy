@@ -3,6 +3,7 @@
 #   scripts/headless-kwin.sh --target debian-13|ubuntu-26.04 [--log FILE] -- <command> [args...]
 # The command runs as KWin's session command, on its Wayland socket and the bus dbus-run-session made; its
 # stdout is the script's, its stderr is replayed after it ends. KWin's own output goes to the log.
+# COPPY_KWIN_SIZE=WxH sets the output (1920x1080).
 # Exit codes: the command's; 125 when KWin never accepts a client; 2 without --target (this machine has no KWin).
 set -euo pipefail
 
@@ -99,7 +100,8 @@ finish() {
 }
 trap finish EXIT
 
-KWIN=(kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --xwayland --exit-with-session)
+COPPY_KWIN_SIZE="${COPPY_KWIN_SIZE:-1920x1080}"
+KWIN=(kwin_wayland --virtual --width "${COPPY_KWIN_SIZE%x*}" --height "${COPPY_KWIN_SIZE#*x}" --no-lockscreen --xwayland --exit-with-session)
 {
     echo "== $(kwin_wayland --version 2>/dev/null) in coppy-test:$COPPY_TARGET"
     echo "== command: dbus-run-session -- ${KWIN[*]} <session command> -- $*"
@@ -108,10 +110,12 @@ KWIN=(kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --xwayla
     echo "== kwin output:"
 } >"$LOG"
 
-# KWin splits its session command itself, so the arguments travel in a file, not through its parser.
+# KWin splits its session command itself, so the arguments travel in a file, not through its parser, and so
+# does this script: the repository's path may hold a space.
 printf '%s\0' "$@" >"$ROOT/command"
+cp "$SELF" "$ROOT/session-command"
 set +e
-dbus-run-session -- "${KWIN[@]}" "$SELF --session-command $ROOT" 2>>"$LOG"
+dbus-run-session -- "${KWIN[@]}" "bash $ROOT/session-command --session-command $ROOT" 2>>"$LOG"
 kwin_code=$?
 set -e
 if [[ ! -f "$ROOT/exit" ]]; then

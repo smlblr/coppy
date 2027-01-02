@@ -161,6 +161,10 @@ msgid "Clipboard capture"
 msgstr "क्लिपबोर्ड कैप्चर"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "क्लिपबोर्ड कैप्चर बंद है — Coppy KDE क्लिपबोर्ड तक नहीं पहुँच पा रहा है। यह कोशिश जारी रखे हुए है।"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "क्लिपबोर्ड कैप्चर बंद है — Coppy को Wayland पर GNOME या KDE Plasma 6 चाहिए"
 
@@ -807,6 +811,10 @@ msgid "Text recognition"
 msgstr "पाठ पहचान"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppy का शॉर्टकट उपलब्ध नहीं है — KWin ने Coppy की स्क्रिप्ट लोड नहीं की"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME ब्रिज उपलब्ध नहीं है — विकल्प → विस्तृत विकल्प देखें"
 
@@ -833,6 +841,10 @@ msgstr "आइटम का ऐसा कोई प्रकार नहीं 
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "यह आइटम फ़ोकस के बिना सेट करने के लिए बहुत बड़ा है (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "यह कुंजी इस डेस्कटॉप पर Coppy नहीं खोल सकती। कोई दूसरी आज़माएँ।"
 
 msgid "Time of first copy"
 msgstr "पहली प्रति का समय"

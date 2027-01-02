@@ -150,6 +150,10 @@ msgid "Clipboard capture"
 msgstr "ការចាប់យកក្ដារចម្លង"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — Coppy មិនអាចចូលប្រើក្ដារចម្លងរបស់ KDE បានទេ។ វានៅតែបន្តព្យាយាម។"
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "ការចាប់យកក្ដារចម្លងត្រូវបានបិទ — Coppy ត្រូវការ GNOME ឬ KDE Plasma 6 លើ Wayland"
 
@@ -757,6 +761,10 @@ msgid "Text recognition"
 msgstr "ការស្គាល់អត្ថបទ"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "ផ្លូវកាត់របស់ Coppy មិនអាចប្រើបានទេ — KWin មិនបានផ្ទុកស្គ្រីបរបស់ Coppy ទេ"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "ស្ពាន GNOME មិនអាចប្រើបានទេ — សូមមើល ការកំណត់ចំណូលចិត្ត → កម្រិតខ្ពស់"
 
@@ -783,6 +791,10 @@ msgstr "ធាតុនេះមិនមានប្រភេទបែបនេ
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "ធាតុនេះធំពេកក្នុងការកំណត់ដោយគ្មានការផ្ដោត (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "គ្រាប់ចុចនេះមិនអាចបើក Coppy លើផ្ទៃតុនេះបានទេ។ សាកល្បងគ្រាប់ចុចផ្សេង។"
 
 msgid "Time of first copy"
 msgstr "ពេលវេលាចម្លងដំបូង"

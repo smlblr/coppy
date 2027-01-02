@@ -170,6 +170,10 @@ msgid "Clipboard capture"
 msgstr "Leikepöydän tallennus"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Leikepöydän tallennus on pois käytöstä — Coppy ei saa yhteyttä KDE:n leikepöytään. Se yrittää edelleen."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Leikepöydän tallennus on pois käytöstä — Coppy tarvitsee GNOMEn tai KDE Plasma 6:n Waylandissa"
 
@@ -838,6 +842,10 @@ msgid "Text recognition"
 msgstr "Tekstintunnistus"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Coppyn pikanäppäin ei ole käytettävissä — KWin ei ladannut Coppyn komentosarjaa"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "GNOME-silta ei ole käytettävissä — katso Asetukset → Lisäasetukset"
 
@@ -864,6 +872,10 @@ msgstr "Kohteella ei ole tällaista tyyppiä"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Tämä kohde on liian suuri asetettavaksi ilman kohdistusta (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Tämä näppäin ei voi avata Coppya tässä työpöytäympäristössä. Kokeile toista."
 
 # machine-translated
 msgid "Time of first copy"

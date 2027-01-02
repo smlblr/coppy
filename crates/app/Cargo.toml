@@ -15,7 +15,7 @@ workspace = true
 
 [features]
 default = ["kde"]
-kde = ["coppy-desktop/kde"]
+kde = ["coppy-desktop/kde", "dep:gtk4-layer-shell"]
 # Test-only (TASK-4.4.3): forwards to the desktop crate; `build.sh --skew` is the only user.
 protocol-skew-test = ["coppy-desktop/protocol-skew-test"]
 
@@ -25,6 +25,8 @@ futures-lite = "2.6.0"
 gettext-rs = { version = "0.7.7", features = ["gettext-system"] }
 gtk4 = { version = "0.10.3", features = ["v4_14"] }
 libadwaita = { version = "0.8.1", features = ["v1_5"] }
+# The popup's surface on KDE (ADR-024). 0.7 is the line for gtk4 0.10.
+gtk4-layer-shell = { version = "0.7", optional = true }
 coppy-cli = { path = "../cli" }
 coppy-core = { path = "../core" }
 coppy-desktop = { path = "../desktop", default-features = false }

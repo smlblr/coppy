@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::sync::mpsc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use coppy_core::capture::{MAX_TYPE_BYTES, ReadError, SelectionReader};
 use coppy_core::content::{COPPY_MARKER, SECRET_HINT};
 use coppy_core::rules::{Selection, SelectionEvent};
-use rustix::event::{PollFd, PollFlags, poll};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::pipe::{PipeFlags, pipe_with};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat};
@@ -27,6 +27,7 @@ use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_offer_v1::{self as wlr_offer, ZwlrDataControlOfferV1},
 };
 
+use super::bridge::{ActiveWindow, SharedActive};
 use crate::boundary;
 use crate::gnome::capture::{
     DrainError, DrainOutcome, READ_DEADLINE, READ_STALL, Wake, drain_pipe,
@@ -67,11 +68,13 @@ pub(crate) struct OfferTracker<K> {
 }
 
 impl<K: Hash + Eq + Clone> OfferTracker<K> {
-    pub(crate) fn new() -> Self {
+    /// `last_serial` carries the count over a reconnect: a reused serial would let an old read
+    /// match a new copy.
+    pub(crate) fn new(last_serial: u64) -> Self {
         Self {
             pending: HashMap::new(),
             current: None,
-            serial: 0,
+            serial: last_serial,
         }
     }
 
@@ -135,7 +138,6 @@ impl<K: Hash + Eq + Clone> OfferTracker<K> {
 }
 
 fn event(serial: u64, mime_types: Vec<String>) -> SelectionEvent {
-    // No source app before Phase-5.2's KWin script (§15 item 15).
     SelectionEvent {
         serial,
         selection: Selection::Clipboard,
@@ -143,6 +145,16 @@ fn event(serial: u64, mime_types: Vec<String>) -> SelectionEvent {
         mime_types,
         app_id: String::new(),
         wm_class: String::new(),
+    }
+}
+
+/// Data control names no source, so a copy belongs to the window KWin last reported active; none
+/// reported leaves it unknown (§15 item 15).
+fn with_source(event: SelectionEvent, active: &ActiveWindow) -> SelectionEvent {
+    SelectionEvent {
+        app_id: active.app_id.clone(),
+        wm_class: active.resource_class.clone(),
+        ..event
     }
 }
 
@@ -261,6 +273,9 @@ struct State {
     tracker: OfferTracker<Key>,
     offers: HashMap<Key, Offer>,
     events: async_channel::Sender<SelectionEvent>,
+    active: SharedActive,
+    /// Set once the selection told on binding is past: nobody knows which app copied it (C-112).
+    attached: bool,
     stopped: Option<&'static str>,
 }
 
@@ -273,6 +288,9 @@ impl State {
     fn selection(&mut self, id: Option<Key>) {
         let (event, previous) = self.tracker.selection(id);
         self.forget(previous);
+        if !self.attached {
+            return;
+        }
         if let Some(event) = event {
             // Type names only, never content (§16.5): E5 finds the marked serial by them.
             if std::env::var_os("COPPY_DEBUG_TIMING").is_some() {
@@ -282,7 +300,15 @@ impl State {
                     event.mime_types
                 );
             }
-            if self.events.send_blocking(event).is_err() {
+            let active = self.active.get();
+            if active.unidentified {
+                tracing::info!("kde capture: a copy from an unidentified window is dropped");
+                return;
+            }
+            let event = with_source(event, &active);
+            // The newest copy replaces one the app has not taken yet: the older offer is destroyed,
+            // so its read could only answer `Stale`.
+            if self.events.force_send(event).is_err() {
                 self.stopped = Some("the app stopped listening");
             }
         }
@@ -436,11 +462,24 @@ impl Dispatch<ZwlrDataControlOfferV1, ()> for State {
     }
 }
 
-/// A running capture: its events for the app, and the reader the store worker attaches.
-pub struct KdeCapture {
-    pub events: async_channel::Receiver<SelectionEvent>,
+/// Whether copies reach the app (§15 item 26).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CaptureStatus {
     /// The bound global, for the log: `ext_data_control_manager_v1` or `zwlr_data_control_manager_v1`.
-    pub global: &'static str,
+    Attached {
+        global: &'static str,
+    },
+    Lost {
+        why: String,
+    },
+}
+
+/// A capture thread that connects, and reconnects, by itself: its events and its state for the
+/// app, and the reader the store worker attaches once.
+pub struct KdeCapture {
+    /// Holds the newest event only.
+    pub events: async_channel::Receiver<SelectionEvent>,
+    pub status: async_channel::Receiver<CaptureStatus>,
     requests: mpsc::Sender<ReadRequest>,
     thread_wake: Wake,
 }
@@ -456,9 +495,110 @@ impl KdeCapture {
     }
 }
 
-/// Connects to the session's compositor and starts the capture thread. `Err` names why capture is
-/// off: no Wayland connection, or no data-control global.
-pub fn start() -> Result<KdeCapture, String> {
+/// Starts the capture thread and returns at once: connecting does roundtrips, and a stalled
+/// compositor must not hold the caller's main loop. `Err` is a failure of this process only.
+pub fn start(active: SharedActive) -> Result<KdeCapture, String> {
+    let thread_wake = Wake::new().map_err(|e| format!("wake pipe: {e}"))?;
+    let (events_tx, events_rx) = async_channel::bounded(1);
+    let (status_tx, status_rx) = async_channel::unbounded();
+    let (requests_tx, requests_rx) = mpsc::channel();
+    let wake = thread_wake.clone();
+    std::thread::Builder::new()
+        .name("coppy-kde-capture".to_string())
+        .spawn(move || supervise(&events_tx, &status_tx, &requests_rx, &wake, &active))
+        .map_err(|e| format!("spawn: {e}"))?;
+    Ok(KdeCapture {
+        events: events_rx,
+        status: status_rx,
+        requests: requests_tx,
+        thread_wake,
+    })
+}
+
+/// 1, 2, 4, then every 8 s.
+fn retry_delay(failures: u32) -> Duration {
+    Duration::from_secs(1 << failures.min(3))
+}
+
+fn supervise(
+    events: &async_channel::Sender<SelectionEvent>,
+    status: &async_channel::Sender<CaptureStatus>,
+    requests: &mpsc::Receiver<ReadRequest>,
+    wake: &Wake,
+    active: &SharedActive,
+) {
+    let mut serial = 0;
+    let mut failures = 0;
+    while !events.is_closed() {
+        let why = match connect(events.clone(), active.clone(), serial) {
+            Ok(mut session) => {
+                failures = 0;
+                let _ = status.try_send(CaptureStatus::Attached {
+                    global: session.global,
+                });
+                let ended = run(&mut session, requests, wake);
+                serial = session.state.tracker.serial;
+                ended
+            }
+            Err(why) => why,
+        };
+        if events.is_closed() {
+            return;
+        }
+        // One report per loss; the retries after it stay quiet.
+        if failures == 0 {
+            let _ = status.try_send(CaptureStatus::Lost { why });
+        }
+        refuse_requests_for(retry_delay(failures), requests, wake);
+        failures = failures.saturating_add(1);
+    }
+}
+
+/// Waits out the retry delay. There is no offer to read meanwhile, so a request is answered
+/// `Stale` at once instead of running into the reader's stall limit.
+fn refuse_requests_for(delay: Duration, requests: &mpsc::Receiver<ReadRequest>, wake: &Wake) {
+    let nothing = OfferTracker::<Key>::new(0);
+    let until = Instant::now() + delay;
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return;
+        }
+        let timeout = Timespec {
+            tv_sec: left.as_secs() as i64,
+            tv_nsec: i64::from(left.subsec_nanos()),
+        };
+        let mut fds = [PollFd::new(&*wake.read, PollFlags::IN)];
+        match poll(&mut fds, Some(&timeout)) {
+            Ok(0) => return,
+            Ok(_) => wake.clear(),
+            Err(rustix::io::Errno::INTR) => {}
+            Err(_) => std::thread::sleep(left),
+        }
+        while let Ok(request) = requests.try_recv() {
+            serve(&nothing, request, |_, _, _| {});
+        }
+    }
+}
+
+/// One Wayland connection with a bound data-control device.
+struct WaylandSession {
+    conn: Connection,
+    queue: EventQueue<State>,
+    state: State,
+    global: &'static str,
+}
+
+/// `Err` names why capture is off: no Wayland connection, or no data-control global.
+fn connect(
+    events: async_channel::Sender<SelectionEvent>,
+    active: SharedActive,
+    last_serial: u64,
+) -> Result<WaylandSession, String> {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("COPPY_TEST_NO_DATA_CONTROL").is_some() {
+        return Err("no data-control global (test)".to_string());
+    }
     let conn = Connection::connect_to_env().map_err(|e| format!("wayland connect: {e}"))?;
     let (globals, mut queue) =
         registry_queue_init::<State>(&conn).map_err(|e| format!("wayland registry: {e}"))?;
@@ -466,7 +606,6 @@ pub fn start() -> Result<KdeCapture, String> {
     let seat: wl_seat::WlSeat = globals
         .bind(&qh, 1..=1, ())
         .map_err(|e| format!("wl_seat: {e}"))?;
-    let (events_tx, events_rx) = async_channel::unbounded();
     let global = if let Ok(manager) = globals.bind::<ExtDataControlManagerV1, _, _>(&qh, 1..=1, ())
     {
         manager.get_data_device(&seat, &qh, ());
@@ -477,46 +616,46 @@ pub fn start() -> Result<KdeCapture, String> {
     } else {
         return Err("no data-control global".to_string());
     };
-    let thread_wake = Wake::new().map_err(|e| format!("wake pipe: {e}"))?;
-    let (requests_tx, requests_rx) = mpsc::channel();
     let mut state = State {
-        tracker: OfferTracker::new(),
+        tracker: OfferTracker::new(last_serial),
         offers: HashMap::new(),
-        events: events_tx,
+        events,
+        active,
+        attached: false,
         stopped: None,
     };
     queue
         .roundtrip(&mut state)
         .map_err(|e| format!("wayland roundtrip: {e}"))?;
-    let wake_for_thread = thread_wake.clone();
-    std::thread::Builder::new()
-        .name("coppy-kde-capture".to_string())
-        .spawn(move || run(conn, queue, state, requests_rx, wake_for_thread))
-        .map_err(|e| format!("spawn: {e}"))?;
-    Ok(KdeCapture {
-        events: events_rx,
+    state.attached = true;
+    Ok(WaylandSession {
+        conn,
+        queue,
+        state,
         global,
-        requests: requests_tx,
-        thread_wake,
     })
 }
 
 /// Blocks in `poll` on the display and the wake pipe: no timers, so an idle session costs nothing.
+/// Returns why the session ended.
 fn run(
-    conn: Connection,
-    mut queue: EventQueue<State>,
-    mut state: State,
-    requests: mpsc::Receiver<ReadRequest>,
-    wake: Wake,
-) {
-    let result: Result<(), String> = (|| loop {
-        queue
-            .dispatch_pending(&mut state)
-            .map_err(|e| e.to_string())?;
-        if let Some(why) = state.stopped {
-            return Err(why.to_string());
+    session: &mut WaylandSession,
+    requests: &mpsc::Receiver<ReadRequest>,
+    wake: &Wake,
+) -> String {
+    let WaylandSession {
+        conn, queue, state, ..
+    } = session;
+    loop {
+        if let Err(e) = queue.dispatch_pending(state) {
+            return e.to_string();
         }
-        queue.flush().map_err(|e| e.to_string())?;
+        if let Some(why) = state.stopped {
+            return why.to_string();
+        }
+        if let Err(e) = queue.flush() {
+            return e.to_string();
+        }
         let Some(guard) = queue.prepare_read() else {
             continue;
         };
@@ -529,12 +668,14 @@ fn run(
             match poll(&mut fds, None) {
                 Ok(_) => {}
                 Err(rustix::io::Errno::INTR) => continue,
-                Err(e) => return Err(e.to_string()),
+                Err(e) => return e.to_string(),
             }
             (!fds[0].revents().is_empty(), !fds[1].revents().is_empty())
         };
         if display_ready {
-            guard.read().map_err(|e| e.to_string())?;
+            if let Err(e) = guard.read() {
+                return e.to_string();
+            }
         } else {
             drop(guard);
         }
@@ -549,9 +690,6 @@ fn run(
                 });
             }
         }
-    })();
-    if let Err(error) = result {
-        tracing::warn!("kde capture stopped: {error}");
     }
 }
 
@@ -576,7 +714,7 @@ mod tests {
 
     #[test]
     fn types_arrive_in_order_before_the_selection() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let event = offered(&mut tracker, 1, &["text/plain", "text/html", "image/png"]).unwrap();
         assert_eq!(event.mime_types, ["text/plain", "text/html", "image/png"]);
         assert_eq!(event.serial, 1);
@@ -587,7 +725,7 @@ mod tests {
 
     #[test]
     fn the_previous_selection_offer_is_released() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         offered(&mut tracker, 1, &["text/plain"]);
         tracker.new_offer(2);
         let (_, previous) = tracker.selection(Some(2));
@@ -602,7 +740,7 @@ mod tests {
 
     #[test]
     fn an_offer_over_the_type_limit_or_with_a_bad_name_is_dropped_whole() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let many: Vec<String> = (0..33).map(|i| format!("type/n{i}")).collect();
         let many: Vec<&str> = many.iter().map(String::as_str).collect();
         assert!(offered(&mut tracker, 1, &many).is_none());
@@ -612,7 +750,7 @@ mod tests {
 
     #[test]
     fn a_hostile_source_cannot_grow_an_offer_without_bound() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         tracker.new_offer(1u32);
         for i in 0..10_000 {
             tracker.offer_type(&1, format!("type/n{i}"));
@@ -625,14 +763,14 @@ mod tests {
 
     #[test]
     fn from_coppy_follows_the_marker_type() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let event = offered(&mut tracker, 1, &["text/plain", COPPY_MARKER]).unwrap();
         assert!(event.from_coppy);
     }
 
     #[test]
     fn the_primary_selection_forwards_nothing() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         tracker.new_offer(7u32);
         tracker.offer_type(&7, "text/plain".to_string());
         assert_eq!(tracker.primary_selection(Some(7)), Some(7));
@@ -654,7 +792,7 @@ mod tests {
 
     #[test]
     fn a_hinted_offer_never_reaches_receive() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let event = offered(&mut tracker, 1, &["text/plain", SECRET_HINT]).unwrap();
         let (request, _read_end, reply) = request(event.serial);
         let mut received = false;
@@ -665,7 +803,7 @@ mod tests {
 
     #[test]
     fn a_stale_serial_answers_stale_without_receive() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let first = offered(&mut tracker, 1, &["text/plain"]).unwrap();
         offered(&mut tracker, 2, &["text/plain"]).unwrap();
         let (request, _read_end, reply) = request(first.serial);
@@ -677,23 +815,88 @@ mod tests {
 
     #[test]
     fn the_write_end_is_closed_after_receive() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         let event = offered(&mut tracker, 1, &["text/plain"]).unwrap();
         let (request, read_end, reply) = request(event.serial);
+        // The drain starts when the reply arrives, as the reader does, while `serve` may still run.
+        let drain = std::thread::spawn(move || {
+            assert_eq!(reply.recv().unwrap(), Reply::Receive);
+            let deadline = Instant::now() + READ_DEADLINE;
+            drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL, deadline, None)
+        });
         serve(&tracker, request, |key, mime, fd| {
             assert_eq!((*key, mime), (1, "text/plain"));
             rustix::io::write(fd, b"hello").unwrap();
         });
-        assert_eq!(reply.recv().unwrap(), Reply::Receive);
-        let deadline = Instant::now() + READ_DEADLINE;
-        let drained = drain_pipe(read_end, MAX_TYPE_BYTES, READ_STALL, deadline, None);
+        let drained = drain.join().unwrap();
         assert_eq!(drained, Ok(DrainOutcome::Success(b"hello".to_vec())));
+    }
+
+    #[test]
+    fn the_serial_goes_on_after_a_reconnect() {
+        let mut first = OfferTracker::new(0);
+        offered(&mut first, 1, &["text/plain"]);
+        let old = offered(&mut first, 2, &["text/plain"]).unwrap().serial;
+        let mut second = OfferTracker::new(first.serial);
+        assert_eq!(second.decide(old), Decision::Stale);
+        let new = offered(&mut second, 1, &["text/plain"]).unwrap().serial;
+        assert!(new > old, "{new} must not repeat a serial up to {old}");
+    }
+
+    #[test]
+    fn only_the_newest_event_waits_for_the_app() {
+        let (events, rx) = async_channel::bounded(1);
+        for serial in 1..=3 {
+            events.force_send(event(serial, Vec::new())).unwrap();
+        }
+        assert_eq!(rx.try_recv().unwrap().serial, 3);
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_copy_belongs_to_the_window_last_reported_active() {
+        let active = ActiveWindow {
+            id: "{1}".to_string(),
+            app_id: "org.kde.konsole".to_string(),
+            resource_class: "konsole".to_string(),
+            unidentified: false,
+        };
+        let copy = with_source(event(1, vec!["text/plain".to_string()]), &active);
+        assert_eq!(
+            (copy.app_id.as_str(), copy.wm_class.as_str()),
+            ("org.kde.konsole", "konsole")
+        );
+        let unknown = with_source(event(2, Vec::new()), &ActiveWindow::default());
+        assert_eq!(unknown.app_id, "");
+    }
+
+    #[test]
+    fn a_read_while_reconnecting_is_stale_at_once() {
+        let (tx, rx) = mpsc::channel();
+        let wake = Wake::new().unwrap();
+        let (request, _read_end, reply) = request(4);
+        tx.send(request).unwrap();
+        wake.signal();
+        let started = Instant::now();
+        let waiter = std::thread::spawn(move || {
+            refuse_requests_for(Duration::from_millis(400), &rx, &wake);
+        });
+        assert_eq!(reply.recv().unwrap(), Reply::Stale);
+        assert!(started.elapsed() < Duration::from_millis(300));
+        waiter.join().unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(400));
+    }
+
+    #[test]
+    fn the_retry_delay_stops_growing_at_eight_seconds() {
+        let delays: Vec<u64> = (0..6).map(|n| retry_delay(n).as_secs()).collect();
+        assert_eq!(delays, [1, 2, 4, 8, 8, 8]);
     }
 
     /// The reader against a thread that serves like the Wayland one: stale and secret never read.
     #[test]
     fn the_reader_maps_each_decision() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         offered(&mut tracker, 1, &["text/plain"]);
         offered(&mut tracker, 2, &["text/plain", SECRET_HINT]);
         offered(&mut tracker, 3, &["text/plain"]);
@@ -755,7 +958,7 @@ mod tests {
 
     #[test]
     fn a_current_hinted_offer_fails_as_secret_without_receive() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         offered(&mut tracker, 1, &["text/plain", SECRET_HINT]);
         let (mut reader, received, server) = reader_with(tracker, |_| {});
         assert_eq!(
@@ -798,7 +1001,7 @@ mod tests {
 
     #[test]
     fn a_type_over_the_cap_fails_as_over_cap() {
-        let mut tracker = OfferTracker::new();
+        let mut tracker = OfferTracker::new(0);
         offered(&mut tracker, 1, &["image/png"]);
         let (mut reader, received, server) = reader_with(tracker, |fd| {
             let chunk = vec![0u8; 64 * 1024];

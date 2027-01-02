@@ -165,6 +165,10 @@ msgid "Clipboard capture"
 msgstr "Καταγραφή προχείρου"
 
 # machine-translated
+msgid "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying."
+msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — το Coppy δεν έχει πρόσβαση στο πρόχειρο του KDE. Συνεχίζει να προσπαθεί."
+
+# machine-translated
 msgid "Clipboard capture is off — Coppy needs GNOME or KDE Plasma 6 on Wayland"
 msgstr "Η καταγραφή του προχείρου είναι απενεργοποιημένη — το Coppy χρειάζεται GNOME ή KDE Plasma 6 σε Wayland"
 
@@ -824,6 +828,10 @@ msgid "Text recognition"
 msgstr "Αναγνώριση κειμένου"
 
 # machine-translated
+msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
+msgstr "Η συντόμευση του Coppy δεν είναι διαθέσιμη — το KWin δεν φόρτωσε τη δέσμη ενεργειών του Coppy"
+
+# machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"
 msgstr "Η γέφυρα GNOME δεν είναι διαθέσιμη — δείτε Ρυθμίσεις → Για προχωρημένους"
 
@@ -850,6 +858,10 @@ msgstr "Το στοιχείο δεν έχει τέτοιον τύπο"
 # machine-translated
 msgid "This item is too large to set without focus (1 MiB)"
 msgstr "Αυτό το στοιχείο είναι πολύ μεγάλο για να οριστεί χωρίς εστίαση (1 MiB)"
+
+# machine-translated
+msgid "This key cannot open Coppy on this desktop. Try another one."
+msgstr "Αυτό το πλήκτρο δεν μπορεί να ανοίξει το Coppy σε αυτό το περιβάλλον. Δοκιμάστε άλλο."
 
 # machine-translated
 msgid "Time of first copy"
