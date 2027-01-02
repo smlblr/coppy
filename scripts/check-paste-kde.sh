@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # A selection pastes into the window the popup was opened from, in headless KWin of a target with real keys
 # (TASK-5.3.1, C-113); `select`: the clipboard without focus, `coppy select --paste` and clearing (TASK-5.3.2).
-#   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-paste-kde.sh [paste|hundred|select]
+#   COPPY_TARGET=debian-13|ubuntu-26.04 COPPY_DESKTOP=kde scripts/check-paste-kde.sh [paste|hundred|select|apps]
 # `paste` (default): each case once. `hundred`: 100 pastes, their loss count and P50/P95 from the Return key
-# to the text's arrival (COPPY_PASTES=n changes the count). Headless timings are not §14's.
+# to the text's arrival (COPPY_PASTES=n changes the count). Headless timings are not §14's. `apps`: into the real Konsole and Kate.
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../tests/support/kde-session.sh"
 if [[ "${1:-}" != --inner ]]; then
@@ -21,6 +21,50 @@ outcome_is() { [[ "$(grep -F 'paste delivery' "$LOG" | tail -n 1)" == *"outcome=
 deliveries() { count 'paste delivery' "$LOG"; }
 # selected <n>: more than n selections asked for a paste.
 selected() { [[ "$(deliveries)" -gt "$1" ]]; }
+
+# Plasma's own terminal and editor, whose shortcuts are theirs to choose (TASK-5.3.4).
+if [[ "$2" == apps ]]; then
+    allow_app
+    start_app
+    copy from-the-history
+    # app <id> <command...>: starts it and waits until KWin calls it active; the first start builds Qt's caches.
+    app() {
+        local id="$1"
+        shift
+        "$@" >"$TMP/$id.log" 2>&1 &
+        PIDS+=($!)
+        for _ in $(seq 1 400); do active_is "$id" && break; sleep 0.05; done
+        active_is "$id" || { tail -n 5 "$TMP/$id.log" >&2; fail "$id never became active"; }
+        sleep 1
+    }
+    # paste_into <id>: the history's first item, chosen in the popup.
+    paste_into() {
+        local before
+        before="$(deliveries)"
+        open_popup
+        input key return
+        until_ok "$1: no delivery" selected "$before"
+        outcome_is Pasted || fail "$1: not pasted"
+        until_ok "$1 did not get the focus back" active_is "$1"
+        sleep 0.5
+    }
+    printf 'IFS= read -r line\nprintf %%s "$line" >"$1"\nsleep 60\n' >"$TMP/read-line"
+    app org.kde.konsole konsole --nofork -e bash "$TMP/read-line" "$TMP/konsole-got"
+    paste_into org.kde.konsole
+    input key return
+    until_ok "Konsole read no line" test -e "$TMP/konsole-got"
+    sleep 0.2
+    [[ "$(cat "$TMP/konsole-got")" == from-the-history ]] || fail "Konsole got \"$(cat "$TMP/konsole-got")\""
+    echo "Konsole: the item is at the prompt"
+    : >"$TMP/kate.txt"
+    app org.kde.kate kate --new "$TMP/kate.txt"
+    paste_into org.kde.kate
+    input press ctrl key s release ctrl
+    until_ok "Kate did not save the item" grep -qx from-the-history "$TMP/kate.txt"
+    echo "Kate: the item is in the document"
+    echo "check-paste-kde.sh apps: all passed on $COPPY_TARGET"
+    exit 0
+fi
 
 if [[ "$2" == hundred ]]; then
     allow_app
@@ -220,7 +264,7 @@ until_ok "the combo was not Shift+Insert" grep -qx 'key=<Shift>Insert' "$FIRST"
 echo "installed while running: pastes with Shift+Insert"
 
 TERMINAL="$TMP/terminal"
-window "$TERMINAL" org.kde.konsole 600 300
+window "$TERMINAL" org.gnome.Ptyxis 600 300
 terminal_pid="$WINDOW_PID"
 before="$(deliveries)"
 open_popup

@@ -130,7 +130,7 @@ pub enum PasteDelivery {
 
 /// App ids / WM classes that need `Ctrl+Shift+Insert`; copied verbatim from §5.8 (spike S3
 /// verified the first three on GNOME 50, the rest are `MANUAL-CHECKS` rows).
-pub const KNOWN_TERMINALS: [&str; 14] = [
+pub const KNOWN_TERMINALS: [&str; 12] = [
     "org.gnome.Terminal",
     "org.gnome.Ptyxis",
     "XTerm",
@@ -139,15 +139,16 @@ pub const KNOWN_TERMINALS: [&str; 14] = [
     "kitty",
     "Alacritty",
     "org.wezfurlong.wezterm",
-    "org.kde.konsole",
     "com.gexperts.Tilix",
     "foot",
     "terminator",
     "io.elementary.terminal",
-    "org.kde.yakuake",
 ];
 
-/// §5.8's `paste_combo`, pure: an override for the app's id wins; then a terminal (by the
+/// Terminals that paste with `Shift+Insert`: Konsole's `Ctrl+Shift+Insert` pastes the X11 selection (C-117).
+const SHIFT_INSERT_TERMINALS: [&str; 2] = ["org.kde.konsole", "org.kde.yakuake"];
+
+/// §5.8's `paste_combo`, pure: an override for the app's id wins; then a terminal but KDE's (by the
 /// extension's answer or the list) takes Ctrl+Shift+Insert; everything else Shift+Insert, which is
 /// layout-independent (spike S3). The id is `app_id` when non-empty, else `wm_class` — non-GTK and
 /// XWayland apps have an empty `app_id` (spike S3).
@@ -166,6 +167,9 @@ pub fn choose_combo(target: &Target, overrides: &HashMap<String, String>) -> Com
                 "unknown paste-key-overrides value ignored"
             ),
         }
+    }
+    if SHIFT_INSERT_TERMINALS.contains(&id) {
+        return Combo::ShiftInsert;
     }
     if target.is_terminal || KNOWN_TERMINALS.contains(&id) {
         return Combo::CtrlShiftInsert;
@@ -255,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn known_terminals_is_the_14_of_section_5_8_in_order() {
+    fn known_terminals_is_the_12_of_section_5_8_in_order() {
         // Copied from PROJECT-PLAN §5.8; the order is part of the pin.
         let expected = [
             "org.gnome.Terminal",
@@ -266,12 +270,10 @@ mod tests {
             "kitty",
             "Alacritty",
             "org.wezfurlong.wezterm",
-            "org.kde.konsole",
             "com.gexperts.Tilix",
             "foot",
             "terminator",
             "io.elementary.terminal",
-            "org.kde.yakuake",
         ];
         assert_eq!(KNOWN_TERMINALS, expected);
     }
@@ -292,6 +294,24 @@ mod tests {
         assert_eq!(
             choose_combo(&target("", "XTerm", true), &xterm),
             Combo::None
+        );
+    }
+
+    #[test]
+    fn kde_terminals_get_shift_insert_even_when_known_as_terminals() {
+        for id in ["org.kde.konsole", "org.kde.yakuake"] {
+            for is_terminal in [false, true] {
+                assert_eq!(
+                    choose_combo(&target(id, id, is_terminal), &HashMap::new()),
+                    Combo::ShiftInsert
+                );
+            }
+        }
+        let overrides =
+            HashMap::from([("org.kde.konsole".to_string(), "ctrl-shift-v".to_string())]);
+        assert_eq!(
+            choose_combo(&target("org.kde.konsole", "konsole", true), &overrides),
+            Combo::CtrlShiftV
         );
     }
 
