@@ -3,6 +3,7 @@
 #   scripts/headless-kwin.sh --target debian-13|ubuntu-26.04 [--log FILE] -- <command> [args...]
 # The command runs as KWin's session command, on its Wayland socket and the bus dbus-run-session made; its
 # stdout is the script's, its stderr is replayed after it ends. KWin's own output goes to the log.
+# COPPY_KWIN_SIZE=WxH sets the output (1920x1080).
 # Exit codes: the command's; 125 when KWin never accepts a client; 2 without --target (this machine has no KWin).
 set -euo pipefail
 
@@ -99,7 +100,8 @@ finish() {
 }
 trap finish EXIT
 
-KWIN=(kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --xwayland --exit-with-session)
+COPPY_KWIN_SIZE="${COPPY_KWIN_SIZE:-1920x1080}"
+KWIN=(kwin_wayland --virtual --width "${COPPY_KWIN_SIZE%x*}" --height "${COPPY_KWIN_SIZE#*x}" --no-lockscreen --xwayland --exit-with-session)
 {
     echo "== $(kwin_wayland --version 2>/dev/null) in coppy-test:$COPPY_TARGET"
     echo "== command: dbus-run-session -- ${KWIN[*]} <session command> -- $*"

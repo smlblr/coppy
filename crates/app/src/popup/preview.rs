@@ -45,6 +45,10 @@ impl DeltaAccumulator {
         self.0.set(self.0.get() + delta);
     }
 
+    pub fn get(&self) -> i32 {
+        self.0.get()
+    }
+
     pub fn take(&self) -> i32 {
         self.0.replace(0)
     }

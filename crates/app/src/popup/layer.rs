@@ -14,6 +14,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use libadwaita as adw;
 use tracing::warn;
 
+use super::steady::SteadyDrag;
 use super::{LIST_MARGIN, MIN_POPUP_WIDTH, POPUP_TITLE, PopupController};
 
 /// Ignores every panel's reserved area: margins count from the output's edges (C-102).
@@ -127,8 +128,11 @@ impl Surface for LayerSurface {
     }
 
     fn resize(&self, (width, height): (i32, i32)) {
-        self.list_column.set_width_request(width - 2 * LIST_MARGIN);
         self.window.set_default_size(width, height);
+    }
+
+    fn set_list_width(&self, width: i32) {
+        self.list_column.set_width_request(width - 2 * LIST_MARGIN);
     }
 }
 
@@ -203,6 +207,8 @@ pub fn resize_by_edges(popup: &PopupController) {
         .propagation_phase(gtk4::PropagationPhase::Capture)
         .build();
     let (c, edges_for_drag) = (popup.clone(), edges.clone());
+    let steady: Rc<RefCell<Option<SteadyDrag>>> = Rc::default();
+    let steady_begin = steady.clone();
     drag.connect_drag_begin(move |gesture, x, y| {
         let edges = edges_for_drag(x, y);
         if !edges.any() {
@@ -211,15 +217,30 @@ pub fn resize_by_edges(popup: &PopupController) {
         }
         gesture.set_state(gtk4::EventSequenceState::Claimed);
         c.grab_frame(Grab::Resize(edges), (x, y));
+        if edges.left || edges.top {
+            let (apply, finish) = (c.clone(), c.clone());
+            steady_begin.replace(Some(SteadyDrag::follow(
+                &c.window(),
+                (edges.left, edges.top),
+                move |at| apply.drag_frame(at),
+                move || finish.release_frame(),
+            )));
+        }
     });
-    let c = popup.clone();
+    let (c, steady_update) = (popup.clone(), steady.clone());
     drag.connect_drag_update(move |gesture, _, _| {
         if let Some(point) = gesture.point(gesture.current_sequence().as_ref()) {
-            c.drag_frame(point);
+            match &*steady_update.borrow() {
+                Some(steady) => steady.moved(point, gesture.current_event_time()),
+                None => c.drag_frame(point),
+            }
         }
     });
     let c = popup.clone();
-    drag.connect_drag_end(move |_, _, _| c.release_frame());
+    drag.connect_drag_end(move |_, _, _| match steady.take() {
+        Some(steady) => steady.end(),
+        None => c.release_frame(),
+    });
     window.add_controller(drag);
 
     let motion = gtk4::EventControllerMotion::new();

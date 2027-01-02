@@ -228,8 +228,10 @@ pub trait OwnFrame {
     /// Puts the popup where its next frame shows it. `pointer` is the press's; an opening without
     /// one is centred (§15 item 24).
     fn place(&self, request: &PresentRequest, pointer: Option<(i32, i32)>);
-    /// The tallest the popup may be where it was placed.
-    fn max_height(&self) -> Option<i32>;
+    /// The largest the popup may be where it was placed.
+    fn max_size(&self) -> Option<(i32, i32)>;
+    /// How much wider the open preview pane may get with the list where it is (C-108).
+    fn pane_room(&self) -> Option<i32>;
     /// The window has this size now: keeps it inside the work area.
     fn fit(&self);
     fn grab(&self, grab: Grab, at: (f64, f64));

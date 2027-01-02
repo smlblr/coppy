@@ -16,6 +16,7 @@ pub mod row;
 pub mod search;
 pub mod select;
 pub mod settings;
+mod steady;
 #[cfg(test)]
 pub mod ui_tests;
 
@@ -58,6 +59,7 @@ use self::select::{
     send_paste_failed_notification,
 };
 use self::settings::PopupSettings;
+use self::steady::SteadyDrag;
 
 /// Fixed window title matched by the GNOME Shell bridge extension; never translated (PROJECT-PLAN §5.9).
 pub const POPUP_TITLE: &str = "coppy-popup";
@@ -238,6 +240,8 @@ struct PopupState {
     pin_dragging: Cell<bool>,
     /// The compositor is moving the window; its grab takes the keyboard (MC-81).
     window_moving: Cell<bool>,
+    /// The keyboard is on its way back from a closed menu (C-109).
+    menu_returning: Cell<bool>,
     search_controller: SearchController,
     banner_view: Option<BannerView>,
     current_snapshot: Option<Arc<Snapshot>>,
@@ -336,6 +340,9 @@ fn window_is_active(window: &gtk4::Window) -> bool {
     }
     window.is_active()
 }
+
+/// How long the keyboard may take to come back from a closed menu (C-109).
+const MENU_RETURN: Duration = Duration::from_millis(250);
 
 const MENU_FOCUS_WATCH: &str = "coppy-menu-focus-watch";
 
@@ -979,6 +986,7 @@ impl PopupController {
             rows_need_rebind: false,
             pin_dragging: Cell::new(false),
             window_moving: Cell::new(false),
+            menu_returning: Cell::new(false),
             search_controller,
             current_snapshot: None,
             current_settings,
@@ -1571,8 +1579,9 @@ impl PopupController {
                 .map_or(1, |child| child.measure(gtk4::Orientation::Vertical, -1).1)
         };
         // Mutter keeps a window inside the work area; a layer surface gets what it asks for.
-        let max_height = s.own_frame.as_ref().and_then(|frame| frame.max_height());
-        let height = height.min(max_height.unwrap_or(height));
+        let max = s.own_frame.as_ref().and_then(|frame| frame.max_size());
+        let (width, height) =
+            max.map_or((width, height), |max| (width.min(max.0), height.min(max.1)));
         s.window.set_default_size(width, height);
     }
 
@@ -1824,7 +1833,8 @@ impl PopupController {
             )
         };
 
-        if backend.is_some() {
+        // An own frame is widened in the frame the pane is laid out in: nothing to lay out ahead.
+        if backend.is_some() && self.own_frame().is_none() {
             self.arm_early_layout(extra);
         }
         let this = self.clone();
@@ -2049,16 +2059,19 @@ impl PopupController {
         let drag = gtk4::GestureDrag::new();
         drag.set_propagation_phase(gtk4::PropagationPhase::Capture);
         let begin_x = Rc::new(Cell::new(0.0_f64));
+        let steady: Rc<RefCell<Option<SteadyDrag>>> = Rc::default();
         {
-            let (c, in_zone, divider_x, begin_x) = (
+            let (c, in_zone, divider_x, begin_x, steady) = (
                 self.clone(),
                 in_zone.clone(),
                 divider_x.clone(),
                 begin_x.clone(),
+                steady.clone(),
             );
             drag.connect_drag_begin(move |gesture, x, y| match divider_x(x, y) {
                 Some(local) if in_zone(x) && c.begin_preview_resize() => {
                     begin_x.set(local);
+                    steady.replace(c.follow_left_divider((x, y)));
                     gesture.set_state(gtk4::EventSequenceState::Claimed);
                 }
                 _ => {
@@ -2067,12 +2080,23 @@ impl PopupController {
             });
         }
         {
-            let (c, divider_x, begin_x) = (self.clone(), divider_x.clone(), begin_x.clone());
+            let (c, divider_x, begin_x, steady) = (
+                self.clone(),
+                divider_x.clone(),
+                begin_x.clone(),
+                steady.clone(),
+            );
             drag.connect_drag_update(move |gesture, _, _| {
                 let sequence = gesture.current_sequence();
                 let Some((x, y)) = gesture.point(sequence.as_ref()) else {
                     return;
                 };
+                if let Some(steady) = &*steady.borrow() {
+                    if let Some(at) = c.in_window(x, y) {
+                        steady.moved(at, gesture.current_event_time());
+                    }
+                    return;
+                }
                 if let Some(local) = divider_x(x, y) {
                     c.drag_preview_by((local - begin_x.get()).round() as i32);
                 }
@@ -2080,7 +2104,10 @@ impl PopupController {
         }
         {
             let c = self.clone();
-            drag.connect_drag_end(move |_, _, _| c.end_preview_resize());
+            drag.connect_drag_end(move |_, _, _| match steady.take() {
+                Some(steady) => steady.end(),
+                None => c.end_preview_resize(),
+            });
         }
         content_box.add_controller(drag);
 
@@ -2122,6 +2149,37 @@ impl PopupController {
             focus.connect_leave(move |_| c.end_preview_resize());
         }
         divider.add_controller(focus);
+    }
+
+    /// A point of the content box, in the window's coordinates.
+    fn in_window(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        let s = self.0.borrow();
+        let at = gtk4::graphene::Point::new(x as f32, y as f32);
+        let at = s.content_box.compute_point(&s.window, &at)?;
+        Some((f64::from(at.x()), f64::from(at.y())))
+    }
+
+    /// A pane on the left of a popup that places itself: the window's left edge moves with the drag, so
+    /// the pointer is followed from the list's edge, which does not.
+    fn follow_left_divider(&self, (x, y): (f64, f64)) -> Option<SteadyDrag> {
+        let window = {
+            let s = self.0.borrow();
+            if s.own_frame.is_none() || s.preview_side.get() != PreviewSide::Left {
+                return None;
+            }
+            s.window.clone()
+        };
+        let from = self.in_window(x, y)?.0 - f64::from(window.width());
+        let (c, done) = (self.clone(), self.clone());
+        Some(SteadyDrag::follow(
+            &window,
+            (true, false),
+            move |(x, _)| {
+                let to = x - f64::from(c.window().width());
+                c.drag_preview_by((to - from).round() as i32);
+            },
+            move || done.end_preview_resize(),
+        ))
     }
 
     /// Starts a drag from the pane's current width; false when no pane is settled open.
@@ -2167,8 +2225,13 @@ impl PopupController {
             let divider = s.preview_extra.get() - s.preview.width();
             let bound =
                 preview_width_bound(monitor_width, s.current_settings.window_size.0, divider);
-            let width = clamp_preview_width(requested, bound);
             let old = s.preview.width();
+            // Past the edge the list would move away under the pointer and the drag feed itself (C-108).
+            let room = s.own_frame.as_ref().and_then(|frame| frame.pane_room());
+            let bound = room.map_or(bound, |room| {
+                bound.min(old - s.resize_pending.get() + room.max(0))
+            });
+            let width = clamp_preview_width(requested, bound);
             if width == old {
                 return;
             }
@@ -3245,7 +3308,11 @@ impl PopupController {
             if !button_held {
                 s.window_moving.set(false);
             }
-        } else if s.was_active && !s.dialog_open && !s.pin_dragging.get() && !s.window_moving.get()
+        } else if s.was_active
+            && !s.dialog_open
+            && !s.pin_dragging.get()
+            && !s.window_moving.get()
+            && !s.menu_returning.get()
         {
             // The preview text's context menu takes the focus without the user leaving (C-075):
             // the popup closes only if it is still unfocused once the menu has gone.
@@ -3271,12 +3338,7 @@ impl PopupController {
                         menu.disconnect(id);
                     }
                     menu.remove_controller(&focus);
-                    let this = this.clone();
-                    glib::idle_add_local_once(move || {
-                        if !window_is_active(this.window().upcast_ref()) {
-                            this.on_active_changed(false);
-                        }
-                    });
+                    this.menu_closed();
                 });
                 handler.replace(Some(id));
                 return;
@@ -3285,6 +3347,29 @@ impl PopupController {
             drop(s);
             self.hide();
         }
+    }
+
+    /// The popup closes if the focus went elsewhere with the menu; KWin 6.3 gives it back a moment after
+    /// taking it, so there it is looked at later. GTK leaves its own focus in the closed menu, where no
+    /// key reaches the popup (C-109).
+    fn menu_closed(&self) {
+        if !self.window().is_visible() {
+            return;
+        }
+        self.focus_search_entry();
+        let wait = if self.own_frame().is_some() {
+            MENU_RETURN
+        } else {
+            Duration::ZERO
+        };
+        self.0.borrow().menu_returning.set(true);
+        let this = self.clone();
+        glib::timeout_add_local_once(wait, move || {
+            this.0.borrow().menu_returning.set(false);
+            if !window_is_active(this.window().upcast_ref()) {
+                this.on_active_changed(false);
+            }
+        });
     }
 
     /// A menu that kept its surface after the focus went to another window would hold the popup
@@ -3314,6 +3399,7 @@ impl PopupController {
             s.preview_parked.set(false);
             s.footer.update_shift_state(false);
             s.window_moving.set(false);
+            s.menu_returning.set(false);
         }
         let win = self.window();
         win.set_visible(false);

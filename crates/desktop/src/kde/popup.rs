@@ -8,7 +8,8 @@ use futures_lite::{Stream, StreamExt};
 
 use super::bridge::Press;
 use crate::placement::{
-    Output, Rect, Scene, clamp_to_work_area, popup_position, relative_anchor, resize,
+    Output, Rect, Scene, Side, clamp_to_work_area, list_frame, popup_position, relative_anchor,
+    resize, resize_pane, slide,
 };
 use crate::popup::{
     Combo, FocusToken, Grab, OwnFrame, PasteOutcome, PopupBackend, PopupPosition, PresentOutcome,
@@ -38,6 +39,18 @@ pub trait Surface {
     /// `None`: no anchors, KWin centres it in the free area of its active output.
     fn set_spot(&self, spot: Option<&Spot>);
     fn resize(&self, size: (i32, i32));
+    /// The list's own width, which the window alone does not change.
+    fn set_list_width(&self, width: i32);
+}
+
+/// The preview pane is open: what its closing restores.
+#[derive(Clone, Copy)]
+struct Pane {
+    side: Side,
+    pre_x: i32,
+    pre_width: i32,
+    /// How much wider than `pre_width` the popup was asked to be.
+    extra: i32,
 }
 
 struct Dragging {
@@ -57,6 +70,7 @@ struct Inner {
     /// The output and the place the popup was last put; `None` while KWin centres it.
     spot: RefCell<Option<(Output, Spot)>>,
     dragging: RefCell<Option<Dragging>>,
+    pane: Cell<Option<Pane>>,
 }
 
 #[derive(Clone)]
@@ -74,6 +88,7 @@ impl KdePopup {
             tokens: Cell::new(0),
             spot: RefCell::default(),
             dragging: RefCell::default(),
+            pane: Cell::new(None),
         }))
     }
 
@@ -137,11 +152,54 @@ impl KdePopup {
             height,
         )
     }
+
+    /// The frame an open pane was asked to have: GTK widens the surface for a wider pane by itself, a
+    /// frame before the slide for it arrives.
+    fn asked(&self, spot: &Spot, pane: Pane, area: Rect) -> Rect {
+        let frame = self.frame(spot);
+        let width = (pane.pre_width + pane.extra).min(area.width);
+        let x = if spot.hold_right {
+            frame.right() - width
+        } else {
+            frame.x
+        };
+        Rect { x, width, ..frame }
+    }
+
+    /// The list's part of `frame`.
+    fn list(&self, frame: Rect) -> Rect {
+        list_frame(
+            frame,
+            self.0.pane.get().map(|pane| (pane.pre_width, pane.side)),
+        )
+    }
+
+    /// KWin centred the popup and does not tell where: it is taken over in the output's middle.
+    fn take_over(&self) -> Option<(Output, Spot)> {
+        if self.0.spot.borrow().is_none() {
+            let (name, geometry) = self.0.surface.output()?;
+            let (width, height) = self.0.surface.size();
+            let output = Output {
+                name,
+                geometry,
+                work_area: geometry,
+            };
+            let frame = Rect::new(
+                geometry.x + (geometry.width - width) / 2,
+                geometry.y + (geometry.height - height) / 2,
+                width,
+                height,
+            );
+            self.put(output, frame, false, false);
+        }
+        self.current()
+    }
 }
 
 impl OwnFrame for KdePopup {
     fn place(&self, request: &PresentRequest, pointer: Option<(i32, i32)>) {
         self.0.dragging.take();
+        self.0.pane.set(None);
         let size = self.0.surface.size();
         let placed = self.0.last_press.borrow().as_ref().map(|press| {
             let scene = Scene {
@@ -169,12 +227,22 @@ impl OwnFrame for KdePopup {
         }
     }
 
-    fn max_height(&self) -> Option<i32> {
+    fn max_size(&self) -> Option<(i32, i32)> {
         self.0
             .spot
             .borrow()
             .as_ref()
-            .map(|(output, _)| output.work_area.height)
+            .map(|(output, _)| (output.work_area.width, output.work_area.height))
+    }
+
+    fn pane_room(&self) -> Option<i32> {
+        let pane = self.0.pane.get()?;
+        let (output, spot) = self.current()?;
+        let frame = self.asked(&spot, pane, output.work_area);
+        Some(match pane.side {
+            Side::Left => frame.x - output.work_area.x,
+            Side::Right => output.work_area.right() - frame.right(),
+        })
     }
 
     fn fit(&self) {
@@ -201,26 +269,7 @@ impl OwnFrame for KdePopup {
     }
 
     fn grab(&self, grab: Grab, at: (f64, f64)) {
-        if self.0.spot.borrow().is_none() {
-            // KWin centred it: where exactly is not told, so it is taken over in the output's middle.
-            let Some((name, geometry)) = self.0.surface.output() else {
-                return;
-            };
-            let (width, height) = self.0.surface.size();
-            let output = Output {
-                name,
-                geometry,
-                work_area: geometry,
-            };
-            let frame = Rect::new(
-                geometry.x + (geometry.width - width) / 2,
-                geometry.y + (geometry.height - height) / 2,
-                width,
-                height,
-            );
-            self.put(output, frame, false, false);
-        }
-        let Some((output, spot)) = self.current() else {
+        let Some((output, spot)) = self.take_over() else {
             return;
         };
         let frame = self.frame(&spot);
@@ -269,6 +318,9 @@ impl OwnFrame for KdePopup {
             Grab::Resize(edges) => {
                 let min = self.0.surface.min_size();
                 let frame = resize(start, edges, by, min, output.work_area);
+                if edges.left || edges.right {
+                    self.0.surface.set_list_width(frame.width);
+                }
                 self.0.surface.resize((frame.width, frame.height));
                 self.put(output, frame, edges.left, edges.top);
             }
@@ -280,7 +332,13 @@ impl OwnFrame for KdePopup {
         let (output, spot) = self.current()?;
         match dragging.grab {
             Grab::Move => {
-                let list = self.frame(&spot);
+                let list = self.list(self.frame(&spot));
+                if let Some(pane) = self.0.pane.get() {
+                    self.0.pane.set(Some(Pane {
+                        pre_x: list.x,
+                        ..pane
+                    }));
+                }
                 let _ = self
                     .0
                     .moved_tx
@@ -323,8 +381,50 @@ impl PopupBackend for KdePopup {
         PasteOutcome::NoTarget
     }
 
-    async fn slide(&self, _extra_width: i32) -> SlideOutcome {
-        SlideOutcome::NoWindow
+    /// The width and the held edge change together, and the held edge is the list's: the list stays
+    /// where it is in every frame.
+    async fn slide(&self, extra_width: i32) -> SlideOutcome {
+        let Some((output, spot)) = self.take_over() else {
+            return SlideOutcome::NoWindow;
+        };
+        let (frame, area) = (self.frame(&spot), output.work_area);
+        let (to, side, pane) = match self.0.pane.get() {
+            // The divider moves; GNOME's shell tells this from a closing by its own state.
+            Some(pane) if pane.extra + extra_width > 0 => {
+                let extra = pane.extra + extra_width;
+                let asked = self.asked(&spot, pane, area);
+                let to = resize_pane(asked, area, extra_width, pane.side);
+                (to, pane.side, Some(Pane { extra, ..pane }))
+            }
+            Some(pane) => {
+                let (pre_x, pre_width) = (Some(pane.pre_x), Some(pane.pre_width));
+                let (to, side) = slide(frame, area, extra_width, Some(pane.side), pre_x, pre_width);
+                (to, side, None)
+            }
+            None => {
+                let (to, side) = slide(frame, area, extra_width, None, None, None);
+                let pane = (extra_width > 0).then_some(Pane {
+                    side,
+                    pre_x: frame.x,
+                    pre_width: frame.width,
+                    extra: extra_width,
+                });
+                // A trim after a closing keeps the edge that closing held.
+                let held = if spot.hold_right {
+                    Side::Left
+                } else {
+                    Side::Right
+                };
+                (to, if pane.is_some() { side } else { held }, pane)
+            }
+        };
+        self.0.pane.set(pane);
+        self.put(output, to, side == Side::Left, spot.hold_bottom);
+        self.0.surface.resize((to.width, to.height));
+        match side {
+            Side::Right => SlideOutcome::Right,
+            Side::Left => SlideOutcome::Left,
+        }
     }
 }
 
@@ -358,6 +458,7 @@ mod tests {
         fn resize(&self, size: (i32, i32)) {
             self.size.set(size);
         }
+        fn set_list_width(&self, _width: i32) {}
     }
 
     impl Fake {
@@ -443,7 +544,7 @@ mod tests {
         fake.size.set((460, 300));
         popup.fit();
         assert_eq!(fake.frame().y, 330, "typing must not move the search field");
-        assert_eq!(popup.max_height(), Some(1000));
+        assert_eq!(popup.max_size(), Some((1920, 1000)));
     }
 
     #[test]
@@ -497,5 +598,62 @@ mod tests {
         popup.grab(Grab::Move, (5.0, 5.0));
         popup.drag((15.0, 5.0));
         assert_eq!(fake.frame(), Rect::new(740, 240, 460, 600));
+    }
+
+    fn slid(popup: &KdePopup, by: i32) -> SlideOutcome {
+        futures_lite::future::block_on(popup.slide(by))
+    }
+
+    #[test]
+    fn a_slide_to_the_left_holds_the_lists_edge_and_closing_restores_the_frame() {
+        let (popup, fake) = popup((460, 600));
+        popup.on_press(press((1900, 200)));
+        popup.place(&cursor(), Some((1900, 200)));
+        let before = fake.frame();
+        assert_eq!(before.right(), 1920);
+
+        assert_eq!(slid(&popup, 411), SlideOutcome::Left);
+        assert_eq!(fake.frame(), Rect::new(1049, before.y, 871, 600));
+        assert!(fake.spot.borrow().as_ref().unwrap().hold_right);
+        // The divider, both ways.
+        assert_eq!(slid(&popup, 40), SlideOutcome::Left);
+        assert_eq!(slid(&popup, -90), SlideOutcome::Left);
+        assert_eq!(fake.frame(), Rect::new(1099, before.y, 821, 600));
+        assert_eq!(popup.pane_room(), Some(1099));
+        // A drag meanwhile stores the list's place, not the pane's.
+        popup.grab(Grab::Move, (300.0, 10.0));
+        popup.drag((200.0, 10.0));
+        assert_eq!(popup.release(), Some(Released::Moved));
+        let (x, _) = popup.0.moved_rx.try_recv().unwrap();
+        assert!((x * 1920.0 - f64::from(before.x - 100 + 230)).abs() < 1e-6);
+
+        assert_eq!(slid(&popup, -361), SlideOutcome::Left);
+        assert_eq!(fake.frame(), Rect::new(before.x - 100, before.y, 460, 600));
+        // The list's edge is still the held one until the next opening.
+        assert!(fake.spot.borrow().as_ref().unwrap().hold_right);
+    }
+
+    #[test]
+    fn a_slide_to_the_right_keeps_the_left_edge() {
+        let (popup, fake) = popup((460, 600));
+        popup.on_press(press((100, 200)));
+        popup.place(&cursor(), Some((100, 200)));
+        let before = fake.frame();
+        assert_eq!(slid(&popup, 411), SlideOutcome::Right);
+        assert_eq!(
+            fake.frame(),
+            Rect {
+                width: 871,
+                ..before
+            }
+        );
+        assert_eq!(popup.pane_room(), Some(1920 - 116 - 871));
+        assert!(!fake.spot.borrow().as_ref().unwrap().hold_right);
+        // GTK already widened the surface for the wider pane.
+        fake.size.set((911, 600));
+        assert_eq!(slid(&popup, 40), SlideOutcome::Right);
+        assert_eq!(fake.frame().width, 911);
+        assert_eq!(slid(&popup, -451), SlideOutcome::Right);
+        assert_eq!(fake.frame(), before);
     }
 }

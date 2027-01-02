@@ -181,6 +181,72 @@ pub fn resize(frame: Rect, edges: Edges, by: (i32, i32), min: (i32, i32), work_a
     Rect::new(left, top, right - left, bottom - top)
 }
 
+/// Where the preview pane opens, seen from the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+/// The list's part of `frame` while a pane on `side` is open; `pre_width` is the width before it opened.
+pub fn list_frame(frame: Rect, pane: Option<(i32, Side)>) -> Rect {
+    match pane {
+        None => frame,
+        Some((width, Side::Right)) => Rect { width, ..frame },
+        Some((width, Side::Left)) => Rect {
+            x: frame.right() - width,
+            width,
+            ..frame
+        },
+    }
+}
+
+/// The preview's slide: widened by `extra` towards the side with room, or narrowed back. `pre_x` and
+/// `pre_width` are the frame's before it widened, since a clamped widening cannot be undone by sums.
+pub fn slide(
+    frame: Rect,
+    work_area: Rect,
+    extra: i32,
+    last_side: Option<Side>,
+    pre_x: Option<i32>,
+    pre_width: Option<i32>,
+) -> (Rect, Side) {
+    let wanted = match pre_width {
+        Some(width) if extra < 0 => width,
+        _ => frame.width + extra,
+    };
+    let width = wanted.max(1).min(work_area.width);
+    let (x, side) = if extra > 0 {
+        if frame.right() + extra <= work_area.right() {
+            (frame.x, Side::Right)
+        } else {
+            (frame.x - extra, Side::Left)
+        }
+    } else {
+        let side = last_side.unwrap_or(Side::Right);
+        let x = match (pre_x, side) {
+            (Some(x), _) => x,
+            (None, Side::Left) => frame.x - extra,
+            (None, Side::Right) => frame.x,
+        };
+        (x, side)
+    };
+    let x = x.min(work_area.right() - width).max(work_area.x);
+    (Rect { x, width, ..frame }, side)
+}
+
+/// An open pane on `side` made wider or narrower by `delta`: the list stays where it is while there is
+/// room.
+pub fn resize_pane(frame: Rect, work_area: Rect, delta: i32, side: Side) -> Rect {
+    let width = (frame.width + delta).max(1).min(work_area.width);
+    let x = match side {
+        Side::Right => frame.x,
+        Side::Left => frame.right() - width,
+    };
+    let x = x.min(work_area.right() - width).max(work_area.x);
+    Rect { x, width, ..frame }
+}
+
 /// What `last-position` stores: the frame's top-middle as fractions of the work area, each in 0..=1.
 pub fn relative_anchor(frame: Rect, work_area: Rect) -> (f64, f64) {
     let middle = f64::from(frame.x) + f64::from(frame.width) / 2.0;
@@ -499,5 +565,115 @@ mod tests {
         let rel = relative_anchor(frame, outputs[0].work_area);
         let back = popup_position(&last(1, rel), &scene(&outputs, (0, 0), 0), (450, 400));
         assert!((back.x - frame.x).abs() <= 1 && (back.y - frame.y).abs() <= 1);
+    }
+
+    #[test]
+    fn an_open_pane_is_left_out_of_the_frame_last_position_stores() {
+        let area = Rect::new(0, 32, 1920, 1048);
+        let right = Rect::new(300, 200, 871, 600);
+        let list = list_frame(right, Some((460, Side::Right)));
+        assert_eq!(list, Rect::new(300, 200, 460, 600));
+        let left = Rect::new(900, 200, 871, 600);
+        assert_eq!(list_frame(left, Some((460, Side::Left))).x, 900 + 871 - 460);
+        assert_eq!(list_frame(right, None), right);
+        assert!((relative_anchor(list, area).0 * 1920.0 - 530.0).abs() < 1e-6);
+    }
+
+    // The cases of gnome-extension/tests/placement.test.js.
+    #[test]
+    fn a_slide_opens_right_with_room_and_left_without() {
+        let area = Rect::new(0, 25, 1920, 1055);
+        assert_eq!(
+            slide(Rect::new(500, 100, 450, 600), area, 411, None, None, None),
+            (Rect::new(500, 100, 861, 600), Side::Right)
+        );
+        assert_eq!(
+            slide(Rect::new(1400, 100, 450, 600), area, 411, None, None, None),
+            (Rect::new(989, 100, 861, 600), Side::Left)
+        );
+        // No room on either side.
+        let narrow = Rect::new(50, 25, 600, 800);
+        assert_eq!(
+            slide(Rect::new(300, 100, 450, 600), narrow, 411, None, None, None),
+            (Rect::new(50, 100, 600, 600), Side::Left)
+        );
+        let second = Rect::new(1920, 30, 1280, 690);
+        assert_eq!(
+            slide(Rect::new(2700, 50, 450, 500), second, 411, None, None, None),
+            (Rect::new(2289, 50, 861, 500), Side::Left)
+        );
+        assert_eq!(
+            slide(Rect::new(1950, 50, 450, 500), second, 411, None, None, None),
+            (Rect::new(1950, 50, 861, 500), Side::Right)
+        );
+    }
+
+    #[test]
+    fn a_slide_back_restores_the_frame_it_widened() {
+        let area = Rect::new(0, 25, 1920, 1055);
+        let back = |x, side| {
+            slide(
+                Rect::new(x, 100, 861, 600),
+                area,
+                -411,
+                Some(side),
+                None,
+                None,
+            )
+        };
+        assert_eq!(
+            back(989, Side::Left),
+            (Rect::new(1400, 100, 450, 600), Side::Left)
+        );
+        assert_eq!(
+            back(500, Side::Right),
+            (Rect::new(500, 100, 450, 600), Side::Right)
+        );
+
+        // A clamped widening: the sums alone would give another x, or another width.
+        let small = Rect::new(0, 25, 1000, 800);
+        let (wide, side) = slide(Rect::new(150, 100, 450, 600), small, 411, None, None, None);
+        assert_eq!((wide, side), (Rect::new(0, 100, 861, 600), Side::Left));
+        assert_eq!(
+            slide(wide, small, -411, Some(side), Some(150), None).0,
+            Rect::new(150, 100, 450, 600)
+        );
+        let (wide, side) = slide(Rect::new(100, 50, 450, 500), area, 2200, None, None, None);
+        assert_eq!(wide.width, 1920);
+        assert_eq!(
+            slide(wide, area, -2200, Some(side), Some(100), Some(450)).0,
+            Rect::new(100, 50, 450, 500)
+        );
+        // A restored x never pushes the frame out of the work area.
+        let wide = Rect::new(0, 50, 1920, 500);
+        assert_eq!(
+            slide(wide, area, -1600, Some(Side::Left), Some(1800), None).0,
+            Rect::new(1600, 50, 320, 500)
+        );
+    }
+
+    #[test]
+    fn a_slide_is_never_narrower_than_1_nor_wider_than_the_work_area() {
+        let area = Rect::new(0, 25, 800, 600);
+        let frame = Rect::new(100, 50, 450, 500);
+        assert_eq!(slide(frame, area, -500, None, None, None).0.width, 1);
+        assert_eq!(slide(frame, area, 1000, None, None, None).0.width, 800);
+    }
+
+    #[test]
+    fn resizing_an_open_pane_keeps_the_list_in_place() {
+        let area = Rect::new(0, 0, 1920, 1080);
+        let frame = Rect::new(900, 100, 861, 600);
+        let list = |frame, side| list_frame(frame, Some((450, side))).x;
+        for delta in [-60, 60] {
+            for side in [Side::Left, Side::Right] {
+                let resized = resize_pane(frame, area, delta, side);
+                assert_eq!(resized.width, 861 + delta);
+                assert_eq!(list(resized, side), list(frame, side), "{delta} {side:?}");
+            }
+        }
+        // Without room on its side the frame stays inside the work area.
+        let at_edge = Rect::new(1059, 100, 861, 600);
+        assert_eq!(resize_pane(at_edge, area, 40, Side::Right).right(), 1920);
     }
 }

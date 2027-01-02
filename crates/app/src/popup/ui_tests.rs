@@ -3383,7 +3383,17 @@ fn popup_ui_r2_state_rules(app: &adw::Application) {
         }
         super::FORCE_INACTIVE.with(|f| f.set(true));
         let inactive = Inactive;
-        controller.menu_focus_left(&menu);
+        // Through the watch's own signal: the wiring, not only what it calls (TASK-5.2.4).
+        let controllers = menu.observe_controllers();
+        let watch = (0..controllers.n_items())
+            .filter_map(|i| {
+                controllers
+                    .item(i)
+                    .and_downcast::<gtk4::EventControllerFocus>()
+            })
+            .find(|c| c.name().as_deref() == Some(super::MENU_FOCUS_WATCH))
+            .expect("the watch");
+        watch.emit_by_name::<()>("leave", &[]);
         wait_until("the menu and the popup close", || {
             !menu.is_mapped() && !controller.window().is_visible()
         });

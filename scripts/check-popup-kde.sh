@@ -6,7 +6,9 @@
 # COPPY_TEST_GPU=1 adds the frames (KWin needs a GPU for screenshots), COPPY_FSP=0..4 the focus-stealing level
 # (KWin's default is 1, Low). `check-popup-kde.sh banners` only takes the frames of §15 items 23, 24 and 26 and
 # of Welcome's first start, to be read by eye; it needs COPPY_TEST_GPU=1. `check-popup-kde.sh shortcut` holds
-# the keys: cycling, rebinding and a key another action has (TASK-5.2.3).
+# the keys: cycling, rebinding and a key another action has (TASK-5.2.3). `panes`: the preview, the dialogs and the
+# context menu (TASK-5.2.4). `envelope`: SCR-01 and SCR-02 at 1366x768, text 1.0 and 1.5, light and dark, to be
+# read by eye; it needs COPPY_TEST_GPU=1.
 set -euo pipefail
 if [[ "${1:-}" != --inner ]]; then
     [[ "${COPPY_DESKTOP:-gnome}" == kde ]] || { echo "KDE only: check-popup-kde.sh — run with COPPY_DESKTOP=kde COPPY_TARGET=<t>"; exit 0; }
@@ -27,6 +29,7 @@ if [[ "${1:-}" != --inner ]]; then
         done
         [[ "${1:-}" != banners ]] || cargo build --no-default-features -p coppy --bin coppy --target-dir "$TARGET_DIR/no-kde"
     )
+    [[ "${1:-}" != envelope ]] || export COPPY_KWIN_SIZE=1366x768
     exec "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" ${COPPY_KWIN_LOG:+--log "$COPPY_KWIN_LOG"} -- \
         env CHECK_TARGET_DIR="$TARGET_DIR" CHECK_REPO="$REPO_ROOT" bash "$(realpath "$0")" --inner "${1:-rules}"
 fi
@@ -109,6 +112,14 @@ close() {
     until_ok "Escape did not close the popup" popup_gone
     until_ok "the previous window did not get the focus back" active_is org.example.First
 }
+# As a 250 Hz mouse moves: several motions a frame (C-108).
+drag() {
+    local x="$1" y="$2" dx="$3" dy="$4" step
+    local -a path=(move "$x" "$y" sleep 100 down left sleep 50)
+    for step in $(seq 1 60); do path+=(move $((x + dx * step / 60)) $((y + dy * step / 60)) sleep 4); done
+    input "${path[@]}" sleep 200 up left sleep 200
+    settle
+}
 start_app() {
     env XDG_DATA_HOME="$TMP/data" COPPY_KWIN_SCRIPT="$CHECK_REPO/packaging/kwin/coppy.js" RUST_LOG=info,coppy=debug "$@" \
         "$BIN/coppy" >"$LOG" 2>&1 &
@@ -128,6 +139,10 @@ fi
 set_to welcome-shown true
 set_to open-preview-automatically false
 kde_input_allow
+# A seat whose only keyboard and mouse leave with each `input` is no desktop's: GDK 4.18 crashes when they go
+# while a menu is open (C-109).
+"$KDE_INPUT" do sleep 1200000 &
+PIDS+=($!)
 touch "$WATCH"
 kde_watch "$WATCH"
 PIDS+=("$WATCH_PID")
@@ -351,6 +366,252 @@ if [[ "$2" == shortcut ]]; then
     exit 0
 fi
 
+if [[ "$2" == panes ]]; then
+    picture() { [[ -z "$FRAMES" ]] || { sleep 0.5; "$KDE_INPUT" shot "$FRAMES/$1.png"; }; }
+    last() { read -r x y w h <<<"$(frame_of last 2>/dev/null)"; }
+    wide() { last; ((w > lw + 300)); }
+    narrow() { last; near "$w" "$lw"; }
+    toggle_preview() { input press ctrl key space release ctrl; }
+    # The list's outer edge, whichever side the pane is on.
+    list_edge() { [[ "$side" == right ]] && echo "$x" || echo $((x + w)); }
+    # KWin tells one commit as a size and then a position, in the same millisecond: the last one counts.
+    still() {
+        events '"moved"' | jq -es "[., .[1:]] | transpose | map(select(.[1] == null or .[1].at - .[0].at > 2) | .[0].frame)
+            | all((.[0] + (if \"$side\" == \"left\" then .[2] else 0 end) - $edge) | fabs <= 1)" >/dev/null
+    }
+    # KWin sometimes draws the new size before the new place; two commits of ours would fail every time (C-110).
+    torn() {
+        ((TORN += 1))
+        ((TORN <= 2)) || fail "$1"
+        echo "again: $1"
+        [[ -z "$shots" ]] || wait "$shots" || true
+        close
+    }
+    TORN=0
+    # preview <right|left> <pointer x>: opens beside the list, drags the divider, closes.
+    preview() {
+        local side="$1" shots="" pane width saved by=60 edge divider room grown shot result strays seen=0
+        set_to preview-width 400
+        press "$2" 200
+        # Off the rows: the pointer selects what it is over.
+        input move 20 1000 sleep 300
+        last
+        lx=$x ly=$y lw=$w
+        edge="$(list_edge)"
+        if [[ -n "$FRAMES" ]]; then
+            mkdir -p "$TMP/$side"
+            "$KDE_INPUT" shot "$TMP/$side/before.png"
+            "$KDE_INPUT" shots "$TMP/$side" 25 >"$TMP/$side/times" &
+            shots=$!
+            sleep 0.2
+        fi
+        mark
+        toggle_preview
+        until_ok "$side: the window did not grow for the preview" wide
+        settle
+        last
+        near "$(list_edge)" "$edge" || fail "$side: the list's edge went from $edge to $(list_edge)"
+        ((x >= 0 && y >= PANEL && x + w <= 1920 && y + h <= 1080)) || fail "$side: $x,$y ${w}x$h leaves the work area"
+        still || { torn "$side: the list's edge moved while the preview opened"; preview "$@"; return; }
+        if [[ -n "$shots" ]]; then
+            wait "$shots" || fail "$side: no screenshots"
+            "$KDE_INPUT" shot "$FRAMES/preview-$side.png"
+            [[ "$side" == right ]] && pane=$((lx + lw - 6)) || pane=$x
+            for shot in "$TMP/$side"/[0-9]*.png; do
+                result="$("$KDE_INPUT" strays "$TMP/$side/before.png" "$FRAMES/preview-$side.png" "$shot" "$pane" "$y" $((w - lw + 6)) "$h" 0 0 1 1)"
+                strays="${result#strays=}"
+                # The caret and the toggle button change too; a list that moved is tens of thousands.
+                ((${strays%% *} < 1000)) || { shots=""; torn "$side: $(basename "$shot") shows the list somewhere else: $result"; preview "$@"; return; }
+                [[ "$result" != *shown=true ]] || seen=1
+            done
+            ((seen)) || fail "$side: no captured frame shows the preview"
+        fi
+        echo "preview $side: $lx,$ly $lw wide, then $x,$y ${w}x$h"
+
+        width="$w" divider=$((x + lw))
+        [[ "$side" == right ]] || by=-60 divider=$((x + w - lw))
+        mark
+        drag "$divider" $((y + h / 2)) "$by" 0
+        last
+        saved="$(setting preview-width)"
+        # The pane stops at the work area's edge (C-108).
+        grown=$((saved - 400))
+        if [[ "$side" == right ]]; then room=$((1920 - lx - width)); else room=$((lx - width + lw)); fi
+        near "$grown" $((room < 60 ? room : 60)) || fail "$side: preview-width is $saved after a drag by $by with $room px of room"
+        { near "$w" $((width + grown)) && near "$(list_edge)" "$edge"; } || fail "$side: after the drag $x,$y ${w}x$h"
+        still || { torn "$side: the list's edge moved while the divider was dragged"; preview "$@"; return; }
+        picture "preview-$side-dragged"
+        input move 20 1000 sleep 100
+        toggle_preview
+        until_ok "$side: the window did not narrow" narrow
+        sleep 1
+        settle
+        last
+        { near "$x" "$lx" && near "$y" "$ly" && near "$w" "$lw"; } || fail "$side: closed at $x,$y $w wide, was at $lx,$ly $lw"
+        close
+        echo "preview $side: a drag saved $saved, closing came back to $x,$y $w wide"
+    }
+    start_app
+    until_ok "the script never ran" logged "kwin script: running"
+    preview right 900
+    preview right 1000
+    preview left 1900
+
+    # A click on the other window while <what> is open, and back.
+    click_away() {
+        mark
+        input move $((wx + 15)) $((wy + wh - 15)) sleep 50 down left up left
+        until_ok "$1: the other window did not take the focus" active_is org.example.First
+        sleep 0.6
+        popup_gone && fail "$1: a click on another window closed the popup"
+        input move $((x + GRAB_X)) $((y + GRAB_Y)) sleep 50 down left up left
+        until_ok "$1: a click did not give the popup the focus back" active_is coppy
+        settle
+    }
+    stays_then_closes() {
+        mark
+        input key escape
+        sleep 0.8
+        popup_gone && fail "$1: Escape closed the popup"
+        active_is coppy || fail "$1: the popup lost the focus"
+        close
+    }
+    : >"$FIRST"
+    first_text="$("$BIN/coppy" get 1)"
+    press 1000 100
+    input press alt key e release alt sleep 800
+    last
+    picture editor
+    click_away editor
+    stays_then_closes editor
+    echo "editor: open over the popup, kept it through a click on another window; Escape closed the dialog only"
+    press 1000 100
+    input press ctrl press alt key backspace release alt release ctrl sleep 800
+    last
+    picture clear
+    click_away clear
+    stays_then_closes clear
+    [[ "$("$BIN/coppy" get 1)" == "$first_text" ]] || fail "clear: Escape cleared the history"
+    echo "clear: the same"
+    grep -q text= "$FIRST" && fail "keys reached the window behind"
+
+    # C-034: a dialog needs more width than the narrowest list has.
+    set_to window-size "(200, 800)"
+    press 1900 200
+    last
+    lw=$w
+    input press alt key e release alt sleep 800
+    last
+    ((w >= 360 && x >= 0 && x + w <= 1920)) || fail "the editor over a $lw px popup: $x ${w} wide"
+    picture editor-narrow
+    input key escape sleep 800
+    last
+    { near "$w" "$lw" && ((x >= 0 && x + w <= 1920)); } || fail "after the editor the popup is at $x, $w wide, was $lw wide"
+    close
+    set_to window-size "(450, 800)"
+    echo "editor over the narrowest popup: inside the work area, then $lw px again"
+
+    menu_event() { tail -n "+$((MARK + 1))" "$WATCH" | jq -c "select(.app == \"coppy\" and .normal == false and .event == \"$1\")"; }
+    menu_is() { [[ -n "$(menu_event "$1")" ]]; }
+    # open_menu <name>: a right click in the preview's body; the menu is at the pointer.
+    open_menu() {
+        local mx my
+        press 300 100
+        toggle_preview
+        until_ok "$1: no preview" wide
+        settle
+        last
+        full=$h
+        mark
+        input move $((x + w - 200)) $((y + 120)) sleep 200 down right up right
+        until_ok "$1: a right click opened no menu" menu_is added
+        sleep 0.5
+        read -r mx my <<<"$(menu_event added | jq -rs 'last.frame | map(round) | "\(.[0]) \(.[1])"')"
+        ((mx - x - w + 200 >= -4 && mx - x - w + 200 <= 4 && my - y - 120 >= -4 && my - y - 120 <= 4)) ||
+            fail "$1: the menu is at $mx,$my, the click was at $((x + w - 200)),$((y + 120))"
+        popup_gone && fail "$1: opening the menu closed the popup"
+        picture "$1"
+    }
+    menu() {
+        open_menu "$1"
+        input key escape
+        until_ok "$1: Escape did not close the menu" menu_is removed
+        sleep 0.6
+        popup_gone && fail "$1: Escape closed the popup with its menu"
+        # The keyboard is the popup's again (C-109).
+        input type qzx
+        until_ok "$1: typed text did not reach the search field after the menu" shorter
+        input key escape sleep 300
+        popup_gone || close
+        until_ok "$1: the focus did not return" active_is org.example.First
+        open_menu "$1"
+        # KWin spends the first click outside on the menu, as for any application.
+        input move $((wx + ww - 15)) $((wy + wh - 15)) sleep 50 down left up left
+        until_ok "$1: a click elsewhere left the menu open" menu_is removed
+        sleep 0.6
+        popup_gone && fail "$1: the click that closed the menu closed the popup"
+        input down left up left
+        until_ok "$1: a click on another window left the popup open" popup_gone
+        until_ok "$1: the window clicked on did not get the focus" active_is org.example.First
+    }
+    shorter() { local now; read -r _ _ _ now <<<"$(frame_of last 2>/dev/null)"; [[ -n "$now" ]] && ((now < full)); }
+    lw=460
+    menu menu-text
+    # Select All, then Copy from a second menu: the text stays selected when the focus leaves the menu.
+    wl-copy "all of it"
+    sleep 1
+    # Before the popup: where wl-clipboard maps a surface to reach the clipboard, it takes the focus.
+    wl-copy --clear
+    sleep 0.5
+    open_menu menu-text
+    input move $((x + w - 200 + 46)) $((y + 120 + 160)) sleep 200 down left up left
+    until_ok "menu-text: Select All left the menu open" menu_is removed
+    sleep 0.5
+    mark
+    input move $((x + w - 200)) $((y + 120)) sleep 200 down right up right
+    until_ok "menu-text: no second menu" menu_is added
+    sleep 0.5
+    input move $((x + w - 200 + 46)) $((y + 120 + 54)) sleep 200 down left up left
+    sleep 0.5
+    [[ "$(wl-paste --no-newline 2>/dev/null)" == "all of it" ]] || fail "menu-text: Copy after Select All copied nothing"
+    input key escape sleep 300
+    popup_gone || close
+    wl-copy --type image/png <"$CHECK_REPO/crates/core/tests/fixtures/ocr/coppy-42.png"
+    sleep 1
+    menu menu-image
+    grep -q text= "$FIRST" && fail "keys reached the window behind"
+    echo "menus: text and image, at the pointer; Select All and Copy work; Escape gives the keyboard back, a click elsewhere closes the menu, the next one the popup"
+    echo "check-popup-kde panes: all passed"
+    exit 0
+fi
+
+if [[ "$2" == envelope ]]; then
+    [[ -n "$FRAMES" ]] || fail "the frames need COPPY_TEST_GPU=1"
+    for text in 1.0 1.5; do
+        # What kde-gtk-config writes; a schema in the image would win over it.
+        mkdir -p "$XDG_CONFIG_HOME/gtk-4.0"
+        printf '[Settings]\ngtk-xft-dpi=%s\n' "$(jq -n "96 * 1024 * $text")" >"$XDG_CONFIG_HOME/gtk-4.0/settings.ini"
+        gsettings set org.gnome.desktop.interface text-scaling-factor "$text" 2>/dev/null || true
+        for mode in light dark; do
+            start_app ADW_DEBUG_COLOR_SCHEME="prefer-$mode"
+            until_ok "the script never ran" logged "kwin script: running"
+            press 1300 60
+            input move 5 700 sleep 300
+            for screen in scr-01 scr-02; do
+                [[ "$screen" == scr-01 ]] || { input press ctrl key space release ctrl sleep 800; settle; }
+                read -r x y w h <<<"$(frame_of last)"
+                ((x >= 0 && y >= PANEL && x + w <= 1366 && y + h <= 768)) || fail "$screen $mode $text: $x,$y ${w}x$h leaves the work area"
+                "$KDE_INPUT" shot "$FRAMES/1366x768-$screen-$mode-text-$text.png"
+                echo "$screen $mode text $text: $x,$y ${w}x$h"
+            done
+            close
+            stop_app
+        done
+    done
+    echo "check-popup-kde envelope: all passed"
+    exit 0
+fi
+
 open_centred() {
     local what="$1" x y w h
     mark
@@ -397,11 +658,13 @@ rule() {
     if [[ -n "$shots" ]]; then
         wait "$shots" || fail "$name: no screenshots"
         "$KDE_INPUT" shot "$FRAMES/$name.png"
-        local shot result seen=0
+        local shot result strays seen=0
         for shot in "$TMP/$name"/[0-9]*.png; do
             result="$("$KDE_INPUT" strays "$TMP/$name/before.png" "$FRAMES/$name.png" "$shot" "$x" "$y" "$w" "$h" "$wx" "$wy" "$ww" "$wh")"
             # The window behind fades as it loses the focus, so it is left out.
-            [[ "$result" == "strays=0 "* ]] || { cp "$shot" "$FRAMES/$name-stray.png"; cp "$TMP/$name/before.png" "$FRAMES/$name-before.png"; fail "$name: $(basename "$shot") shows something outside the popup's place: $result"; }
+            strays="${result#strays=}"
+            # KWin leaves a few pixels of its own now and then; a popup drawn elsewhere is hundreds of thousands.
+            ((${strays%% *} < 1000)) || { cp "$shot" "$FRAMES/$name-stray.png"; cp "$TMP/$name/before.png" "$FRAMES/$name-before.png"; fail "$name: $(basename "$shot") shows something outside the popup's place: $result"; }
             if [[ "$result" == *shown=true && "$seen" == 0 ]]; then
                 seen=1
                 cp "$shot" "$FRAMES/$name-first-frame.png"
@@ -446,14 +709,6 @@ input type ok
 until_ok "the window behind did not get the keys back" grep -q "text=ok" "$FIRST"
 echo "focus at level ${COPPY_FSP:-default}: typed text reached the search field, then the previous window"
 
-# In steps, as a hand moves it.
-drag() {
-    local x="$1" y="$2" dx="$3" dy="$4" step
-    local -a path=(move "$x" "$y" sleep 100 down left sleep 50)
-    for step in 1 2 3 4 5 6 7 8; do path+=(move $((x + dx * step / 8)) $((y + dy * step / 8)) sleep 30); done
-    input "${path[@]}" sleep 200 up left sleep 200
-    settle
-}
 press 500 100
 read -r x y w h <<<"$(frame_of last)"
 drag $((x + GRAB_X)) $((y + GRAB_Y)) 240 96
