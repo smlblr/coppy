@@ -97,6 +97,7 @@ if [[ "$2" == hundred ]]; then
     at() { sed -n "$(((n * $1 + 99) / 100))p" "$times"; }
     echo "pastes on $COPPY_TARGET: $((total - lost))/$total delivered, P50 $(at 50) ms, P95 $(at 95) ms, max $(at 100) ms"
     [[ "$lost" == 0 ]] || fail "$lost pastes were lost"
+    [[ "$(at 50)" -le 80 && "$(at 95)" -le 150 ]] || fail "over the budget of P50 80 ms and P95 150 ms"
     exit 0
 fi
 
@@ -152,13 +153,24 @@ if [[ "$2" == select ]]; then
     stored_is 3 || fail "the large selection was recorded as a new item"
     echo "select: 5 MiB whole, no new item, one more copy"
 
+    printf 'file:///tmp/one.txt\r\nfile:///tmp/two%%20words.txt\r\n' >"$TMP/uris"
+    printf 'copy\nfile:///tmp/one.txt\nfile:///tmp/two%%20words.txt' >"$TMP/copied-files"
+    offer "text/uri-list=$TMP/uris"
+    until_ok "the files were not stored" stored_is 4
+    copy after-the-files
+    until_ok "the item after the files was not stored" stored_is 5
+    coppy select 2 >/dev/null || fail "select of the files exited $?"
+    pasted text/uri-list "$TMP/uris"
+    pasted x-special/gnome-copied-files "$TMP/copied-files"
+    echo "select: files as a list and as a file manager's copy"
+
     # A reader that stops: the next copy is captured while its pipe is full.
     timeout 20 wl-paste -n -t "text/plain;charset=utf-8" | sleep 8 &
     PIDS+=($!)
     sleep 0.5
     started="$(date +%s%3N)"
     copy after-the-stall
-    until_ok "a stalled reader held up capture" stored_is 4
+    until_ok "a stalled reader held up capture" stored_is 6
     echo "a stalled reader: the next copy was stored within $(($(date +%s%3N) - started)) ms"
     first_active
 
@@ -192,18 +204,19 @@ if [[ "$2" == select ]]; then
 
     # Clearing, each way, from a clipboard that holds something.
     empty() { [[ "$(timeout 5 wl-paste -n 2>/dev/null | wc -c)" == 0 ]]; }
+    # owned_empty: zero bytes that Coppy owns. An ownerless clipboard is refilled by Plasma (C-114).
+    owned_empty() { empty && timeout 5 wl-paste --list-types 2>/dev/null | grep -Fxq application/x-coppy; }
     set_to clear-system-clipboard true
     copy to-clear-1
     empty && fail "the clipboard was empty before the clear"
     coppy clear --yes >/dev/null || fail "clear exited $?"
-    until_ok "coppy clear left the clipboard full" empty
+    until_ok "coppy clear did not leave an empty clipboard of its own" owned_empty
     first_active
     copy to-clear-2
     open_popup
     input press ctrl press alt key backspace release alt release ctrl
     until_ok "the popup's Clear did not empty the history" stored_is 0
-    until_ok "the popup's Clear left the clipboard full" empty
-    timeout 5 wl-paste --list-types | grep -Fxq application/x-coppy || fail "nobody owns the emptied clipboard"
+    until_ok "the popup's Clear did not leave an empty clipboard of its own" owned_empty
     stored_is 0 || fail "the empty clipboard was recorded"
     first_active
     copy before-the-last-window
@@ -317,4 +330,17 @@ set_to paste-by-default false
 sleep 0.3
 held_once alt
 echo "Ctrl and Alt held 300 ms: pasted once; Ctrl held 1400 ms: copied and notified"
+
+# Cycling: the second V comes while the popup has the focus, and the release pastes the second row (C-118).
+set_to paste-by-default true
+sleep 0.3
+input press ctrl key a release ctrl key backspace
+until_ok "the entry was not cleared" text_is "$FIRST" ""
+before="$(deliveries)"
+mark
+input press alt key v sleep 500 key v sleep 300 release alt
+until_ok "cycling: no delivery" selected "$before"
+outcome_is Pasted || fail "cycling: not pasted"
+until_ok "cycling: the second row did not arrive" text_is "$FIRST" first-item
+echo "cycling: releasing Alt pastes the second row"
 echo "check-paste-kde.sh: all passed on $COPPY_TARGET"

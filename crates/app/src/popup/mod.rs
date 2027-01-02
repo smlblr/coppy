@@ -1689,7 +1689,12 @@ impl PopupController {
                 clear::ClearSequenceAction::EmptyClipboard => {
                     let emptier = controller.0.borrow().empty_clipboard.clone();
                     match emptier {
-                        Some(empty) => drop(empty().await),
+                        Some(empty) => {
+                            if !empty().await {
+                                tracing::warn!("clear: emptying the system clipboard was refused");
+                                clear::clear_system_clipboard_if_needed(true, window);
+                            }
+                        }
                         None => clear::clear_system_clipboard_if_needed(true, window),
                     }
                 }

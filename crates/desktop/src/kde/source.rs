@@ -8,7 +8,7 @@ use std::os::fd::OwnedFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use coppy_core::content::{COPPY_MARKER, TEXT_PLAIN_NAMES};
 use coppy_core::select::{OfferEntry, OfferSource, gnome_copied_files, write_back_offer};
@@ -21,6 +21,8 @@ use crate::store_worker::StoreReaderHandle;
 
 /// A reader that takes nothing for this long is given up, as `ReadContent` does.
 const WRITE_STALL: Duration = Duration::from_secs(30);
+/// However slowly a reader takes it: a place among the writers is not held for hours.
+const WRITE_LIMIT: Duration = Duration::from_secs(300);
 /// At most `PIPE_BUF`: a ready pipe takes that much without blocking.
 const WRITE_CHUNK: usize = 4096;
 const MAX_WRITERS: usize = 16;
@@ -121,7 +123,7 @@ pub(super) fn serve(offered: &Arc<Offered>, mime_type: String, fd: OwnedFd) {
         .spawn(move || {
             let _writer = writer;
             if let Some(bytes) = offered.bytes(&mime_type) {
-                if let Err(error) = write_out(File::from(fd), &bytes, WRITE_STALL) {
+                if let Err(error) = write_out(File::from(fd), &bytes, WRITE_STALL, WRITE_LIMIT) {
                     tracing::info!(kind = ?error.kind(), "kde clipboard: a paste ended early");
                 }
             }
@@ -131,12 +133,23 @@ pub(super) fn serve(offered: &Arc<Offered>, mime_type: String, fd: OwnedFd) {
     }
 }
 
-fn write_out(mut file: File, mut bytes: &[u8], stall: Duration) -> std::io::Result<()> {
+fn write_out(
+    mut file: File,
+    mut bytes: &[u8],
+    stall: Duration,
+    limit: Duration,
+) -> std::io::Result<()> {
+    // Two pastes may share one pipe, and then a ready pipe can be full again before the write.
+    rustix::io::ioctl_fionbio(&file, true)?;
+    let started = Instant::now();
     let timeout = Timespec {
         tv_sec: stall.as_secs() as i64,
         tv_nsec: i64::from(stall.subsec_nanos()),
     };
     while !bytes.is_empty() {
+        if started.elapsed() >= limit {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
         let mut fds = [PollFd::new(&file, PollFlags::OUT)];
         match poll(&mut fds, Some(&timeout)) {
             Ok(0) => return Err(std::io::ErrorKind::TimedOut.into()),
@@ -198,7 +211,6 @@ impl Clipboard {
 mod tests {
     use super::*;
     use std::io::Read;
-    use std::time::Instant;
 
     #[test]
     fn an_empty_clipboard_is_zero_bytes_marked_as_coppys() {
@@ -211,6 +223,61 @@ mod tests {
     }
 
     #[test]
+    fn a_file_item_offers_the_write_back_types_and_derives_the_file_managers_form() {
+        use crate::store_worker::ReaderRequest;
+        let item = StoredItem {
+            id: 1,
+            application: None,
+            first_copied_at: 0,
+            last_copied_at: 0,
+            number_of_copies: 1,
+            pin: None,
+            title: "one.txt".into(),
+            title_is_alias: false,
+            contents: vec![coppy_core::store::StoredContent {
+                mime_type: "text/uri-list".into(),
+                hash: [7; 32],
+                size: 21,
+                value: None,
+            }],
+        };
+        let (requests, asked) = async_channel::unbounded();
+        let store = std::thread::spawn(move || {
+            while let Ok(request) = asked.recv_blocking() {
+                let ReaderRequest::ReadContentByHash {
+                    hash,
+                    mime_type,
+                    reply,
+                } = request
+                else {
+                    panic!("another request");
+                };
+                assert_eq!((hash, mime_type.as_str()), ([7; 32], "text/uri-list"));
+                reply
+                    .send_blocking(Ok(b"file:///tmp/one.txt\r\n".to_vec()))
+                    .unwrap();
+            }
+        });
+        let offered = Offered::item(&item, StoreReaderHandle::new_mock(requests));
+        let expected = write_back_offer(&item, false);
+        assert!(
+            offered
+                .types()
+                .eq(expected.iter().map(|e| e.mime_type.as_str()))
+        );
+        assert_eq!(
+            offered.bytes("x-special/gnome-copied-files").unwrap(),
+            b"copy\nfile:///tmp/one.txt"
+        );
+        assert_eq!(
+            offered.bytes("text/uri-list").unwrap(),
+            b"file:///tmp/one.txt\r\n"
+        );
+        drop(offered);
+        store.join().unwrap();
+    }
+
+    #[test]
     fn a_reader_that_takes_nothing_is_given_up() {
         let (_reader, writer) = std::io::pipe().unwrap();
         let started = Instant::now();
@@ -218,10 +285,31 @@ mod tests {
             File::from(OwnedFd::from(writer)),
             &vec![7; 1024 * 1024],
             Duration::from_millis(50),
+            WRITE_LIMIT,
         )
         .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_reader_that_trickles_is_given_up_at_the_limit() {
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let trickle = std::thread::spawn(move || {
+            let mut chunk = [0; 4096];
+            while reader.read(&mut chunk).unwrap() > 0 {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let error = write_out(
+            File::from(OwnedFd::from(writer)),
+            &vec![7; 4 * 1024 * 1024],
+            Duration::from_secs(5),
+            Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        trickle.join().unwrap();
     }
 
     #[test]
@@ -230,7 +318,12 @@ mod tests {
         let sent: Vec<u8> = (0..1_000_003u32).map(|i| i as u8).collect();
         let expected = sent.clone();
         let write = std::thread::spawn(move || {
-            write_out(File::from(OwnedFd::from(writer)), &sent, WRITE_STALL)
+            write_out(
+                File::from(OwnedFd::from(writer)),
+                &sent,
+                WRITE_STALL,
+                WRITE_LIMIT,
+            )
         });
         let mut got = Vec::new();
         reader.read_to_end(&mut got).unwrap();

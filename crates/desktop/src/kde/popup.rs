@@ -34,6 +34,7 @@ pub struct Spot {
 
 /// The layer surface, which the app's GTK side owns.
 pub trait Surface {
+    fn is_shown(&self) -> bool;
     /// The size on screen, or the one the window will map with.
     fn size(&self) -> (i32, i32);
     /// The smallest size a resize may reach.
@@ -120,6 +121,19 @@ impl KdePopup {
             work_area = ?press.outputs[press.output].work_area,
             "kde: shortcut pressed"
         );
+        // Cycling: the popup has the focus, so this press knows no window, and the paste still needs the
+        // one the popup was opened from (C-118).
+        if self.0.surface.is_shown() {
+            return ShortcutEvent {
+                target: Target {
+                    token: FocusToken(0),
+                    app_id: String::new(),
+                    wm_class: String::new(),
+                    is_terminal: false,
+                },
+                pointer: press.pointer,
+            };
+        }
         let window = press.window.clone();
         let event = ShortcutEvent {
             target: self.name_target(window.map(|w| (w.id, w.app_id, w.resource_class))),
@@ -266,21 +280,11 @@ impl KdePopup {
         if combo == Combo::None {
             return PasteOutcome::Focused;
         }
-        let sent = match self.0.input.modifiers_lifted().await {
-            Ok(())
-                if self
-                    .0
-                    .active
-                    .focused()
-                    .is_none_or(|active| active.id != window) =>
-            {
-                return PasteOutcome::NoTarget;
-            }
-            Ok(()) => self.0.input.send(combo).await,
-            Err(error) => Err(error),
-        };
-        match sent {
+        let (active, window) = (self.0.active.clone(), window.to_string());
+        let focused = move || active.focused().is_some_and(|active| active.id == window);
+        match self.0.input.send(combo, focused).await {
             Ok(()) => PasteOutcome::Pasted,
+            Err(SendError::FocusMoved) => PasteOutcome::NoTarget,
             Err(SendError::NotOffered) => {
                 if !self.0.refusal_logged.replace(true) {
                     tracing::warn!(
@@ -602,9 +606,13 @@ mod tests {
         size: Rc<Cell<(i32, i32)>>,
         spot: Rc<RefCell<Option<Spot>>>,
         unplugged: Rc<Cell<bool>>,
+        shown: Rc<Cell<bool>>,
     }
 
     impl Surface for Fake {
+        fn is_shown(&self) -> bool {
+            self.shown.get()
+        }
         fn size(&self) -> (i32, i32) {
             self.size.get()
         }
@@ -724,6 +732,20 @@ mod tests {
         let paste = popup.paste_on_return(&old, Combo::None);
         now_active(&popup, "{1}");
         assert_eq!(block_on(paste), PasteOutcome::NoTarget);
+    }
+
+    #[test]
+    fn a_press_while_the_popup_is_open_keeps_its_target() {
+        let (popup, fake) = popup((460, 600));
+        let target = popup.on_press(press((10, 10))).target;
+        fake.shown.set(true);
+        popup.on_press(Press {
+            window: None,
+            ..press((10, 10))
+        });
+        let paste = popup.paste_on_return(&target, Combo::None);
+        now_active(&popup, "{1}");
+        assert_eq!(block_on(paste), PasteOutcome::Focused);
     }
 
     #[test]

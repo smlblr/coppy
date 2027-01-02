@@ -570,9 +570,14 @@ fn flow_e10_kde(l: &Loop) {
         "no-script" => {
             let seen = Rc::new(RefCell::new(BridgeView::Transient));
             let sink = seen.clone();
+            // Served and named as in the app, so a script that loads would be heard.
+            let link = futures_lite::future::block_on(coppy_desktop::kde::bridge::serve(&bus))
+                .expect("the bridge");
+            futures_lite::future::block_on(bus.request_name("io.github.smlblr.Coppy"))
+                .expect("Coppy's name");
             let _side = crate::kde::start(
                 &bus,
-                crate::KWinLink::unserved(),
+                link,
                 Some(l.worker.clone()),
                 Rc::new(crate::capture_settings::CaptureSettingsReader::new(
                     crate::settings::settings(),

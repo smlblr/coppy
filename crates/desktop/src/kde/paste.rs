@@ -46,6 +46,8 @@ pub enum SendError {
     NotOffered,
     Connection,
     ModifiersHeld,
+    /// Another window has the focus by now.
+    FocusMoved,
 }
 
 #[derive(Default)]
@@ -172,17 +174,25 @@ impl Device {
 /// a delay: without a device each paste connects again. A dropped connection releases its keys.
 fn serve(requests: &mpsc::Receiver<Request>) {
     let mut device: Option<Device> = None;
-    while let Ok(Request { work, reply }) = requests.recv() {
+    while let Ok(Request {
+        combo,
+        focused,
+        reply,
+    }) = requests.recv()
+    {
         let alive = device
             .take()
             .and_then(|mut old| old.sync().is_ok().then_some(old));
         let result = alive
             .map_or_else(Device::connect, Ok)
             .and_then(|mut ready| {
-                let done = match work {
-                    Work::WaitForModifiers => ready.wait_for_modifiers(),
-                    Work::Send(combo) => ready.send(combo),
-                };
+                let done = ready.wait_for_modifiers().and_then(|()| {
+                    if focused() {
+                        ready.send(combo)
+                    } else {
+                        Err(SendError::FocusMoved)
+                    }
+                });
                 if done != Err(SendError::Connection) {
                     device = Some(ready);
                 }
@@ -192,14 +202,11 @@ fn serve(requests: &mpsc::Receiver<Request>) {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Work {
-    WaitForModifiers,
-    Send(Combo),
-}
-
 struct Request {
-    work: Work,
+    combo: Combo,
+    /// The target still has the focus. Asked on the paste thread right before the key: another paste may
+    /// have waited there for a second.
+    focused: Box<dyn Fn() -> bool + Send>,
     reply: async_channel::Sender<Result<(), SendError>>,
 }
 
@@ -209,18 +216,19 @@ struct Request {
 pub struct FakeInput(Arc<Mutex<Option<mpsc::Sender<Request>>>>);
 
 impl FakeInput {
-    /// Until Alt, Ctrl, Shift and Super are up, at most 1 s (§11.3).
-    pub async fn modifiers_lifted(&self) -> Result<(), SendError> {
-        self.work(Work::WaitForModifiers).await
-    }
-
-    pub async fn send(&self, combo: Combo) -> Result<(), SendError> {
-        self.work(Work::Send(combo)).await
-    }
-
-    async fn work(&self, work: Work) -> Result<(), SendError> {
+    /// Sends `combo` once Alt, Ctrl, Shift and Super are up, at most 1 s later (§11.3), if `focused`
+    /// still holds then.
+    pub async fn send(
+        &self,
+        combo: Combo,
+        focused: impl Fn() -> bool + Send + 'static,
+    ) -> Result<(), SendError> {
         let (reply, answer) = async_channel::bounded(1);
-        self.request(Request { work, reply })?;
+        self.request(Request {
+            combo,
+            focused: Box::new(focused),
+            reply,
+        })?;
         answer.recv().await.unwrap_or(Err(SendError::Connection))
     }
 

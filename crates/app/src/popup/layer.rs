@@ -60,6 +60,10 @@ impl LayerSurface {
 }
 
 impl Surface for LayerSurface {
+    fn is_shown(&self) -> bool {
+        self.window.is_visible()
+    }
+
     fn size(&self) -> (i32, i32) {
         match self.window.surface() {
             Some(surface) if self.window.is_mapped() => (surface.width(), surface.height()),
