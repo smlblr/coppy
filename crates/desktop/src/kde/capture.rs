@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use coppy_core::capture::{MAX_TYPE_BYTES, ReadError, SelectionReader};
@@ -20,14 +20,17 @@ use wayland_protocols::ext::data_control::v1::client::{
     ext_data_control_device_v1::{self as ext_device, ExtDataControlDeviceV1},
     ext_data_control_manager_v1::ExtDataControlManagerV1,
     ext_data_control_offer_v1::{self as ext_offer, ExtDataControlOfferV1},
+    ext_data_control_source_v1::{self as ext_source, ExtDataControlSourceV1},
 };
 use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_device_v1::{self as wlr_device, ZwlrDataControlDeviceV1},
     zwlr_data_control_manager_v1::ZwlrDataControlManagerV1,
     zwlr_data_control_offer_v1::{self as wlr_offer, ZwlrDataControlOfferV1},
+    zwlr_data_control_source_v1::{self as wlr_source, ZwlrDataControlSourceV1},
 };
 
 use super::bridge::{ActiveWindow, SharedActive};
+use super::source::{Clipboard, Offered, OwnRequest, serve as serve_paste};
 use crate::boundary;
 use crate::gnome::capture::{
     DrainError, DrainOutcome, READ_DEADLINE, READ_STALL, Wake, drain_pipe,
@@ -158,6 +161,12 @@ fn with_source(event: SelectionEvent, active: &ActiveWindow) -> SelectionEvent {
     }
 }
 
+/// What the other threads ask of the Wayland thread.
+pub(crate) enum Request {
+    Read(ReadRequest),
+    Own(OwnRequest),
+}
+
 pub(crate) struct ReadRequest {
     serial: u64,
     mime: String,
@@ -193,7 +202,7 @@ fn serve<K: Hash + Eq + Clone>(
 
 /// The worker's side: asks the Wayland thread to `receive`, then drains the pipe (§5.1's caps).
 pub struct KdeReader {
-    requests: mpsc::Sender<ReadRequest>,
+    requests: mpsc::Sender<Request>,
     thread_wake: Wake,
     queue_check: Box<dyn Fn() -> bool + Send>,
     wake: Option<Wake>,
@@ -219,12 +228,12 @@ impl SelectionReader for KdeReader {
         let (reply_tx, reply_rx) = mpsc::channel();
         let stopped = || ReadError::Failed("kde capture stopped".to_string());
         self.requests
-            .send(ReadRequest {
+            .send(Request::Read(ReadRequest {
                 serial,
                 mime: mime.to_string(),
                 write_end,
                 reply: reply_tx,
-            })
+            }))
             .map_err(|_| stopped())?;
         self.thread_wake.signal();
         match reply_rx.recv_timeout(READ_STALL) {
@@ -462,6 +471,40 @@ impl Dispatch<ZwlrDataControlOfferV1, ()> for State {
     }
 }
 
+impl Dispatch<ExtDataControlSourceV1, Arc<Offered>> for State {
+    fn event(
+        _: &mut Self,
+        source: &ExtDataControlSourceV1,
+        event: ext_source::Event,
+        offered: &Arc<Offered>,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            ext_source::Event::Send { mime_type, fd } => serve_paste(offered, mime_type, fd),
+            ext_source::Event::Cancelled => source.destroy(),
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<ZwlrDataControlSourceV1, Arc<Offered>> for State {
+    fn event(
+        _: &mut Self,
+        source: &ZwlrDataControlSourceV1,
+        event: wlr_source::Event,
+        offered: &Arc<Offered>,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            wlr_source::Event::Send { mime_type, fd } => serve_paste(offered, mime_type, fd),
+            wlr_source::Event::Cancelled => source.destroy(),
+            _ => {}
+        }
+    }
+}
+
 /// Whether copies reach the app (§15 item 26).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptureStatus {
@@ -480,11 +523,15 @@ pub struct KdeCapture {
     /// Holds the newest event only.
     pub events: async_channel::Receiver<SelectionEvent>,
     pub status: async_channel::Receiver<CaptureStatus>,
-    requests: mpsc::Sender<ReadRequest>,
+    requests: mpsc::Sender<Request>,
     thread_wake: Wake,
 }
 
 impl KdeCapture {
+    pub fn clipboard(&self) -> Clipboard {
+        Clipboard::new(self.requests.clone(), self.thread_wake.clone())
+    }
+
     pub fn reader(&self) -> KdeReader {
         KdeReader {
             requests: self.requests.clone(),
@@ -516,14 +563,14 @@ pub fn start(active: SharedActive) -> Result<KdeCapture, String> {
 }
 
 /// 1, 2, 4, then every 8 s.
-fn retry_delay(failures: u32) -> Duration {
+pub(super) fn retry_delay(failures: u32) -> Duration {
     Duration::from_secs(1 << failures.min(3))
 }
 
 fn supervise(
     events: &async_channel::Sender<SelectionEvent>,
     status: &async_channel::Sender<CaptureStatus>,
-    requests: &mpsc::Receiver<ReadRequest>,
+    requests: &mpsc::Receiver<Request>,
     wake: &Wake,
     active: &SharedActive,
 ) {
@@ -534,7 +581,7 @@ fn supervise(
             Ok(mut session) => {
                 failures = 0;
                 let _ = status.try_send(CaptureStatus::Attached {
-                    global: session.global,
+                    global: session.control.global(),
                 });
                 let ended = run(&mut session, requests, wake);
                 serial = session.state.tracker.serial;
@@ -556,7 +603,7 @@ fn supervise(
 
 /// Waits out the retry delay. There is no offer to read meanwhile, so a request is answered
 /// `Stale` at once instead of running into the reader's stall limit.
-fn refuse_requests_for(delay: Duration, requests: &mpsc::Receiver<ReadRequest>, wake: &Wake) {
+fn refuse_requests_for(delay: Duration, requests: &mpsc::Receiver<Request>, wake: &Wake) {
     let nothing = OfferTracker::<Key>::new(0);
     let until = Instant::now() + delay;
     loop {
@@ -576,7 +623,10 @@ fn refuse_requests_for(delay: Duration, requests: &mpsc::Receiver<ReadRequest>, 
             Err(_) => std::thread::sleep(left),
         }
         while let Ok(request) = requests.try_recv() {
-            serve(&nothing, request, |_, _, _| {});
+            match request {
+                Request::Read(read) => serve(&nothing, read, |_, _, _| {}),
+                Request::Own(own) => drop(own.reply.try_send(false)),
+            }
         }
     }
 }
@@ -586,7 +636,42 @@ struct WaylandSession {
     conn: Connection,
     queue: EventQueue<State>,
     state: State,
-    global: &'static str,
+    control: Control,
+}
+
+/// The bound protocol, `ext` or its `wlr` original.
+enum Control {
+    Ext(ExtDataControlManagerV1, ExtDataControlDeviceV1),
+    Wlr(ZwlrDataControlManagerV1, ZwlrDataControlDeviceV1),
+}
+
+impl Control {
+    fn global(&self) -> &'static str {
+        match self {
+            Self::Ext(..) => "ext_data_control_manager_v1",
+            Self::Wlr(..) => "zwlr_data_control_manager_v1",
+        }
+    }
+
+    /// The source lives until KWin cancels it.
+    fn own(&self, offered: &Arc<Offered>, qh: &QueueHandle<State>) {
+        match self {
+            Self::Ext(manager, device) => {
+                let source = manager.create_data_source(qh, offered.clone());
+                for name in offered.types() {
+                    source.offer(name.to_string());
+                }
+                device.set_selection(Some(&source));
+            }
+            Self::Wlr(manager, device) => {
+                let source = manager.create_data_source(qh, offered.clone());
+                for name in offered.types() {
+                    source.offer(name.to_string());
+                }
+                device.set_selection(Some(&source));
+            }
+        }
+    }
 }
 
 /// `Err` names why capture is off: no Wayland connection, or no data-control global.
@@ -606,13 +691,13 @@ fn connect(
     let seat: wl_seat::WlSeat = globals
         .bind(&qh, 1..=1, ())
         .map_err(|e| format!("wl_seat: {e}"))?;
-    let global = if let Ok(manager) = globals.bind::<ExtDataControlManagerV1, _, _>(&qh, 1..=1, ())
+    let control = if let Ok(manager) = globals.bind::<ExtDataControlManagerV1, _, _>(&qh, 1..=1, ())
     {
-        manager.get_data_device(&seat, &qh, ());
-        "ext_data_control_manager_v1"
+        let device = manager.get_data_device(&seat, &qh, ());
+        Control::Ext(manager, device)
     } else if let Ok(manager) = globals.bind::<ZwlrDataControlManagerV1, _, _>(&qh, 1..=2, ()) {
-        manager.get_data_device(&seat, &qh, ());
-        "zwlr_data_control_manager_v1"
+        let device = manager.get_data_device(&seat, &qh, ());
+        Control::Wlr(manager, device)
     } else {
         return Err("no data-control global".to_string());
     };
@@ -632,19 +717,18 @@ fn connect(
         conn,
         queue,
         state,
-        global,
+        control,
     })
 }
 
 /// Blocks in `poll` on the display and the wake pipe: no timers, so an idle session costs nothing.
 /// Returns why the session ended.
-fn run(
-    session: &mut WaylandSession,
-    requests: &mpsc::Receiver<ReadRequest>,
-    wake: &Wake,
-) -> String {
+fn run(session: &mut WaylandSession, requests: &mpsc::Receiver<Request>, wake: &Wake) -> String {
     let WaylandSession {
-        conn, queue, state, ..
+        conn,
+        queue,
+        state,
+        control,
     } = session;
     loop {
         if let Err(e) = queue.dispatch_pending(state) {
@@ -682,12 +766,23 @@ fn run(
         if wake_ready {
             wake.clear();
             while let Ok(request) = requests.try_recv() {
-                serve(&state.tracker, request, |key, mime, fd| {
-                    if let Some(offer) = state.offers.get(key) {
-                        offer.receive(mime, fd);
+                match request {
+                    Request::Read(read) => serve(&state.tracker, read, |key, mime, fd| {
+                        if let Some(offer) = state.offers.get(key) {
+                            offer.receive(mime, fd);
+                        }
+                        let _ = conn.flush();
+                    }),
+                    // The roundtrip: once answered, every client sees the new clipboard.
+                    Request::Own(own) => {
+                        control.own(&own.offered, &queue.handle());
+                        let owned = queue.roundtrip(state);
+                        let _ = own.reply.try_send(owned.is_ok());
+                        if let Err(e) = owned {
+                            return e.to_string();
+                        }
                     }
-                    let _ = conn.flush();
-                });
+                }
             }
         }
     }
@@ -697,7 +792,6 @@ fn run(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
     fn offered(
@@ -875,13 +969,16 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let wake = Wake::new().unwrap();
         let (request, _read_end, reply) = request(4);
-        tx.send(request).unwrap();
+        tx.send(Request::Read(request)).unwrap();
         wake.signal();
+        let clipboard = Clipboard::new(tx, wake.clone());
         let started = Instant::now();
         let waiter = std::thread::spawn(move || {
             refuse_requests_for(Duration::from_millis(400), &rx, &wake);
         });
         assert_eq!(reply.recv().unwrap(), Reply::Stale);
+        let owned = futures_lite::future::block_on(clipboard.offer(Offered::nothing()));
+        assert!(!owned, "nothing to own while reconnecting");
         assert!(started.elapsed() < Duration::from_millis(300));
         waiter.join().unwrap();
         assert!(started.elapsed() >= Duration::from_millis(400));
@@ -900,12 +997,15 @@ mod tests {
         offered(&mut tracker, 1, &["text/plain"]);
         offered(&mut tracker, 2, &["text/plain", SECRET_HINT]);
         offered(&mut tracker, 3, &["text/plain"]);
-        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let (tx, rx) = mpsc::channel::<Request>();
         let wake = Wake::new().unwrap();
         let received = Arc::new(AtomicBool::new(false));
         let seen = received.clone();
         let server = std::thread::spawn(move || {
             for request in rx {
+                let Request::Read(request) = request else {
+                    continue;
+                };
                 serve(&tracker, request, |_, _, fd| {
                     seen.store(true, Ordering::SeqCst);
                     rustix::io::write(fd, b"third").unwrap();
@@ -935,11 +1035,14 @@ mod tests {
         tracker: OfferTracker<u32>,
         write: fn(OwnedFd),
     ) -> (KdeReader, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
-        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let (tx, rx) = mpsc::channel::<Request>();
         let received = Arc::new(AtomicBool::new(false));
         let seen = received.clone();
         let server = std::thread::spawn(move || {
             for request in rx {
+                let Request::Read(request) = request else {
+                    continue;
+                };
                 serve(&tracker, request, |_, _, fd| {
                     seen.store(true, Ordering::SeqCst);
                     let fd = fd.try_clone_to_owned().unwrap();
@@ -972,7 +1075,7 @@ mod tests {
 
     #[test]
     fn a_newer_queued_copy_answers_stale_before_any_request() {
-        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let (tx, rx) = mpsc::channel::<Request>();
         let mut reader = KdeReader {
             requests: tx,
             thread_wake: Wake::new().unwrap(),
@@ -985,7 +1088,7 @@ mod tests {
 
     #[test]
     fn a_stopped_capture_thread_fails_the_read() {
-        let (tx, rx) = mpsc::channel::<ReadRequest>();
+        let (tx, rx) = mpsc::channel::<Request>();
         drop(rx);
         let mut reader = KdeReader {
             requests: tx,

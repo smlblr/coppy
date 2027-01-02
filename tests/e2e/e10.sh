@@ -15,6 +15,22 @@ printf '# E10 — the bridge conditions — %s\n' "$(date -Iseconds)" >"$RESULTS
 EXT="gnome-extension/coppy@smlblr.github.io"
 BRIDGE_NAME="io.github.smlblr.Coppy.GnomeBridge"
 
+if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+    # §15 items 23 (a build without the backend), 24 (no script) and 25 (no .desktop entry), each in its own KWin.
+    for case in no-backend no-script no-desktop-file; do
+        bin="$COPPY_TEST_BIN"
+        [[ "$case" != no-backend ]] || bin="$COPPY_TEST_BIN_NO_KDE"
+        code=0
+        "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" --log "$ARCHIVE_DIR/kwin_e10_$case.log" -- \
+            env E2E_ARCHIVE_DIR="$ARCHIVE_DIR" COPPY_TARGET_DIR="$COPPY_TARGET_DIR" COPPY_TEST_BIN="$bin" COPPY_DESKTOP=kde \
+            GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$SCRIPT_DIR/e10-case.sh" "$case" || code=$?
+        [[ "$code" == 0 ]] || { echo "E10 case $case exited $code" >&2; exit "$code"; }
+        echo "  E10 $case passed"
+    done
+    echo "  E10 passed: $RESULTS"
+    exit 0
+fi
+
 run_case() { # case, headless-shell options…
     local case="$1"
     shift

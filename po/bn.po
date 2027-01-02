@@ -808,8 +808,8 @@ msgid "Text recognition"
 msgstr "লেখা শনাক্তকরণ"
 
 # machine-translated
-msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
-msgstr "Coppy-র শর্টকাট উপলভ্য নয় — KWin Coppy-র স্ক্রিপ্ট লোড করেনি"
+msgid "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
+msgstr "Coppy-র শর্টকাট উপলভ্য নয়, এবং উপেক্ষিত অ্যাপ থেকে করা কপি রেকর্ড হচ্ছে — KWin Coppy-র স্ক্রিপ্ট লোড করেনি"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

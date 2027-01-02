@@ -2,7 +2,8 @@
 Type=Application
 Name=Coppy
 Comment=Clipboard history
-Exec=coppy
+Exec=/usr/bin/coppy
 Icon=io.github.smlblr.Coppy
 Categories=Utility;
 StartupNotify=false
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input,org_kde_kwin_keystate

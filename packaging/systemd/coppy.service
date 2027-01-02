@@ -2,6 +2,8 @@
 Description=Coppy clipboard history
 PartOf=graphical-session.target
 After=graphical-session.target
+# Plasma stops KWin together with the session's units: without this order Coppy may lose it before it has cleared (C-115).
+After=plasma-kwin_wayland.service
 
 [Service]
 Type=dbus

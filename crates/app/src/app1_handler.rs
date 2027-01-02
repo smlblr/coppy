@@ -25,6 +25,8 @@ use crate::popup::select::send_paste_failed_notification;
 use crate::popup::settings::PopupSettings;
 use coppy_desktop::BridgeState;
 use coppy_desktop::gnome::popup::GnomePopup;
+
+use crate::application::DesktopSide;
 use coppy_desktop::popup::{
     FocusToken, PasteDelivery, PopupBackend, Target, choose_combo, deliver_paste,
 };
@@ -203,7 +205,7 @@ pub struct App1Service {
     pub snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
     pub worker: Rc<RefCell<Option<StoreWorkerHandle>>>,
     pub popup: Rc<RefCell<Option<PopupController>>>,
-    pub backend: Rc<RefCell<Option<Rc<GnomePopup>>>>,
+    pub backend: Rc<RefCell<Option<DesktopSide>>>,
     pub bridge_state: Rc<RefCell<BridgeState>>,
     pub app: adw::Application,
     pub gsettings: gio::Settings,
@@ -382,6 +384,28 @@ async fn select(service: &App1Service, number: u32, paste: bool) -> Result<Strin
         .map_err(|error| internal(error.kind()))?
         .ok_or_else(|| App1Error::NotFound(format!("No item {number}")))?;
 
+    let backend = service.backend.borrow().clone();
+    #[cfg(feature = "kde")]
+    if let Some(DesktopSide::Kde(side)) = &backend {
+        // No size cap: data control streams each type to whoever pastes (TASK-5.3.2).
+        if !side.offer_item(&item, reader).await {
+            return Err(App1Error::BridgeUnavailable(
+                "KDE clipboard unavailable".to_string(),
+            ));
+        }
+        if may_paste(service, paste) {
+            let overrides = PopupSettings::from_settings(&service.gsettings).paste_key_overrides;
+            let outcome = side
+                .paste_into_active(|target| choose_combo(target, &overrides))
+                .await;
+            info!(?outcome, "select: pasted");
+            if deliver_paste(outcome) == PasteDelivery::NotifyFailed {
+                notify_paste_failed(service);
+            }
+        }
+        return Ok(summary.title);
+    }
+
     // The single best type that fits the bridge's 1 MiB (spike S2, §5.7's order).
     let best = [TEXT_PLAIN_STORED, "image/png", URI_LIST]
         .into_iter()
@@ -397,11 +421,15 @@ async fn select(service: &App1Service, number: u32, paste: bool) -> Result<Strin
         })
         .ok_or_else(|| App1Error::TooLarge("Item exceeds 1 MiB".to_string()))?;
 
-    let backend = service
-        .backend
-        .borrow()
-        .clone()
-        .filter(|_| matches!(*service.bridge_state.borrow(), BridgeState::Ok { .. }))
+    let backend = match backend {
+        Some(DesktopSide::Gnome(backend))
+            if matches!(*service.bridge_state.borrow(), BridgeState::Ok { .. }) =>
+        {
+            Some(backend)
+        }
+        _ => None,
+    };
+    let backend = backend
         .ok_or_else(|| App1Error::BridgeUnavailable("GNOME bridge unavailable".to_string()))?;
 
     let (mime_type, hash) = best;
@@ -416,13 +444,19 @@ async fn select(service: &App1Service, number: u32, paste: bool) -> Result<Strin
     }
 
     // The echo comes back through capture and merges by hash (§5.2): nothing is recorded here.
-    // ADR-017: without `cli-paste` a paste request copies only; the CLI reads the same key.
-    if paste && !service.gsettings.boolean("cli-paste") {
-        info!("select: paste skipped (cli-paste off)");
-    } else if paste {
+    if may_paste(service, paste) {
         deliver_selection_paste(service, &backend).await;
     }
     Ok(summary.title)
+}
+
+/// ADR-017: without `cli-paste` a paste request copies only; the CLI reads the same key.
+fn may_paste(service: &App1Service, asked: bool) -> bool {
+    let allowed = service.gsettings.boolean("cli-paste");
+    if asked && !allowed {
+        info!("select: paste skipped (cli-paste off)");
+    }
+    asked && allowed
 }
 
 async fn deliver_selection_paste(service: &App1Service, backend: &Rc<GnomePopup>) {
@@ -640,15 +674,10 @@ async fn clear(service: &App1Service, all: bool) -> Result<(), App1Error> {
     .map_err(|_| internal("store write task failed"))?
     .map_err(|error| internal(error.kind()))?;
 
-    // §5.4: the app has no focus when the CLI calls, so the selection is emptied through the
-    // bridge — a zero-byte write owns the clipboard (TASK-3.1.1 case 8g measured it).
     if PopupSettings::from_settings(&service.gsettings).clear_system_clipboard {
         let backend_for_clear = service.backend.borrow().clone();
-        let bridge_ok = matches!(*service.bridge_state.borrow(), BridgeState::Ok { .. });
         if let Some(backend) = backend_for_clear {
-            if bridge_ok && !backend.write_selection(TEXT_PLAIN_STORED, Vec::new()).await {
-                warn!("clear: emptying the system clipboard was refused");
-            }
+            backend.empty_clipboard(&service.bridge_state).await;
         }
     }
     info!(all, "App1 Clear done");

@@ -36,7 +36,7 @@ offer_browser() {
         pairs+=("$mime=$file")
         n=$((n + 1))
     done
-    offer_x11 "${pairs[@]}"
+    offer_types "${pairs[@]}"
     echo "- $name offer: $n types: $*" >>"$RESULTS"
 }
 

@@ -66,12 +66,15 @@ pub(crate) fn system_shortcuts_inhibited() -> bool {
     INHIBITED.with(Cell::get)
 }
 
+/// A shortcut being written; `false` when it was refused.
+pub type Write = Pin<Box<dyn Future<Output = bool>>>;
+
 /// What the offer's buttons write, and the scan that redraws the row afterwards; injected so a
 /// test can press *Use* or *Take* without touching the desktop (TASK-3.2.2-R2).
 #[derive(Clone)]
 pub struct ShortcutActions {
-    pub use_offered: Rc<dyn Fn(&str) -> bool>,
-    pub take: Rc<dyn Fn(&shortcuts::Holder) -> bool>,
+    pub use_offered: Rc<dyn Fn(&str) -> Write>,
+    pub take: Rc<dyn Fn(&shortcuts::Holder) -> Write>,
     pub rescan: Rc<dyn Fn() -> Pin<Box<dyn Future<Output = shortcuts::Scan>>>>,
     /// KDE only: whether KGlobalAccel can hold this accelerator.
     pub accepts: Option<fn(&str) -> bool>,
@@ -91,8 +94,14 @@ impl ShortcutActions {
 
     fn system() -> Self {
         Self {
-            use_offered: Rc::new(shortcuts::use_offered_system),
-            take: Rc::new(shortcuts::take_from_system),
+            use_offered: Rc::new(|accelerator| {
+                Box::pin(std::future::ready(shortcuts::use_offered_system(
+                    accelerator,
+                )))
+            }),
+            take: Rc::new(|holder| {
+                Box::pin(std::future::ready(shortcuts::take_from_system(holder)))
+            }),
             rescan: Rc::new(|| Box::pin(shortcuts::system_async())),
             accepts: None,
         }
@@ -397,6 +406,8 @@ pub struct OpenShortcut {
     /// The last scan's accelerator, put back when a recording is refused.
     live: Rc<RefCell<String>>,
     generation: Rc<Cell<u64>>,
+    /// A write is on its way: the row takes no other until the scan after it.
+    writing: Rc<Cell<bool>>,
 }
 
 impl OpenShortcut {
@@ -428,6 +439,7 @@ impl OpenShortcut {
             dim_when_missing,
             live,
             generation: Rc::new(Cell::new(0)),
+            writing: Rc::new(Cell::new(false)),
         }
     }
 
@@ -455,10 +467,10 @@ impl OpenShortcut {
                 )));
                 return;
             }
-            if !(this.actions.use_offered)(&accelerator) {
-                tracing::warn!("the recorded popup shortcut could not be written");
-            }
-            this.rescan();
+            this.write(
+                (this.actions.use_offered)(&accelerator),
+                "the recorded popup shortcut could not be written",
+            );
         }));
     }
 
@@ -473,9 +485,10 @@ impl OpenShortcut {
             self.row.set_accelerator(accelerator);
             *self.live.borrow_mut() = accelerator.to_string();
         }
+        let dimmed = self.dim_when_missing && scan.popup_shortcut.is_none();
         self.row
             .widget()
-            .set_sensitive(!(self.dim_when_missing && scan.popup_shortcut.is_none()));
+            .set_sensitive(!dimmed && !self.writing.get());
         while let Some(child) = self.offer.first_child() {
             self.offer.remove(&child);
         }
@@ -504,41 +517,67 @@ impl OpenShortcut {
         let use_offered = offer_button(&gettext("Use Alt+Shift+V"));
         let this = self.clone();
         use_offered.connect_clicked(move |_| {
-            if (this.actions.use_offered)(shortcuts::OFFERED_SHORTCUT) {
-                this.row.set_accelerator(shortcuts::OFFERED_SHORTCUT);
-            } else {
-                tracing::warn!("the offered popup shortcut was refused");
-            }
-            // After a refusal too: the scan names who holds the offered key.
-            this.rescan();
+            this.write(
+                (this.actions.use_offered)(shortcuts::OFFERED_SHORTCUT),
+                "the offered popup shortcut was refused",
+            );
         });
         self.offer.append(&use_offered);
         for holder in scan.holders {
             let take = offer_button(&gettext("Take it from “{}”").replace("{}", &holder.name));
             let this = self.clone();
             take.connect_clicked(move |_| {
-                if (this.actions.take)(&holder) {
-                    this.rescan();
-                } else {
-                    tracing::warn!("taking the popup shortcut was refused");
-                }
+                this.write(
+                    (this.actions.take)(&holder),
+                    "taking the popup shortcut was refused",
+                );
             });
             self.offer.append(&take);
         }
         self.offer.set_visible(true);
     }
 
-    /// Two quick presses start two scans that may finish in either order; only the newest draws.
-    pub fn rescan(&self) {
-        let generation = self.generation.get() + 1;
-        self.generation.set(generation);
+    /// The desktop may answer late: the window stays usable, and the row waits for the scan that follows,
+    /// after a refusal too, because it names who holds the key.
+    fn write(&self, work: Write, refused: &'static str) {
+        self.writing.set(true);
+        // A scan from before the write would draw the old key.
+        self.generation.set(self.generation.get() + 1);
+        let had_focus = self.row.button().has_focus();
+        self.row.widget().set_sensitive(false);
+        self.offer.set_sensitive(false);
         let this = self.clone();
         gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
-            let scan = (this.actions.rescan)().await;
-            if this.generation.get() == generation {
+            if !work.await {
+                tracing::warn!("{refused}");
+            }
+            this.writing.set(false);
+            let scan = this.newest_scan().await;
+            this.offer.set_sensitive(true);
+            if let Some(scan) = scan {
+                this.set_scan(scan);
+            }
+            if had_focus {
+                this.row.button().grab_focus();
+            }
+        });
+    }
+
+    /// Two quick presses start two scans that may finish in either order; only the newest draws.
+    pub fn rescan(&self) {
+        let this = self.clone();
+        gtk4::glib::MainContext::ref_thread_default().spawn_local(async move {
+            if let Some(scan) = this.newest_scan().await {
                 this.set_scan(scan);
             }
         });
+    }
+
+    async fn newest_scan(&self) -> Option<shortcuts::Scan> {
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        let scan = (self.actions.rescan)().await;
+        (self.generation.get() == generation).then_some(scan)
     }
 }
 

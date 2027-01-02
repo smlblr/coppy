@@ -283,7 +283,9 @@ if [[ -n "$EXTENSION_SOURCE" ]]; then
 fi
 if [[ "$NO_DESKTOP_ENTRY" -eq 0 && -f "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" ]]; then
     mkdir -p "$XDG_DATA_HOME/applications"
-    cp "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" "$XDG_DATA_HOME/applications/"
+    # GLib drops an entry whose program is missing, and the shipped one names /usr/bin/coppy (C-113).
+    sed "s#^Exec=.*#Exec=$TARGET_DEBUG_DIR/coppy#" "$REPO_ROOT/crates/app/data/io.github.smlblr.Coppy.desktop" \
+        >"$XDG_DATA_HOME/applications/io.github.smlblr.Coppy.desktop"
 elif [[ "$NO_DESKTOP_ENTRY" -eq 1 ]]; then
     # An installed package's entry in /usr/share would name the app; a hidden one earlier in the
     # search order counts as no entry, as on a machine without the package (DR-53).

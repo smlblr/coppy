@@ -104,6 +104,7 @@ refused() {
 refused Hello 1
 refused ShortcutActivated '{}'
 refused ActiveWindowChanged '{1}' org.example.Forged forged
+refused OutputsChanged '[]'
 grep -Fq Forged "$LOG" && fail "a forged window reached the app"
 echo "4. a foreign caller gets AccessDenied from every method"
 
@@ -172,7 +173,7 @@ start_kwin() {
 start_app() {
     local log="$CHECK_TMP/restart-$1.log"
     env WAYLAND_DISPLAY=coppy-restart XDG_DATA_HOME="$CHECK_TMP/data2" COPPY_KWIN_SCRIPT="$CHECK_SCRIPT" \
-        "$CHECK_BIN/coppy" >"$log" 2>&1 &
+        RUST_LOG="info,coppy_desktop=debug" "$CHECK_BIN/coppy" >"$log" 2>&1 &
     APP=$!
     for _ in $(seq 1 160); do
         grep -q "kwin script: running" "$log" && grep -q "capture attached" "$log" && return
@@ -207,7 +208,16 @@ fi
 printf 'after the restart' >"$CHECK_TMP/after"
 WAYLAND_DISPLAY=coppy-restart "$CHECK_BIN/kde-source" --type "text/plain;charset=utf-8=$CHECK_TMP/after" --hold-ms 5000 >/dev/null 2>&1 &
 "$CHECK_BIN/examples/read_history" wait_for_count "$CHECK_TMP/data2/coppy" 1 8 >/dev/null || { echo "no capture after the restart" >&2; exit 1; }
-echo "9. KWin restart: $path; the script and capture work again"
+log="$CHECK_TMP/restart-2.log"
+[[ -f "$log" ]] || log="$CHECK_TMP/restart-1.log"
+gdbus call --session --dest org.kde.kglobalaccel --object-path /component/kwin \
+    --method org.kde.kglobalaccel.Component.invokeShortcut coppy-popup >/dev/null
+for _ in $(seq 1 100); do
+    grep -q "kde: shortcut pressed" "$log" && break
+    sleep 0.05
+done
+grep -q "kde: shortcut pressed" "$log" || { echo "no press after the restart" >&2; tail -n 20 "$log" >&2; exit 1; }
+echo "9. KWin restart: $path; the script, a press and capture work again"
 kill "$APP" "$KWIN"
 RESTART
 echo "check-kwin-bridge: all passed"

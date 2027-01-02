@@ -47,6 +47,29 @@ fn check_rect(field: &'static str, rect: &Rect) -> Result<(), Violation> {
     Ok(())
 }
 
+fn check_outputs(outputs: &[Output]) -> Result<(), Violation> {
+    if outputs.is_empty() || outputs.len() > MAX_OUTPUTS {
+        return Err(Violation::count("outputs", outputs.len()));
+    }
+    for output in outputs {
+        check_id("output name", &output.name)?;
+        check_rect("output geometry", &output.geometry)?;
+        check_rect("work area", &output.work_area)?;
+    }
+    Ok(())
+}
+
+/// `OutputsChanged`: the press's own `outputs`, under the same bounds.
+pub fn parse_outputs(json: &str) -> Result<Vec<Output>, Violation> {
+    if json.len() > MAX_PRESS_BYTES {
+        return Err(Violation::length("outputs", json.len()));
+    }
+    let outputs: Vec<Output> =
+        serde_json::from_str(json).map_err(|_| Violation::character("outputs"))?;
+    check_outputs(&outputs)?;
+    Ok(outputs)
+}
+
 /// A window whose ids break the bounds is left out and named beside the press (C-112).
 pub fn parse_press(json: &str) -> Result<(Press, Option<Violation>), Violation> {
     if json.len() > MAX_PRESS_BYTES {
@@ -55,16 +78,9 @@ pub fn parse_press(json: &str) -> Result<(Press, Option<Violation>), Violation> 
     let mut press: Press = serde_json::from_str(json).map_err(|_| Violation::character("press"))?;
     check_coord("pointer", press.pointer.0)?;
     check_coord("pointer", press.pointer.1)?;
-    if press.outputs.is_empty() || press.outputs.len() > MAX_OUTPUTS {
-        return Err(Violation::count("outputs", press.outputs.len()));
-    }
+    check_outputs(&press.outputs)?;
     if press.output >= press.outputs.len() {
         return Err(Violation::range("output"));
-    }
-    for output in &press.outputs {
-        check_id("output name", &output.name)?;
-        check_rect("output geometry", &output.geometry)?;
-        check_rect("work area", &output.work_area)?;
     }
     let mut unidentified = None;
     if let Some(window) = &press.window {
@@ -102,22 +118,84 @@ impl ActiveWindow {
     }
 }
 
-/// Written on zbus's executor, read by the capture thread for each copy.
-#[derive(Debug, Clone, Default)]
-pub struct SharedActive(Arc<Mutex<ActiveWindow>>);
+#[derive(Debug, Default)]
+struct Reported {
+    window: ActiveWindow,
+    /// False while a panel, a launcher, Coppy itself or nothing is active: keys would not reach `window`.
+    focused: bool,
+    /// Counts the reports: the popup itself is never reported, so a paste can only tell that the focus came
+    /// back from a report made after the popup closed (C-113).
+    reports: u64,
+}
+
+/// Written on zbus's executor, read by the capture thread for each copy and by a paste.
+#[derive(Debug, Clone)]
+pub struct SharedActive {
+    reported: Arc<Mutex<Reported>>,
+    changed: (async_channel::Sender<()>, async_channel::Receiver<()>),
+}
+
+impl Default for SharedActive {
+    fn default() -> Self {
+        Self {
+            reported: Arc::default(),
+            changed: async_channel::bounded(1),
+        }
+    }
+}
 
 impl SharedActive {
     pub fn get(&self) -> ActiveWindow {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.lock().window.clone()
     }
 
     pub fn set(&self, window: ActiveWindow) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = window;
+        {
+            let mut reported = self.lock();
+            reported.window = window;
+            reported.focused = true;
+            reported.reports += 1;
+        }
+        let _ = self.changed.0.force_send(());
+    }
+
+    /// No window that can be pasted into is active; a copy still belongs to the last one.
+    pub fn lost_focus(&self) {
+        let mut reported = self.lock();
+        reported.focused = false;
+        reported.reports += 1;
+    }
+
+    /// The window that gets the keys now, when it is one KWin named.
+    pub fn focused(&self) -> Option<ActiveWindow> {
+        let reported = self.lock();
+        (reported.focused && !reported.window.id.is_empty()).then(|| reported.window.clone())
+    }
+
+    pub fn reports(&self) -> u64 {
+        self.lock().reports
+    }
+
+    /// Returns once KWin reports `id` active after the first `mark` reports. For one waiter at a time.
+    pub async fn returned_to(&self, id: &str, mark: u64) {
+        loop {
+            {
+                let reported = self.lock();
+                if reported.reports > mark && reported.focused && reported.window.id == id {
+                    return;
+                }
+            }
+            let _ = self.changed.1.recv().await;
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Reported> {
+        self.reported.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+/// The outputs and their work areas as KWin last reported them; empty until it has.
+pub type SharedOutputs = Arc<Mutex<Vec<Output>>>;
 
 /// The app's end of a served bridge.
 #[derive(Clone)]
@@ -126,6 +204,7 @@ pub struct KWinLink {
     pub hellos: async_channel::Receiver<i32>,
     pub presses: async_channel::Receiver<Press>,
     pub active: SharedActive,
+    pub outputs: SharedOutputs,
 }
 
 impl KWinLink {
@@ -135,6 +214,7 @@ impl KWinLink {
             hellos: async_channel::bounded(1).1,
             presses: async_channel::bounded(1).1,
             active: SharedActive::default(),
+            outputs: SharedOutputs::default(),
         }
     }
 }
@@ -178,6 +258,7 @@ struct KWinBridge1 {
     hellos: async_channel::Sender<i32>,
     presses: async_channel::Sender<Press>,
     active: SharedActive,
+    outputs: SharedOutputs,
 }
 
 /// ADR-005's rule, mirrored: the sender must own `org.kde.KWin` now, not when the app started.
@@ -233,6 +314,10 @@ impl KWinBridge1 {
                 unidentified: false,
             });
         }
+        self.outputs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone_from(&press.outputs);
         // Full means the main loop is stuck: presses it could only replay late are dropped.
         let _ = self.presses.try_send(press);
         Ok(())
@@ -247,6 +332,11 @@ impl KWinBridge1 {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<(), Refusal> {
         check_caller(connection, &header).await?;
+        if window_id.is_empty() {
+            tracing::debug!("kde: no window has the focus");
+            self.active.lost_focus();
+            return Ok(());
+        }
         if let Err(violation) = check_window(window_id, app_id, resource_class) {
             self.active.set(ActiveWindow::unidentified());
             return Err(refuse("ActiveWindowChanged")(violation));
@@ -258,6 +348,19 @@ impl KWinBridge1 {
             resource_class: resource_class.to_string(),
             unidentified: false,
         });
+        Ok(())
+    }
+
+    async fn outputs_changed(
+        &self,
+        outputs: &str,
+        #[zbus(connection)] connection: &zbus::Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), Refusal> {
+        check_caller(connection, &header).await?;
+        let outputs = parse_outputs(outputs).map_err(refuse("OutputsChanged"))?;
+        tracing::debug!(count = outputs.len(), work_area = ?outputs[0].work_area, "kde: outputs changed");
+        *self.outputs.lock().unwrap_or_else(PoisonError::into_inner) = outputs;
         Ok(())
     }
 
@@ -273,6 +376,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
     let (hellos_tx, hellos) = async_channel::bounded(1);
     let (presses_tx, presses) = async_channel::bounded(8);
     let active = SharedActive::default();
+    let outputs = SharedOutputs::default();
     connection
         .object_server()
         .at(
@@ -281,6 +385,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
                 hellos: hellos_tx,
                 presses: presses_tx,
                 active: active.clone(),
+                outputs: outputs.clone(),
             },
         )
         .await?;
@@ -288,6 +393,7 @@ pub async fn serve(connection: &zbus::Connection) -> zbus::Result<KWinLink> {
         hellos,
         presses,
         active,
+        outputs,
     })
 }
 
@@ -346,6 +452,27 @@ mod tests {
         assert_eq!(
             change("[718,382,484,316]", "[718,382,-1,316]"),
             "window frame"
+        );
+    }
+
+    #[test]
+    fn reported_outputs_have_the_presss_bounds() {
+        let list = |count: usize| {
+            let output = r#"{"name":"V","geometry":[0,0,10,10],"work_area":[0,2,10,8]}"#;
+            format!("[{}]", vec![output; count].join(","))
+        };
+        assert_eq!(parse_outputs(&list(16)).unwrap()[15].work_area.y, 2);
+        let refused = |json: &str| parse_outputs(json).unwrap_err().field;
+        assert_eq!(refused(&list(0)), "outputs");
+        assert_eq!(refused(&list(17)), "outputs");
+        assert_eq!(refused("{}"), "outputs");
+        assert_eq!(
+            refused(&format!("{}{}", list(1), " ".repeat(8192))),
+            "outputs"
+        );
+        assert_eq!(
+            refused(&list(1).replace("[0,2,10,8]", "[0,2,10,0]")),
+            "work area"
         );
     }
 

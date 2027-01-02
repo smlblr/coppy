@@ -17,6 +17,42 @@ fail() { echo "E10 $CASE FAILED: $1" >&2; exit 1; }
 printf '\n## %s\n\n' "$CASE" >>"$RESULTS"
 [[ "$(gsettings get io.github.smlblr.Coppy clear-on-quit)" == "false" ]] || fail "clear-on-quit is on"
 
+case "$CASE" in
+    no-backend | no-script)
+        mkdir -p "$TMP_DIR/store"
+        run_loop e10 "$RESULTS" "$TMP_DIR/store" COPPY_E10_CASE="$CASE" COPPY_KWIN_SCRIPT=/nonexistent/coppy.js \
+            || fail "the in-app flow failed (see $ARCHIVE_DIR/loop-e10.log)"
+        exit 0
+        ;;
+    no-desktop-file)
+        # The real app, real keys and a window: KWin offers fake input to no program a .desktop file does not name.
+        export CHECK_TARGET_DIR="$COPPY_TARGET_DIR" CHECK_REPO="$REPO_ROOT"
+        source "$REPO_ROOT/tests/support/kde-session.sh"
+        kde_setup
+        set_to paste-by-default true
+        FIRST="$TMP/first"
+        start_app
+        window "$FIRST" org.example.First 700 400
+        copy first-item
+        copy second-item
+        open_popup
+        input key return
+        until_ok "no notification" notified 1
+        logged "does not offer fake input" || fail "the log does not say why"
+        until_ok "the window is not active again" active_is org.example.First
+        sleep 0.5
+        grep -q '^text=.' "$FIRST" && fail "something was pasted"
+        "$BIN/kde-test-source" "$KDE_INPUT" >/dev/null 2>&1 &
+        PIDS+=($!)
+        gdbus wait --session --timeout 10 "$TEST_SOURCE_DEST"
+        want="$(printf second-item | od -An -v -tx1 | tr -d ' \n')"
+        got="$(ts_call ReadClipboard 'text/plain;charset=utf-8' | grep -oE '0x[0-9a-f]{2}|, [0-9a-f]{2}' | grep -oE '[0-9a-f]{2}$' | tr -d '\n' || true)"
+        [[ "$got" == "$want" ]] || fail "the clipboard holds $got, not the item ($want)"
+        echo "- no .desktop entry: the item is on the clipboard, nothing was pasted, one notification; log: $(grep -F 'does not offer fake input' "$LOG" | sed 's/.*WARN //' | head -n 1)" >>"$RESULTS"
+        exit 0
+        ;;
+esac
+
 if [[ "$CASE" == installed-this-session ]]; then
     # The shell started without the extension: copy it in now. GNOME 50 does not rescan at runtime.
     "$REPO_ROOT/scripts/install-extension.sh" --data-dir "$XDG_DATA_HOME" >/dev/null

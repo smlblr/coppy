@@ -761,8 +761,8 @@ msgid "Text recognition"
 msgstr "Riconoscimento del testo"
 
 # machine-translated
-msgid "The Coppy shortcut is unavailable — KWin did not load Coppy's script"
-msgstr "La scorciatoia di Coppy non è disponibile — KWin non ha caricato lo script di Coppy"
+msgid "The Coppy shortcut is unavailable, and copies from ignored apps are recorded — KWin did not load Coppy's script"
+msgstr "La scorciatoia di Coppy non è disponibile e le copie dalle applicazioni ignorate vengono registrate — KWin non ha caricato lo script di Coppy"
 
 # machine-translated
 msgid "The GNOME bridge is unavailable — see Preferences → Advanced"

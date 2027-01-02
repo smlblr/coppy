@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use coppy_desktop::kde::shortcut::{self, wait};
+use coppy_desktop::kde::shortcut;
 use gtk4::gdk::{self, Key, ModifierType};
 use gtk4::glib::prelude::ToValue;
 use tracing::warn;
@@ -165,7 +165,7 @@ async fn scan(bus: &zbus::Connection, refused: Option<i32>) -> zbus::Result<Scan
 /// The rows' writes and scan through KGlobalAccel.
 pub fn actions(bus: &zbus::Connection) -> ShortcutActions {
     let refused = Rc::new(Cell::new(None));
-    let written = |what: &str, outcome: zbus::Result<bool>| {
+    let written = |what: &'static str, outcome: zbus::Result<bool>| {
         outcome.unwrap_or_else(|error| {
             warn!("kde: {what}: {error}");
             false
@@ -175,26 +175,32 @@ pub fn actions(bus: &zbus::Connection) -> ShortcutActions {
         use_offered: {
             let (bus, refused) = (bus.clone(), refused.clone());
             Rc::new(move |accelerator| {
-                let Some(key) = to_qt(accelerator) else {
-                    return false;
-                };
-                let done = written("writing the shortcut", wait(shortcut::set(&bus, key)));
-                refused.set((!done).then_some(key));
-                done
+                let (bus, refused, key) = (bus.clone(), refused.clone(), to_qt(accelerator));
+                Box::pin(async move {
+                    let Some(key) = key else {
+                        return false;
+                    };
+                    let done = written("writing the shortcut", shortcut::set(&bus, key).await);
+                    refused.set((!done).then_some(key));
+                    done
+                })
             })
         },
         take: {
             let bus = bus.clone();
             Rc::new(move |holder| {
-                let Some((holder, key)) = holder.global.as_ref() else {
-                    return false;
-                };
-                let work = async {
-                    shortcut::take(&bus, holder, *key).await?;
-                    shortcut::set(&bus, *key).await
-                };
-                // A second holder may still have the key: taking the first one was done all the same.
-                written("taking the shortcut", wait(work).map(|_| true))
+                let (bus, global) = (bus.clone(), holder.global.clone());
+                Box::pin(async move {
+                    let Some((holder, key)) = global else {
+                        return false;
+                    };
+                    let work = async {
+                        shortcut::take(&bus, &holder, key).await?;
+                        shortcut::set(&bus, key).await
+                    };
+                    // A second holder may still have the key: taking the first one was done all the same.
+                    written("taking the shortcut", work.await.map(|_| true))
+                })
             })
         },
         rescan: {

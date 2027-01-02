@@ -5,12 +5,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use coppy_desktop::kde::bridge::{KWinLink, Press};
+use coppy_desktop::kde::bridge::KWinLink;
 use coppy_desktop::kde::capture::{self, CaptureStatus};
 use coppy_desktop::kde::popup::KdePopup;
 use coppy_desktop::kde::script::{self, ScriptStatus};
-use coppy_desktop::popup::PopupBackend;
-use coppy_desktop::store_worker::{Snapshot, StoreWorkerHandle};
+use coppy_desktop::kde::source::{Clipboard, Offered};
+use coppy_desktop::popup::{Combo, PasteOutcome, PopupBackend, Target};
+use coppy_desktop::store_worker::{Snapshot, StoreReaderHandle, StoreWorkerHandle};
 use futures_lite::StreamExt;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -21,6 +22,49 @@ use crate::banner::BridgeView;
 use crate::capture_settings::CaptureSettingsReader;
 use crate::popup::layer::LayerSurface;
 use crate::popup::{BackendInvoker, PopupController};
+
+/// What works without a focused window on KDE; each half is absent when it could not start.
+#[derive(Clone)]
+pub struct KdeSide {
+    popup: Option<KdePopup>,
+    clipboard: Option<Clipboard>,
+}
+
+impl KdeSide {
+    pub(crate) fn last_active_target(&self) -> Option<Target> {
+        self.popup.as_ref().map(KdePopup::last_active_target)
+    }
+
+    /// Every stored type, without a window; `false` while KWin's clipboard is out of reach.
+    pub(crate) async fn offer_item(
+        &self,
+        item: &coppy_core::store::StoredItem,
+        reader: StoreReaderHandle,
+    ) -> bool {
+        self.offer(Offered::item(item, reader)).await
+    }
+
+    pub(crate) async fn empty_clipboard(&self) -> bool {
+        self.offer(Offered::nothing()).await
+    }
+
+    async fn offer(&self, offered: Offered) -> bool {
+        match &self.clipboard {
+            Some(clipboard) => clipboard.offer(offered).await,
+            None => false,
+        }
+    }
+
+    pub(crate) async fn paste_into_active(
+        &self,
+        combo_for: impl FnOnce(&Target) -> Combo,
+    ) -> PasteOutcome {
+        match &self.popup {
+            Some(popup) => popup.paste_into_active(combo_for).await,
+            None => PasteOutcome::NoTarget,
+        }
+    }
+}
 
 /// Whether each half works; `None` until it has answered once.
 #[derive(Debug, Clone, Copy, Default)]
@@ -79,7 +123,7 @@ pub(crate) fn start(
     publish: Rc<dyn Fn(BridgeView)>,
     popup: Option<PopupController>,
     snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
-) {
+) -> KdeSide {
     let reporter = Reporter {
         health: Rc::default(),
         publish,
@@ -109,34 +153,42 @@ pub(crate) fn start(
         }
     });
 
+    let side = KdeSide {
+        popup: popup.as_ref().and_then(|popup| {
+            start_popup(
+                &ctx,
+                popup.clone(),
+                &link,
+                settings_reader.clone(),
+                snapshot,
+            )
+        }),
+        clipboard: worker
+            .and_then(|worker| start_capture(&ctx, link, worker, settings_reader, reporter)),
+    };
     if let Some(popup) = popup {
-        start_popup(
-            &ctx,
-            popup,
-            link.presses.clone(),
-            settings_reader.clone(),
-            snapshot,
-        );
+        let side = side.clone();
+        popup.set_clipboard_emptier(Rc::new(move || {
+            let side = side.clone();
+            Box::pin(async move { side.empty_clipboard().await })
+        }));
     }
-
-    if let Some(worker) = worker {
-        start_capture(&ctx, link, worker, settings_reader, reporter);
-    }
+    side
 }
 
 /// The popup becomes a layer surface, and a press opens it.
 fn start_popup(
     ctx: &glib::MainContext,
     popup: PopupController,
-    presses: async_channel::Receiver<Press>,
+    link: &KWinLink,
     settings_reader: Rc<CaptureSettingsReader>,
     snapshot: Rc<RefCell<Option<Arc<Snapshot>>>>,
-) {
+) -> Option<KdePopup> {
     if !gtk4_layer_shell::is_supported() {
         warn!("kde: KWin offers no layer shell; the popup is a plain window");
-        return;
+        return None;
     }
-    let desktop = KdePopup::new(Box::new(LayerSurface::new(&popup)), presses);
+    let desktop = KdePopup::new(Box::new(LayerSurface::new(&popup)), link);
     popup.set_own_frame(
         Rc::new(desktop.clone()),
         BackendInvoker::from_kde(desktop.clone()),
@@ -154,8 +206,9 @@ fn start_popup(
         }
     });
 
+    let for_presses = desktop.clone();
     ctx.spawn_local(async move {
-        let events = desktop.shortcut_events();
+        let events = for_presses.shortcut_events();
         futures_lite::pin!(events);
         while let Some(event) = events.next().await {
             if popup.window().is_visible() {
@@ -171,6 +224,7 @@ fn start_popup(
                 .await;
         }
     });
+    Some(desktop)
 }
 
 fn start_capture(
@@ -179,15 +233,16 @@ fn start_capture(
     worker: StoreWorkerHandle,
     settings_reader: Rc<CaptureSettingsReader>,
     reporter: Reporter,
-) {
+) -> Option<Clipboard> {
     let capture = match capture::start(link.active) {
         Ok(capture) => capture,
         Err(error) => {
             warn!("kde capture: {error}");
             reporter.capture(false);
-            return;
+            return None;
         }
     };
+    let clipboard = capture.clipboard();
     let mut reader = Some(capture.reader());
     let status = capture.status.clone();
     let worker_for_reader = worker.clone();
@@ -221,6 +276,7 @@ fn start_capture(
         }
         info!("kde capture: event stream ended");
     });
+    Some(clipboard)
 }
 
 #[cfg(test)]

@@ -29,6 +29,10 @@ grep -qxF 'Type=dbus' "$unit" || fail "coppy.service: Type is not dbus"
 grep -qxF 'BusName=io.github.smlblr.Coppy' "$unit" || fail "coppy.service: BusName is not io.github.smlblr.Coppy"
 grep -qxF 'Exec=/usr/bin/coppy' "$service" || fail "the D-Bus service file's Exec is not /usr/bin/coppy"
 grep -qxF 'SystemdService=coppy.service' "$service" || fail "the D-Bus service file does not name coppy.service"
+# KWin offers fake input to the program an absolute Exec= names; a bare name is not looked up (C-113).
+entry="$root/usr/share/applications/io.github.smlblr.Coppy.desktop"
+grep -qxF 'Exec=/usr/bin/coppy' "$entry" || fail "the desktop entry's Exec is not /usr/bin/coppy"
+grep -qxF 'X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input,org_kde_kwin_keystate' "$entry" || fail "the desktop entry does not ask KWin for fake input"
 grep -qxF 'Exec=systemctl --user start coppy.service' "$autostart" || fail "the autostart entry does not start the unit"
 if grep -Eqi '^(Hidden[[:space:]]*=[[:space:]]*true|X-GNOME-Autostart-enabled[[:space:]]*=[[:space:]]*false)[[:space:]]*$' "$autostart"; then
     fail "the packaged autostart entry is hidden or disabled"

@@ -66,6 +66,14 @@ pub fn is_no_owner(error: &zbus::Error) -> bool {
     }
 }
 
+fn on_kde() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktops| {
+        desktops
+            .split(':')
+            .any(|name| name.eq_ignore_ascii_case("KDE"))
+    })
+}
+
 /// The error table of `API-CONTRACT.md`: exit and line by the error *name*, never its message.
 pub fn failure(error: &zbus::Error) -> Failure {
     use gettextrs::gettext;
@@ -84,7 +92,13 @@ pub fn failure(error: &zbus::Error) -> Failure {
         ),
         Some("io.github.smlblr.Coppy.Error.BridgeUnavailable") => Failure::new(
             4,
-            gettext("The GNOME bridge is unavailable — see Preferences → Advanced"),
+            if on_kde() {
+                gettext(
+                    "Clipboard capture is off — Coppy can't reach the KDE clipboard. It keeps trying.",
+                )
+            } else {
+                gettext("The GNOME bridge is unavailable — see Preferences → Advanced")
+            },
         ),
         Some("io.github.smlblr.Coppy.Error.InvalidArgument") => {
             Failure::new(5, gettext("The app refused the request (invalid argument)"))

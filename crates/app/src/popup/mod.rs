@@ -16,6 +16,8 @@ pub mod row;
 pub mod search;
 pub mod select;
 pub mod settings;
+#[cfg(feature = "kde")]
+mod shadow;
 mod steady;
 #[cfg(test)]
 pub mod ui_tests;
@@ -95,9 +97,13 @@ pub type AsyncWorkAreasFn = Rc<
 >;
 pub type NotificationSink = Rc<dyn Fn(&str, &str)>;
 
+pub type EmptyClipboardFn =
+    Rc<dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = bool>>>>;
+
 #[derive(Clone)]
 pub struct BackendInvoker {
     pub present: AsyncPresentFn,
+    /// Called before the popup closes, awaited after (C-113).
     pub paste: AsyncPasteFn,
     pub slide: AsyncSlideFn,
     /// The desktop's work areas, for the preview side's prediction (TASK-5.1.1); `None` reads none.
@@ -117,10 +123,7 @@ impl BackendInvoker {
             },
             paste: {
                 let p = p.clone();
-                Rc::new(move |target, combo| {
-                    let (p, target) = (p.clone(), target.clone());
-                    Box::pin(async move { p.paste(&target, combo).await })
-                })
+                Rc::new(move |target, combo| Box::pin(p.paste_on_return(target, combo)))
             },
             slide: Rc::new(move |extra_width| {
                 let p = p.clone();
@@ -260,6 +263,7 @@ struct PopupState {
     home_backend: Option<BackendInvoker>,
     /// Set where the app places, moves and resizes the popup itself (KDE, C-104).
     own_frame: Option<Rc<dyn OwnFrame>>,
+    empty_clipboard: Option<EmptyClipboardFn>,
     /// The height the empty viewport asks for; the popup stays this far under `window-size.1`.
     empty_viewport: Cell<i32>,
     target: Target,
@@ -1001,6 +1005,7 @@ impl PopupController {
             backend: None,
             home_backend: None,
             own_frame: None,
+            empty_clipboard: None,
             empty_viewport: Cell::new(0),
             target: default_target,
             worker: None,
@@ -1682,7 +1687,16 @@ impl PopupController {
         for action in actions {
             match action {
                 clear::ClearSequenceAction::EmptyClipboard => {
-                    clear::clear_system_clipboard_if_needed(true, window);
+                    let emptier = controller.0.borrow().empty_clipboard.clone();
+                    match emptier {
+                        Some(empty) => {
+                            if !empty().await {
+                                tracing::warn!("clear: emptying the system clipboard was refused");
+                                clear::clear_system_clipboard_if_needed(true, window);
+                            }
+                        }
+                        None => clear::clear_system_clipboard_if_needed(true, window),
+                    }
                 }
                 clear::ClearSequenceAction::SendCommand(kind) => {
                     if let Some(worker) = worker {
@@ -2846,22 +2860,19 @@ impl PopupController {
                     return;
                 }
 
-                // Hide popup
+                let overrides = self.0.borrow().current_settings.paste_key_overrides.clone();
+                let combo = choose_combo(&target_info, &overrides);
+                let paste = backend
+                    .filter(|_| action.paste && target_info.token.0 != 0)
+                    .map(|b| (b.paste)(&target_info, combo));
+
                 self.hide();
 
                 // Deliver paste if requested
                 if action.paste {
-                    let overrides = self.0.borrow().current_settings.paste_key_overrides.clone();
-                    let combo = choose_combo(&target_info, &overrides);
-
-                    let outcome = if let Some(ref b) = backend {
-                        if target_info.token.0 != 0 {
-                            Some((b.paste)(&target_info, combo).await)
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
+                    let outcome = match paste {
+                        Some(paste) => Some(paste.await),
+                        None => None,
                     };
 
                     info!(
@@ -2978,6 +2989,12 @@ impl PopupController {
         };
         layer::follow_size(&window, Rc::new(move || frame.fit()));
         layer::resize_by_edges(self);
+    }
+
+    /// *Clear*'s way to empty the clipboard where GTK's own would not last (C-114).
+    #[cfg(feature = "kde")]
+    pub fn set_clipboard_emptier(&self, empty: EmptyClipboardFn) {
+        self.0.borrow_mut().empty_clipboard = Some(empty);
     }
 
     fn own_frame(&self) -> Option<Rc<dyn OwnFrame>> {

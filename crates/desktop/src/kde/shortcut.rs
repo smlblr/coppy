@@ -2,7 +2,6 @@
 //! else holds a key, and the two writes behind the buttons that name them. Keys are Qt's: modifier bits
 //! plus the key code.
 
-use std::future::Future;
 use std::time::Duration;
 
 use futures_lite::future;
@@ -159,11 +158,6 @@ pub async fn take(connection: &zbus::Connection, holder: &Holder, key: i32) -> z
         &(&holder.id[..], holder.without(key)),
     )
     .await
-}
-
-/// Runs a button's write from GTK's thread, bounded by each call's limit.
-pub fn wait<T>(work: impl Future<Output = T>) -> T {
-    async_io::block_on(work)
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # E2E runner: E1, E5, E9 (Phase-1.3) and E2, E3, E4, E7, E8 and the round trip (Phase-2.4), each in
-# its own headless GNOME Shell.
+# its own headless GNOME Shell. With COPPY_DESKTOP=kde each runs in headless KWin (TASK-5.3.4) and leaves its
+# result file under <date>_Phase-5.3/<target>/.
 set -euo pipefail
 source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../../scripts/target-exec.sh"; coppy_reexec_in_target "$(realpath "$0")" "$@"
 
@@ -19,8 +20,9 @@ export COPPY_TARGET_DIR
     cargo build --manifest-path "$REPO_ROOT/tests/support/x11-source/Cargo.toml" \
         --target-dir "$COPPY_TARGET_DIR"
     if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
-        cargo build --manifest-path "$REPO_ROOT/tests/support/kde-source/Cargo.toml" \
-            --target-dir "$COPPY_TARGET_DIR"
+        for crate in kde-source kde-input kde-window kde-test-source; do
+            cargo build --manifest-path "$REPO_ROOT/tests/support/$crate/Cargo.toml" --target-dir "$COPPY_TARGET_DIR"
+        done
     fi
 )
 COPPY_TEST_BIN="$(cd "$REPO_ROOT" && cargo test ${COPPY_APP_FEATURES:-} -p coppy --bin coppy --no-run --message-format=json 2>/dev/null \
@@ -35,16 +37,13 @@ FLOWS=("$@")
 if [[ ${#FLOWS[@]} -eq 0 ]]; then
     FLOWS=(e1 e5 e9)
 fi
-if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
-    kde_flows=()
-    for flow in "${FLOWS[@]}"; do
-        case "$flow" in
-            e1 | e5 | e9) kde_flows+=("$flow") ;;
-            *) echo "GNOME only: run.sh $flow — the KDE flows are e1, e5 and e9 (TASK-5.1.4)" ;;
-        esac
-    done
-    [[ ${#kde_flows[@]} -gt 0 ]] || { echo "run.sh: none of the flows asked for has a KDE branch" >&2; exit 1; }
-    FLOWS=("${kde_flows[@]}")
+if [[ "${COPPY_DESKTOP:-gnome}" == kde && " ${FLOWS[*]} " == *" e10 "* ]]; then
+    # §15 item 23 is what a build without the KDE backend shows.
+    COPPY_TEST_BIN_NO_KDE="$(cd "$REPO_ROOT" && cargo test --no-default-features -p coppy --bin coppy --no-run \
+        --target-dir "$COPPY_TARGET_DIR/no-kde" --message-format=json 2>/dev/null \
+        | jq -r 'select(.profile.test == true) | .executable' | grep -v '^null$' | tail -n 1)"
+    [[ -x "$COPPY_TEST_BIN_NO_KDE" ]] || { echo "run.sh: the test binary without the kde feature was not built" >&2; exit 1; }
+    export COPPY_TEST_BIN_NO_KDE
 fi
 
 OVERALL_STATUS=0
@@ -61,6 +60,9 @@ for flow in "${FLOWS[@]}"; do
         e3 | e10 | cli) E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_TASK-3.4.4" ;;
         *) E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-2.4" ;;
     esac
+    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
+        E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-5.3/${COPPY_TARGET}"
+    fi
     export E2E_ARCHIVE_DIR
     mkdir -p "$E2E_ARCHIVE_DIR"
     SHELL_LOG="$E2E_ARCHIVE_DIR/shell_${flow}.log"
@@ -69,17 +71,15 @@ for flow in "${FLOWS[@]}"; do
     echo "------------------------------------------------------------------"
 
     set +e
-    if [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
-        E2E_ARCHIVE_DIR="${COPPY_EVIDENCE_ROOT}/${DATE_STR}_Phase-5.1/${COPPY_TARGET}"
-        mkdir -p "$E2E_ARCHIVE_DIR"
+    if [[ "$flow" == e10 ]]; then
+        # A driver of several headless sessions (the conditions differ in how the session or the app starts).
+        bash "$flow_script"
+        FLOW_CODE=$?
+    elif [[ "${COPPY_DESKTOP:-gnome}" == kde ]]; then
         SHELL_LOG="$E2E_ARCHIVE_DIR/kwin_${flow}.log"
         "$REPO_ROOT/scripts/headless-kwin.sh" --target "$COPPY_TARGET" --log "$SHELL_LOG" \
-            -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" COPPY_TARGET_DIR="$COPPY_TARGET_DIR" \
+            -- env E2E_ARCHIVE_DIR="$E2E_ARCHIVE_DIR" COPPY_TARGET_DIR="$COPPY_TARGET_DIR" COPPY_TEST_BIN="$COPPY_TEST_BIN" \
             COPPY_DESKTOP=kde COPPY_DEBUG_TIMING=1 GSETTINGS_SCHEMA_DIR="$GSETTINGS_SCHEMA_DIR" bash "$flow_script"
-        FLOW_CODE=$?
-    elif [[ "$flow" == e10 ]]; then
-        # A driver of five headless shells (the conditions differ in how the shell starts).
-        bash "$flow_script"
         FLOW_CODE=$?
     else
         COPPY_DEBUG_TIMING=1 "$REPO_ROOT/scripts/headless-shell.sh" \

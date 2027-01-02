@@ -20,7 +20,7 @@ APP_PID="$(start_app "$DATA" "$TMP_DIR/app.log")"
 
 printf 'file:///tmp/e4/report.pdf\r\nfile:///tmp/e4/photo%%201.jpg\r\n' >"$TMP_DIR/uris.txt"
 printf 'copy\nfile:///tmp/e4/report.pdf\nfile:///tmp/e4/photo%%201.jpg' >"$TMP_DIR/gnome.txt"
-offer_x11 "text/uri-list=$TMP_DIR/uris.txt" "x-special/gnome-copied-files=$TMP_DIR/gnome.txt"
+offer_types "text/uri-list=$TMP_DIR/uris.txt" "x-special/gnome-copied-files=$TMP_DIR/gnome.txt"
 wait_for_count "$STORE" 1 || fail "the files copy was not stored"
 IFS=$'\t' read -r id _pin _n title mimes <<<"$(store_types "$STORE")"
 [[ "$mimes" == "text/uri-list" ]] || fail "stored types $mimes, expected text/uri-list only"

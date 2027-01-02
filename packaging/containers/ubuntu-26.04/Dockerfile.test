@@ -1,5 +1,6 @@
 # Test image for ubuntu-26.04 (TASK-5.1.2, ADR-024): the build image plus headless KWin 6.6 and the tools the
 # checks call. KWin only: GNOME 50 runs on this machine, so headless-shell.sh refuses this target.
+# konsole, kate: check-paste-kde.sh apps pastes into them; libqt6wlshellintegration6 is what their Wayland plugin loads.
 ARG BASE=coppy-build:ubuntu-26.04
 FROM $BASE
 
@@ -7,7 +8,8 @@ USER root
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        dbus file fonts-noto-core jq kwin-common kwin-wayland libcap2-bin libgl1-mesa-dri libglib2.0-bin librsvg2-common \
+        dbus file fonts-noto-core jq kate konsole kwin-common kwin-wayland libcap2-bin libgl1-mesa-dri libglib2.0-bin \
+        libqt6wlshellintegration6 librsvg2-common \
         locales python3 sqlite3 wayland-utils wl-clipboard xwayland \
     && rm -rf /var/lib/apt/lists/*
 # /run/dbus: the entry script's private system bus (scripts/container-entry.sh); /tmp/.X11-unix: --xwayland
