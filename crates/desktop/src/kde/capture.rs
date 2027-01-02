@@ -274,6 +274,8 @@ struct State {
     offers: HashMap<Key, Offer>,
     events: async_channel::Sender<SelectionEvent>,
     active: SharedActive,
+    /// Set once the selection told on binding is past: nobody knows which app copied it (C-112).
+    attached: bool,
     stopped: Option<&'static str>,
 }
 
@@ -286,6 +288,9 @@ impl State {
     fn selection(&mut self, id: Option<Key>) {
         let (event, previous) = self.tracker.selection(id);
         self.forget(previous);
+        if !self.attached {
+            return;
+        }
         if let Some(event) = event {
             // Type names only, never content (§16.5): E5 finds the marked serial by them.
             if std::env::var_os("COPPY_DEBUG_TIMING").is_some() {
@@ -295,7 +300,12 @@ impl State {
                     event.mime_types
                 );
             }
-            let event = with_source(event, &self.active.get());
+            let active = self.active.get();
+            if active.unidentified {
+                tracing::info!("kde capture: a copy from an unidentified window is dropped");
+                return;
+            }
+            let event = with_source(event, &active);
             // The newest copy replaces one the app has not taken yet: the older offer is destroyed,
             // so its read could only answer `Stale`.
             if self.events.force_send(event).is_err() {
@@ -611,11 +621,13 @@ fn connect(
         offers: HashMap::new(),
         events,
         active,
+        attached: false,
         stopped: None,
     };
     queue
         .roundtrip(&mut state)
         .map_err(|e| format!("wayland roundtrip: {e}"))?;
+    state.attached = true;
     Ok(WaylandSession {
         conn,
         queue,
@@ -847,6 +859,7 @@ mod tests {
             id: "{1}".to_string(),
             app_id: "org.kde.konsole".to_string(),
             resource_class: "konsole".to_string(),
+            unidentified: false,
         };
         let copy = with_source(event(1, vec!["text/plain".to_string()]), &active);
         assert_eq!(

@@ -47,11 +47,12 @@ fn check_rect(field: &'static str, rect: &Rect) -> Result<(), Violation> {
     Ok(())
 }
 
-pub fn parse_press(json: &str) -> Result<Press, Violation> {
+/// A window whose ids break the bounds is left out and named beside the press (C-112).
+pub fn parse_press(json: &str) -> Result<(Press, Option<Violation>), Violation> {
     if json.len() > MAX_PRESS_BYTES {
         return Err(Violation::length("press", json.len()));
     }
-    let press: Press = serde_json::from_str(json).map_err(|_| Violation::character("press"))?;
+    let mut press: Press = serde_json::from_str(json).map_err(|_| Violation::character("press"))?;
     check_coord("pointer", press.pointer.0)?;
     check_coord("pointer", press.pointer.1)?;
     if press.outputs.is_empty() || press.outputs.len() > MAX_OUTPUTS {
@@ -65,13 +66,21 @@ pub fn parse_press(json: &str) -> Result<Press, Violation> {
         check_rect("output geometry", &output.geometry)?;
         check_rect("work area", &output.work_area)?;
     }
+    let mut unidentified = None;
     if let Some(window) = &press.window {
-        check_id("window id", &window.id)?;
-        check_id("app_id", &window.app_id)?;
-        check_id("resource class", &window.resource_class)?;
         check_rect("window frame", &window.frame)?;
+        unidentified = check_window(&window.id, &window.app_id, &window.resource_class).err();
     }
-    Ok(press)
+    if unidentified.is_some() {
+        press.window = None;
+    }
+    Ok((press, unidentified))
+}
+
+fn check_window(id: &str, app_id: &str, resource_class: &str) -> Result<(), Violation> {
+    check_id("window id", id)?;
+    check_id("app_id", app_id)?;
+    check_id("resource class", resource_class)
 }
 
 /// The window that last became active; empty strings until the script reports one.
@@ -80,6 +89,17 @@ pub struct ActiveWindow {
     pub id: String,
     pub app_id: String,
     pub resource_class: String,
+    /// Its ids broke the bounds: a copy made in it is dropped, as on GNOME (C-112).
+    pub unidentified: bool,
+}
+
+impl ActiveWindow {
+    fn unidentified() -> Self {
+        Self {
+            unidentified: true,
+            ..Self::default()
+        }
+    }
 }
 
 /// Written on zbus's executor, read by the capture thread for each copy.
@@ -200,12 +220,17 @@ impl KWinBridge1 {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<(), Refusal> {
         check_caller(connection, &header).await?;
-        let press = parse_press(press).map_err(refuse("ShortcutActivated"))?;
+        let (press, unidentified) = parse_press(press).map_err(refuse("ShortcutActivated"))?;
+        if let Some(violation) = unidentified {
+            boundary::warn_rejected("ShortcutActivated", violation);
+            self.active.set(ActiveWindow::unidentified());
+        }
         if let Some(window) = &press.window {
             self.active.set(ActiveWindow {
                 id: window.id.clone(),
                 app_id: window.app_id.clone(),
                 resource_class: window.resource_class.clone(),
+                unidentified: false,
             });
         }
         // Full means the main loop is stuck: presses it could only replay late are dropped.
@@ -222,18 +247,16 @@ impl KWinBridge1 {
         #[zbus(header)] header: Header<'_>,
     ) -> Result<(), Refusal> {
         check_caller(connection, &header).await?;
-        for (field, value) in [
-            ("window id", window_id),
-            ("app_id", app_id),
-            ("resource class", resource_class),
-        ] {
-            check_id(field, value).map_err(refuse("ActiveWindowChanged"))?;
+        if let Err(violation) = check_window(window_id, app_id, resource_class) {
+            self.active.set(ActiveWindow::unidentified());
+            return Err(refuse("ActiveWindowChanged")(violation));
         }
         tracing::debug!(app_id, "kde: active window changed");
         self.active.set(ActiveWindow {
             id: window_id.to_string(),
             app_id: app_id.to_string(),
             resource_class: resource_class.to_string(),
+            unidentified: false,
         });
         Ok(())
     }
@@ -291,11 +314,12 @@ mod tests {
 
     #[test]
     fn the_contracts_example_parses() {
-        let press = parse_press(EXAMPLE).unwrap();
+        let (press, unidentified) = parse_press(EXAMPLE).unwrap();
+        assert!(unidentified.is_none());
         assert_eq!(press.pointer, (960, 540));
         assert_eq!(press.outputs[press.output].work_area.height, 1036);
         assert_eq!(press.window.unwrap().app_id, "org.kde.konsole");
-        assert_eq!(parse_press(&with_outputs(16)).unwrap().window, None);
+        assert_eq!(parse_press(&with_outputs(16)).unwrap().0.window, None);
     }
 
     #[test]
@@ -323,7 +347,21 @@ mod tests {
             change("[718,382,484,316]", "[718,382,-1,316]"),
             "window frame"
         );
-        assert_eq!(change("org.kde.konsole", "org\\nkde"), "app_id");
-        assert_eq!(change("{dcad8f87-1}", &"x".repeat(256)), "window id");
+    }
+
+    #[test]
+    fn a_window_with_unusable_ids_costs_the_target_not_the_press() {
+        let long = "x".repeat(256);
+        for (from, to, field) in [
+            ("org.kde.konsole", "org\\nkde", "app_id"),
+            ("\"konsole\"", "\"müsik.exe\"", "resource class"),
+            ("{dcad8f87-1}", long.as_str(), "window id"),
+        ] {
+            assert!(EXAMPLE.contains(from), "{from}");
+            let (press, unidentified) = parse_press(&EXAMPLE.replace(from, to)).unwrap();
+            assert_eq!(press.window, None);
+            assert_eq!(press.pointer, (960, 540));
+            assert_eq!(unidentified.unwrap().field, field);
+        }
     }
 }

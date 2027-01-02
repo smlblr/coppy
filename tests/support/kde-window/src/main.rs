@@ -20,7 +20,10 @@ fn main() -> glib::ExitCode {
     };
     let size = |index: usize, default: i32| args.get(index).and_then(|v| v.parse().ok()).unwrap_or(default);
     let (width, height) = (size(1, 500), size(2, 300));
-    let app = gtk4::Application::new(Some(&app_id), gio::ApplicationFlags::NON_UNIQUE);
+    // GTK ends a program whose application id is invalid; without one KWin gets the program's name.
+    let valid = gio::Application::id_is_valid(&app_id).then_some(app_id.as_str());
+    glib::set_prgname(Some(&app_id));
+    let app = gtk4::Application::new(valid, gio::ApplicationFlags::NON_UNIQUE);
     app.connect_activate(move |app| {
         let entry = gtk4::Entry::new();
         entry.connect_changed(|entry| println!("text={}", entry.text()));

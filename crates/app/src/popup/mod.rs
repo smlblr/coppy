@@ -3357,19 +3357,19 @@ impl PopupController {
             return;
         }
         self.focus_search_entry();
-        let wait = if self.own_frame().is_some() {
-            MENU_RETURN
-        } else {
-            Duration::ZERO
-        };
         self.0.borrow().menu_returning.set(true);
         let this = self.clone();
-        glib::timeout_add_local_once(wait, move || {
+        let check = move || {
             this.0.borrow().menu_returning.set(false);
             if !window_is_active(this.window().upcast_ref()) {
                 this.on_active_changed(false);
             }
-        });
+        };
+        if self.own_frame().is_some() {
+            glib::timeout_add_local_once(MENU_RETURN, check);
+        } else {
+            glib::idle_add_local_once(check);
+        }
     }
 
     /// A menu that kept its surface after the focus went to another window would hold the popup

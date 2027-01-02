@@ -72,19 +72,28 @@ wait_log "kwin script: running" "the script never said Hello"
 wait_log 'app_id="org.example.First"' "the window that was active at start was not reported"
 echo "1. the script greets the app and reports the active window"
 
-press
-wait_log "kde: shortcut pressed" "the press did not arrive"
-line="$(grep -F "kde: shortcut pressed" "$LOG")"
-grep -Eq 'pointer=\([0-9]+, [0-9]+\) work_area=Rect \{ x: 0, y: 0, width: 1920, height: 1080 \}' <<<"$line" || fail "no pointer or work area in: $line"
-echo "2. a press arrives: ${line#*pressed }"
-
+# Before the first press: an open popup would take the focus the closing window gives up.
 "$BIN/kde-window" org.example.Second >/dev/null 2>&1 &
 second=$!
 wait_log 'app_id="org.example.Second"' "the activated window was not reported"
 seen="$(grep -Fc 'app_id="org.example.First"' "$LOG")"
 kill "$second"
 wait_log 'app_id="org.example.First"' "the window that became active again was not reported" $((seen + 1))
-echo "3. window activations are reported"
+echo "2. window activations are reported"
+
+press
+wait_log "kde: shortcut pressed" "the press did not arrive"
+line="$(grep -F "kde: shortcut pressed" "$LOG")"
+grep -Eq 'pointer=\([0-9]+, [0-9]+\) work_area=Rect \{ x: 0, y: 0, width: 1920, height: 1080 \}' <<<"$line" || fail "no pointer or work area in: $line"
+echo "3. a press arrives: ${line#*pressed }"
+
+"$BIN/kde-window" "org.example.Müsik" >/dev/null 2>&1 &
+third=$!
+wait_log 'field="app_id"' "the window with an unusable id was not refused"
+press
+wait_log "kde: shortcut pressed" "a window with an unusable id swallowed the press" 2
+kill "$third"
+echo "3b. the shortcut works over a window with an unusable id"
 
 refused() {
     local out

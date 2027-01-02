@@ -178,6 +178,26 @@ copy "other, kept"
 stored "other, kept"
 echo "5d. both ignored-app rules match on the source app"
 
+# What the clipboard held before the start has no known source, so no rule could have judged it (C-112).
+kill -TERM "$APP_PID"
+wait "$APP_PID" 2>/dev/null || true
+printf 'there before the start' >"$TMP/before.txt"
+"$SOURCE" --type "text/plain;charset=utf-8=$TMP/before.txt" --hold-ms 20000 >/dev/null 2>&1 &
+SOURCES+=($!)
+sleep 1
+start_app org.example.Other
+copy "after the start"
+stored "after the start"
+titles | grep -Fxq "there before the start" && fail "the clipboard's content from before the start was recorded"
+echo "5e. the clipboard's content from before the start is not recorded"
+
+open_window "org.example.Müsik"
+wait_log 'field="app_id"' "the window with an unusable id was not refused"
+copy "from an unidentified window"
+wait_log "a copy from an unidentified window is dropped" "the copy was credited to another app"
+titles | grep -Fxq "from an unidentified window" && fail "a copy from an unidentified window was stored"
+echo "5f. a copy from a window with an unusable id is dropped"
+
 TID=""
 for comm in /proc/"$APP_PID"/task/*/comm; do
     if grep -Fq 'coppy-kde-capt' "$comm" 2>/dev/null; then

@@ -79,7 +79,21 @@ fn only_the_owner_of_the_kwin_name_is_heard() {
             call(&kwin, &app, "ActiveWindowChanged", &bad).await,
             invalid
         );
-        assert_eq!(link.active.get().app_id, "org.kde.kate");
+        // Not the window before it: its rules would decide for this one's copies (C-112).
+        assert!(link.active.get().unidentified);
+        assert_eq!(link.active.get().app_id, "");
+        assert_eq!(
+            call(&kwin, &app, "ActiveWindowChanged", &window).await,
+            "ok"
+        );
+        assert!(!link.active.get().unidentified);
+        let nameless = PRESS.replace("\"konsole\"", "\"müsik.exe\"");
+        assert_eq!(
+            call(&kwin, &app, "ShortcutActivated", &(nameless.as_str(),)).await,
+            "ok"
+        );
+        assert_eq!(link.presses.try_recv().unwrap().window, None);
+        assert!(link.active.get().unidentified);
     });
 }
 

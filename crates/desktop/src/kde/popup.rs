@@ -36,6 +36,8 @@ pub trait Surface {
     fn min_size(&self) -> (i32, i32);
     /// The output the surface is on.
     fn output(&self) -> Option<(String, Rect)>;
+    /// An output with this name and geometry is still connected.
+    fn has_output(&self, name: &str, geometry: Rect) -> bool;
     /// `None`: no anchors, KWin centres it in the free area of its active output.
     fn set_spot(&self, spot: Option<&Spot>);
     fn resize(&self, size: (i32, i32));
@@ -201,7 +203,13 @@ impl OwnFrame for KdePopup {
         self.0.dragging.take();
         self.0.pane.set(None);
         let size = self.0.surface.size();
-        let placed = self.0.last_press.borrow().as_ref().map(|press| {
+        let last_press = self.0.last_press.borrow();
+        // Without a press of its own, an opening trusts the last one only while its output is there.
+        let press = last_press.as_ref().filter(|press| {
+            let output = &press.outputs[press.output];
+            pointer.is_some() || self.0.surface.has_output(&output.name, output.geometry)
+        });
+        let placed = press.map(|press| {
             let scene = Scene {
                 pointer: pointer.unwrap_or(press.pointer),
                 pointer_output: press.output,
@@ -345,13 +353,13 @@ impl OwnFrame for KdePopup {
                     .try_send(relative_anchor(list, output.work_area));
                 Some(Released::Moved)
             }
-            Grab::Resize(edges) => {
-                let frame = spot.frame;
+            Grab::Resize(_) => {
+                let (frame, was) = (spot.frame, dragging.frame);
                 // Later sizes follow the content again, which grows downwards.
                 self.put(output, frame, false, false);
                 Some(Released::Resized {
-                    width: (edges.left || edges.right).then_some(frame.width),
-                    height: (edges.top || edges.bottom).then_some(frame.height),
+                    width: (frame.width != was.width).then_some(frame.width),
+                    height: (frame.height != was.height).then_some(frame.height),
                 })
             }
         }
@@ -440,6 +448,7 @@ mod tests {
     struct Fake {
         size: Rc<Cell<(i32, i32)>>,
         spot: Rc<RefCell<Option<Spot>>>,
+        unplugged: Rc<Cell<bool>>,
     }
 
     impl Surface for Fake {
@@ -451,6 +460,9 @@ mod tests {
         }
         fn output(&self) -> Option<(String, Rect)> {
             Some(("DP-1".into(), Rect::new(0, 0, 1920, 1080)))
+        }
+        fn has_output(&self, name: &str, geometry: Rect) -> bool {
+            !self.unplugged.get() && self.output() == Some((name.into(), geometry))
         }
         fn set_spot(&self, spot: Option<&Spot>) {
             *self.spot.borrow_mut() = spot.cloned();
@@ -532,6 +544,27 @@ mod tests {
         popup.on_press(press((10, 10)));
         popup.place(&cursor(), None);
         assert_eq!(fake.frame(), Rect::new(730, 230, 460, 600));
+        fake.unplugged.set(true);
+        popup.place(&cursor(), None);
+        assert_eq!(*fake.spot.borrow(), None, "the last press's output is gone");
+    }
+
+    #[test]
+    fn a_click_on_an_edge_reports_no_new_size() {
+        let (popup, _) = opened((484, 284), (460, 320));
+        let corner = Edges {
+            right: true,
+            bottom: true,
+            ..Edges::default()
+        };
+        popup.grab(Grab::Resize(corner), (458.0, 318.0));
+        assert_eq!(
+            popup.release(),
+            Some(Released::Resized {
+                width: None,
+                height: None
+            })
+        );
     }
 
     #[test]

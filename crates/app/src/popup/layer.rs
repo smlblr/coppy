@@ -89,6 +89,13 @@ impl Surface for LayerSurface {
         ))
     }
 
+    fn has_output(&self, name: &str, geometry: Rect) -> bool {
+        self.monitor_named(name).is_some_and(|monitor| {
+            let g = monitor.geometry();
+            Rect::new(g.x(), g.y(), g.width(), g.height()) == geometry
+        })
+    }
+
     fn set_spot(&self, spot: Option<&Spot>) {
         let window = &self.window;
         let Some(spot) = spot else {
